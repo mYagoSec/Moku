@@ -96,7 +96,12 @@ fn tsunagu_data_dir(app: &AppHandle) -> PathBuf {
         let _ = std::fs::create_dir_all(&d);
         return d;
     }
-    let base = if cfg!(target_os = "linux") {
+    // The Windows test installer has a distinct Tauri identifier. Keep its
+    // backend database under that app-specific config directory instead of the
+    // shared %APPDATA%\\Tsunagu folder used by normal Moku installations.
+    let base = if option_env!("MOKU_TEST_BUILD").is_some() {
+        app.path().app_config_dir().ok()
+    } else if cfg!(target_os = "linux") {
         dirs::data_dir()
     } else {
         dirs::config_dir()

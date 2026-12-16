@@ -102,6 +102,8 @@ jobs:
           & (Join-Path $sandboxDir 'runtime/bin/java.exe') -version
 
       - name: Build isolated Windows desktop app
+        env:
+          MOKU_TEST_BUILD: "1"
         run: pnpm tauri build --target x86_64-pc-windows-msvc --config src-tauri/tauri.windows.conf.json --verbose
 
       - name: Upload installer

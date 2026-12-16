@@ -1068,3 +1068,14 @@ Foi acrescentado um fluxo de build de teste, separado do release normal:
 - O instalador é deliberadamente identificado como **Moku Test**, com o identificador Tauri `io.github.MokuProject.Moku.Test`. Isso o separa de uma instalação regular do Moku e evita misturar os respectivos diretórios de dados.
 - O workflow publica apenas o instalador como artifact da execução do Actions por 14 dias; não cria release nem faz merge.
 - Destinado à validação do pacote local `Moku-Library-Backup.mokubackup` antes de considerar qualquer migração para a instalação principal.
+
+
+### Isolamento de dados do instalador Moku Test — 16/12/2026
+
+Durante a revisão de segurança do instalador isolado, foi identificado que o caminho de dados padrão do processo Tsunagu no Windows é `%APPDATA%\\Tsunagu`, independente do identificador do app Tauri. Apenas mudar o identificador do Moku Test não isolaria o banco.
+
+Correção aplicada:
+- No build de teste, a variável de compilação `MOKU_TEST_BUILD=1` faz `src-tauri/src/backend.rs` usar `app.path().app_config_dir()/Tsunagu`, que deriva do identificador exclusivo `io.github.MokuProject.Moku.Test`.
+- Builds normais não definem essa variável e continuam usando o caminho original. Nenhuma base existente é migrada ou tocada.
+- O workflow Windows Test Installer passa `MOKU_TEST_BUILD=1` somente ao compilar o aplicativo de teste.
+- A primeira execução do build Windows foi iniciada antes dessa correção e não deve ser usada; o novo push deve cancelá-la e iniciar uma compilação com o isolamento corrigido.
