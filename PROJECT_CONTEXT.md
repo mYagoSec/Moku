@@ -479,7 +479,7 @@ A prioridade pode ser ajustada por uma decisão explícita do usuário, mas não
 - [x] Confirmar os forks e permissões.
 - [x] Confirmar que os forks estavam alinhados ao upstream.
 - [x] Criar branch \`work/windows-desktop\` nos dois forks.
-- [ ] Gravar este documento nos dois repositórios.
+- [x] Gravar este documento nos dois repositórios.
 - [ ] Auditar a árvore atual dos forks e possíveis diferenças em relação ao upstream.
 - [ ] Confirmar os comandos de build/teste disponíveis e o estado dos workflows.
 - [ ] Definir estratégia de integração entre Moku e Tsunagu.
@@ -645,7 +645,7 @@ Manter registro cronológico. Cada entrada deve mencionar data, repositório/bra
 
 ## 11. Estado atual e próxima tarefa exata
 
-**Estado:** documentação inicial em criação, sem alteração funcional.
+**Estado:** documentação inicial gravada e verificada nos dois forks; nenhuma funcionalidade foi alterada.
 
 **Próxima tarefa depois de gravar e verificar este documento nos dois forks:**
 
