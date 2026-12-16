@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 16/12/2026  
-**Estado atual:** escopo e planejamento documentados; nenhuma funcionalidade foi alterada ainda.  
+**Estado atual:** primeira implementação de preservação da importação `.tachibk` enviada ao fork Tsunagu; testes ampliados, mas ainda sem execução confirmada. Moku frontend ainda sem alterações funcionais.  
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -428,6 +428,30 @@ Esta seção guarda descobertas do exame do upstream para orientar a implementa�
 - \`backend/internal/backup/export.go\`: exportação usa fontes/capítulos ativos em parte do processo; revisar preservação de relações multi-source.
 - A importação precisa preservar obras órfãs em vez de pular.
 
+
+### Tsunagu — primeira implementação de importação preservadora (em validação)
+
+Na branch `work/windows-desktop`, foi iniciada a primeira correção do fluxo Mihon:
+
+- `backend/internal/db/migrations/0032_mihon_unavailable_sources.sql`: adiciona `media_sources.legacy_source_id`, índice e triggers para associar posteriormente fontes preservadas quando uma extensão com o mesmo source ID for adicionada ou receber seu source ID.
+- `backend/internal/db/sqlcgen/backup_import.go`: helpers manuais de SQL para listar extensões com source ID mesmo desinstaladas, criar mídia/fonte indisponível, preservar data de inclusão e localizar a fonte órfã para reimportação idempotente. O arquivo é manual, não gerado pelo sqlc.
+- `backend/internal/backup/import.go`: usa todas as extensões conhecidas com `source_id != 0`, mesmo que estejam desinstaladas; quando a extensão não existe, cria uma obra de biblioteca com metadados disponíveis, capítulos, gêneros, categorias e ID legado da fonte em vez de incrementar `MangaSkipped`. O nome vem de `Backup.Sources`; se não existir, usa um rótulo explícito com o ID, sem inventar package name.
+- Categorias agora são mapeadas por `BackupCategory.Order`, não pela posição do array.
+- A data original de inclusão é restaurada depois da operação que adiciona a obra à biblioteca.
+- Reimportação de uma fonte ainda ausente procura o registro legado existente para não criar outra obra.
+- Foram adicionados testes no `TestImportDBInBatches` para fonte conhecida desinstalada, fonte ausente, metadados, gêneros, data de inclusão, capítulos/progresso/bookmarks, categorias fora de ordem, reimportação e relink posterior.
+
+**Limitações ainda abertas desta etapa:**
+
+- Os testes ainda não têm resultado confirmado. O PR de validação #1 foi criado como rascunho, sem merge, mas GitHub Actions ainda não mostrou execuções nem checks para a branch/PR. Não marcar a implementação como validada.
+- O clone local não pôde ser obtido neste ambiente por indisponibilidade de DNS para github.com; portanto, não foi possível executar `gofmt`, `go test`, `go vet` ou `go build` localmente.
+- O backup real do usuário ainda não foi inspecionado. Os totais 453/172/281 continuam sendo números relatados, não um relatório produzido a partir do arquivo.
+- Obras com fonte desconhecida recebem content type `manga` neste primeiro caminho porque o formato não fornece um tipo de conteúdo direto no registro de manga; a preservação de novels e outros tipos exige uma decisão/validação separada.
+- Um registro sem package name não participa ainda de toda a sincronização de fontes/capítulos como uma fonte normal. A sincronização de progresso de obras órfãs entre dispositivos precisa de uma etapa própria.
+- Campos do backup ainda não totalmente restaurados incluem histórico individual, notas, último page read, excluded scanlators, preferências do viewer e demais flags/version metadata.
+- Capas ainda preservam a URL disponível; bytes de cache do Suwayomi ainda precisam ser encontrados/exportados.
+- A associação automática por source ID evita colisão de package/external ID; quando já existe outra obra com a mesma identidade de fonte, o vínculo legado não é fundido automaticamente. Esse caso deve permanecer seguro e ser tratado como possível duplicata, não resolvido por merge silencioso.
+
 ### Tsunagu — filtros e últimas atualizações
 
 - \`backend/internal/api/graph/schema.graphqls\`: declara \`search\` com argumento \`filters\` e \`filterOptions\`.
@@ -480,8 +504,8 @@ A prioridade pode ser ajustada por uma decisão explícita do usuário, mas não
 - [x] Confirmar que os forks estavam alinhados ao upstream.
 - [x] Criar branch \`work/windows-desktop\` nos dois forks.
 - [x] Gravar este documento nos dois repositórios.
-- [ ] Auditar a árvore atual dos forks e possíveis diferenças em relação ao upstream.
-- [ ] Confirmar os comandos de build/teste disponíveis e o estado dos workflows.
+- [x] Auditar a estrutura inicial dos forks e confirmar alinhamento inicial com upstream.
+- [x] Identificar os comandos de build/teste e revisar os workflows Windows/backend; execução automatizada ainda pendente.
 - [ ] Definir estratégia de integração entre Moku e Tsunagu.
 
 ### Fase 1 — Auditoria e correção da importação (P0)
@@ -494,8 +518,8 @@ A prioridade pode ser ajustada por uma decisão explícita do usuário, mas não
 - [ ] Preservar referência de fonte original e permitir relink posterior.
 - [ ] Auditar e preservar capas/cache de imagens.
 - [ ] Revisar exportação e round-trip.
-- [ ] Criar testes automatizados de importação com fontes instaladas, ausentes, removidas e IDs desconhecidos.
-- [ ] Executar testes numa cópia de dados; nunca substituir o banco ou a biblioteca original do usuário.
+- [x] Ampliar testes automatizados para fontes instaladas, conhecidas mas desinstaladas, ausentes, categorias fora de ordem, reimportação idempotente e relink posterior (ainda não executados).
+- [ ] Executar os testes Go/build/vet numa cópia de dados; nunca substituir o banco ou a biblioteca original do usuário.
 - [ ] Produzir relatório final de correspondência, sem descartes silenciosos.
 
 ### Fase 2 — Navegação por fonte (P1)
@@ -625,6 +649,18 @@ Manter registro cronológico. Cada entrada deve mencionar data, repositório/bra
 - Release \`v0.16.0\` consultada: há instalador NSIS x64; nenhum pacote portátil Windows oficial foi encontrado.
 - Criada a especificação completa de requisitos, roadmap, descobertas e regras de trabalho.
 - Nenhuma funcionalidade foi implementada ainda.
+
+### 16/12/2026 — primeira implementação de preservação da importação (validação pendente)
+
+- Repositório principal alterado: `mYagoSec/Tsunagu`, branch `work/windows-desktop`. O fork Moku não recebeu alterações funcionais nesta etapa.
+- Arquivos alterados: `backend/internal/db/migrations/0032_mihon_unavailable_sources.sql`, `backend/internal/db/sqlcgen/backup_import.go`, `backend/internal/backup/import.go`, `backend/internal/backup/importdb_test.go`.
+- Implementado: importar extensão conhecida mesmo quando desinstalada; preservar fonte ausente com ID legado; preparar relink; mapear categorias por `Order`; preservar gêneros e data de inclusão; evitar duplicar a fonte órfã em reimportação.
+- Testes adicionados/atualizados: fonte desinstalada, fonte inexistente, categorias fora de ordem, metadados, gêneros, data, capítulos/progresso/bookmark, reimportação e relink.
+- Commits Tsunagu: `b51efa8cce2499e33cf38c5287be3cf09a015c00`, `bf15c4f60f7d45e0526ba2c85374fd3b38e98399`, `9ca81f2dc74de85e6d2b9e5ab4a4665e7580dc68`, `f44baa398f69901c8cb9639d4dddae98c13a24ab`, `2b460affd2b446f0a3e20d2c23c230ae9c87f256`, `ce99c5bc2b80e215067649b78fb6bc80722d38d4`, `c70f35e75042475b7f1dde5ce2e4162dc032b465`, `38be13cf6561633ca417cb24dfffc690bebdf3ce`, `189c786de5198bcc3edc9a5a4c790a5f85e3ff06`.
+- PR #1: [WIP validation-only draft](https://github.com/mYagoSec/Tsunagu/pull/1), aberto contra o `main` do próprio fork unicamente para tentar disparar CI; permanece draft e **não deve ser mesclado**.
+- Testes executados: nenhum resultado de CI/check-run visível até a atualização; não foi possível clonar o repositório localmente por falha de resolução DNS. Portanto, build/test/vet permanecem pendentes.
+- Resultado: implementação e testes escritos, ainda não validados. Nenhuma base de dados/biblioteca do usuário foi acessada.
+- Próxima etapa: resolver a execução do CI ou obter uma via local de teste; corrigir eventuais falhas; então validar com uma cópia do backup real.
 
 ### Modelo para entradas futuras
 
