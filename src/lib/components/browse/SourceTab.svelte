@@ -389,11 +389,13 @@
                 <button class="showMoreBtn" onclick={srcLoadNextPage}>{t("common.retry")}</button>
               </div>
             {:else}
-              <div class="showMoreCell" use:observeLoadMore aria-live="polite">
-                {#if src_loadingMore}
-                  <span class="loadMoreStatus">{t("common.loading")}</span>
-                {/if}
-              </div>
+              {#key src_currentPage}
+                <div class="showMoreCell" use:observeLoadMore aria-live="polite">
+                  {#if src_loadingMore}
+                    <span class="loadMoreStatus">{t("common.loading")}</span>
+                  {/if}
+                </div>
+              {/key}
             {/if}
           {/if}
         </div>
