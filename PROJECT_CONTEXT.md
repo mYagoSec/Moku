@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 16/12/2026  
-**Estado atual:** importação preservadora `.tachibk` implementada no Tsunagu; exportação também mantém o ID Mihon de fontes ainda indisponíveis, com teste de round-trip adicionado. CI de backend e sandbox acionado em 16/12/2026, ainda aguardando conclusão. Moku frontend segue sem alterações funcionais.  
+**Estado atual:** importação preservadora `.tachibk` implementada no Tsunagu; exportação mantém `legacy_source_id` de fontes ainda indisponíveis e o restauro de `DateAdded` grava timestamp SQLite canônico. A primeira execução revelou falha de formato de data; correção no commit `2223e35` está em novo CI, ainda sem conclusão. Moku frontend segue sem alterações funcionais.  
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -446,7 +446,7 @@ Na branch `work/windows-desktop`, foi iniciada a primeira correção do fluxo Mi
 
 **Limitações ainda abertas desta etapa:**
 
-- Os testes Go ainda não têm resultado confirmado. O PR de validação #1 permanece como rascunho, sem merge. Após a ativação de GitHub Actions no fork, as execuções `push` #49737915316 e `pull_request` #49737916908 foram iniciadas para o commit `9748de91dc8aa2d71b0be9725128ddc45a05c99b`; a última consulta as mostrava em andamento. Não marcar a implementação como validada até obter as conclusões e logs.
+- Os testes Go ainda não têm aprovação final. As execuções #49737915316 (`push`) e #49737916908 (`pull_request`) detectaram erro de parse da data em `TestImportDBInBatches`; os jobs `sandbox` passaram. A correção está no commit `2223e35f4c8d51131c504a31b27d0f0b4915f448`, cuja execução `push` #49738914853 estava em andamento na última consulta. Aguardar logs e conclusão antes de marcar a implementação como validada.
 - O clone local não pôde ser obtido neste ambiente por indisponibilidade de DNS para github.com; portanto, não foi possível executar `gofmt`, `go test`, `go vet` ou `go build` localmente.
 - O backup real do usuário ainda não foi inspecionado. Os totais 453/172/281 continuam sendo números relatados, não um relatório produzido a partir do arquivo.
 - Registros `source=0` cujo URL não siga o formato `local:manga/...`, `local:novel/...` ou equivalente reconhecido ainda são contabilizados como ignorados com aviso, pois o tipo do conteúdo não pode ser inferido com segurança.
@@ -688,6 +688,24 @@ Manter registro cronológico. Cada entrada deve mencionar data, repositório/bra
 - CI `push` #49737915316 e `pull_request` #49737916908 iniciados. Ainda sem conclusão; `go build`, `go vet`, `go test`, cross-compile e Gradle continuam sem aprovação até leitura dos resultados.
 - PR #1 permanece aberto, em draft, validation-only e **não deve ser mesclado**.
 - Nenhum backup real ou banco do usuário foi acessado.
+### Tsunagu — normalização de datas de inclusão importadas (validação pendente)
+
+A primeira execução do Go CI revelou que o helper de importação passava um `time.Time` diretamente ao driver SQLite `modernc.org/sqlite`. O driver usa, por padrão, a representação `String()` do Go para armazenar datas; o sufixo de timezone dessa representação não é aceito de forma consistente pelas funções SQL `strftime`/`datetime`, usadas para validar e manipular `added_at`.
+
+- `backend/internal/db/sqlcgen/backup_import.go`: `UpdateImportedMediaDateAdded` agora converte valores válidos para UTC e grava `YYYY-MM-DD HH:MM:SS.SSS`, mantendo a precisão de milissegundos do `.tachibk` e a compatibilidade com as funções de data do SQLite.
+- O teste existente `TestImportDBInBatches` já verifica a data das entradas remota órfã e local, inclusive alteração posterior de um dia; não foi substituído por um teste mais fraco.
+- Commit Tsunagu: `2223e35f4c8d51131c504a31b27d0f0b4915f448` — [Fix: Store Restored Mihon Dates in SQLite Format](https://github.com/mYagoSec/Tsunagu/commit/2223e35f4c8d51131c504a31b27d0f0b4915f448).
+- As execuções anteriores #49737915316 e #49737916908 falharam em `TestImportDBInBatches` ao ler o timestamp. O job `sandbox` passou. Uma nova execução `push` #49738914853 foi iniciada para o commit da correção; ainda não há resultado final.
+
+### 16/12/2026 — normalização da data restaurada para SQLite
+
+- Diagnóstico obtido dos logs do CI: `TestImportDBInBatches` falhava ao usar `strftime('%s', added_at)` porque o valor de `time.Time` enviado diretamente ao driver ficava em formato textual Go que o SQLite não reconhecia nas funções de data. O valor não deve ser descrito como `NULL` sem distinguir o retorno da função `strftime`.
+- `UpdateImportedMediaDateAdded` agora grava timestamp UTC canônico com milissegundos, preservando o valor de `BackupManga.DateAdded` e permitindo o uso de `strftime`/`datetime`.
+- Arquivo alterado: `backend/internal/db/sqlcgen/backup_import.go`.
+- Commit Tsunagu: `2223e35f4c8d51131c504a31b27d0f0b4915f448`.
+- Testes: execuções anteriores #49737915316 (push) e #49737916908 (pull_request) detectaram a falha antiga; jobs de sandbox concluíram com sucesso. Novo push CI #49738914853 em andamento para revalidar backend e sandbox.
+- Ainda não declarar `go build`, `go vet`, `go test`, cross-compile e Gradle integralmente aprovados até o novo pipeline terminar.
+
 ### Modelo para entradas futuras
 
 ~~~text
@@ -707,11 +725,11 @@ Manter registro cronológico. Cada entrada deve mencionar data, repositório/bra
 
 ## 11. Estado atual e próxima tarefa exata
 
-**Estado:** a importação de fontes conhecidas/desinstaladas/ausentes e locais está implementada no Tsunagu; o exportador também preserva `legacy_source_id` para fontes órfãs ativas, com teste de round-trip adicionado. O commit atual é `9748de91dc8aa2d71b0be9725128ddc45a05c99b`. CI `push` #49737915316 e `pull_request` #49737916908 foi acionado e estava em andamento na última consulta; ainda não há aprovação de build/test/vet. Moku não recebeu alterações funcionais. Os dois `PROJECT_CONTEXT.md` são mantidos em sincronia. PR #1 está aberto em draft, sem merge.
+**Estado:** a importação de fontes conhecidas/desinstaladas/ausentes e locais está implementada no Tsunagu; o exportador preserva `legacy_source_id` de fontes órfãs ativas; e o restauro da data original agora usa formato UTC aceito pelo SQLite, com milissegundos. O último commit de código é `2223e35f4c8d51131c504a31b27d0f0b4915f448`. CI anterior revelou a falha de formato em `TestImportDBInBatches`; sandbox passou. Novo push CI #49738914853 estava em andamento na última consulta. Ainda não há aprovação final de build/test/vet/cross-compile/Gradle. Moku não recebeu alterações funcionais. Os dois `PROJECT_CONTEXT.md` são mantidos em sincronia. PR #1 está aberto em draft, sem merge.
 
 **Próxima tarefa exata:**
 
-1. Acompanhar as execuções `push` #49737915316 e `pull_request` #49737916908 até a conclusão; inspecionar logs e corrigir qualquer falha em `go build`, `go vet`, `go test`, cross-compile ou Gradle. Não inferir sucesso apenas pelo início dos jobs.
+1. Acompanhar a execução `push` #49738914853 (e eventual check `pull_request` do commit atualizado), inspecionar os logs e corrigir qualquer falha remanescente em `go build`, `go vet`, `go test`, cross-compile ou Gradle. Não inferir sucesso até o pipeline completar.
 2. Com CI verde, auditar uma cópia real do backup `.tachibk` e comparar os 453 registros relatados com os importados, sem tocar no banco original.
 3. Completar os campos restantes do backup (histórico individual, última página, notas/flags quando houver suporte no modelo) e pesquisar a extração das capas em cache do Suwayomi.
 4. Só então começar a próxima área funcional do Moku.
