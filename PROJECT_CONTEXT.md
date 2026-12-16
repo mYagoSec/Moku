@@ -1,0 +1,672 @@
+# PROJECT_CONTEXT.md — Moku + Tsunagu
+
+> Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
+
+**Última revisão:** 16/12/2026  
+**Estado atual:** escopo e planejamento documentados; nenhuma funcionalidade foi alterada ainda.  
+**Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
+**Destino:** Windows Desktop x64 como plataforma principal.
+
+---
+
+## 1. Objetivo geral
+
+Construir uma versão personalizada do Moku que ofereça uma experiência visual mais refinada, agradável e premium, mas sem perder a profundidade, confiabilidade e praticidade funcional que o usuário já encontra no Suwayomi.
+
+O Suwayomi é a referência funcional: a biblioteca, as extensões, os filtros, as pesquisas, a paginação, a migração e o gerenciamento de capítulos já atendem muito bem ao usuário. O principal motivo para usar o Moku é obter uma interface desktop mais moderna e uma experiência mais agradável. Portanto:
+
+- Não reinventar funcionalidades que o Suwayomi já resolve bem sem uma razão concreta.
+- Não reduzir a capacidade das extensões nem substituir filtros nativos por filtros genéricos incompletos.
+- Reutilizar a arquitetura atual do Moku e do Tsunagu sempre que for sólida.
+- Corrigir lacunas e bugs, preservar recursos já existentes e aprimorar a interface sem descaracterizar sua organização.
+- Não transformar o projeto numa reescrita completa.
+- Trabalhar de forma incremental, com mudanças bem testadas e documentadas.
+
+O resultado esperado é que o usuário possa abandonar o Suwayomi como interface do dia a dia sem sentir falta das funcionalidades importantes que já utiliza nele.
+
+## 2. Repositórios, branches e referência de código
+
+### Forks do usuário
+
+- Moku: https://github.com/mYagoSec/Moku
+- Tsunagu: https://github.com/mYagoSec/Tsunagu
+- Branch de trabalho em ambos: \`work/windows-desktop\`
+- Branch \`main\`: manter como referência limpa do fork; não usar para o desenvolvimento normal.
+
+### Repositórios originais
+
+- Moku upstream: https://github.com/moku-project/Moku
+- Tsunagu upstream: https://github.com/moku-project/Tsunagu
+- Suwayomi Server: https://github.com/Suwayomi/Suwayomi-Server
+- Suwayomi WebUI: https://github.com/Suwayomi/Suwayomi-WebUI
+- Mihon (referência do formato de backup): https://github.com/mihonapp/mihon
+
+### Commits de referência verificados em 16/12/2026
+
+- Moku upstream main: \`e8b252e0890be2f6391604bee47e069190ad7607\`
+- Tsunagu upstream main: \`0ff8d647c4ff88593045ee0fcbc123be2b468357\`
+- Suwayomi Server consultado: \`4081b05f02456ec099c85127dfa5253e968d48a7\`
+- Suwayomi WebUI consultado: \`fa1a4900ee71769a866123b2a15a0dfc97ce8ba7\`
+- Mihon consultado: \`2cf5477dd03632af1ba30b5a1a5da0dfaedb8637\`
+
+Os forks Moku e Tsunagu foram conferidos após a criação e estavam idênticos aos respectivos \`main\` upstreams, sem commits à frente ou atrás. As branches \`work/windows-desktop\` foram criadas a partir desses \`main\`. Nenhuma mudança de código havia sido feita até esta revisão.
+
+**Regra:** nunca presumir que o fork está atualizado. Conferir os commits e comparar com upstream antes de integrar novidades. Não sobrescrever trabalho do usuário ou alterações próprias que já existam nos forks.
+
+## 3. Plataforma e forma de distribuição
+
+### Escopo de produto
+
+O uso pretendido pelo usuário é exclusivamente o **Moku Desktop no Windows**, inicialmente Windows x64. O usuário utiliza Windows 10. O foco de desenvolvimento, testes de interface, empacotamento e validação deve ser Windows Desktop.
+
+- Não gastar esforço implementando ou otimizando builds Linux/macOS para este projeto.
+- Não remover suporte ou arquivos de outras plataformas sem necessidade. O código compartilhado deve continuar compilando quando possível; apenas não é objetivo entregar ou testar essas plataformas como produto principal.
+- No Tsunagu, o escopo é o backend necessário ao Moku Windows. O projeto possui outras partes, incluindo mobile; não investir em recursos mobile/Android neste trabalho, salvo quando uma mudança compartilhada for indispensável.
+- Não transformar o produto em uma aplicação web hospedada como objetivo principal. A prioridade é o aplicativo desktop com backend integrado.
+
+### O que foi confirmado sobre o pacote Windows
+
+Na release upstream \`v0.16.0\`, publicada em 15/12/2026, há um instalador Windows x64 \`Moku_0.16.0_x64-setup.exe\` e uma build ARM64. Não foi encontrado um pacote portátil oficial nessa release.
+
+A configuração Tauri atual usa o target NSIS e define \`installMode: currentUser\`, ou seja, instalação por usuário. O workflow de release para Windows prepara o executável do Tsunagu, o sandbox JAR e o runtime Java, inclui esses recursos no aplicativo e gera o instalador NSIS. O backend é iniciado como processo filho do desktop.
+
+**Decisão inicial:** manter o instalador Windows x64 como caminho suportado e principal. Não criar nem prometer uma versão portátil antes de investigar se ela pode funcionar corretamente.
+
+### Investigação futura de versão portátil
+
+É desejável verificar se uma edição portátil pode ser criada sem sacrificar estabilidade. Antes de implementá-la, investigar:
+
+- Localização do banco de dados, configurações, cache, extensões, capas e downloads.
+- Se o backend e o runtime Java conseguem ser iniciados a partir de uma pasta extraída.
+- Como atualizações, permissões, caminhos com espaços/acentos, pastas somente leitura e múltiplas instâncias funcionariam.
+- Como evitar misturar dados portáteis com dados de uma instalação normal.
+- Como fazer backup, migração e desinstalação sem perda de dados.
+- Se o formato de distribuição pode ser mantido no GitHub Actions sem hacks frágeis.
+
+Caso uma edição portátil não seja segura ou confiável, continuar com o instalador NSIS atual. Não sacrificar a integridade dos dados para oferecer portabilidade.
+
+## 4. Divisão de responsabilidades
+
+### Moku — frontend e aplicativo Windows
+
+Moku é a camada de interface em Svelte/SvelteKit, empacotada como aplicativo desktop por Tauri/Rust. Responsabilidades principais:
+
+- Interface, navegação, Home, biblioteca, busca e páginas de detalhes.
+- Experiência de uso das extensões e filtros.
+- Pesquisa global e por fonte.
+- Fluxo visual de migração.
+- Preferências, zoom, responsividade, configurações e apresentação de diagnósticos.
+- Integração com a API do Tsunagu.
+- Build e distribuição desktop Windows.
+
+### Tsunagu — backend
+
+Tsunagu é o backend do Moku, implementado principalmente em Go, com banco de dados, API GraphQL, processamento de mídia, fila de downloads, sincronização e integração com o sandbox JVM usado para executar extensões.
+
+Responsabilidades principais:
+
+- Importar/exportar backups e persistir a biblioteca.
+- Gerenciar extensões, fontes, metadados, capítulos e progresso.
+- Expor operações de pesquisa, filtros, capítulos e detalhes para o Moku.
+- Gerenciar fontes indisponíveis e dados preservados de extensões removidas.
+- Coordenar operações de migração e sincronização.
+- Fornecer dados precisos para diagnósticos e estatísticas.
+
+Mudanças que envolvam os dois repositórios devem ser coordenadas. A interface não deve simular ou inventar dados que o backend não consegue garantir.
+
+## 5. Contrato permanente de trabalho
+
+Estas regras são obrigatórias para qualquer continuação:
+
+1. **Uma tarefa funcional delimitada por vez.** Fazer trabalho substancial e completo dentro da tarefa escolhida; não dividir artificialmente uma melhoria em alterações cosméticas minúsculas apenas para responder várias vezes.
+2. **Não implementar tudo de uma vez.** Seguir a ordem de prioridade, concluir uma etapa, executar verificações e só então passar à próxima.
+3. **Resumo ao usuário.** Ao concluir cada etapa, explicar de forma curta o que foi feito, o que foi testado, o que ainda falta e se é necessário o usuário testar. O usuário prefere resumos, não relatórios enormes no chat.
+4. **Aguardar o sinal de continuidade.** O usuário revisará o resumo e responderá “continue” ou indicará ajustes antes da próxima etapa relevante.
+5. **Não pedir novamente informações já dadas.** Ler este arquivo e o arquivo companheiro antes de perguntar qualquer coisa.
+6. **Não trabalhar em background nem prometer entrega futura.** Todo trabalho anunciado deve ser feito nesta etapa da conversa.
+7. **Somente nos forks do usuário.** Não abrir PRs, commits ou alterações nos projetos upstream. Não trabalhar na biblioteca original Suwayomi.
+8. **Branch de desenvolvimento.** Fazer alterações na branch \`work/windows-desktop\` ou em branches de tarefa criadas a partir dela; manter \`main\` sem alterações experimentais.
+9. **Documentar nos dois projetos.** Atualizar este arquivo no Moku e no Tsunagu sempre que houver decisão, descoberta técnica relevante, requisito, implementação, commit, teste, falha, bloqueio ou mudança de prioridade. O conteúdo compartilhado deve permanecer coerente. Informar os dois commits de documentação/implementação.
+10. **Testar antes de declarar concluído.** Não dizer que algo funciona apenas porque o código foi escrito. Separar testes executados, testes que passaram, testes pendentes e verificações que dependem do ambiente do usuário.
+11. **Mudanças pequenas e revisáveis.** Preferir alterações focadas, sem reescrever componentes ou APIs inteiras quando uma adaptação localizada resolver.
+12. **Não destruir dados.** Nenhuma remoção, desativação, substituição ou migração automática de biblioteca/extensão sem ação explícita do usuário.
+13. **Sem dados inventados.** Não criar capítulos, páginas, autores, números, URLs, capas ou metadados sem evidência. Marcar incerteza com clareza.
+14. **Preservar o que já funciona.** Não remover uma função existente por conveniência. Comparar com o comportamento anterior e incluir regressões nos testes.
+15. **Proteger o upstream.** Não fazer merge cego de novidades. Revisar diferenças e conflitos antes de incorporar atualizações.
+16. **Manter o produto Windows em mente.** Validar o comportamento real de desktop, caminhos locais, permissões e processos Windows; não assumir que um teste web valida o aplicativo Tauri.
+
+Antes de encerrar qualquer etapa, atualizar a seção de progresso deste documento nos dois forks.
+
+## 6. Requisitos funcionais completos
+
+### 6.1. Importação completa da biblioteca Suwayomi — prioridade máxima (P0)
+
+Este é o requisito mais importante do projeto.
+
+O usuário tem um backup Suwayomi/Mihon no formato \`.tachibk\` e quer importar todas as obras para o Moku sem precisar cadastrar individualmente as ausentes.
+
+Contagens relatadas pelo usuário no Suwayomi:
+
+| Categoria | Quantidade original |
+|---|---:|
+| Mangás | 188 |
+| Manhuas | 95 |
+| HQs | 3 |
+| Categoria 4 (nome exato a preservar do backup) | 167 |
+| **Total** | **453** |
+
+Resultado relatado após a importação atual no Moku:
+
+| Categoria | Importadas | Esperadas | Ausentes |
+|---|---:|---:|---:|
+| Mangás | 54 | 188 | 134 |
+| Manhuas | 70 | 95 | 25 |
+| HQs | 3 | 3 | 0 |
+| Categoria 4 | 45 | 167 | 122 |
+| **Total** | **172** | **453** | **281** |
+
+As contagens são o relato inicial e precisam ser confrontadas com o arquivo de backup real. Não assumir que a soma seja prova suficiente: gerar relatório comparando identificadores/títulos/categorias do backup com os registros importados.
+
+**Resultado desejado:** importar e preservar as 453 obras, incluindo as obras cuja extensão original não esteja instalada, esteja quebrada, tenha sido removida ou não possa mais fornecer capítulos. Não exigir que o usuário recadastre as 281 obras manualmente.
+
+Preservar o que estiver realmente presente no backup:
+
+- Título, descrição, autor, artista, URL/identificador externo, fonte de origem, status, categorias, datas, favoritos e informações de leitura disponíveis.
+- Capa/metadados de capa, observando a diferença entre uma URL de thumbnail e um arquivo de imagem armazenado em cache.
+- Histórico e progresso de leitura que o formato disponibilizar.
+- Relações e categorias, respeitando nomes, ordem e associação original.
+
+**Não inventar o que não está presente:** uma obra preservada sem extensão ativa deve continuar na biblioteca como registro de fonte indisponível/órfã. Não fabricar capítulos, imagens ou páginas que não existem.
+
+#### Descoberta técnica já confirmada no Tsunagu
+
+Arquivo analisado: \`backend/internal/backup/import.go\`.
+
+O fluxo de importação atual usa \`ListInstalledExtensionsWithSourceID\`, que limita o mapa de extensões às que estão instaladas e têm \`source_id != 0\`. Para cada obra, o importer tenta encontrar a extensão pelo source ID do backup. Se não encontrar, incrementa \`MangaSkipped\`, registra o aviso \`matching source not installed\` e não cria a obra.
+
+Trecho lógico observado:
+
+~~~go
+ext, ok := extBySourceID[bm.Source]
+if !ok {
+    res.MangaSkipped++
+    res.Warnings = append(res.Warnings, fmt.Sprintf("skipped %q: matching source not installed", bm.Title))
+    return nil
+}
+~~~
+
+Isso confirma uma causa importante para obras ausentes. Ainda não prova que explique cada uma das 281; o backup real deve ser auditado para identificar todas as causas.
+
+O schema do Tsunagu possui infraestrutura de múltiplas fontes em \`media_sources\`, incluindo \`package_name\`, \`external_id\`, título, URL de capa, \`extension_removed_at\` e \`extension_id\` nullable. A migração \`0026_title_sources.sql\` e o mecanismo de relink por \`package_name\` são pontos importantes a aproveitar.
+
+**Direção de solução:** a importação não pode descartar uma obra apenas porque sua extensão não está instalada. Deve criar um registro de mídia preservado e representar a fonte ausente como indisponível/órfã, mantendo a identidade original que for possível recuperar. Se o pacote da extensão não estiver no backup, preservar o source ID legado e os dados de origem disponíveis; não inventar package name. Preparar uma estratégia de associação/relink posterior quando a extensão correspondente for instalada.
+
+A extensão não deve ser automaticamente reinstalada, desativada ou removida. O item deve continuar visível e administrável na biblioteca.
+
+#### Bug de associação das categorias
+
+Há um problema provável no mapeamento de categorias de backups externos.
+
+No formato Mihon, cada obra contém referências de categoria baseadas no valor \`order\` da categoria. O Tsunagu atual cria \`catFolderID\` por índice do array de categorias e depois consulta o valor da obra como se fosse esse índice. Isso pode funcionar nos próprios round-trips do Tsunagu, mas falhar quando um backup externo tiver ordens diferentes ou não contíguas.
+
+A correção deve mapear categorias por \`BackupCategory.Order\`, e não assumir que o valor de \`order\` é a posição do array. Criar testes com categorias fora de ordem e com valores de ordem não contíguos.
+
+#### Capas
+
+O handler de backup do Suwayomi grava \`thumbnailUrl\`; o arquivo \`.tachibk\` pode conter uma URL em vez dos bytes reais da capa. Se a extensão/site original estiver morto, a URL pode não funcionar, mesmo que o Suwayomi ainda tenha uma imagem em cache local.
+
+Investigar, sem alterar os dados originais:
+
+- O que o backup real contém para cada capa.
+- Se o cache de imagens do Suwayomi pode ser exportado de forma segura.
+- Se existe API, diretório ou mecanismo para associar a imagem em cache à obra.
+- Como criar um pacote complementar de capas, caso o \`.tachibk\` sozinho não tenha os bytes.
+- Como armazenar as imagens no Moku/Tsunagu sem depender da extensão antiga.
+
+Não afirmar que as capas foram recuperadas quando só existe uma URL quebrada.
+
+#### Exportação e round-trip
+
+O exportador também precisa ser auditado: preservar todas as obras da biblioteca, categorias, progresso e informações de fontes disponíveis. Hoje o exportador usa a fonte ativa para determinados dados, enquanto o modelo do Tsunagu pode ter múltiplas fontes. Verificar se exportar e importar novamente perde vínculos, capítulos ou progresso.
+
+**Critério de aceite:** gerar um relatório de auditoria do backup e comprovar a correspondência de todos os registros esperados. Qualquer diferença precisa ser explicada por ausência efetiva no arquivo, duplicidade legítima ou limitação documentada — nunca silenciosamente descartada.
+
+### 6.2. Pesquisa global — prioridade alta (P1)
+
+A pesquisa global atual do Moku consulta várias fontes, mas achata os resultados numa grade única e deduplica por ID/título. Isso pode esconder a ocorrência de uma obra em outra extensão.
+
+Requisitos:
+
+- Agrupar resultados por extensão/fonte.
+- Mostrar apenas fontes que retornaram resultados.
+- Exibir nome, ícone e idioma da extensão e a quantidade de resultados quando disponível.
+- Ao clicar no nome da extensão, abrir a pesquisa daquela consulta exclusivamente dentro dela.
+- Não descartar silenciosamente resultados de outra fonte por deduplicação global. Duplicidades devem ser identificadas de forma explícita e preservar a possibilidade de escolher a fonte.
+- Permitir selecionar quais extensões participam da pesquisa.
+- Configurar preferências/prioridade de idioma, incluindo português, multi, inglês e outros idiomas disponíveis.
+- Permitir uma ordem de preferência clara, sem depender acidentalmente da ordem do array de fontes.
+- Melhorar a precisão da pesquisa comparando resultados com o Suwayomi para consultas reais escolhidas pelo usuário.
+- Preservar pesquisa, filtros e posição ao entrar e voltar de detalhes, quando aplicável.
+- Carregar páginas progressivamente sem solicitar todo o catálogo de uma vez.
+
+A pesquisa deve apresentar resultados úteis, sem permitir que uma fonte com muito mais títulos domine completamente a experiência.
+
+### 6.3. Navegação e pesquisa dentro de uma fonte — prioridade alta (P1)
+
+Esta exigência foi explicitamente acrescentada pelo usuário.
+
+Na tela de uma extensão específica:
+
+1. **Carregamento infinito por rolagem:** eliminar o botão \`Load more\`. Ao chegar perto do fim da lista, carregar automaticamente a próxima página. Carregar em blocos/páginas conforme necessário, nunca buscar o catálogo inteiro ao abrir.
+2. Implementar proteção contra solicitações duplicadas, falhas, mudança de consulta e troca rápida de extensão. Cancelar requisições obsoletas e não misturar resultados de pesquisas diferentes.
+3. **Filtros nativos da extensão:** oferecer os filtros que a própria fonte disponibiliza, como ocorre no Suwayomi. Não limitar aos poucos exemplos mencionados pelo usuário (autor, status etc.); a implementação precisa suportar a variedade real do sistema de filtros.
+4. Cobrir filtros de texto, seleção, checkbox, tri-state, ordenação, cabeçalhos, separadores e grupos aninhados, conforme os tipos já representados pela API.
+5. Aplicar os filtros à busca da extensão, com estado claro, botão de aplicar/limpar e tratamento de erros.
+6. Não inventar filtros que a extensão não suporta nem tratar uma pesquisa textual como se fosse equivalente ao filtro nativo.
+7. **Pesquisas salvas:** guardar consulta e filtros associados a cada extensão, com nome editável, reutilização e remoção explícita.
+8. **Ocultar obras já salvas na biblioteca:** opção durante navegação/pesquisa por fonte.
+9. **Ações rápidas:** permitir adicionar/remover da biblioteca diretamente no card quando seguro, com indicação clara do estado.
+10. **Verificação de duplicidade:** não adicionar cegamente uma obra que já esteja representada na biblioteca ou por outra fonte.
+11. **Popular e Recentes:** oferecer uma área de obras populares e outra de lançamentos recentes, quando a fonte suportar essas operações, além da pesquisa.
+12. Mostrar estados de carregamento, fim dos resultados, erro e repetição de tentativa de forma claros.
+
+Descoberta já confirmada: \`SourceTab.svelte\` implementa paginação por botão; sua função \`srcFetchBrowse\` chama \`tsunagu.search\` sem filtros. O adaptador \`discovery.ts\` já possui \`filterOptions()\` e o método \`search()\` aceita \`FilterInput[]\`. A API GraphQL do Tsunagu declara \`search(extensionId, query, page, filters)\` e \`filterOptions(extensionId)\`. Portanto, o trabalho principal dos filtros está na integração da interface e na garantia de compatibilidade de todos os tipos.
+
+### 6.4. Popular Right Now — prioridade média
+
+O recurso atual já busca populares em várias fontes. Melhorar:
+
+- Seleção explícita das fontes que alimentam a seção.
+- Mistura equilibrada entre fontes.
+- Evitar que uma extensão com muitos resultados monopolize a lista.
+- Embaralhar resultados e oferecer nova mistura/atualização.
+- Respeitar preferências de idioma.
+- Evitar duplicatas sem apagar a possibilidade de descobrir a mesma obra em outra fonte.
+- Não carregar tudo de uma só vez.
+
+### 6.5. Tags e gêneros — prioridade alta
+
+A navegação por tags deve funcionar de forma confiável.
+
+Descobertas já confirmadas:
+
+- \`Search.svelte\` contém \`enrichGenres(_signal)\` vazio.
+- \`TagTab.svelte\` chama \`tsunagu.filterOptions\`, mas erros são capturados silenciosamente.
+- Há caminhos de pesquisa alternativa que podem retornar obras sem metadados de gênero; um filtro posterior pode removê-las, deixando a categoria vazia.
+- O matching depende de nomes comuns e pode não cobrir sinônimos ou aliases de cada fonte.
+
+Objetivos:
+
+- Corrigir a função de enriquecimento e o fluxo de cache/metadados.
+- Tratar erros de filtro de forma visível e recuperável.
+- Normalizar nomes, aliases e sinônimos com cuidado.
+- Respeitar metadados realmente fornecidos pela fonte.
+- Testar categorias como Fantasia e outras tags comuns em múltiplas extensões e idiomas.
+- Não classificar uma obra como pertencente a um gênero sem evidência.
+
+### 6.6. Migração de obras entre fontes — prioridade alta
+
+O fluxo atual não satisfaz a experiência exigida.
+
+O usuário quer um processo semelhante ao Suwayomi, porém com uma tela de inspeção melhor:
+
+1. Ao escolher migrar uma obra, pesquisar seu nome em todas as extensões disponíveis, não apenas numa extensão escolhida previamente.
+2. Apresentar os resultados agrupados por extensão, com nome, ícone, idioma e cards das obras encontradas.
+3. Não migrar automaticamente ao clicar num resultado.
+4. Clicar num resultado abre uma página completa de detalhes daquela versão na fonte: capa, título, descrição, autores/artistas, status, gêneros/tags, quantidade de capítulos e lista de capítulos quando disponível.
+5. Possibilitar abrir um capítulo de amostra para verificar qualidade antes de decidir.
+6. Ao voltar, retornar exatamente à tela de migração da mesma obra, preservando consulta, filtros, resultados, posição de rolagem, seleção e estado de carregamento.
+7. Exigir confirmação explícita antes de executar a migração.
+8. Mostrar a quantidade de capítulos no resultado e comparar com a origem.
+9. Identificar possíveis lacunas numéricas com cautela.
+
+A comparação de capítulos não deve acusar ausência quando houver especiais, capítulos extras, numeração decimal, duplicatas de scanlator ou convenções diferentes. Exibir como “possíveis lacunas numéricas” e fornecer detalhes, não como certeza absoluta.
+
+O fluxo deve buscar detalhes e capítulos de forma progressiva/lazy quando possível, evitando rajadas excessivas de requisições.
+
+A migração não deve excluir automaticamente a origem nem alterar a biblioteca até a confirmação do usuário. Relatar claramente o que será preservado (progresso, favoritos, categorias, histórico) e o que depende da fonte de destino.
+
+Arquivos atuais relevantes: \`MigrateModal.svelte\` e \`SourceMigrateModal.svelte\`. O fluxo individual atual consulta a extensão selecionada e oferece preview limitado; a migração em lote procura apenas na fonte-alvo e pode aceitar o melhor resultado com limiar de similaridade. Isso precisa ser revisto com segurança.
+
+### 6.7. Saúde e manutenção das extensões — prioridade média
+
+Criar uma tela/indicador de diagnóstico de extensões.
+
+Distinguir pelo menos:
+
+- Operacional.
+- Cloudflare / bloqueio anti-bot.
+- Fonte não encontrada ou extensão removida.
+- Indisponibilidade do serviço.
+- Limitação de taxa/rate limit.
+- Falha de rede/timeout.
+- Erro de parsing.
+- Erro interno/desconhecido.
+
+Exibir última verificação/último erro quando houver dados confiáveis, e permitir uma verificação manual ou sob demanda. Evitar testar todas as extensões agressivamente ou em intervalos curtos.
+
+**Regras obrigatórias do usuário:**
+
+- Nunca desinstalar ou desativar automaticamente uma extensão.
+- Se uma extensão não tiver nenhuma obra salva, pode recomendar opcionalmente desinstalar/desativar, sem executar a ação.
+- Se a extensão tiver obras salvas, recomendar preservar e migrar essas obras antes de considerar remoção.
+- Nunca sugerir a remoção de uma extensão com obras vinculadas sem alertar sobre essas obras e oferecer uma rota de migração.
+- Não confundir Cloudflare com extensão definitivamente quebrada.
+- O usuário sempre decide.
+
+O Moku já possui categorias de erro em \`sourceErrors.ts\`, e os cards de extensão já exibem contagem da biblioteca. Reutilizar e ampliar essa estrutura.
+
+### 6.8. Zoom e layout da Home — requisito visual específico
+
+O usuário corrigiu expressamente a interpretação anterior. **Não quer mudar a posição, a ordem ou a organização dos componentes.**
+
+A Home no zoom aumentado deve continuar sendo a mesma Home de 100%, com os mesmos elementos nas mesmas áreas e na mesma composição. O objetivo é que a escala maior encaixe perfeitamente.
+
+Requisitos:
+
+- Preservar a composição, ordem e posição relativa dos elementos.
+- Aumentar os elementos com o zoom, mas ajustar dimensões internas, espaços, proporções e limites dos componentes para não ultrapassarem suas áreas.
+- Capas, cards, textos, colunas, botões e painéis devem continuar bem encaixados.
+- Evitar scroll horizontal e scroll vertical desnecessários causados apenas pelo zoom.
+- Não resolver escondendo, removendo ou movendo conteúdo para outra posição.
+- Não fazer redesign ou reordenar a Home como reação ao zoom.
+- Continuar responsivo dentro dos limites reais da janela. Em escala fisicamente impossível para a resolução disponível, preservar conteúdo e permitir apenas o comportamento inevitável, sem sobreposição ou corte.
+- Testar 100% e vários valores acima/abaixo, em diferentes tamanhos de janela.
+- Preservar o zoom específico do leitor, sem misturá-lo com o zoom geral da interface.
+
+O layout atual usa zoom global em \`+layout.svelte\` e existem elementos com dimensões fixas, por exemplo na Home/HeroStage. A solução deve corrigir a causa dos transbordamentos, com dimensões e limites bem definidos, sem mudar a composição desejada.
+
+### 6.9. Biblioteca e organização
+
+A biblioteca precisa permanecer integralmente visível e navegável. O usuário aceita carregamento/paginação diferente na biblioteca: a prioridade é conseguir consultar toda a coleção, não impor a mesma estratégia de carregamento progressivo usada na navegação de fontes.
+
+Melhorias aprovadas para investigação:
+
+- Ferramentas para identificar obras duplicadas, capas ausentes e fontes indisponíveis.
+- Opções para filtrar/ordenar por status, não lidas, recentemente lidas, atualizadas e categorias/pastas, mantendo as funcionalidades atuais.
+- Ações em lote para operações seguras em múltiplos títulos/capítulos.
+- Não alterar ou apagar dados automaticamente durante uma limpeza.
+- Preservar categorias e ordem da biblioteca importada.
+
+### 6.10. Capítulos, leitura e progresso
+
+Investigar e, quando faltar, melhorar:
+
+- Filtros de capítulos lidos/não lidos, baixados, favoritos e outros estados disponíveis.
+- Ordenação e filtros por scanlator quando a fonte fornece essa informação.
+- Operações em lote para marcar como lido/não lido, baixar ou favoritar, sempre com ação explícita.
+- Preservar progresso, posição, histórico e bookmarks durante backup, sincronização e migração.
+- Não tratar releases de scanlators diferentes como capítulos ausentes sem comparação adequada.
+- Não criar páginas/capítulos falsos nem mudar o progresso sem autorização.
+
+### 6.11. Histórico de pesquisa e atalhos de descoberta
+
+Ideias adicionais aprovadas para entrar no escopo de investigação:
+
+- Histórico de pesquisas recentes global e por fonte, com opção de repetir e limpar.
+- Atalhos na página da obra para pesquisar por autor, artista, gênero ou tag clicável.
+- Permitir decidir se a pesquisa relacionada acontece na fonte atual ou em todas as fontes.
+- Pesquisas salvas devem preservar filtros nativos e idioma/escopo quando isso fizer sentido.
+
+### 6.12. Aparência geral
+
+Manter a identidade visual premium do Moku. Priorizar legibilidade, consistência, hierarquia visual, proporções, alinhamentos, estados de carregamento/erro e interação com mouse e teclado.
+
+Não fazer mudanças cosméticas sem necessidade funcional. Não alterar a organização de telas que o usuário não pediu para redesign. Em especial, não confundir a correção do zoom com um novo layout.
+
+---
+
+## 7. Descobertas técnicas iniciais já verificadas
+
+Esta seção guarda descobertas do exame do upstream para orientar a implementação. Confirmar se os arquivos ainda mantêm a mesma lógica ao trabalhar em branches futuras.
+
+### Tsunagu — importação
+
+- \`backend/internal/backup/import.go\`: filtra fontes para instaladas e source ID não zero; ignora obra sem correspondência e emite \`matching source not installed\`.
+- \`backend/internal/db/queries/extensions.sql\`: consulta usada para listar fontes instaladas.
+- \`backend/internal/db/migrations/0026_title_sources.sql\`: modelo de múltiplas fontes permite preservar referências e extensão removida.
+- \`backend/internal/backup/export.go\`: exportação usa fontes/capítulos ativos em parte do processo; revisar preservação de relações multi-source.
+- A importação precisa preservar obras órfãs em vez de pular.
+
+### Tsunagu — filtros e últimas atualizações
+
+- \`backend/internal/api/graph/schema.graphqls\`: declara \`search\` com argumento \`filters\` e \`filterOptions\`.
+- \`schema.resolvers.go\`: implementa \`FilterOptions\`.
+- Moku \`src/lib/server-adapters/tsunagu/discovery.ts\`: já possui métodos \`search(..., filters)\`, \`filterOptions()\` e \`latestUpdates()\`.
+- A tela de fonte no Moku ainda não usa o potencial de filtros e não apresenta Recentes nessa área.
+
+### Moku — pesquisa e tags
+
+- \`src/lib/components/browse/SourceTab.svelte\`: botão Load more e pesquisa sem filtros na navegação da fonte.
+- \`src/lib/components/browse/KeywordTab.svelte\`: pesquisa global consulta fontes, mas achata resultados e faz deduplicação global; precisa agrupar por fonte.
+- \`src/lib/components/browse/Search.svelte\`: \`enrichGenres()\` está vazia.
+- \`src/lib/components/browse/TagTab.svelte\`: depende de filterOptions e tem tratamento de falhas que pode ocultar problemas.
+- \`src/lib/components/browse/lib/searchFilter.ts\`: funções de filtro/gêneros que precisam de testes e revisão.
+
+### Moku — migração
+
+- \`src/lib/components/shared/manga/MigrateModal.svelte\`: migração individual limitada à extensão selecionada e preview parcial.
+- \`src/lib/components/extensions/panels/SourceMigrateModal.svelte\`: fluxo de migração por fonte-alvo; pesquisa uma página e pode aceitar automaticamente a melhor correspondência. Revisar para atender à confirmação e inspeção exigidas.
+
+### Moku — fontes e erros
+
+- \`src/lib/core/sourceErrors.ts\`: já classifica diversos erros, incluindo Cloudflare, indisponibilidade, rate limit, rede, parsing e interno.
+- \`src/lib/components/extensions/ExtensionCard.svelte\`: mostra quantidade de obras salvas e ações de extensão.
+- Ampliar diagnósticos com cuidado e sem remoção automática.
+
+### Moku — zoom
+
+- \`src/routes/+layout.svelte\`: aplica zoom ao documento.
+- \`src/lib/components/home/HeroStage.svelte\`: possui dimensões fixas na composição da Home.
+- A solução deve preservar a mesma composição em escalas distintas.
+
+### Distribuição Windows
+
+- \`src-tauri/tauri.conf.json\`: Tauri configura bundle NSIS e \`installMode: currentUser\`.
+- \`.github/workflows/release.yml\`: prepara o executável Tsunagu e sandbox/runtime Java, gera instalador Windows x64 e ARM64.
+- \`src-tauri/tauri.windows.conf.json\`: substitui os recursos incluídos para o backend Windows.
+- \`src-tauri/installer-hooks.nsh\`: encerra os processos durante instalação/desinstalação e configura a regra de firewall do Moku Sync.
+- Release upstream \`v0.16.0\`: pacote oficial Windows publicado é setup EXE; nenhum ZIP portátil Windows foi encontrado nos assets consultados.
+
+---
+
+## 8. Roadmap e ordem de execução
+
+A prioridade pode ser ajustada por uma decisão explícita do usuário, mas não se deve saltar a segurança da biblioteca.
+
+### Fase 0 — Preparação e segurança
+
+- [x] Confirmar os forks e permissões.
+- [x] Confirmar que os forks estavam alinhados ao upstream.
+- [x] Criar branch \`work/windows-desktop\` nos dois forks.
+- [ ] Gravar este documento nos dois repositórios.
+- [ ] Auditar a árvore atual dos forks e possíveis diferenças em relação ao upstream.
+- [ ] Confirmar os comandos de build/teste disponíveis e o estado dos workflows.
+- [ ] Definir estratégia de integração entre Moku e Tsunagu.
+
+### Fase 1 — Auditoria e correção da importação (P0)
+
+- [ ] Obter/inspecionar uma cópia do backup \`.tachibk\` real do usuário.
+- [ ] Criar auditoria que conte obras, categorias, referências de fontes e dados presentes.
+- [ ] Comparar os 453 itens esperados com os importados atuais.
+- [ ] Corrigir mapeamento de categorias por \`Order\`.
+- [ ] Implementar preservação de obras sem extensão instalada.
+- [ ] Preservar referência de fonte original e permitir relink posterior.
+- [ ] Auditar e preservar capas/cache de imagens.
+- [ ] Revisar exportação e round-trip.
+- [ ] Criar testes automatizados de importação com fontes instaladas, ausentes, removidas e IDs desconhecidos.
+- [ ] Executar testes numa cópia de dados; nunca substituir o banco ou a biblioteca original do usuário.
+- [ ] Produzir relatório final de correspondência, sem descartes silenciosos.
+
+### Fase 2 — Navegação por fonte (P1)
+
+- [ ] Implementar filtros nativos em todos os tipos suportados pela API.
+- [ ] Conectar estado de filtro à pesquisa real no backend.
+- [ ] Substituir Load more por infinite scroll com paginação incremental.
+- [ ] Adicionar pesquisas salvas por extensão.
+- [ ] Adicionar opção de ocultar obras já presentes na biblioteca.
+- [ ] Adicionar ação rápida segura de adicionar/remover.
+- [ ] Adicionar Popular/Recentes/Pesquisa.
+- [ ] Tratar erros, cancelamento, duplicação de páginas e estado vazio.
+
+### Fase 3 — Pesquisa global, tags e populares
+
+- [ ] Agrupar pesquisa global por extensão.
+- [ ] Garantir que uma fonte não desapareça por deduplicação de outra.
+- [ ] Adicionar controle de fontes/idiomas e priorização configurável.
+- [ ] Melhorar precisão e avaliar consultas de comparação com Suwayomi.
+- [ ] Corrigir enriquecimento de gêneros e bug de tags.
+- [ ] Equilibrar Popular Right Now e incluir shuffle.
+- [ ] Adicionar histórico de pesquisa e atalhos por metadados.
+
+### Fase 4 — Migração
+
+- [ ] Pesquisa de correspondências em todas as fontes.
+- [ ] Agrupamento por extensão.
+- [ ] Página de detalhes de inspeção antes da migração.
+- [ ] Amostra de capítulo.
+- [ ] Preservação de estado da tela de migração ao voltar.
+- [ ] Contagem e comparação cuidadosa de capítulos.
+- [ ] Confirmação explícita e resumo das alterações antes de executar.
+- [ ] Testes com títulos iguais, traduções, especiais e scanlators diferentes.
+
+### Fase 5 — Diagnóstico de extensões e manutenção
+
+- [ ] Indicador de saúde com classificação de erros.
+- [ ] Última verificação e detalhes do erro.
+- [ ] Recomendações contextuais baseadas no número de obras salvas.
+- [ ] Ferramentas de duplicatas, capas ausentes e fontes órfãs.
+- [ ] Nenhuma desinstalação/desativação automática.
+
+### Fase 6 — Layout, zoom e acabamento
+
+- [ ] Corrigir zoom sem mudar posição/composição da Home.
+- [ ] Testar escala 100% e escalas maiores/menores.
+- [ ] Evitar overflow e scroll desnecessários.
+- [ ] Revisar proporção, alinhamento e estados das telas relevantes.
+- [ ] Garantir que zoom geral e zoom do leitor sejam independentes.
+
+### Fase 7 — Qualidade e Windows release
+
+- [ ] Rodar testes do frontend e backend.
+- [ ] Rodar verificações de tipos, lint/checks e builds aplicáveis.
+- [ ] Compilar o aplicativo Tauri Windows x64 com o Tsunagu integrado.
+- [ ] Conferir integridade do executável, sandbox e runtime Java incluídos.
+- [ ] Testar abertura, encerramento, atualização, banco de dados, caminhos Windows e Sync.
+- [ ] Verificar GitHub Actions e artefatos antes de disponibilizar build para o usuário.
+- [ ] Investigar pacote portátil apenas depois de estabilizar o instalador.
+
+---
+
+## 9. Critérios de qualidade e testes
+
+Toda mudança deve ter critérios objetivos de aceite.
+
+### Testes de dados
+
+- Contagem antes/depois.
+- Categorias e ordem corretas.
+- Nenhuma obra descartada sem registro/explicação.
+- Fontes ausentes preservadas.
+- Capas verificadas como bytes/arquivo ou URL válida, sem falsa indicação de sucesso.
+- Progresso e bookmarks comparados.
+- Importar/exportar e reimportar numa base de teste.
+
+### Testes de busca
+
+- Testar uma mesma consulta em várias fontes e idiomas.
+- Verificar resultados agrupados e ausência de perda por deduplicação.
+- Verificar busca com filtros variados e filtros agrupados.
+- Paginação incremental sem duplicatas, páginas puladas ou chamadas repetidas.
+- Trocar fonte/consulta rapidamente e confirmar que resultados antigos não aparecem.
+
+### Testes de migração
+
+- Fonte com muitos resultados e fonte sem resultados.
+- Resultado semelhante, mas não correspondente.
+- Títulos alternativos/traduzidos.
+- Capítulos especiais, decimais e duplicados por scanlator.
+- Voltar dos detalhes mantendo a pesquisa e a posição.
+- Confirmar que nada muda antes da confirmação final.
+
+### Testes de interface
+
+- Windows Desktop em diferentes dimensões de janela.
+- Escala de 100%, abaixo e acima de 100%.
+- Sem elementos cortados, sobrepostos ou fora do container.
+- A mesma organização da Home deve ser mantida no zoom.
+- Mouse, teclado, foco, estados de carregamento, erro e vazio.
+
+### Testes de build Windows
+
+- Aplicativo abre e encerra sem deixar processo Tsunagu órfão.
+- Backend integrado inicia corretamente.
+- Runtime Java/sandbox e extensões funcionam.
+- Banco de dados e pastas locais são preservados em atualização.
+- Instalador current-user funciona sem exigir instalação global.
+- Regras de firewall e Sync não quebram a experiência.
+- Nenhum recurso Linux/macOS/Android alterado sem justificativa.
+
+**Regra de conclusão:** uma etapa só é considerada feita quando o código, os testes e os critérios de aceite correspondentes forem verificados. Testes pendentes devem permanecer marcados como pendentes.
+
+---
+
+## 10. Histórico de decisões e alterações
+
+Manter registro cronológico. Cada entrada deve mencionar data, repositório/branch, resumo, motivo, commit(s), testes e resultado.
+
+### 16/12/2026 — criação do escopo inicial
+
+- Confirmados os forks \`mYagoSec/Moku\` e \`mYagoSec/Tsunagu\`.
+- Confirmados os upstreams como pais dos forks.
+- Verificado que os forks estavam iguais aos commits upstream consultados.
+- Criada a branch \`work/windows-desktop\` em ambos.
+- Confirmado foco em Moku Desktop Windows x64.
+- Release \`v0.16.0\` consultada: há instalador NSIS x64; nenhum pacote portátil Windows oficial foi encontrado.
+- Criada a especificação completa de requisitos, roadmap, descobertas e regras de trabalho.
+- Nenhuma funcionalidade foi implementada ainda.
+
+### Modelo para entradas futuras
+
+~~~text
+### AAAA-MM-DD — título da etapa
+- Repositórios/branches:
+- O que foi alterado:
+- Motivo:
+- Arquivos principais:
+- Commits:
+- Testes executados:
+- Resultado:
+- Pendências/riscos:
+- Próxima etapa:
+~~~
+
+---
+
+## 11. Estado atual e próxima tarefa exata
+
+**Estado:** documentação inicial em criação, sem alteração funcional.
+
+**Próxima tarefa depois de gravar e verificar este documento nos dois forks:**
+
+1. Fazer auditoria inicial dos forks na branch \`work/windows-desktop\`, incluindo workflows, testes, configuração e eventuais diferenças do upstream.
+2. Verificar se as branches e os comandos de build estão prontos para trabalho.
+3. Começar pela auditoria reprodutível do fluxo de importação do backup, sem modificar dados do usuário até existir uma cópia de teste.
+4. Atualizar este arquivo em ambos os repositórios com os resultados antes de iniciar a implementação.
+
+---
+
+## 12. Instruções para qualquer nova conversa
+
+Antes de editar qualquer arquivo:
+
+1. Ler integralmente o \`PROJECT_CONTEXT.md\` do fork Moku.
+2. Ler integralmente o \`PROJECT_CONTEXT.md\` do fork Tsunagu.
+3. Verificar branches, commits e estado do GitHub Actions.
+4. Conferir o histórico recente e os testes antes de repetir trabalho.
+5. Respeitar todas as decisões e restrições acima.
+6. Atualizar as duas cópias deste documento com progresso e próximos passos.
+
+Se houver divergência entre as duas cópias, reconciliar os documentos antes de implementar. Não apagar requisitos antigos por serem trabalhosos; registrar explicitamente qualquer mudança aprovada pelo usuário.
+
+**A prioridade central permanece: preservar integralmente a biblioteca e o comportamento funcional do Suwayomi, entregando uma experiência Moku Desktop Windows mais refinada.**
