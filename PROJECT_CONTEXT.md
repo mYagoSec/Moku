@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 16/12/2026  
-**Estado atual:** importação e exportação preservadoras `.tachibk` implementadas no Tsunagu e validadas no CI completo do commit de código `2223e35`: `go build`, `go vet`, `go test`, `cross-compile` e `gradle test` passaram tanto em `push` quanto em `pull_request`. O backup real do usuário ainda não foi auditado. Moku frontend segue sem alterações funcionais.  
+**Estado atual:** a importação da biblioteca real do usuário foi validada no instalador isolado Moku Test: o usuário confirmou 453 obras, todas as capas visíveis e os totais esperados nas categorias. O pacote `.mokubackup` foi auditado localmente e a importação preservadora está implementada. A remoção permanente das restrições de conteúdo está nos dois forks. Moku CI do commit `dd934dc` passou (diagnósticos, testes e build); Tsunagu commit `09f7eb5` está em nova rodada de CI após atualizar um teste legado; o instalador Windows Test desse Moku também está compilando.  
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -141,95 +141,43 @@ Antes de encerrar qualquer etapa, atualizar a seção de progresso deste documen
 
 ### 6.1. Importação completa da biblioteca Suwayomi — prioridade máxima (P0)
 
-Este é o requisito mais importante do projeto.
+**Estado: validado manualmente pelo usuário no Moku Test isolado em 16/12/2026.** A biblioteca original do Suwayomi não foi alterada e o pacote de migração permanece um artefato local do usuário.
 
-O usuário tem um backup Suwayomi/Mihon no formato \`.tachibk\` e quer importar todas as obras para o Moku sem precisar cadastrar individualmente as ausentes.
+#### Auditoria do backup real
 
-Contagens relatadas pelo usuário no Suwayomi:
+O usuário executou o script local de auditoria e conferiu o backup automático `.tachibk`:
 
-| Categoria | Quantidade original |
+- 453 obras no backup e 453 na biblioteca local.
+- 453 correspondências exatas por `sourceId + URL`; nenhuma obra sem correspondência, nenhum registro local ausente do backup e nenhuma identidade duplicada.
+- 67.185 capítulos, 820 registros de histórico e 46 fontes listadas.
+- 423 arquivos de capa presentes no cache local e associados a obras; 30 obras não tinham arquivo de capa no cache no momento da auditoria.
+- O pacote `Moku-Library-Backup.mokubackup` foi gerado com `backup.tachibk`, `manifest.json`, capas e hashes SHA-256. A criação foi concluída sem modificar o backup ou o cache original.
+
+O usuário instalou o Moku Test com backend Tsunagu integrado, importou o pacote e confirmou que todas as obras e capas apareceram. Os números exibidos nas abas da biblioteca foram:
+
+| Categoria | Quantidade confirmada |
 |---|---:|
-| Mangás | 188 |
-| Manhuas | 95 |
-| HQs | 3 |
-| Categoria 4 (nome exato a preservar do backup) | 167 |
+| Manga | 188 |
+| Manwhas | 95 |
+| HQ | 3 |
+| Aquelas crocancias | 167 |
 | **Total** | **453** |
 
-Resultado relatado após a importação atual no Moku:
+#### Implementação preservadora concluída
 
-| Categoria | Importadas | Esperadas | Ausentes |
-|---|---:|---:|---:|
-| Mangás | 54 | 188 | 134 |
-| Manhuas | 70 | 95 | 25 |
-| HQs | 3 | 3 | 0 |
-| Categoria 4 | 45 | 167 | 122 |
-| **Total** | **172** | **453** | **281** |
+- O Tsunagu reconhece backups `.tachibk` normais e arquivos `.mokubackup`.
+- Obras sem extensão correspondente instalada são preservadas como mídia e fonte indisponível, com `legacy_source_id`, metadados, capítulos e identidade externa disponíveis; não são descartadas por falta da extensão.
+- As categorias são associadas pelo valor `BackupCategory.Order`.
+- O importador processa em lotes, preserva datas de inclusão e associa progresso/bookmarks disponíveis.
+- O pacote complementar valida o arquivo, os caminhos, a assinatura das imagens e os hashes SHA-256. As capas são associadas por `sourceId + URL`, gravadas no cache próprio do Tsunagu e não sobrescrevem uma capa personalizada ou um arquivo local já existente.
+- Há testes de importação, reimportação, round-trip, identidade e restauração idempotente de capas.
+- O Moku permite escolher `.tachibk` e `.mokubackup` no fluxo de importação.
 
-As contagens são o relato inicial e precisam ser confrontadas com o arquivo de backup real. Não assumir que a soma seja prova suficiente: gerar relatório comparando identificadores/títulos/categorias do backup com os registros importados.
+#### Limites que ainda não devem ser presumidos
 
-**Resultado desejado:** importar e preservar as 453 obras, incluindo as obras cuja extensão original não esteja instalada, esteja quebrada, tenha sido removida ou não possa mais fornecer capítulos. Não exigir que o usuário recadastre as 281 obras manualmente.
+A confirmação manual cobre as 453 obras, a exibição das capas e os totais de categoria. Ainda não houve confirmação do usuário sobre a correspondência individual de todo o histórico, progresso, bookmarks e todos os capítulos de cada obra. O backup contém 820 entradas de histórico e 67.185 capítulos, mas esses totais de origem não devem ser confundidos com uma conferência visual campo a campo no Moku. O fato de 30 obras não possuírem arquivo de capa no cache original também deve permanecer documentado, mesmo que o usuário tenha visto capas em todas as obras depois da importação.
 
-Preservar o que estiver realmente presente no backup:
-
-- Título, descrição, autor, artista, URL/identificador externo, fonte de origem, status, categorias, datas, favoritos e informações de leitura disponíveis.
-- Capa/metadados de capa, observando a diferença entre uma URL de thumbnail e um arquivo de imagem armazenado em cache.
-- Histórico e progresso de leitura que o formato disponibilizar.
-- Relações e categorias, respeitando nomes, ordem e associação original.
-
-**Não inventar o que não está presente:** uma obra preservada sem extensão ativa deve continuar na biblioteca como registro de fonte indisponível/órfã. Não fabricar capítulos, imagens ou páginas que não existem.
-
-#### Descoberta técnica já confirmada no Tsunagu
-
-Arquivo analisado: \`backend/internal/backup/import.go\`.
-
-O fluxo de importação atual usa \`ListInstalledExtensionsWithSourceID\`, que limita o mapa de extensões às que estão instaladas e têm \`source_id != 0\`. Para cada obra, o importer tenta encontrar a extensão pelo source ID do backup. Se não encontrar, incrementa \`MangaSkipped\`, registra o aviso \`matching source not installed\` e não cria a obra.
-
-Trecho lógico observado:
-
-~~~go
-ext, ok := extBySourceID[bm.Source]
-if !ok {
-    res.MangaSkipped++
-    res.Warnings = append(res.Warnings, fmt.Sprintf("skipped %q: matching source not installed", bm.Title))
-    return nil
-}
-~~~
-
-Isso confirma uma causa importante para obras ausentes. Ainda não prova que explique cada uma das 281; o backup real deve ser auditado para identificar todas as causas.
-
-O schema do Tsunagu possui infraestrutura de múltiplas fontes em \`media_sources\`, incluindo \`package_name\`, \`external_id\`, título, URL de capa, \`extension_removed_at\` e \`extension_id\` nullable. A migração \`0026_title_sources.sql\` e o mecanismo de relink por \`package_name\` são pontos importantes a aproveitar.
-
-**Direção de solução:** a importação não pode descartar uma obra apenas porque sua extensão não está instalada. Deve criar um registro de mídia preservado e representar a fonte ausente como indisponível/órfã, mantendo a identidade original que for possível recuperar. Se o pacote da extensão não estiver no backup, preservar o source ID legado e os dados de origem disponíveis; não inventar package name. Preparar uma estratégia de associação/relink posterior quando a extensão correspondente for instalada.
-
-A extensão não deve ser automaticamente reinstalada, desativada ou removida. O item deve continuar visível e administrável na biblioteca.
-
-#### Bug de associação das categorias
-
-Há um problema provável no mapeamento de categorias de backups externos.
-
-No formato Mihon, cada obra contém referências de categoria baseadas no valor \`order\` da categoria. O Tsunagu atual cria \`catFolderID\` por índice do array de categorias e depois consulta o valor da obra como se fosse esse índice. Isso pode funcionar nos próprios round-trips do Tsunagu, mas falhar quando um backup externo tiver ordens diferentes ou não contíguas.
-
-A correção deve mapear categorias por \`BackupCategory.Order\`, e não assumir que o valor de \`order\` é a posição do array. Criar testes com categorias fora de ordem e com valores de ordem não contíguos.
-
-#### Capas
-
-O handler de backup do Suwayomi grava \`thumbnailUrl\`; o arquivo \`.tachibk\` pode conter uma URL em vez dos bytes reais da capa. Se a extensão/site original estiver morto, a URL pode não funcionar, mesmo que o Suwayomi ainda tenha uma imagem em cache local.
-
-Investigar, sem alterar os dados originais:
-
-- O que o backup real contém para cada capa.
-- Se o cache de imagens do Suwayomi pode ser exportado de forma segura.
-- Se existe API, diretório ou mecanismo para associar a imagem em cache à obra.
-- Como criar um pacote complementar de capas, caso o \`.tachibk\` sozinho não tenha os bytes.
-- Como armazenar as imagens no Moku/Tsunagu sem depender da extensão antiga.
-
-Não afirmar que as capas foram recuperadas quando só existe uma URL quebrada.
-
-#### Exportação e round-trip
-
-O exportador também precisa ser auditado: preservar todas as obras da biblioteca, categorias, progresso e informações de fontes disponíveis. Hoje o exportador usa a fonte ativa para determinados dados, enquanto o modelo do Tsunagu pode ter múltiplas fontes. Verificar se exportar e importar novamente perde vínculos, capítulos ou progresso.
-
-**Critério de aceite:** gerar um relatório de auditoria do backup e comprovar a correspondência de todos os registros esperados. Qualquer diferença precisa ser explicada por ausência efetiva no arquivo, duplicidade legítima ou limitação documentada — nunca silenciosamente descartada.
+**Critério de aceite da etapa principal atingido:** o usuário confirmou 453/453 obras visíveis no Moku Test e os totais de categoria acima. Não é necessário pedir novamente o backup ou qualquer arquivo privado ao usuário.
 
 ### 6.2. Pesquisa global — prioridade alta (P1)
 
@@ -734,14 +682,26 @@ A primeira execução do Go CI revelou que o helper de importação passava um `
 
 ## 11. Estado atual e próxima tarefa exata
 
-**Estado:** a importação de fontes conhecidas/desinstaladas/ausentes e locais está implementada no Tsunagu; a exportação preserva `legacy_source_id` das fontes órfãs ativas; e o restauro de `DateAdded` grava timestamp UTC SQLite canônico com milissegundos. O commit de código `2223e35f4c8d51131c504a31b27d0f0b4915f448` passou integralmente nos CI #49738914853 (`push`) e #49738923451 (`pull_request`): backend build/vet/test/cross-compile e Gradle sandbox. Depois desse commit foram adicionados somente commits de documentação `[skip ci]`; nenhum código funcional mudou. Moku não recebeu alterações funcionais. Os dois `PROJECT_CONTEXT.md` são mantidos idênticos. PR #1 segue aberto, em draft, sem merge.
+**Estado:** o usuário importou `Moku-Library-Backup.mokubackup` no Moku Test isolado e confirmou 453 obras visíveis, todas com capa aparente e os totais de categoria 188/95/3/167. A biblioteca original Suwayomi permaneceu intacta. O pacote foi validado localmente; não solicitar novamente o backup privado. A confirmação detalhada de histórico/progresso/bookmarks e capítulos continua pendente.
 
-**Próxima tarefa exata:**
+A remoção das restrições de conteúdo foi implementada:
+- Moku: commits `b5b75d71ac919c6cc547b87c7ee7c7161248401d` e `dd934dcd0d3a3b60bbdf81a5d69d3b02c414312b`.
+- Tsunagu: commit `5aad20224f0880233d13b65590ea12407e9b80aa`; o teste legado que ainda esperava ocultação foi ajustado no commit `09f7eb5ed977ad71579154f07f89c0109ebca82f`.
+- Moku CI #49919284347 passou integralmente: diagnósticos Svelte/TypeScript, testes unitários e build de produção.
+- Tsunagu CI #49919743768 está em execução após a correção do teste. O primeiro CI (#49918871952 e #49918853008) falhou somente porque `TestLibraryCanSkipTheContentFilter` ainda esperava o comportamento antigo; Gradle sandbox passou.
+- Windows Test Installer #49919284524 está em execução. Não entregar esse instalador antes de confirmar o artefato e o resultado do build.
+- PR Tsunagu #1 permanece aberto e em draft; não fazer merge.
 
-1. Obter uma cópia do backup `.tachibk` real do usuário (o original deve permanecer intacto) e auditar os registros com um banco isolado. Comparar os totais relatados — 453 entradas — com o que foi importado por tipo/categoria, sem tratar esses números relatados como já verificados.
-2. A partir das diferenças reais, completar os campos ainda não restaurados: histórico individual, última página lida, notas, excluded scanlators, preferências do viewer e demais flags/version metadata quando houver suporte.
-3. Investigar a extração/preservação dos bytes das capas no cache do Suwayomi; atualmente a importação conserva a URL disponível, não os bytes locais do cache.
-4. Só depois de validar a biblioteca real e a preservação dos metadados, começar a próxima área funcional do Moku.
+**Próxima tarefa exata — Fase 2, navegação por fonte (P1), conforme seção 6.3:**
+
+1. Substituir o botão `Load more` da tela de uma extensão por infinite scroll com paginação incremental e proteção contra requisições duplicadas/obsoletas.
+2. Integrar todos os tipos de filtros nativos já suportados pela API de extensões do Tsunagu, incluindo grupos e filtros aninhados, sem inventar filtros.
+3. Adicionar pesquisas salvas por extensão, com consulta e filtros associados.
+4. Adicionar opção para ocultar itens já salvos e ação rápida segura de adicionar/remover da biblioteca.
+5. Completar as áreas Popular e Recentes quando a fonte suportar, com estados claros de carregamento, fim, erro e repetição.
+6. Testar com várias fontes e validar que troca rápida de fonte/consulta não mistura páginas nem resultados.
+
+Trabalhar nessa etapa como uma tarefa delimitada, sem alterar a biblioteca original e sem misturar projetos diferentes.
 
 ---
 
@@ -1079,3 +1039,21 @@ Correção aplicada:
 - Builds normais não definem essa variável e continuam usando o caminho original. Nenhuma base existente é migrada ou tocada.
 - O workflow Windows Test Installer passa `MOKU_TEST_BUILD=1` somente ao compilar o aplicativo de teste.
 - A primeira execução do build Windows foi iniciada antes dessa correção e não deve ser usada; o novo push deve cancelá-la e iniciar uma compilação com o isolamento corrigido.
+
+
+## 14. Revisão de continuidade — importação confirmada e remoção permanente de restrições (16/12/2026)
+
+### Confirmação da biblioteca real
+
+Os números exibidos pelo Moku Test foram informados pelo usuário após a importação: Manga 188, Manwhas 95, HQ 3, Aquelas crocancias 167, total 453. O usuário também confirmou que as capas apareceram em todas as obras. A primeira contagem menor no Moku (178/93/3/79, total 353) era resultado do filtro `Moderate`, não perda de registros. Ao escolher `Unrestricted`, os 453 itens apareceram.
+
+### Decisão do usuário: eliminar a filtragem de conteúdo
+
+O usuário pediu expressamente remover Strict/Moderate/Unrestricted, retirar a aba Content e não ocultar obras por gênero, marcação NSFW ou fonte. A aplicação deve permanecer permanentemente irrestrita.
+
+Implementação:
+- Moku removeu a seção Content das configurações, a tela `ContentSettings.svelte`, os tipos e os defaults das opções de conteúdo. A migração de preferências apaga as chaves antigas `contentLevel`, `sourceOverridesEnabled`, `nsfwAllowedSourceIds` e `nsfwBlockedSourceIds`.
+- A navegação por gênero, palavra-chave, popular, fonte e tags não descarta mais resultados classificados como NSFW. A seleção de fontes em busca de tags inclui todas as fontes. `shouldHideNsfw` ficou apenas como shim de compatibilidade que sempre retorna `false`.
+- Tsunagu removeu a configuração persistida `content_filter_level`, a leitura de nível de configuração, os hooks de rerank do startup/import e a condição SQL por `content_block_rank` da consulta da biblioteca. `SetLevel` não faz nada, `Level` sempre retorna `Unrestricted` e `BrowseAllowed` sempre permite o título.
+- As colunas/tabelas antigas `media.content_block_rank` e `content_filter_rules` são mantidas para compatibilidade com bancos existentes; não há migração destrutiva nem exclusão dos dados antigos. Esses campos não devem voltar a esconder obras.
+- O CI Moku #49919284347 passou. O CI Tsunagu #49919743768 deve ser verificado antes de declarar a etapa concluída. O workflow Windows Test Installer #49919284524 também precisa terminar antes de disponibilizar um novo instalador.
