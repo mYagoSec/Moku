@@ -848,3 +848,37 @@ Referências de código consultadas:
 - Não afirmar que URLs presentes são imagens recuperáveis.
 - Não tocar no banco, nas pastas de dados ou no cache original do usuário. Toda auditoria futura deverá começar em modo somente leitura e trabalhar com cópias.
 - Esta etapa foi apenas investigação e atualização documental; nenhum código funcional foi alterado em Moku ou Tsunagu.
+
+
+### Complemento — correspondência exata do cache de capas (16/12/2026)
+
+#### Inventário local e associação com a biblioteca
+O usuário executou localmente, em modo somente leitura, um inventário de `%LOCALAPPDATA%\Tachidesk\downloads\thumbnails` e uma consulta GraphQL ao servidor Suwayomi em `http://127.0.0.1:4567/api/graphql`. A associação foi feita pelo nome-base numérico de cada arquivo (ID da obra) com o `id` retornado pela biblioteca.
+
+Resultado informado:
+- Obras na biblioteca: **453**.
+- Arquivos no diretório: **423**; todos são imagens identificadas.
+- Distribuição: 177 `.webp`, 233 `.jpg`, 3 `.gif`, 10 `.png`.
+- Capas cujo ID corresponde a uma obra da biblioteca: **423**.
+- Obras sem arquivo de capa nesse diretório: **30**.
+- Arquivos sem obra correspondente: **0**.
+- Cobertura confirmada: **423/453 = 93,38%**.
+
+**Conclusão confirmada:** os 423 arquivos desse diretório correspondem todos a obras da biblioteca atual, sem sobras. O padrão de nomes numéricos corresponde aos IDs internos das obras. Isso confirma uma cópia local persistente de 423 capas; não significa que os bytes estejam dentro do backup `.tachibk`.
+
+IDs das 30 obras sem arquivo correspondente (nomes mantidos no relatório local, mas os IDs são a chave estável):
+`19, 20, 31, 37, 38, 40, 41, 42, 43, 44, 45, 47, 48, 49, 50, 51, 52, 53, 57, 58, 59, 60, 61, 62, 65, 72, 73, 137, 311, 48461`.
+
+A obra de ID `311` é `My Milk, Mom's Milk`, também identificada no levantamento anterior do JSON como uma das obras sem URL de thumbnail. As outras 29 entradas sem cache precisam ser cruzadas com as URLs atuais; não se deve presumir que todos os sites de origem ainda respondam.
+
+#### Relação com o JSON de backup
+O relatório local anterior do JSON encontrou 451 obras com `thumbnailUrl` e 2 sem URL. URLs presentes e arquivos locais em cache são coisas diferentes: a presença de URL não garante uma imagem já baixada ou acessível. Há também um ponto de reconciliação pendente entre o JSON e a lista atual de IDs sem cache; não assumir identidade perfeita entre os dois snapshots sem cruzar os IDs/títulos.
+
+#### Segurança e integridade
+- Foram feitas somente consultas e enumerações; nenhum arquivo do cache, banco de dados, backup ou biblioteca foi movido, sobrescrito ou apagado.
+- Nenhum dos 423 arquivos ficou sem associação; nenhum arquivo excedente foi identificado.
+- A análise foi feita localmente pelo usuário via relatório textual/clipboard; o conteúdo integral do backup e as próprias imagens não foram enviados ao ChatGPT.
+- Ainda não foi implementada qualquer funcionalidade de empacotamento/importação de bytes de capas.
+
+#### Próximo passo exato
+Consultar, pela API GraphQL local, o campo `thumbnailUrl` das 30 obras sem arquivo de cache e classificar cada uma como: URL presente, URL ausente ou endpoint local. Depois verificar, sem alterar os dados originais, se existem bytes dessas 30 capas em outros caches locais ou se será necessário buscar novamente nas fontes. A partir dessa classificação, especificar o pacote complementar de capas para Moku/Tsunagu, usando IDs estáveis e verificação de integridade. Não começar a implementação do pacote antes de fechar essa auditoria.
