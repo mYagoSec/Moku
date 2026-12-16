@@ -1,4 +1,6 @@
 {
+  "productName": "Moku Test",
+  "identifier": "io.github.MokuProject.Moku.Test",
   "bundle": {
     "externalBin": [],
     "resources": {

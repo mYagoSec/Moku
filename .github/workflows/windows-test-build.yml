@@ -1,0 +1,113 @@
+name: Windows Test Installer
+
+on:
+  push:
+    branches: [work/windows-desktop]
+    paths:
+      - 'src/**'
+      - 'src-tauri/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/windows-test-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: moku-windows-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build isolated Moku Test installer
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout Moku fork
+        uses: actions/checkout@v4
+        with:
+          ref: work/windows-desktop
+
+      - name: Checkout Tsunagu fork
+        uses: actions/checkout@v4
+        with:
+          repository: mYagoSec/Tsunagu
+          ref: work/windows-desktop
+          path: tsunagu-src
+
+      - name: Install Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: tsunagu-src/backend/go.mod
+          cache-dependency-path: tsunagu-src/backend/go.sum
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Compile Tsunagu from this fork
+        shell: pwsh
+        run: |
+          $resourceDir = Join-Path $env:GITHUB_WORKSPACE 'src-tauri/resources'
+          New-Item -ItemType Directory -Force -Path $resourceDir | Out-Null
+          Push-Location (Join-Path $env:GITHUB_WORKSPACE 'tsunagu-src/backend')
+          try {
+            go build -trimpath -ldflags "-s -w" -o (Join-Path $resourceDir 'tsunagu.exe') ./cmd/server
+          }
+          finally {
+            Pop-Location
+          }
+          if (-not (Test-Path (Join-Path $resourceDir 'tsunagu.exe'))) {
+            throw 'The forked Tsunagu executable was not produced.'
+          }
+
+      - name: Download and verify sandbox runtime
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $downloadDir = Join-Path $env:GITHUB_WORKSPACE 'tsunagu-runtime'
+          New-Item -ItemType Directory -Force -Path $downloadDir | Out-Null
+          gh release download v0.9.0 --repo moku-project/Tsunagu --pattern 'sandbox.jar' --pattern 'runtime-windows-amd64.zip' --pattern 'sha256sums.txt' --dir $downloadDir --clobber
+          foreach ($name in @('sandbox.jar', 'runtime-windows-amd64.zip')) {
+            $line = Get-Content (Join-Path $downloadDir 'sha256sums.txt') |
+              Where-Object { $_ -match "\s+$([regex]::Escape($name))$" } |
+              Select-Object -First 1
+            if (-not $line) { throw "No SHA-256 entry found for $name." }
+            $expected = ($line.Trim() -split '\s+')[0].ToLowerInvariant()
+            $actual = (Get-FileHash (Join-Path $downloadDir $name) -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $expected) { throw "SHA-256 verification failed for $name." }
+          }
+          $sandboxDir = Join-Path $env:GITHUB_WORKSPACE 'src-tauri/resources/sandbox'
+          New-Item -ItemType Directory -Force -Path $sandboxDir | Out-Null
+          Copy-Item (Join-Path $downloadDir 'sandbox.jar') $sandboxDir
+          Expand-Archive -LiteralPath (Join-Path $downloadDir 'runtime-windows-amd64.zip') -DestinationPath $sandboxDir -Force
+          foreach ($required in @('runtime/bin/java.exe', 'runtime/lib/modules', 'sandbox.jar')) {
+            if (-not (Test-Path (Join-Path $sandboxDir $required))) {
+              throw "Required sandbox resource is missing: $required"
+            }
+          }
+          & (Join-Path $sandboxDir 'runtime/bin/java.exe') -version
+
+      - name: Build isolated Windows desktop app
+        run: pnpm tauri build --target x86_64-pc-windows-msvc --config src-tauri/tauri.windows.conf.json --verbose
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Moku-Test-Windows-x64
+          path: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+          retention-days: 14

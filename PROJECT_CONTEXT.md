@@ -1048,3 +1048,13 @@ Foi criado em ambiente de trabalho o script `Criar-Pacote-Moku.ps1`, destinado a
 - Commit do workflow: `85c3e34a7c24a1d51bd16d61ceac8fd76950e1bd`.
 - Execução #49907587586: **concluída com sucesso**. Instalação de dependências, verificação Svelte/TypeScript, testes unitários e build frontend estático passaram.
 - Limite da validação: esse workflow cobre o frontend; não é um build completo do binário Tauri/Windows. O filtro Rust do diálogo foi alterado para aceitar os dois formatos, mas o binário Windows ainda não foi compilado nesta etapa.
+
+
+### Instalador Windows isolado para validar importação do pacote — 16/12/2026
+
+Foi acrescentado um fluxo de build de teste, separado do release normal:
+- `.github/workflows/windows-test-build.yml` compila o backend Go diretamente de `mYagoSec/Tsunagu`, branch `work/windows-desktop`.
+- O sandbox usa os artefatos oficiais do runtime/Sandbox da versão já pinada `0.9.0`, verificando SHA-256 antes do build.
+- O instalador é deliberadamente identificado como **Moku Test**, com o identificador Tauri `io.github.MokuProject.Moku.Test`. Isso o separa de uma instalação regular do Moku e evita misturar os respectivos diretórios de dados.
+- O workflow publica apenas o instalador como artifact da execução do Actions por 14 dias; não cria release nem faz merge.
+- Destinado à validação do pacote local `Moku-Library-Backup.mokubackup` antes de considerar qualquer migração para a instalação principal.
