@@ -11,6 +11,8 @@
   import ContextMenu            from "#lib/components/shared/ui/ContextMenu.svelte";
   import { PushPin, PushPinSlash, ArrowRight } from "phosphor-svelte";
   import type { Manga, Source } from "#lib/types/index.ts";
+  import type { FilterInput, FilterNode } from "#lib/server-adapters/types.ts";
+  import SourceFilters from "#lib/components/browse/SourceFilters.svelte";
   import { canonicalLang, langBadge, LANG_ALL } from "#lib/core/lang.ts";
   import { longPress } from "#lib/core/ui/touchscreen.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
@@ -33,6 +35,13 @@
   let src_loadingBrowse               = $state(false);
   let src_loadingMore                  = $state(false);
   let src_loadMoreError: string | null = $state(null);
+  let src_filterNodes: FilterNode[] = $state([]);
+  let src_filterLoading = $state(false);
+  let src_filterError: string | null = $state(null);
+  let src_filterPanelOpen = $state(false);
+  let src_appliedFilters: FilterInput[] = $state([]);
+  let src_browseType: "POPULAR" | "SEARCH" = $state("POPULAR");
+  let src_filterLoadSeq = 0;
   let src_browseQuery                 = $state("");
   let src_submitted                   = $state("");
   let src_hasNextPage                 = $state(false);
@@ -71,6 +80,11 @@
         src_loadingBrowse = false;
         src_loadingMore = false;
         src_loadMoreError = null;
+        src_filterLoadSeq++;
+        src_filterNodes = [];
+        src_filterLoading = false;
+        src_filterPanelOpen = false;
+        src_appliedFilters = [];
       });
     }
   });
@@ -108,6 +122,67 @@
     return Array.from(map.values());
   });
 
+  function toFilterInputs(nodes: FilterNode[]): FilterInput[] {
+    const out: FilterInput[] = [];
+    for (const node of nodes) {
+      switch (node.__typename) {
+        case "HeaderFilter":
+        case "SeparatorFilter": break;
+        case "SelectFilter": out.push({ name: node.name, select: { state: node.state } }); break;
+        case "TextFilter": out.push({ name: node.name, text: { state: node.state } }); break;
+        case "CheckBoxFilter": out.push({ name: node.name, checkbox: { state: node.state } }); break;
+        case "TriStateFilter": out.push({ name: node.name, tristate: { state: node.state } }); break;
+        case "SortFilter":
+          out.push({ name: node.name, sort: { hasState: node.hasState, index: node.index, ascending: node.ascending } });
+          break;
+        case "GroupFilter": {
+          const children = toFilterInputs(node.children);
+          if (children.length) out.push({ name: node.name, group: { children } });
+          break;
+        }
+      }
+    }
+    return out;
+  }
+
+  async function srcLoadFilterOptions(src: Source) {
+    const request = ++src_filterLoadSeq;
+    src_filterNodes = [];
+    src_filterError = null;
+    src_filterLoading = src.id !== localSource?.id;
+    if (!src_filterLoading) return;
+    try {
+      const nodes = await tsunagu.filterOptions(src.id);
+      if (request !== src_filterLoadSeq || src_activeSource?.id !== src.id) return;
+      src_filterNodes = nodes ?? [];
+    } catch (error: unknown) {
+      if (request !== src_filterLoadSeq || src_activeSource?.id !== src.id) return;
+      src_filterError = String((error as any)?.message ?? error);
+    } finally {
+      if (request === src_filterLoadSeq) src_filterLoading = false;
+    }
+  }
+
+  function srcResetFilters() {
+    if (!src_activeSource || src_activeSource.id === localSource?.id) return;
+    void srcLoadFilterOptions(src_activeSource);
+    src_appliedFilters = [];
+    src_browseType = "POPULAR";
+    src_submitted = "";
+    void srcFetchBrowse(src_activeSource, "POPULAR");
+  }
+
+  function srcApplyFilters() {
+    if (!src_activeSource || src_activeSource.id === localSource?.id) return;
+    const filters = toFilterInputs(src_filterNodes);
+    const query = src_browseQuery.trim();
+    if (!query && !filters.length) return;
+    src_appliedFilters = filters;
+    src_submitted = query;
+    src_browseType = "SEARCH";
+    void srcFetchBrowse(src_activeSource, "SEARCH", query, 1, filters);
+  }
+
   function describeBrowseError(error: unknown): string {
     const info = sourceErrorInfo(error);
     if (info) {
@@ -120,7 +195,7 @@
       : String((error as any)?.message ?? t("browse.source.loadFailed"));
   }
 
-  async function srcFetchBrowse(src: Source, type: "POPULAR" | "SEARCH", q?: string, page = 1) {
+  async function srcFetchBrowse(src: Source, type: "POPULAR" | "SEARCH", q?: string, page = 1, filters: FilterInput[] = []) {
     const query = type === "SEARCH" ? (q ?? "").trim() : "";
     if (page > 1) {
       if (src_loadingBrowse || src_loadingMore || !src_hasNextPage || src_activeSource?.id !== src.id || src_submitted !== query) return;
@@ -134,6 +209,7 @@
       src_browseResults = [];
       src_browseError = null;
       src_hasNextPage = false;
+      src_browseType = type;
     }
 
     const ctrl = new AbortController();
@@ -144,8 +220,8 @@
       const isLocal = !!localSource && src.id === localSource.id;
       const result = isLocal
         ? await tsunagu.localSourceSearch(query, page, ctrl.signal)
-        : type === "SEARCH" && query
-          ? await tsunagu.search(pkgName, query, page, undefined, ctrl.signal)
+        : type === "SEARCH"
+          ? await tsunagu.search(pkgName, query, page, filters, ctrl.signal)
           : await tsunagu.popularManga(pkgName, page, ctrl.signal);
       if (
         ctrl.signal.aborted ||
@@ -197,9 +273,10 @@
     if (!src_activeSource || src_loadingBrowse || src_loadingMore || !src_hasNextPage) return;
     void srcFetchBrowse(
       src_activeSource,
-      src_submitted ? "SEARCH" : "POPULAR",
+      src_browseType,
       src_submitted || undefined,
       src_currentPage + 1,
+      src_appliedFilters,
     );
   }
 
@@ -213,19 +290,34 @@
   }
 
   function srcSelectSource(src: Source) {
-    src_activeSource = src; src_browseQuery = ""; src_submitted = "";
-    srcFetchBrowse(src, "POPULAR");
+    src_activeSource = src;
+    src_browseQuery = "";
+    src_submitted = "";
+    src_appliedFilters = [];
+    src_filterPanelOpen = false;
+    src_filterError = null;
+    src_browseType = "POPULAR";
+    void srcLoadFilterOptions(src);
+    void srcFetchBrowse(src, "POPULAR");
   }
 
   function srcHandleSearch() {
-    if (!src_activeSource || !src_browseQuery.trim()) return;
-    src_submitted = src_browseQuery.trim();
-    srcFetchBrowse(src_activeSource, "SEARCH", src_browseQuery.trim());
+    if (!src_activeSource) return;
+    const query = src_browseQuery.trim();
+    const filters = toFilterInputs(src_filterNodes);
+    if (!query && !filters.length) return;
+    src_appliedFilters = filters;
+    src_submitted = query;
+    src_browseType = "SEARCH";
+    void srcFetchBrowse(src_activeSource, "SEARCH", query, 1, filters);
   }
 
   function srcClearSearch() {
-    src_browseQuery = ""; src_submitted = "";
-    if (src_activeSource) srcFetchBrowse(src_activeSource, "POPULAR");
+    src_browseQuery = "";
+    src_submitted = "";
+    src_appliedFilters = [];
+    src_browseType = "POPULAR";
+    if (src_activeSource) void srcFetchBrowse(src_activeSource, "POPULAR");
   }
 
   function openCtx(e: MouseEvent, src: Source) {
@@ -371,8 +463,34 @@
             <button class="clearBtn" title={t("browse.source.clearSearch")} onclick={srcClearSearch}>×</button>
           {/if}
         </div>
-        <button class="searchBtn" onclick={srcHandleSearch} disabled={!src_browseQuery.trim() || src_loadingBrowse}>{t("common.search")}</button>
+        <button class="searchBtn" onclick={srcHandleSearch} disabled={(!src_browseQuery.trim() && !toFilterInputs(src_filterNodes).length) || src_loadingBrowse}>{t("common.search")}</button>
       </div>
+
+      {#if src_activeSource.id !== localSource?.id}
+        <div class="nativeFilterBar">
+          <button class="filterToggle" class:filterToggleActive={src_filterPanelOpen || src_appliedFilters.length > 0}
+            onclick={() => src_filterPanelOpen = !src_filterPanelOpen} disabled={src_filterLoading || src_filterNodes.length === 0}>
+            <span>Filters</span>
+            {#if src_filterLoading}<span class="filterTinySpinner"></span>{:else}<span class="filterCount">{src_filterNodes.length}</span>{/if}
+            <span class="filterChevron">{src_filterPanelOpen ? "▴" : "▾"}</span>
+          </button>
+          {#if src_filterError}
+            <span class="filterLoadError">{src_filterError}</span>
+            <button class="filterRetry" onclick={() => src_activeSource && srcLoadFilterOptions(src_activeSource)}>Retry</button>
+          {:else if !src_filterLoading && src_filterNodes.length === 0}
+            <span class="filterHint">This source has no native filters.</span>
+          {/if}
+        </div>
+        {#if src_filterPanelOpen && src_filterNodes.length > 0}
+          <div class="nativeFilterPanel">
+            <SourceFilters nodes={src_filterNodes} onChange={(next) => src_filterNodes = next} />
+            <div class="nativeFilterActions">
+              <button class="filterReset" onclick={srcResetFilters}>Reset</button>
+              <button class="filterApply" onclick={srcApplyFilters} disabled={!src_browseQuery.trim() && !toFilterInputs(src_filterNodes).length}>Apply filters</button>
+            </div>
+          </div>
+        {/if}
+      {/if}
 
       {#if src_loadingBrowse && src_browseResults.length === 0}
         <div class="tagGrid">
@@ -415,7 +533,7 @@
           <button
             class="searchBtn"
             style="margin-top:var(--sp-3)"
-            onclick={() => src_activeSource && srcFetchBrowse(src_activeSource, src_submitted ? "SEARCH" : "POPULAR", src_submitted || undefined, 1)}
+            onclick={() => src_activeSource && srcFetchBrowse(src_activeSource, src_browseType, src_submitted || undefined, 1, src_appliedFilters)}
           >
             {t("common.retry")}
           </button>
@@ -495,6 +613,22 @@
   .searchBtn          { padding: 6px 14px; border-radius: var(--radius-md); border: 1px solid var(--border-dim); background: var(--bg-raised); font-family: var(--font-ui); font-size: var(--text-xs); letter-spacing: var(--tracking-wide); color: var(--text-muted); cursor: pointer; transition: background var(--t-base), color var(--t-base), border-color var(--t-base); flex-shrink: 0; }
   .searchBtn:hover:not(:disabled) { background: var(--bg-overlay); color: var(--text-secondary); border-color: var(--border-strong); }
   .searchBtn:disabled { opacity: 0.4; cursor: default; }
+  .nativeFilterBar    { display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-4) var(--sp-2); flex-shrink: 0; }
+  .filterToggle       { display: inline-flex; align-items: center; gap: var(--sp-2); padding: 5px 9px; border: 1px solid var(--border-dim); border-radius: var(--radius-md); background: var(--bg-raised); color: var(--text-muted); font-family: var(--font-ui); font-size: var(--text-xs); cursor: pointer; }
+  .filterToggle:hover:not(:disabled), .filterToggleActive { color: var(--accent-fg); border-color: var(--accent-dim); background: var(--accent-muted); }
+  .filterToggle:disabled { opacity: .5; cursor: default; }
+  .filterCount         { color: var(--text-faint); font-size: 10px; }
+  .filterChevron       { opacity: .7; }
+  .filterTinySpinner   { width: 9px; height: 9px; border: 1px solid var(--border-strong); border-top-color: var(--accent-fg); border-radius: 50%; animation: anim-spin .8s linear infinite; }
+  .filterLoadError     { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-error); font-size: var(--text-xs); }
+  .filterRetry         { border: 0; background: none; color: var(--accent-fg); font-size: var(--text-xs); cursor: pointer; }
+  .filterHint          { color: var(--text-faint); font-family: var(--font-ui); font-size: var(--text-2xs); }
+  .nativeFilterPanel   { flex-shrink: 0; max-height: 300px; overflow: auto; padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--border-dim); background: var(--bg-surface); }
+  .nativeFilterActions { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); padding-top: var(--sp-3); margin-top: var(--sp-2); border-top: 1px solid var(--border-dim); }
+  .filterReset, .filterApply { border-radius: var(--radius-md); padding: 5px 11px; font-family: var(--font-ui); font-size: var(--text-xs); cursor: pointer; }
+  .filterReset { border: 1px solid var(--border-dim); background: none; color: var(--text-muted); }
+  .filterApply { border: 1px solid var(--accent-dim); background: var(--accent-muted); color: var(--accent-fg); }
+  .filterApply:disabled { opacity: .4; cursor: default; }
   .tagGrid            { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: var(--sp-4); padding: var(--sp-4); overflow-y: auto; flex: 1; align-content: start; }
   .card               { background: none; border: none; padding: 0; cursor: pointer; text-align: left; display: flex; flex-direction: column; gap: var(--sp-2); }
   .coverWrap          { position: relative; aspect-ratio: 2/3; border-radius: var(--radius-md); clip-path: inset(0 round var(--radius-md)); background: var(--bg-raised); border: 1px solid var(--border-dim); }
