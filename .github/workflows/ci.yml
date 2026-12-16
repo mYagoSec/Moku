@@ -1,0 +1,35 @@
+name: Moku Desktop Validation
+
+on:
+  push:
+    branches: [work/windows-desktop]
+  pull_request:
+    branches: [work/windows-desktop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: moku-desktop-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend check, tests and static build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Svelte and TypeScript diagnostics
+        run: pnpm check
+      - name: Unit tests
+        run: pnpm test
+      - name: Production frontend build
+        run: pnpm build:static
