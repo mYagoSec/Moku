@@ -1010,3 +1010,33 @@ O usuário executou localmente o script de auditoria sobre o backup automático 
 **Decisão:** a fase de auditoria de correspondência de biblioteca e cache está concluída. Não é necessário pedir ao usuário JSON, `.tachibk`, banco H2 ou imagens. Todo o conteúdo permanece local. O fluxo de implementação pode avançar para um pacote suplementar de capas, com manifesto estável baseado na correspondência exata `sourceId + URL` (e título como validação auxiliar), sem condicionar a importação das 30 obras sem imagem.
 
 **Próxima tarefa técnica:** projetar e implementar o formato de pacote de capas e a integração import/export no Tsunagu. Primeiro inspecionar o fluxo de backup/API/armazenamento existente, definir compatibilidade explícita com `.tachibk`, validar arquivo/manifesto/hash e testes de importação; então adicionar o fluxo UI correspondente no Moku caso seja necessário. Não alterar o `.tachibk` original nem escrever no banco do Suwayomi.
+
+
+### Primeira integração do pacote `.mokubackup` — 16/12/2026 (CI pendente)
+
+#### Tsunagu — backend
+Commits na branch `work/windows-desktop`:
+- `74a91b16cef6902079cdb8a50174a0e33262734d`: parser do pacote `.mokubackup`, decodificação de bytes `.tachibk`, manifesto versionado, associação exata por `sourceId + URL`, SHA-256 do backup e das imagens, validação de estrutura ZIP/caminhos/tamanhos e assinaturas de imagem, mais testes iniciais do parser.
+- `cc73d5c2fe5cd6e3f5bcf5dec130185be3c28afb`: importação de capas para o diretório de covers do servidor e extensão do endpoint REST para aceitar `.tachibk` tradicional ou `.mokubackup`; ligação por `media_sources.legacy_source_id` ou `extensions.source_id`; preserva cover override e capa local existente; restauração idempotente; teste de uma fonte órfã.
+- `7b5fd76b51c2f70cff37de78e7fdba02ce006d4c`: limpeza dos arquivos temporários multipart após upload.
+
+Formato definido: ZIP com `backup.tachibk`, `manifest.json` e imagens em `covers/`. O backup Mihon dentro do pacote permanece um `.tachibk` normal e verificável. O manifesto vincula cada imagem ao backup por source ID e URL, não pelo ID interno que será gerado na base do Moku. O servidor grava apenas o `.tachibk` extraído na pasta de backups e associa os bytes das imagens aos registros importados. As 30 obras sem imagem continuam importadas sem capa.
+
+O endpoint `POST /api/backups/import-file` aceita os dois formatos. O limite total de upload é 256 MiB. Uma falha ao restaurar capas não cancela uma importação de biblioteca que já terminou: o resultado retorna aviso/contadores de capas.
+
+#### Moku — frontend/desktop
+Commit `30dfe0339286a3cf4145bdaecbf2f6443fa27a9a`:
+- Diálogo Tauri aceita `.tachibk` e `.mokubackup`.
+- Adaptador web aceita ambos.
+- O importador identifica o ZIP pelo cabeçalho e envia o nome de arquivo adequado ao endpoint.
+- A descrição da interface lista os dois formatos e o toast informa as capas restauradas/preservadas.
+
+#### Gerador local do pacote
+Foi criado em ambiente de trabalho o script `Criar-Pacote-Moku.ps1`, destinado a ser executado localmente pelo usuário no Windows. Ele seleciona o backup automático mais recente, consulta a biblioteca GraphQL local, associa os 423 arquivos pelo ID atual e grava um pacote ZIP com manifesto e hashes na Área de Trabalho. O script não modifica o backup, o cache, o banco H2 nem envia arquivos à internet; a consulta GraphQL é local. O script ainda precisa ser entregue/executado pelo usuário e testado na máquina dele. Não compartilhar o pacote `.mokubackup` em repositório público.
+
+#### Validação
+- CI Tsunagu push #49906988543 e pull-request #49907002067, para o commit `7b5fd76b51c2f70cff37de78e7fdba02ce006d4c`: ainda em execução na última consulta; não declarar build/vet/test/cross-compile aprovados até resultado final.
+- O job Gradle sandbox desses dois runs já estava concluído com sucesso; job backend ainda executava build/vet/test.
+- Os runs dos commits de parser/integrador anteriores também ainda estavam em execução na última consulta.
+- Moku não possui workflow de CI automático aplicável à branch de trabalho; as alterações frontend/Tauri ainda precisam de validação por check/build apropriado antes de afirmar compilação verificada.
+- Nenhuma biblioteca, backup, capa ou banco original foi modificado. Nenhum arquivo particular do usuário foi enviado ao GitHub.
