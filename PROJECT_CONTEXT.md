@@ -1040,3 +1040,11 @@ Foi criado em ambiente de trabalho o script `Criar-Pacote-Moku.ps1`, destinado a
 - Os runs dos commits de parser/integrador anteriores também ainda estavam em execução na última consulta.
 - Moku não possui workflow de CI automático aplicável à branch de trabalho; as alterações frontend/Tauri ainda precisam de validação por check/build apropriado antes de afirmar compilação verificada.
 - Nenhuma biblioteca, backup, capa ou banco original foi modificado. Nenhum arquivo particular do usuário foi enviado ao GitHub.
+
+
+### Validação automatizada do frontend Moku — 16/12/2026
+
+- Criado `.github/workflows/ci.yml` em `mYagoSec/Moku`, restrito à branch `work/windows-desktop` para push e pull request. O workflow executa `pnpm install --frozen-lockfile`, `pnpm check`, `pnpm test` e `pnpm build:static`.
+- Commit do workflow: `85c3e34a7c24a1d51bd16d61ceac8fd76950e1bd`.
+- Execução #49907587586: **concluída com sucesso**. Instalação de dependências, verificação Svelte/TypeScript, testes unitários e build frontend estático passaram.
+- Limite da validação: esse workflow cobre o frontend; não é um build completo do binário Tauri/Windows. O filtro Rust do diálogo foi alterado para aceitar os dois formatos, mas o binário Windows ainda não foi compilado nesta etapa.
