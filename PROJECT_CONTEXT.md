@@ -440,6 +440,7 @@ Na branch `work/windows-desktop`, foi iniciada a primeira correção do fluxo Mi
 - A data original de inclusão é restaurada depois da operação que adiciona a obra à biblioteca.
 - Reimportação de uma fonte ainda ausente procura o registro legado existente para não criar outra obra.
 - Foram adicionados testes no `TestImportDBInBatches` para fonte conhecida desinstalada, fonte ausente, metadados, gêneros, data de inclusão, capítulos/progresso/bookmarks, categorias fora de ordem, reimportação e relink posterior.
+- Sanity check manual executado com SQLite isolado: a migração foi aplicada e os dois triggers de relink (source ID conhecido no INSERT e preenchido depois via UPDATE) funcionaram. Os SQLs auxiliares de criação da mídia/fonte órfã, lookup idempotente e restauração da data também foram exercitados. Isso não substitui os testes Go/integração.
 
 **Limitações ainda abertas desta etapa:**
 
@@ -658,7 +659,7 @@ Manter registro cronológico. Cada entrada deve mencionar data, repositório/bra
 - Testes adicionados/atualizados: fonte desinstalada, fonte inexistente, categorias fora de ordem, metadados, gêneros, data, capítulos/progresso/bookmark, reimportação e relink.
 - Commits Tsunagu: `b51efa8cce2499e33cf38c5287be3cf09a015c00`, `bf15c4f60f7d45e0526ba2c85374fd3b38e98399`, `9ca81f2dc74de85e6d2b9e5ab4a4665e7580dc68`, `f44baa398f69901c8cb9639d4dddae98c13a24ab`, `2b460affd2b446f0a3e20d2c23c230ae9c87f256`, `ce99c5bc2b80e215067649b78fb6bc80722d38d4`, `c70f35e75042475b7f1dde5ce2e4162dc032b465`, `38be13cf6561633ca417cb24dfffc690bebdf3ce`, `189c786de5198bcc3edc9a5a4c790a5f85e3ff06`.
 - PR #1: [WIP validation-only draft](https://github.com/mYagoSec/Tsunagu/pull/1), aberto contra o `main` do próprio fork unicamente para tentar disparar CI; permanece draft e **não deve ser mesclado**.
-- Testes executados: nenhum resultado de CI/check-run visível até a atualização; não foi possível clonar o repositório localmente por falha de resolução DNS. Portanto, build/test/vet permanecem pendentes.
+- Testes executados: sanity checks isolados de SQL/SQLite passaram (migração, triggers de relink, inserts e lookup). Nenhum resultado de CI/check-run Go foi visível; o clone local falhou por indisponibilidade de DNS. Portanto, `go build`, `go vet`, `go test` e sandbox tests permanecem pendentes.
 - Resultado: implementação e testes escritos, ainda não validados. Nenhuma base de dados/biblioteca do usuário foi acessada.
 - Próxima etapa: resolver a execução do CI ou obter uma via local de teste; corrigir eventuais falhas; então validar com uma cópia do backup real.
 
