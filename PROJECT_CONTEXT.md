@@ -1012,7 +1012,7 @@ O usuário executou localmente o script de auditoria sobre o backup automático 
 **Próxima tarefa técnica:** projetar e implementar o formato de pacote de capas e a integração import/export no Tsunagu. Primeiro inspecionar o fluxo de backup/API/armazenamento existente, definir compatibilidade explícita com `.tachibk`, validar arquivo/manifesto/hash e testes de importação; então adicionar o fluxo UI correspondente no Moku caso seja necessário. Não alterar o `.tachibk` original nem escrever no banco do Suwayomi.
 
 
-### Primeira integração do pacote `.mokubackup` — 16/12/2026 (CI pendente)
+### Primeira integração do pacote `.mokubackup` — 16/12/2026 (CI push aprovado)
 
 #### Tsunagu — backend
 Commits na branch `work/windows-desktop`:
@@ -1035,10 +1035,10 @@ Commit `30dfe0339286a3cf4145bdaecbf2f6443fa27a9a`:
 Foi criado em ambiente de trabalho o script `Criar-Pacote-Moku.ps1`, destinado a ser executado localmente pelo usuário no Windows. Ele seleciona o backup automático mais recente, consulta a biblioteca GraphQL local, associa os 423 arquivos pelo ID atual e grava um pacote ZIP com manifesto e hashes na Área de Trabalho. O script não modifica o backup, o cache, o banco H2 nem envia arquivos à internet; a consulta GraphQL é local. O script ainda precisa ser entregue/executado pelo usuário e testado na máquina dele. Não compartilhar o pacote `.mokubackup` em repositório público.
 
 #### Validação
-- CI Tsunagu push #49906988543 e pull-request #49907002067, para o commit `7b5fd76b51c2f70cff37de78e7fdba02ce006d4c`: ainda em execução na última consulta; não declarar build/vet/test/cross-compile aprovados até resultado final.
-- O job Gradle sandbox desses dois runs já estava concluído com sucesso; job backend ainda executava build/vet/test.
-- Os runs dos commits de parser/integrador anteriores também ainda estavam em execução na última consulta.
-- Moku não possui workflow de CI automático aplicável à branch de trabalho; as alterações frontend/Tauri ainda precisam de validação por check/build apropriado antes de afirmar compilação verificada.
+- CI Tsunagu push #49906988543 para `7b5fd76b51c2f70cff37de78e7fdba02ce006d4c`: **concluído com sucesso**. `build / vet / test`, `cross-compile` e `gradle test` passaram.
+- CI Tsunagu pull-request #49907002067 para o mesmo commit: sandbox `gradle test` passou; job backend ainda executava `cross-compile` na última consulta. A aprovação final do PR run ainda será conferida.
+- CI Moku push #49907587586 para `85c3e34a7c24a1d51bd16d61ceac8fd76950e1bd`: **concluído com sucesso**. `pnpm check`, `pnpm test` e `pnpm build:static` passaram.
+- O workflow Moku cobre o frontend; o binário Tauri/Windows e o filtro Rust do diálogo não foram compilados nesta etapa.
 - Nenhuma biblioteca, backup, capa ou banco original foi modificado. Nenhum arquivo particular do usuário foi enviado ao GitHub.
 
 
