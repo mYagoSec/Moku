@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 16/12/2026  
-**Estado atual:** importação preservadora `.tachibk` implementada no Tsunagu; exportação mantém `legacy_source_id` de fontes ainda indisponíveis e o restauro de `DateAdded` grava timestamp SQLite canônico. A primeira execução revelou falha de formato de data; correção no commit `2223e35` está em novo CI, ainda sem conclusão. Moku frontend segue sem alterações funcionais.  
+**Estado atual:** importação/exportação preservadora `.tachibk` implementada no Tsunagu; a gravação de `DateAdded` foi normalizada para timestamp SQLite. No CI do commit `2223e35`, `go build`, `go vet`, `go test` e Gradle passaram nos dois eventos; `cross-compile` ainda estava em andamento na última consulta. Moku frontend segue sem alterações funcionais.  
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -446,7 +446,7 @@ Na branch `work/windows-desktop`, foi iniciada a primeira correção do fluxo Mi
 
 **Limitações ainda abertas desta etapa:**
 
-- Os testes Go ainda não têm aprovação final. As execuções #49737915316 (`push`) e #49737916908 (`pull_request`) detectaram erro de parse da data em `TestImportDBInBatches`; os jobs `sandbox` passaram. A correção está no commit `2223e35f4c8d51131c504a31b27d0f0b4915f448`, cuja execução `push` #49738914853 estava em andamento na última consulta. Aguardar logs e conclusão antes de marcar a implementação como validada.
+- As execuções #49738914853 (`push`) e #49738923451 (`pull_request`) do commit `2223e35f4c8d51131c504a31b27d0f0b4915f448` confirmaram `go build ./...`, `go vet ./...`, `go test ./...` e o job Gradle do sandbox com sucesso. O único passo ainda ativo na última consulta era `cross-compile` do backend; não marcar o pipeline inteiro como verde até terminar.
 - O clone local não pôde ser obtido neste ambiente por indisponibilidade de DNS para github.com; portanto, não foi possível executar `gofmt`, `go test`, `go vet` ou `go build` localmente.
 - O backup real do usuário ainda não foi inspecionado. Os totais 453/172/281 continuam sendo números relatados, não um relatório produzido a partir do arquivo.
 - Registros `source=0` cujo URL não siga o formato `local:manga/...`, `local:novel/...` ou equivalente reconhecido ainda são contabilizados como ignorados com aviso, pois o tipo do conteúdo não pode ser inferido com segurança.
@@ -464,7 +464,7 @@ A revisão do fluxo de exportação encontrou uma perda de identidade no round-t
 - `backend/internal/backup/export.go`: usa `legacy_source_id` para preencher `BackupManga.Source` e inclui o nome da fonte em `Backup.Sources`, sem alterar a lógica de fontes normais ou locais.
 - `backend/internal/backup/roundtrip_test.go`: `TestUnavailableSourceExportImportRoundTrip` importa uma fonte órfã, exporta e reimporta em outro banco isolado; confere ID/nome da fonte, título, capítulo, bookmark e progresso.
 - Commit Tsunagu: `9748de91dc8aa2d71b0be9725128ddc45a05c99b` — [Fix: Keep Unavailable Mihon Sources in Backup Exports](https://github.com/mYagoSec/Tsunagu/commit/9748de91dc8aa2d71b0be9725128ddc45a05c99b).
-- O teste foi adicionado, mas ainda não foi declarado aprovado. As execuções `push` #49737915316 e `pull_request` #49737916908 foram iniciadas para esse commit e precisam terminar antes de validar o resultado.
+- O teste foi executado como parte de `go test ./...` e passou no commit `2223e35` (execuções #49738914853 e #49738923451); a validação total do backend ainda depende da etapa `cross-compile`.
 ### Tsunagu — filtros e últimas atualizações
 
 - \`backend/internal/api/graph/schema.graphqls\`: declara \`search\` com argumento \`filters\` e \`filterOptions\`.
@@ -703,7 +703,7 @@ A primeira execução do Go CI revelou que o helper de importação passava um `
 - `UpdateImportedMediaDateAdded` agora grava timestamp UTC canônico com milissegundos, preservando o valor de `BackupManga.DateAdded` e permitindo o uso de `strftime`/`datetime`.
 - Arquivo alterado: `backend/internal/db/sqlcgen/backup_import.go`.
 - Commit Tsunagu: `2223e35f4c8d51131c504a31b27d0f0b4915f448`.
-- Testes: execuções anteriores #49737915316 (push) e #49737916908 (pull_request) detectaram a falha antiga; jobs de sandbox concluíram com sucesso. Novo push CI #49738914853 em andamento para revalidar backend e sandbox.
+- Testes: no CI #49738914853 (`push`) e #49738923451 (`pull_request`), `go build/vet/test` e o job Gradle do sandbox passaram. O `cross-compile` ainda estava em andamento na última consulta.
 - Ainda não declarar `go build`, `go vet`, `go test`, cross-compile e Gradle integralmente aprovados até o novo pipeline terminar.
 
 ### Modelo para entradas futuras
@@ -725,11 +725,11 @@ A primeira execução do Go CI revelou que o helper de importação passava um `
 
 ## 11. Estado atual e próxima tarefa exata
 
-**Estado:** a importação de fontes conhecidas/desinstaladas/ausentes e locais está implementada no Tsunagu; o exportador preserva `legacy_source_id` de fontes órfãs ativas; e o restauro da data original agora usa formato UTC aceito pelo SQLite, com milissegundos. O último commit de código é `2223e35f4c8d51131c504a31b27d0f0b4915f448`. CI anterior revelou a falha de formato em `TestImportDBInBatches`; sandbox passou. Novo push CI #49738914853 estava em andamento na última consulta. Ainda não há aprovação final de build/test/vet/cross-compile/Gradle. Moku não recebeu alterações funcionais. Os dois `PROJECT_CONTEXT.md` são mantidos em sincronia. PR #1 está aberto em draft, sem merge.
+**Estado:** a importação de fontes conhecidas/desinstaladas/ausentes e locais está implementada no Tsunagu; a exportação preserva `legacy_source_id` de fontes órfãs ativas; e o restauro de `DateAdded` grava timestamp UTC SQLite canônico com milissegundos. O último commit de código é `2223e35f4c8d51131c504a31b27d0f0b4915f448`. Nos CI #49738914853 (`push`) e #49738923451 (`pull_request`), `go build`, `go vet`, `go test` e Gradle passaram; `cross-compile` ainda estava ativo na última consulta. Moku não recebeu alterações funcionais. Os dois `PROJECT_CONTEXT.md` são mantidos em sincronia. PR #1 está aberto em draft, sem merge.
 
 **Próxima tarefa exata:**
 
-1. Acompanhar a execução `push` #49738914853 (e eventual check `pull_request` do commit atualizado), inspecionar os logs e corrigir qualquer falha remanescente em `go build`, `go vet`, `go test`, cross-compile ou Gradle. Não inferir sucesso até o pipeline completar.
+1. Acompanhar `cross-compile` nas execuções #49738914853 (`push`) e #49738923451 (`pull_request`) até a conclusão; se falhar, inspecionar os logs e corrigir. `go build`, `go vet`, `go test` e Gradle já passaram para o commit de código atual.
 2. Com CI verde, auditar uma cópia real do backup `.tachibk` e comparar os 453 registros relatados com os importados, sem tocar no banco original.
 3. Completar os campos restantes do backup (histórico individual, última página, notas/flags quando houver suporte no modelo) e pesquisar a extração das capas em cache do Suwayomi.
 4. Só então começar a próxima área funcional do Moku.
