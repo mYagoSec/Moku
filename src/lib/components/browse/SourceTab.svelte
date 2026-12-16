@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { isInLibrary } from "#lib/state/library.svelte.ts";
+  import { isInLibrary, setInLibrary, foldersOf, loadLibrary } from "#lib/state/library.svelte.ts";
+  import { confirmLibraryRemoval } from "#lib/components/shared/manga/lib/confirmRemoval.ts";
+  import { addToast } from "#lib/state/notifications.svelte.ts";
   import { onDestroy, untrack } from "svelte";
   import { tsunagu }            from "#lib/server-adapters/tsunagu/index.ts";
   import { toBrowseManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
@@ -12,6 +14,7 @@
   import { PushPin, PushPinSlash, ArrowRight } from "phosphor-svelte";
   import type { Manga, Source } from "#lib/types/index.ts";
   import type { FilterInput, FilterNode } from "#lib/server-adapters/types.ts";
+  import type { SavedSourceSearch } from "#lib/types/settings.ts";
   import SourceFilters from "#lib/components/browse/SourceFilters.svelte";
   import { canonicalLang, langBadge, LANG_ALL } from "#lib/core/lang.ts";
   import { longPress } from "#lib/core/ui/touchscreen.ts";
@@ -40,7 +43,11 @@
   let src_filterError: string | null = $state(null);
   let src_filterPanelOpen = $state(false);
   let src_appliedFilters: FilterInput[] = $state([]);
-  let src_browseType: "POPULAR" | "SEARCH" = $state("POPULAR");
+  let src_browseType: "POPULAR" | "LATEST" | "SEARCH" = $state("POPULAR");
+  let src_savedSearchName = $state("");
+  let src_editingSavedSearchId: string | null = $state(null);
+  let src_editingSavedSearchName = $state("");
+  let src_libraryBusy: Set<string> = $state(new Set());
   let src_filterLoadSeq = 0;
   let src_browseQuery                 = $state("");
   let src_submitted                   = $state("");
@@ -54,6 +61,13 @@
   let ctx_source: Source | null = $state(null);
 
   const pinnedIds     = $derived(settingsState.settings.pinnedSourceIds ?? []);
+  const src_savedSearches = $derived(
+    src_activeSource ? (settingsState.settings.savedSourceSearches?.[src_activeSource.id] ?? []) : []
+  );
+  const src_hideSavedResults = $derived(settingsState.settings.hideSavedSourceResults ?? false);
+  const src_visibleResults = $derived(
+    src_hideSavedResults ? src_browseResults.filter((m) => !isInLibrary(m)) : src_browseResults
+  );
   const pinnedSources = $derived(
     pinnedIds
       .map((id: string) => allSources.find((s) => s.id === id))
@@ -178,7 +192,107 @@
     src_appliedFilters = [];
     src_browseType = "POPULAR";
     src_submitted = "";
+    src_browseQuery = "";
     void srcFetchBrowse(src_activeSource, "POPULAR");
+  }
+
+  function srcUpdateSavedSearches(next: SavedSourceSearch[]) {
+    if (!src_activeSource) return;
+    const current = settingsState.settings.savedSourceSearches ?? {};
+    updateSettings({ savedSourceSearches: { ...current, [src_activeSource.id]: next } });
+  }
+
+  function srcSaveSearch() {
+    if (!src_activeSource || src_activeSource.id === localSource?.id) return;
+    if (!src_browseQuery.trim() && !hasInteractiveFilters(src_filterNodes)) return;
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const name = src_savedSearchName.trim() || src_browseQuery.trim() || t("browse.source.savedFilters");
+    const entry: SavedSourceSearch = {
+      id,
+      name,
+      query: src_browseQuery.trim(),
+      filters: JSON.parse(JSON.stringify(src_filterNodes)) as FilterNode[],
+      createdAt: Date.now(),
+    };
+    srcUpdateSavedSearches([entry, ...src_savedSearches].slice(0, 50));
+    src_savedSearchName = "";
+    addToast({ kind: "success", title: t("browse.source.searchSaved") });
+  }
+
+  function srcApplySavedSearch(saved: SavedSourceSearch) {
+    if (!src_activeSource) return;
+    src_filterNodes = JSON.parse(JSON.stringify(saved.filters)) as FilterNode[];
+    src_browseQuery = saved.query;
+    const filters = toFilterInputs(src_filterNodes);
+    src_appliedFilters = filters;
+    src_submitted = saved.query;
+    src_browseType = "SEARCH";
+    src_filterPanelOpen = false;
+    void srcFetchBrowse(src_activeSource, "SEARCH", saved.query, 1, filters);
+  }
+
+  function srcBeginRenameSavedSearch(saved: SavedSourceSearch) {
+    src_editingSavedSearchId = saved.id;
+    src_editingSavedSearchName = saved.name;
+  }
+
+  function srcCommitRenameSavedSearch() {
+    const id = src_editingSavedSearchId;
+    const name = src_editingSavedSearchName.trim();
+    if (!id || !name) return;
+    srcUpdateSavedSearches(src_savedSearches.map((saved) => saved.id === id ? { ...saved, name } : saved));
+    src_editingSavedSearchId = null;
+    src_editingSavedSearchName = "";
+  }
+
+  function srcDeleteSavedSearch(saved: SavedSourceSearch) {
+    if (!confirm(t("browse.source.confirmDeleteSavedSearch", { name: saved.name }))) return;
+    srcUpdateSavedSearches(src_savedSearches.filter((item) => item.id !== saved.id));
+    if (src_editingSavedSearchId === saved.id) src_editingSavedSearchId = null;
+  }
+
+  function srcToggleHideSavedResults() {
+    updateSettings({ hideSavedSourceResults: !src_hideSavedResults });
+  }
+
+  function srcSetBrowseType(type: "POPULAR" | "LATEST") {
+    if (!src_activeSource || (type === "LATEST" && !src_activeSource.supportsLatest)) return;
+    src_browseQuery = "";
+    src_submitted = "";
+    src_appliedFilters = [];
+    src_browseType = type;
+    void srcLoadFilterOptions(src_activeSource);
+    void srcFetchBrowse(src_activeSource, type);
+  }
+
+  async function srcToggleLibrary(m: Manga) {
+    const id = m.id;
+    if (!id || src_libraryBusy.has(id)) return;
+    const wasSaved = isInLibrary(m);
+    if (wasSaved) {
+      await loadLibrary();
+      if (!confirmLibraryRemoval(foldersOf(id))) return;
+    }
+    const busy = new Set(src_libraryBusy);
+    busy.add(id);
+    src_libraryBusy = busy;
+    try {
+      await setInLibrary(id, !wasSaved);
+      addToast({
+        kind: "success",
+        title: wasSaved ? t("browse.source.removedFromLibrary") : t("browse.source.addedToLibrary"),
+      });
+    } catch (error: unknown) {
+      addToast({
+        kind: "error",
+        title: t("browse.source.libraryActionFailed"),
+        body: String((error as any)?.message ?? error),
+      });
+    } finally {
+      const next = new Set(src_libraryBusy);
+      next.delete(id);
+      src_libraryBusy = next;
+    }
   }
 
   function srcApplyFilters() {
@@ -204,7 +318,7 @@
       : String((error as any)?.message ?? t("browse.source.loadFailed"));
   }
 
-  async function srcFetchBrowse(src: Source, type: "POPULAR" | "SEARCH", q?: string, page = 1, filters: FilterInput[] = []) {
+  async function srcFetchBrowse(src: Source, type: "POPULAR" | "LATEST" | "SEARCH", q?: string, page = 1, filters: FilterInput[] = []) {
     const query = type === "SEARCH" ? (q ?? "").trim() : "";
     if (page > 1) {
       if (src_loadingBrowse || src_loadingMore || !src_hasNextPage || src_activeSource?.id !== src.id || src_submitted !== query) return;
@@ -231,7 +345,9 @@
         ? await tsunagu.localSourceSearch(query, page, ctrl.signal)
         : type === "SEARCH"
           ? await tsunagu.search(pkgName, query, page, filters, ctrl.signal)
-          : await tsunagu.popularManga(pkgName, page, ctrl.signal);
+          : type === "LATEST"
+            ? await tsunagu.latestUpdates(pkgName, page, ctrl.signal)
+            : await tsunagu.popularManga(pkgName, page, ctrl.signal);
       if (
         ctrl.signal.aborted ||
         src_activeSource?.id !== sourceId ||
@@ -326,7 +442,10 @@
     src_submitted = "";
     src_appliedFilters = [];
     src_browseType = "POPULAR";
-    if (src_activeSource) void srcFetchBrowse(src_activeSource, "POPULAR");
+    if (src_activeSource) {
+      void srcLoadFilterOptions(src_activeSource);
+      void srcFetchBrowse(src_activeSource, "POPULAR");
+    }
   }
 
   function openCtx(e: MouseEvent, src: Source) {
@@ -475,6 +594,22 @@
         <button class="searchBtn" onclick={srcHandleSearch} disabled={(!src_browseQuery.trim() && !hasInteractiveFilters(src_filterNodes)) || src_loadingBrowse}>{t("common.search")}</button>
       </div>
 
+      <div class="sourceModeBar">
+        <div class="sourceModeTabs">
+          <button class="sourceModeTab" class:sourceModeTabActive={src_browseType === "POPULAR"} onclick={() => srcSetBrowseType("POPULAR")}>
+            {t("browse.source.popular")}
+          </button>
+          {#if src_activeSource.supportsLatest}
+            <button class="sourceModeTab" class:sourceModeTabActive={src_browseType === "LATEST"} onclick={() => srcSetBrowseType("LATEST")}>
+              {t("browse.source.latest")}
+            </button>
+          {/if}
+        </div>
+        <button class="hideSavedToggle" class:hideSavedToggleActive={src_hideSavedResults} onclick={srcToggleHideSavedResults}>
+          {src_hideSavedResults ? t("browse.source.showSaved") : t("browse.source.hideSaved")}
+        </button>
+      </div>
+
       {#if src_activeSource.id !== localSource?.id}
         <div class="nativeFilterBar">
           <button class="filterToggle" class:filterToggleActive={src_filterPanelOpen || src_appliedFilters.length > 0}
@@ -501,23 +636,73 @@
         {/if}
       {/if}
 
+      {#if src_activeSource.id !== localSource?.id}
+        <div class="savedSearchesPanel">
+          <div class="savedSearchesHeader">
+            <span class="savedSearchesTitle">{t("browse.source.savedSearches")}</span>
+            <div class="saveSearchControls">
+              <input class="savedSearchNameInput" bind:value={src_savedSearchName} placeholder={t("browse.source.searchNamePlaceholder")} />
+              <button class="saveSearchButton" onclick={srcSaveSearch} disabled={!src_browseQuery.trim() && !hasInteractiveFilters(src_filterNodes)}>
+                {t("browse.source.saveSearch")}
+              </button>
+            </div>
+          </div>
+          {#if src_savedSearches.length > 0}
+            <div class="savedSearchList">
+              {#each src_savedSearches as saved (saved.id)}
+                <div class="savedSearchRow">
+                  {#if src_editingSavedSearchId === saved.id}
+                    <input class="savedSearchRenameInput" bind:value={src_editingSavedSearchName} onkeydown={(event) => event.key === "Enter" && srcCommitRenameSavedSearch()} />
+                    <button class="savedSearchSmallButton" onclick={srcCommitRenameSavedSearch} disabled={!src_editingSavedSearchName.trim()}>{t("common.save")}</button>
+                    <button class="savedSearchSmallButton" onclick={() => src_editingSavedSearchId = null}>{t("common.cancel")}</button>
+                  {:else}
+                    <button class="savedSearchApply" onclick={() => srcApplySavedSearch(saved)} title={saved.query || t("browse.source.savedFilters")}>
+                      <span class="savedSearchName">{saved.name}</span>
+                      <span class="savedSearchSummary">{saved.query || t("browse.source.filtersOnly")}</span>
+                    </button>
+                    <button class="savedSearchSmallButton" onclick={() => srcBeginRenameSavedSearch(saved)} title={t("common.rename")}>{t("common.rename")}</button>
+                    <button class="savedSearchSmallButton savedSearchDelete" onclick={() => srcDeleteSavedSearch(saved)} title={t("common.delete")}>{t("common.delete")}</button>
+                  {/if}
+                </div>
+              {/each}
+            </div>
+          {/if}
+        </div>
+      {/if}
+
       {#if src_loadingBrowse && src_browseResults.length === 0}
         <div class="tagGrid">
           {#each Array(18) as _, i (i)}
             <div class="skCard"><div class="skeleton skCover"></div><div class="skeleton skTitle"></div></div>
           {/each}
         </div>
-      {:else if src_browseResults.length > 0}
+      {:else if src_visibleResults.length > 0 || src_browseResults.length > 0}
         <div class="tagGrid">
-          {#each src_browseResults as m, i (`${m.extensionId}-${m.sourceEntryId}`)}
-            <button class="card" onclick={() => onPreview(m)}>
-              <div class="coverWrap">
-                <Thumbnail src={resolvedCover(m.id, m.thumbnailUrl)} fallbackSrc={m.metadata?.coverUrl} alt={m.title} class="cover" priority={i < 12 ? 12 - i : 0} id={m.id} contentType={m.contentType} />
-                {#if isInLibrary(m)}<span class="inLibBadge">{t("browse.common.saved")}</span>{/if}
-              </div>
-              <p class="cardTitle">{m.title}</p>
-            </button>
+          {#each src_visibleResults as m, i (`${m.extensionId}-${m.sourceEntryId}`)}
+            <div class="cardShell">
+              <button class="card" onclick={() => onPreview(m)}>
+                <div class="coverWrap">
+                  <Thumbnail src={resolvedCover(m.id, m.thumbnailUrl)} fallbackSrc={m.metadata?.coverUrl} alt={m.title} class="cover" priority={i < 12 ? 12 - i : 0} id={m.id} contentType={m.contentType} />
+                  {#if isInLibrary(m)}<span class="inLibBadge">{t("browse.common.saved")}</span>{/if}
+                </div>
+                <p class="cardTitle">{m.title}</p>
+              </button>
+              {#if src_activeSource.id !== localSource?.id}
+                <button class="cardLibraryAction" class:cardLibraryActionSaved={isInLibrary(m)}
+                  disabled={src_libraryBusy.has(m.id)}
+                  onclick={(event) => { event.stopPropagation(); void srcToggleLibrary(m); }}
+                  title={isInLibrary(m) ? t("browse.source.removeFromLibrary") : t("browse.source.addToLibrary")}
+                  aria-label={isInLibrary(m) ? t("browse.source.removeFromLibrary") : t("browse.source.addToLibrary")}>
+                  {#if src_libraryBusy.has(m.id)}<span class="cardActionSpinner"></span>
+                  {:else if isInLibrary(m)}✓
+                  {:else}+{/if}
+                </button>
+              {/if}
+            </div>
           {/each}
+          {#if src_hideSavedResults && src_visibleResults.length === 0}
+            <p class="savedResultsHiddenHint">{t("browse.source.allVisibleResultsSaved")}</p>
+          {/if}
           {#if src_hasNextPage}
             {#if src_loadMoreError}
               <div class="showMoreCell">
@@ -638,6 +823,33 @@
   .filterReset { border: 1px solid var(--border-dim); background: none; color: var(--text-muted); }
   .filterApply { border: 1px solid var(--accent-dim); background: var(--accent-muted); color: var(--accent-fg); }
   .filterApply:disabled { opacity: .4; cursor: default; }
+  .sourceModeBar       { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: 0 var(--sp-4) var(--sp-2); flex-shrink: 0; }
+  .sourceModeTabs      { display: flex; align-items: center; gap: 3px; }
+  .sourceModeTab       { padding: 5px 10px; border: 1px solid var(--border-dim); border-radius: var(--radius-md); background: none; color: var(--text-muted); font-family: var(--font-ui); font-size: var(--text-xs); cursor: pointer; }
+  .sourceModeTabActive { background: var(--accent-muted); border-color: var(--accent-dim); color: var(--accent-fg); }
+  .hideSavedToggle     { padding: 5px 9px; border: 1px solid var(--border-dim); border-radius: var(--radius-md); background: none; color: var(--text-faint); font-size: var(--text-2xs); cursor: pointer; }
+  .hideSavedToggleActive { color: var(--accent-fg); border-color: var(--accent-dim); background: var(--accent-muted); }
+  .savedSearchesPanel  { flex-shrink: 0; padding: 0 var(--sp-4) var(--sp-2); }
+  .savedSearchesHeader { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--sp-2); }
+  .savedSearchesTitle  { color: var(--text-faint); font-family: var(--font-ui); font-size: var(--text-2xs); letter-spacing: var(--tracking-wider); text-transform: uppercase; }
+  .saveSearchControls  { display: flex; gap: 5px; min-width: 0; }
+  .savedSearchNameInput, .savedSearchRenameInput { min-width: 120px; width: 170px; padding: 5px 8px; border: 1px solid var(--border-dim); border-radius: var(--radius-sm); background: var(--bg-raised); color: var(--text-primary); font-size: var(--text-xs); }
+  .savedSearchNameInput:focus, .savedSearchRenameInput:focus { outline: none; border-color: var(--border-strong); }
+  .saveSearchButton, .savedSearchSmallButton { padding: 5px 8px; border: 1px solid var(--border-dim); border-radius: var(--radius-sm); background: var(--bg-raised); color: var(--text-muted); font-size: var(--text-2xs); cursor: pointer; }
+  .saveSearchButton:disabled, .savedSearchSmallButton:disabled { opacity: .4; cursor: default; }
+  .savedSearchList     { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .savedSearchRow      { display: flex; align-items: center; gap: 3px; min-width: 0; padding: 3px; border: 1px solid var(--border-dim); border-radius: var(--radius-md); background: var(--bg-raised); }
+  .savedSearchApply    { display: flex; flex-direction: column; gap: 1px; min-width: 70px; max-width: 170px; padding: 2px 5px; background: none; border: 0; text-align: left; cursor: pointer; }
+  .savedSearchName     { overflow: hidden; color: var(--text-secondary); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
+  .savedSearchSummary  { overflow: hidden; color: var(--text-faint); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+  .savedSearchSmallButton { padding: 4px 5px; }
+  .savedSearchDelete   { color: var(--color-error); }
+  .cardShell           { position: relative; min-width: 0; }
+  .cardLibraryAction   { position: absolute; z-index: 3; top: 7px; right: 7px; display: flex; align-items: center; justify-content: center; width: 27px; height: 27px; border: 1px solid var(--border-base); border-radius: 50%; background: var(--bg-overlay); color: var(--text-primary); font-size: 17px; line-height: 1; box-shadow: 0 2px 8px #0008; cursor: pointer; }
+  .cardLibraryActionSaved { color: var(--accent-fg); border-color: var(--accent-dim); }
+  .cardLibraryAction:disabled { opacity: .45; cursor: wait; }
+  .cardActionSpinner   { width: 11px; height: 11px; border: 1px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: anim-spin .8s linear infinite; }
+  .savedResultsHiddenHint { grid-column: 1 / -1; margin: 0; padding: var(--sp-5); text-align: center; color: var(--text-faint); font-size: var(--text-xs); }
   .tagGrid            { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: var(--sp-4); padding: var(--sp-4); overflow-y: auto; flex: 1; align-content: start; }
   .card               { background: none; border: none; padding: 0; cursor: pointer; text-align: left; display: flex; flex-direction: column; gap: var(--sp-2); }
   .coverWrap          { position: relative; aspect-ratio: 2/3; border-radius: var(--radius-md); clip-path: inset(0 round var(--radius-md)); background: var(--bg-raised); border: 1px solid var(--border-dim); }

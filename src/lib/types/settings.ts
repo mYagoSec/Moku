@@ -1,5 +1,6 @@
 import { DEFAULT_KEYBINDS, type Keybinds } from '#lib/core/keybinds/defaultBinds.ts'
 import type { LibrarySortOption, LibraryStatusFilter, LibraryTrackerStatusFilter, LibraryContentFilter } from '#lib/state/library.svelte.ts'
+import type { FilterNode } from '#lib/server-adapters/types.ts'
 
 export type PageStyle = 'auto' | 'paged' | 'strip'
 
@@ -134,6 +135,14 @@ export interface ReaderPreset {
 	settings: ReaderSettings
 }
 
+export interface SavedSourceSearch {
+	id: string
+	name: string
+	query: string
+	filters: FilterNode[]
+	createdAt: number
+}
+
 export interface Settings {
 	pageStyle: PageStyle
 	doublePage: boolean
@@ -194,6 +203,8 @@ export interface Settings {
 	qolAnimations: boolean
 	libraryStatsAlways: boolean
 	pinnedSourceIds: string[]
+	savedSourceSearches?: Record<string, SavedSourceSearch[]>
+	hideSavedSourceResults?: boolean
 	readerPresets: ReaderPreset[]
 	mangaReaderSettings: Record<string, ReaderSettings>
 	barPosition?: 'top' | 'left' | 'right'
@@ -296,6 +307,8 @@ export const DEFAULT_SETTINGS: Settings = {
 	qolAnimations: true,
 	libraryStatsAlways: false,
 	pinnedSourceIds: [],
+	savedSourceSearches: {},
+	hideSavedSourceResults: false,
 	readerPresets: [],
 	mangaReaderSettings: {},
 	trackerSyncBack: false,
