@@ -205,6 +205,8 @@ export interface Settings {
 	pinnedSourceIds: string[]
 	savedSourceSearches?: Record<string, SavedSourceSearch[]>
 	hideSavedSourceResults?: boolean
+	disabledSearchSourceIds?: string[]
+	searchLanguageOrder?: string[]
 	readerPresets: ReaderPreset[]
 	mangaReaderSettings: Record<string, ReaderSettings>
 	barPosition?: 'top' | 'left' | 'right'
@@ -309,6 +311,8 @@ export const DEFAULT_SETTINGS: Settings = {
 	pinnedSourceIds: [],
 	savedSourceSearches: {},
 	hideSavedSourceResults: false,
+	disabledSearchSourceIds: [],
+	searchLanguageOrder: [],
 	readerPresets: [],
 	mangaReaderSettings: {},
 	trackerSyncBack: false,

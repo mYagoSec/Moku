@@ -2,7 +2,7 @@
   import { isInLibrary } from "#lib/state/library.svelte.ts";
   import { onDestroy, untrack } from "svelte";
   import { tsunagu }            from "#lib/server-adapters/tsunagu/index.ts";
-  import { settingsState }      from "#lib/state/settings.svelte.ts";
+  import { settingsState, updateSettings } from "#lib/state/settings.svelte.ts";
   import { sourceErrorInfo } from "#lib/core/sourceErrors.ts";
   import { resolvedCover } from "#lib/core/cover/coverResolver.ts";
   import Thumbnail              from "#lib/components/shared/manga/Thumbnail.svelte";
@@ -110,11 +110,27 @@
     }, 2000);
   }
 
+  const kw_disabledSourceIds = $derived(new Set(settingsState.settings.disabledSearchSourceIds ?? []));
+  const kw_languagePriority = $derived.by(() => {
+    const saved = settingsState.settings.searchLanguageOrder ?? [];
+    const valid = [...new Set(saved.filter((lang) => availableLangs.includes(lang)))];
+    const fallback = preferredLang === LANG_ALL
+      ? availableLangs
+      : [preferredLang, ...availableLangs.filter((lang) => lang !== preferredLang)];
+    return [...valid, ...fallback.filter((lang) => !valid.includes(lang))];
+  });
+
   const kw_visibleSources = $derived.by(() => {
-    let srcs = allSources;
+    let srcs = allSources.filter((source) => !kw_disabledSourceIds.has(source.id));
     if (kw_selectedLangs.size > 0)
-      srcs = srcs.filter((s) => s.lang === LANG_ALL || kw_selectedLangs.has(s.lang));
-    return srcs;
+      srcs = srcs.filter((source) => source.lang === LANG_ALL || kw_selectedLangs.has(source.lang));
+    const priority = kw_languagePriority;
+    return [...srcs].sort((a, b) => {
+      const ai = priority.indexOf(a.lang);
+      const bi = priority.indexOf(b.lang);
+      return (ai < 0 ? Number.MAX_SAFE_INTEGER : ai) - (bi < 0 ? Number.MAX_SAFE_INTEGER : bi)
+        || a.displayName.localeCompare(b.displayName);
+    });
   });
 
   async function kwDoSearch(q: string) {
@@ -201,6 +217,24 @@
     if (next.has(lang)) { if (next.size === 1) return; next.delete(lang); }
     else next.add(lang);
     kw_selectedLangs = next;
+    if (kw_localQuery.trim()) void kwDoSearch(kw_localQuery);
+  }
+
+  function kwToggleSource(sourceId: string, enabled: boolean) {
+    const disabled = new Set(settingsState.settings.disabledSearchSourceIds ?? []);
+    if (enabled) disabled.delete(sourceId);
+    else disabled.add(sourceId);
+    updateSettings({ disabledSearchSourceIds: [...disabled] });
+    if (kw_localQuery.trim()) void kwDoSearch(kw_localQuery);
+  }
+
+  function kwMoveLanguage(lang: string, delta: number) {
+    const order = [...kw_languagePriority];
+    const index = order.indexOf(lang);
+    const nextIndex = index + delta;
+    if (index < 0 || nextIndex < 0 || nextIndex >= order.length) return;
+    [order[index], order[nextIndex]] = [order[nextIndex], order[index]];
+    updateSettings({ searchLanguageOrder: order });
   }
 
   const kw_visibleCount = $derived(kw_visibleSources.length);
@@ -295,7 +329,7 @@
     {:else if kw_localQuery}
       <button class="clearBtn" title={t("common.clear")} onclick={() => { kwHandleInput(""); kw_inputEl?.focus(); }}>×</button>
     {/if}
-    {#if hasMultipleLangs}
+    {#if hasMultipleLangs || allSources.length > 1}
       <button
         class="advancedBtn"
         class:advancedBtnActive={kw_showAdvanced}
@@ -309,7 +343,7 @@
     {/if}
   </div>
 
-  {#if kw_showAdvanced && hasMultipleLangs}
+  {#if kw_showAdvanced && (hasMultipleLangs || allSources.length > 1)}
     <div class="advancedPanel">
       <div class="advancedHeader">
         <span class="advancedTitle">{t("browse.keyword.languages")}</span>
@@ -319,10 +353,33 @@
         </div>
       </div>
       <div class="langGrid">
-        {#each availableLangs as lang (lang)}
-          <button class="langChip" class:langChipActive={kw_selectedLangs.has(lang)} onclick={() => kwToggleLang(lang)}>
-            {lang === preferredLang ? `${langBadge(lang)} ★` : langBadge(lang)}
-          </button>
+        {#each kw_languagePriority as lang, index (lang)}
+          <div class="langPriorityRow">
+            <button class="langChip" class:langChipActive={kw_selectedLangs.has(lang)} onclick={() => kwToggleLang(lang)}>
+              {lang === preferredLang ? `${langBadge(lang)} ★` : langBadge(lang)}
+            </button>
+            <button class="priorityArrow" disabled={index === 0} onclick={() => kwMoveLanguage(lang, -1)} title={t("browse.keyword.moveLanguageUp")}>↑</button>
+            <button class="priorityArrow" disabled={index === kw_languagePriority.length - 1} onclick={() => kwMoveLanguage(lang, 1)} title={t("browse.keyword.moveLanguageDown")}>↓</button>
+          </div>
+        {/each}
+      </div>
+      <div class="advancedDivider"></div>
+      <div class="advancedHeader">
+        <span class="advancedTitle">{t("browse.keyword.sources")}</span>
+        <span class="advancedFooter">{kw_visibleSources.length} / {allSources.length}</span>
+      </div>
+      <div class="sourceSelectionList">
+        {#each allSources as source (source.id)}
+          <label class="sourceSelectionRow">
+            <input
+              type="checkbox"
+              checked={!kw_disabledSourceIds.has(source.id)}
+              onchange={(event) => kwToggleSource(source.id, (event.currentTarget as HTMLInputElement).checked)}
+            />
+            <ExtensionIcon src={source.iconUrl} alt="" size={16} />
+            <span>{source.displayName}</span>
+            <small>{langBadge(source.lang)}</small>
+          </label>
         {/each}
       </div>
       <div class="advancedDivider"></div>
@@ -461,7 +518,15 @@
   .advancedBtn   { display: flex; align-items: center; padding: 4px; border-radius: var(--radius-sm); border: 1px solid transparent; background: none; color: var(--text-faint); cursor: pointer; transition: color var(--t-base), background var(--t-base), border-color var(--t-base); }
   .advancedBtn:hover { color: var(--text-muted); background: var(--bg-overlay); }
   .advancedBtnActive { color: var(--accent-fg); background: var(--accent-muted); border-color: var(--accent-dim); }
-  .advancedPanel { background: var(--bg-surface); border: 1px solid var(--border-dim); border-radius: var(--radius-lg); padding: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); }
+  .advancedPanel { background: var(--bg-surface); border: 1px solid var(--border-dim); border-radius: var(--radius-lg); padding: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); max-height: 48vh; overflow-y: auto; }
+  .langPriorityRow { display: flex; align-items: center; gap: 3px; }
+  .priorityArrow { width: 20px; height: 22px; padding: 0; color: var(--text-faint); border: 1px solid var(--border-dim); border-radius: var(--radius-sm); background: none; cursor: pointer; }
+  .priorityArrow:disabled { opacity: .25; cursor: default; }
+  .sourceSelectionList { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 4px 10px; max-height: 160px; overflow-y: auto; }
+  .sourceSelectionRow { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--text-muted); font-size: var(--text-xs); cursor: pointer; }
+  .sourceSelectionRow input { flex: 0 0 auto; accent-color: var(--accent); }
+  .sourceSelectionRow span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .sourceSelectionRow small { color: var(--text-faint); font-size: 9px; }
   .advancedHeader { display: flex; align-items: center; justify-content: space-between; }
   .advancedTitle { font-family: var(--font-ui); font-size: var(--text-xs); color: var(--text-muted); letter-spacing: var(--tracking-wide); }
   .advancedActions { display: flex; gap: var(--sp-2); }
