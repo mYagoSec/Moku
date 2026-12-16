@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 16/12/2026  
-**Estado atual:** primeira implementação de preservação da importação `.tachibk` enviada ao fork Tsunagu; testes ampliados, mas ainda sem execução confirmada. Moku frontend ainda sem alterações funcionais.  
+**Estado atual:** primeira implementação de preservação da importação `.tachibk` enviada ao fork Tsunagu; cobertura de teste ampliada e SQL validado isoladamente, mas sem execução confirmada do Go CI. Moku frontend ainda sem alterações funcionais.  
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -435,18 +435,21 @@ Na branch `work/windows-desktop`, foi iniciada a primeira correção do fluxo Mi
 
 - `backend/internal/db/migrations/0032_mihon_unavailable_sources.sql`: adiciona `media_sources.legacy_source_id`, índice e triggers para associar posteriormente fontes preservadas quando uma extensão com o mesmo source ID for adicionada ou receber seu source ID.
 - `backend/internal/db/sqlcgen/backup_import.go`: helpers manuais de SQL para listar extensões com source ID mesmo desinstaladas, criar mídia/fonte indisponível, preservar data de inclusão e localizar a fonte órfã para reimportação idempotente. O arquivo é manual, não gerado pelo sqlc.
-- `backend/internal/backup/import.go`: usa todas as extensões conhecidas com `source_id != 0`, mesmo que estejam desinstaladas; quando a extensão não existe, cria uma obra de biblioteca com metadados disponíveis, capítulos, gêneros, categorias e ID legado da fonte em vez de incrementar `MangaSkipped`. O nome vem de `Backup.Sources`; se não existir, usa um rótulo explícito com o ID, sem inventar package name.
+- `backend/internal/backup/import.go`: usa todas as extensões conhecidas com `source_id != 0`, mesmo que estejam desinstaladas; quando a extensão não existe, cria uma obra de biblioteca com metadados disponíveis, capítulos, gêneros, categorias e ID legado da fonte em vez de incrementar `MangaSkipped`. O nome vem de `Backup.Sources`; se não existir, usa um rótulo explícito com o ID, sem inventar package name. Entradas locais (`source=0`) também atualizam capa, descrição, status, autor e artista.
 - Categorias agora são mapeadas por `BackupCategory.Order`, não pela posição do array.
-- A data original de inclusão é restaurada depois da operação que adiciona a obra à biblioteca.
+- A data original de inclusão é restaurada quando a obra está sendo adicionada pela primeira vez; reimportações não sobrescrevem a data já existente.
 - Reimportação de uma fonte ainda ausente procura o registro legado existente para não criar outra obra.
-- Foram adicionados testes no `TestImportDBInBatches` para fonte conhecida desinstalada, fonte ausente, metadados, gêneros, data de inclusão, capítulos/progresso/bookmarks, categorias fora de ordem, reimportação e relink posterior.
-- Sanity check manual executado com SQLite isolado: a migração foi aplicada e os dois triggers de relink (source ID conhecido no INSERT e preenchido depois via UPDATE) funcionaram. Os SQLs auxiliares de criação da mídia/fonte órfã, lookup idempotente e restauração da data também foram exercitados. Isso não substitui os testes Go/integração.
+- Entradas locais também preservam os metadados disponíveis e a data original.
+- Foram adicionados testes no `TestImportDBInBatches` para fonte conhecida desinstalada, fonte ausente, entradas locais, metadados, gêneros, datas, capítulos/progresso/bookmarks, categorias fora de ordem, reimportação idempotente e relink posterior.
+- O workflow `.github/workflows/ci.yml` agora também contempla `push` na branch `work/windows-desktop` e `workflow_dispatch`, além de `main` e `pull_request`.
+- Sanity checks executados com SQLite isolado: migração aplicada, relink por INSERT e por UPDATE, proteção contra colisão de identidade, SQLs auxiliares de INSERT/RETURNING, lookup idempotente, mapeamento de extensão desinstalada e preservação de datas. Isso não substitui os testes Go/integração.
 
 **Limitações ainda abertas desta etapa:**
 
-- Os testes ainda não têm resultado confirmado. O PR de validação #1 foi criado como rascunho, sem merge, mas GitHub Actions ainda não mostrou execuções nem checks para a branch/PR. Não marcar a implementação como validada.
+- Os testes Go ainda não têm resultado confirmado. O PR de validação #1 permanece como rascunho, sem merge, e GitHub Actions continua sem mostrar execuções ou checks mesmo após habilitar triggers para push na branch de trabalho e execução manual. É provável que Actions esteja desabilitado no fork ou que precise ser habilitado/autorizar workflows. Não marcar a implementação como validada.
 - O clone local não pôde ser obtido neste ambiente por indisponibilidade de DNS para github.com; portanto, não foi possível executar `gofmt`, `go test`, `go vet` ou `go build` localmente.
 - O backup real do usuário ainda não foi inspecionado. Os totais 453/172/281 continuam sendo números relatados, não um relatório produzido a partir do arquivo.
+- Registros `source=0` cujo URL não siga o formato `local:manga/...`, `local:novel/...` ou equivalente reconhecido ainda são contabilizados como ignorados com aviso, pois o tipo do conteúdo não pode ser inferido com segurança.
 - Obras com fonte desconhecida recebem content type `manga` neste primeiro caminho porque o formato não fornece um tipo de conteúdo direto no registro de manga; a preservação de novels e outros tipos exige uma decisão/validação separada.
 - Um registro sem package name não participa ainda de toda a sincronização de fontes/capítulos como uma fonte normal. A sincronização de progresso de obras órfãs entre dispositivos precisa de uma etapa própria.
 - Campos do backup ainda não totalmente restaurados incluem histórico individual, notas, último page read, excluded scanlators, preferências do viewer e demais flags/version metadata.
@@ -656,10 +659,12 @@ Manter registro cronológico. Cada entrada deve mencionar data, repositório/bra
 - Repositório principal alterado: `mYagoSec/Tsunagu`, branch `work/windows-desktop`. O fork Moku não recebeu alterações funcionais nesta etapa.
 - Arquivos alterados: `backend/internal/db/migrations/0032_mihon_unavailable_sources.sql`, `backend/internal/db/sqlcgen/backup_import.go`, `backend/internal/backup/import.go`, `backend/internal/backup/importdb_test.go`.
 - Implementado: importar extensão conhecida mesmo quando desinstalada; preservar fonte ausente com ID legado; preparar relink; mapear categorias por `Order`; preservar gêneros e data de inclusão; evitar duplicar a fonte órfã em reimportação.
-- Testes adicionados/atualizados: fonte desinstalada, fonte inexistente, categorias fora de ordem, metadados, gêneros, data, capítulos/progresso/bookmark, reimportação e relink.
-- Commits Tsunagu: `b51efa8cce2499e33cf38c5287be3cf09a015c00`, `bf15c4f60f7d45e0526ba2c85374fd3b38e98399`, `9ca81f2dc74de85e6d2b9e5ab4a4665e7580dc68`, `f44baa398f69901c8cb9639d4dddae98c13a24ab`, `2b460affd2b446f0a3e20d2c23c230ae9c87f256`, `ce99c5bc2b80e215067649b78fb6bc80722d38d4`, `c70f35e75042475b7f1dde5ce2e4162dc032b465`, `38be13cf6561633ca417cb24dfffc690bebdf3ce`, `189c786de5198bcc3edc9a5a4c790a5f85e3ff06`.
+- Testes adicionados/atualizados: fonte desinstalada, fonte inexistente, categorias fora de ordem, metadados, gêneros, data original, entradas locais, capítulos/progresso/bookmark, reimportação sem alteração de data e relink.
+- Ajustes adicionais após revisão estática: declaração explícita do escopo de erro no caminho de fonte ausente, propagação de erro de fechamento do cursor SQL, preservação da data existente em reimportações e metadados das entradas locais. O teste passou a usar helper próprio do pacote externo `backup_test`.
+- CI atualizado para disparar em `push` da branch de trabalho e por `workflow_dispatch`; a API ainda reportou zero workflow runs/checks.
+- Commits Tsunagu desta etapa: `b51efa8cce2499e33cf38c5287be3cf09a015c00`, `bf15c4f60f7d45e0526ba2c85374fd3b38e98399`, `9ca81f2dc74de85e6d2b9e5ab4a4665e7580dc68`, `f44baa398f69901c8cb9639d4dddae98c13a24ab`, `2b460affd2b446f0a3e20d2c23c230ae9c87f256`, `ce99c5bc2b80e215067649b78fb6bc80722d38d4`, `c70f35e75042475b7f1dde5ce2e4162dc032b465`, `38be13cf6561633ca417cb24dfffc690bebdf3ce`, `189c786de5198bcc3edc9a5a4c790a5f85e3ff06`, `4ce7992363f01eda8e6cf840da3e86bdf92e3c40`, `ac7c3b9524789c96713f607edf69f5a0f617c03c`, `995e336c2f2eb6de41ae92f101f00df32ef9f47b`, `aedcaf7c359d7ede0722040f01fa0f4ff0b0e6c8`, `57050705215084af4feb9cd7e0409c246ac85946`, `a2500d6ea5194f387cb104e23603d2f1df667b4b`, `3d0cc7a41e9fd243d5e0f08634ca6b722b8f5aec`, `75c13e8562b6024406e7eadbbc6b92904454606f`, `d240287703ccf9548673ffd2da3d91c25ad08308`.
 - PR #1: [WIP validation-only draft](https://github.com/mYagoSec/Tsunagu/pull/1), aberto contra o `main` do próprio fork unicamente para tentar disparar CI; permanece draft e **não deve ser mesclado**.
-- Testes executados: sanity checks isolados de SQL/SQLite passaram (migração, triggers de relink, inserts e lookup). Nenhum resultado de CI/check-run Go foi visível; o clone local falhou por indisponibilidade de DNS. Portanto, `go build`, `go vet`, `go test` e sandbox tests permanecem pendentes.
+- Testes executados: sanity checks isolados de SQL/SQLite passaram (migração, triggers de relink, proteção contra colisão, INSERT/RETURNING dos helpers, lookup idempotente, fonte desinstalada e datas). Nenhum resultado de CI/check-run Go foi visível mesmo com workflow atualizado; o clone local falhou por indisponibilidade de DNS. Portanto, `go build`, `go vet`, `go test` e sandbox tests permanecem pendentes.
 - Resultado: implementação e testes escritos, ainda não validados. Nenhuma base de dados/biblioteca do usuário foi acessada.
 - Próxima etapa: resolver a execução do CI ou obter uma via local de teste; corrigir eventuais falhas; então validar com uma cópia do backup real.
 
@@ -682,14 +687,15 @@ Manter registro cronológico. Cada entrada deve mencionar data, repositório/bra
 
 ## 11. Estado atual e próxima tarefa exata
 
-**Estado:** documentação inicial gravada e verificada nos dois forks; nenhuma funcionalidade foi alterada.
+**Estado:** a primeira implementação de preservação da importação está na branch `work/windows-desktop` do Tsunagu, com testes ampliados e sanity checks SQL/SQLite aprovados. O build/test/vet Go ainda não foi executado. Moku não recebeu alterações funcionais. Os dois `PROJECT_CONTEXT.md` permanecem idênticos. PR #1 está aberto em draft, sem merge.
 
-**Próxima tarefa depois de gravar e verificar este documento nos dois forks:**
+**Próxima tarefa exata:**
 
-1. Fazer auditoria inicial dos forks na branch \`work/windows-desktop\`, incluindo workflows, testes, configuração e eventuais diferenças do upstream.
-2. Verificar se as branches e os comandos de build estão prontos para trabalho.
-3. Começar pela auditoria reprodutível do fluxo de importação do backup, sem modificar dados do usuário até existir uma cópia de teste.
-4. Atualizar este arquivo em ambos os repositórios com os resultados antes de iniciar a implementação.
+1. Habilitar GitHub Actions no fork Tsunagu e autorizar os workflows, se o GitHub solicitar. O CI foi configurado para `push` na branch `work/windows-desktop`, `pull_request` e `workflow_dispatch`, mas a API ainda mostra zero execuções/checks.
+2. Executar e corrigir `go build ./...`, `go vet ./...`, `go test ./...` e os testes Gradle do sandbox. Não marcar como aprovado sem os resultados.
+3. Depois de CI verde, auditar uma cópia real do backup `.tachibk` e comparar os 453 registros relatados com os importados, sem tocar no banco original.
+4. Completar os campos restantes do backup (histórico individual, última página, notas/flags quando houver suporte no modelo) e pesquisar a extração das capas em cache do Suwayomi.
+5. Só então começar a próxima área funcional do Moku.
 
 ---
 
