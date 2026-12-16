@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 16/12/2026  
-**Estado atual:** importação/exportação preservadora `.tachibk` implementada no Tsunagu; a gravação de `DateAdded` foi normalizada para timestamp SQLite. No CI do commit `2223e35`, `go build`, `go vet`, `go test` e Gradle passaram nos dois eventos; `cross-compile` ainda estava em andamento na última consulta. Moku frontend segue sem alterações funcionais.  
+**Estado atual:** importação e exportação preservadoras `.tachibk` implementadas no Tsunagu e validadas no CI completo do commit de código `2223e35`: `go build`, `go vet`, `go test`, `cross-compile` e `gradle test` passaram tanto em `push` quanto em `pull_request`. O backup real do usuário ainda não foi auditado. Moku frontend segue sem alterações funcionais.  
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -446,7 +446,7 @@ Na branch `work/windows-desktop`, foi iniciada a primeira correção do fluxo Mi
 
 **Limitações ainda abertas desta etapa:**
 
-- As execuções #49738914853 (`push`) e #49738923451 (`pull_request`) do commit `2223e35f4c8d51131c504a31b27d0f0b4915f448` confirmaram `go build ./...`, `go vet ./...`, `go test ./...` e o job Gradle do sandbox com sucesso. O único passo ainda ativo na última consulta era `cross-compile` do backend; não marcar o pipeline inteiro como verde até terminar.
+- As execuções #49738914853 (`push`) e #49738923451 (`pull_request`) do commit `2223e35f4c8d51131c504a31b27d0f0b4915f448` terminaram com sucesso completo. Nos dois eventos, `build / vet / test`, `cross-compile` e `gradle test` passaram. O código atual está validado por CI; continua pendente somente a auditoria de uma cópia real do backup `.tachibk` do usuário e a comparação dos registros relatados.
 - O clone local não pôde ser obtido neste ambiente por indisponibilidade de DNS para github.com; portanto, não foi possível executar `gofmt`, `go test`, `go vet` ou `go build` localmente.
 - O backup real do usuário ainda não foi inspecionado. Os totais 453/172/281 continuam sendo números relatados, não um relatório produzido a partir do arquivo.
 - Registros `source=0` cujo URL não siga o formato `local:manga/...`, `local:novel/...` ou equivalente reconhecido ainda são contabilizados como ignorados com aviso, pois o tipo do conteúdo não pode ser inferido com segurança.
@@ -706,6 +706,15 @@ A primeira execução do Go CI revelou que o helper de importação passava um `
 - Testes: no CI #49738914853 (`push`) e #49738923451 (`pull_request`), `go build/vet/test` e o job Gradle do sandbox passaram. O `cross-compile` ainda estava em andamento na última consulta.
 - Ainda não declarar `go build`, `go vet`, `go test`, cross-compile e Gradle integralmente aprovados até o novo pipeline terminar.
 
+### 16/12/2026 — CI completo aprovado para importação/exportação Mihon
+
+- O ajuste de formato de data do commit `2223e35f4c8d51131c504a31b27d0f0b4915f448` corrigiu a falha encontrada na primeira execução de CI (`TestImportDBInBatches` / `strftime`).
+- Execução `push` #49738914853: backend (`build / vet / test` e `cross-compile`) e sandbox (`gradle test`) concluídos com sucesso.
+- Execução `pull_request` #49738923451: backend (`build / vet / test` e `cross-compile`) e sandbox (`gradle test`) concluídos com sucesso.
+- Após o commit de código validado, somente `PROJECT_CONTEXT.md` foi atualizado nos dois forks com commits `[skip ci]`; nenhum código funcional foi alterado depois da validação.
+- PR #1 permanece aberto, em draft, não mesclado e validation-only.
+- Limitação: CI verde não substitui auditoria de um backup `.tachibk` real; nenhum arquivo real de backup nem banco de dados do usuário foi acessado nesta etapa.
+- Próxima tarefa: obter uma cópia do backup real, analisar os 453 registros relatados e validar preservação em banco isolado.
 ### Modelo para entradas futuras
 
 ~~~text
@@ -725,14 +734,14 @@ A primeira execução do Go CI revelou que o helper de importação passava um `
 
 ## 11. Estado atual e próxima tarefa exata
 
-**Estado:** a importação de fontes conhecidas/desinstaladas/ausentes e locais está implementada no Tsunagu; a exportação preserva `legacy_source_id` de fontes órfãs ativas; e o restauro de `DateAdded` grava timestamp UTC SQLite canônico com milissegundos. O último commit de código é `2223e35f4c8d51131c504a31b27d0f0b4915f448`. Nos CI #49738914853 (`push`) e #49738923451 (`pull_request`), `go build`, `go vet`, `go test` e Gradle passaram; `cross-compile` ainda estava ativo na última consulta. Moku não recebeu alterações funcionais. Os dois `PROJECT_CONTEXT.md` são mantidos em sincronia. PR #1 está aberto em draft, sem merge.
+**Estado:** a importação de fontes conhecidas/desinstaladas/ausentes e locais está implementada no Tsunagu; a exportação preserva `legacy_source_id` das fontes órfãs ativas; e o restauro de `DateAdded` grava timestamp UTC SQLite canônico com milissegundos. O commit de código `2223e35f4c8d51131c504a31b27d0f0b4915f448` passou integralmente nos CI #49738914853 (`push`) e #49738923451 (`pull_request`): backend build/vet/test/cross-compile e Gradle sandbox. Depois desse commit foram adicionados somente commits de documentação `[skip ci]`; nenhum código funcional mudou. Moku não recebeu alterações funcionais. Os dois `PROJECT_CONTEXT.md` são mantidos idênticos. PR #1 segue aberto, em draft, sem merge.
 
 **Próxima tarefa exata:**
 
-1. Acompanhar `cross-compile` nas execuções #49738914853 (`push`) e #49738923451 (`pull_request`) até a conclusão; se falhar, inspecionar os logs e corrigir. `go build`, `go vet`, `go test` e Gradle já passaram para o commit de código atual.
-2. Com CI verde, auditar uma cópia real do backup `.tachibk` e comparar os 453 registros relatados com os importados, sem tocar no banco original.
-3. Completar os campos restantes do backup (histórico individual, última página, notas/flags quando houver suporte no modelo) e pesquisar a extração das capas em cache do Suwayomi.
-4. Só então começar a próxima área funcional do Moku.
+1. Obter uma cópia do backup `.tachibk` real do usuário (o original deve permanecer intacto) e auditar os registros com um banco isolado. Comparar os totais relatados — 453 entradas — com o que foi importado por tipo/categoria, sem tratar esses números relatados como já verificados.
+2. A partir das diferenças reais, completar os campos ainda não restaurados: histórico individual, última página lida, notas, excluded scanlators, preferências do viewer e demais flags/version metadata quando houver suporte.
+3. Investigar a extração/preservação dos bytes das capas no cache do Suwayomi; atualmente a importação conserva a URL disponível, não os bytes locais do cache.
+4. Só depois de validar a biblioteca real e a preservação dos metadados, começar a próxima área funcional do Moku.
 
 ---
 
