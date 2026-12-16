@@ -44,7 +44,7 @@ export const SETTINGS_GROUPS: { label: string; name: MessageKey; keys: (keyof Se
   {
     label: 'Content & Extensions',
     name: 'settings.bugReport.groups.contentExtensions',
-    keys: ['contentLevel', 'sourceOverridesEnabled', 'preferredExtensionLang'],
+    keys: ['preferredExtensionLang'],
   },
   {
     label: 'Automation',
@@ -67,7 +67,6 @@ const REDACTED = new Set<keyof Settings>([
   'serverAuthUser', 'serverAuthPass', 'appLockPin',
   'keybinds', 'customThemes', 'heroSlots', 'mangaLinks', 'mangaPrefs',
   'libraryTabSort', 'libraryTabStatus', 'libraryTabFilters',
-  'nsfwAllowedSourceIds', 'nsfwBlockedSourceIds',
   'mangaReaderSettings', 'readerPresets',
   'hiddenCategoryIds', 'libraryPinnedTabOrder', 'hiddenLibraryTabs',
   'pinnedSourceIds', 'extraScanDirs',

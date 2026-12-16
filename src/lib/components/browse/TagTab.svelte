@@ -3,7 +3,6 @@
   import { onDestroy, untrack }  from "svelte";
   import { tsunagu }             from "#lib/server-adapters/tsunagu/index.ts";
   import { settingsState }       from "#lib/state/settings.svelte.ts";
-  import { shouldHideNsfw } from "#lib/core/util.ts";
   import { dedupeMangaById, dedupeMangaByTitle, normalizeTitle } from "#lib/core/titles.ts";
   import { runConcurrent, filterSourceCache, buildGenreFilterInputs, matchesTagMode, matchesStatus, COMMON_GENRES, MANGA_STATUSES, toBrowseManga, type TagMode, type CachedManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
   import { resolvedCover } from "#lib/core/cover/coverResolver.ts";
@@ -77,7 +76,7 @@
     if (append) tag_loadingMore = true;
     else { tag_fanOut = []; tag_loading = true; tag_page = 1; }
 
-    const srcs = allSources.filter((s) => !shouldHideNsfw(s as any, settingsState.settings));
+    const srcs = allSources;
     const seenIds    = new Set(tag_fanOut.map((m) => m.id));
     const seenTitles = new Set(tag_fanOut.map((m) => normalizeTitle(m.title)).filter(Boolean));
     let anySourceHasMore = false;
@@ -108,7 +107,6 @@
         const sourceFiltered = built.matched > 0;
         const candidates = result.results
           .map((r) => toBrowseManga(r, src.id, undefined, src.contentType))
-          .filter((m) => !shouldHideNsfw(m as any, settingsState.settings))
           .filter((m) => {
             if (!matchesStatus(m, statuses)) return false;
             if (tags.length === 0) return true;

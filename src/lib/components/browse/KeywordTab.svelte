@@ -3,7 +3,6 @@
   import { onDestroy, untrack } from "svelte";
   import { tsunagu }            from "#lib/server-adapters/tsunagu/index.ts";
   import { settingsState }      from "#lib/state/settings.svelte.ts";
-  import { shouldHideNsfw } from "#lib/core/util.ts";
   import { dedupeMangaById, dedupeMangaByTitle } from "#lib/core/titles.ts";
   import { sourceErrorInfo } from "#lib/core/sourceErrors.ts";
   import { resolvedCover } from "#lib/core/cover/coverResolver.ts";
@@ -137,8 +136,7 @@
         const result = await tsunagu.search(pkgName, trimmed, 1, undefined, ctrl.signal);
         if (ctrl.signal.aborted) return;
         const mangas = result.results
-          .map((r) => toBrowseManga(r, pkgName, src.id, src.contentType))
-          .filter((m) => !shouldHideNsfw(m as any, settingsState.settings));
+          .map((r) => toBrowseManga(r, pkgName, src.id, src.contentType));
         kw_results[idx] = { ...kw_results[idx], mangas, loading: false, page: 1, hasMore: !!result.hasNextPage };
       } catch (e: any) {
         if (ctrl.signal.aborted || e?.name === "AbortError") return;
@@ -169,8 +167,7 @@
         const result = await tsunagu.search(r.source.id, trimmed, next, undefined, ctrl.signal);
         if (ctrl.signal.aborted) return;
         const mangas = result.results
-          .map((x) => toBrowseManga(x, r.source.id, r.source.id, r.source.contentType))
-          .filter((m) => !shouldHideNsfw(m as any, settingsState.settings));
+          .map((x) => toBrowseManga(x, r.source.id, r.source.id, r.source.contentType));
         kw_results[i] = {
           ...kw_results[i],
           mangas: [...kw_results[i].mangas, ...mangas],

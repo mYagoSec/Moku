@@ -4,7 +4,6 @@
   import { tsunagu }            from "#lib/server-adapters/tsunagu/index.ts";
   import { toBrowseManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
   import { settingsState, updateSettings } from "#lib/state/settings.svelte.ts";
-  import { shouldHideNsfw } from "#lib/core/util.ts";
   import { sourceErrorInfo } from "#lib/core/sourceErrors.ts";
   import { resolvedCover } from "#lib/core/cover/coverResolver.ts";
   import Thumbnail              from "#lib/components/shared/manga/Thumbnail.svelte";
@@ -111,8 +110,7 @@
           : await tsunagu.popularManga(pkgName, page, ctrl.signal);
       if (ctrl.signal.aborted) return;
       const incoming = result.results
-        .map((r) => toBrowseManga(r, pkgName, src.id, src.contentType))
-        .filter((m) => !shouldHideNsfw(m as any, settingsState.settings));
+        .map((r) => toBrowseManga(r, pkgName, src.id, src.contentType));
       src_browseResults = coverFirst(page === 1 ? incoming : [...src_browseResults, ...incoming]);
       src_hasNextPage   = result.hasNextPage;
       src_currentPage   = page;
