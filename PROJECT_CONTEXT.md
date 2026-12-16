@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 16/12/2026  
-**Estado atual:** a importação da biblioteca real do usuário foi validada no instalador isolado Moku Test: o usuário confirmou 453 obras, todas as capas visíveis e os totais esperados nas categorias. O pacote `.mokubackup` foi auditado localmente e a importação preservadora está implementada. A remoção permanente das restrições de conteúdo está nos dois forks. Moku CI do commit `dd934dc` passou (diagnósticos, testes e build); Tsunagu commit `09f7eb5` está em nova rodada de CI após atualizar um teste legado; o instalador Windows Test desse Moku também está compilando.  
+**Estado atual:** a importação real foi validada pelo usuário no Moku Test: 453 obras, capas aparentes em todas e categorias 188/95/3/167. As restrições de conteúdo foram removidas da interface e desativadas no backend. O infinite scroll da navegação por fonte está implementado em `SourceTab.svelte`; Moku CI #49920648885 passou em diagnósticos, testes e build de produção. Tsunagu CI #49919743768 passou em build/vet/test e sandbox; cross-compile está em andamento. O instalador isolado atualizado #49920648775 está compilando.  
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -218,7 +218,7 @@ Na tela de uma extensão específica:
 11. **Popular e Recentes:** oferecer uma área de obras populares e outra de lançamentos recentes, quando a fonte suportar essas operações, além da pesquisa.
 12. Mostrar estados de carregamento, fim dos resultados, erro e repetição de tentativa de forma claros.
 
-Descoberta já confirmada: \`SourceTab.svelte\` implementa paginação por botão; sua função \`srcFetchBrowse\` chama \`tsunagu.search\` sem filtros. O adaptador \`discovery.ts\` já possui \`filterOptions()\` e o método \`search()\` aceita \`FilterInput[]\`. A API GraphQL do Tsunagu declara \`search(extensionId, query, page, filters)\` e \`filterOptions(extensionId)\`. Portanto, o trabalho principal dos filtros está na integração da interface e na garantia de compatibilidade de todos os tipos.
+Descoberta confirmada: o adaptador \`discovery.ts\` já possui \`filterOptions()\`, \`latestUpdates()\` e \`search(..., filters)\`; a API GraphQL do Tsunagu declara \`search(extensionId, query, page, filters)\` e \`filterOptions(extensionId)\`. Em 16/12/2026, \`SourceTab.svelte\` recebeu infinite scroll com \`IntersectionObserver\`, carregamento incremental, bloqueio de chamadas simultâneas, cancelamento de requisições obsoletas, verificação da identidade da fonte/consulta e deduplicação entre páginas. O botão manual \`Load more\` foi removido do fluxo normal. Moku CI #49920648885 passou integralmente. A etapa seguinte é integrar a renderização recursiva dos filtros nativos (incluindo grupos aninhados) e encaminhar os \`FilterInput[]\` à busca real da fonte.
 
 ### 6.4. Popular Right Now — prioridade média
 
@@ -682,28 +682,23 @@ A primeira execução do Go CI revelou que o helper de importação passava um `
 
 ## 11. Estado atual e próxima tarefa exata
 
-**Estado:** o usuário importou `Moku-Library-Backup.mokubackup` no Moku Test isolado e confirmou 453 obras visíveis, todas com capa aparente e os totais de categoria 188/95/3/167. A biblioteca original Suwayomi permaneceu intacta. O pacote foi validado localmente; não solicitar novamente o backup privado. A confirmação detalhada de histórico/progresso/bookmarks e capítulos continua pendente.
+**Biblioteca real:** o usuário importou `Moku-Library-Backup.mokubackup` no Moku Test isolado e confirmou 453 obras visíveis, capas aparentes em todas e os totais 188/95/3/167. A biblioteca original Suwayomi permaneceu intacta. Não solicitar novamente o backup privado. A confirmação detalhada de todo o histórico, progresso, bookmarks e capítulos continua pendente.
 
-A remoção das restrições de conteúdo foi implementada:
-- Moku: commits `b5b75d71ac919c6cc547b87c7ee7c7161248401d` e `dd934dcd0d3a3b60bbdf81a5d69d3b02c414312b`.
-- Tsunagu: commit `5aad20224f0880233d13b65590ea12407e9b80aa`; o teste legado que ainda esperava ocultação foi ajustado no commit `09f7eb5ed977ad71579154f07f89c0109ebca82f`.
-- Moku CI #49919284347 passou integralmente: diagnósticos Svelte/TypeScript, testes unitários e build de produção.
-- Tsunagu CI #49919743768 está em execução após a correção do teste. O primeiro CI (#49918871952 e #49918853008) falhou somente porque `TestLibraryCanSkipTheContentFilter` ainda esperava o comportamento antigo; Gradle sandbox passou.
-- Windows Test Installer #49919284524 está em execução. Não entregar esse instalador antes de confirmar o artefato e o resultado do build.
-- PR Tsunagu #1 permanece aberto e em draft; não fazer merge.
+**Remoção permanente das restrições de conteúdo:**
+- Moku commits `b5b75d71ac919c6cc547b87c7ee7c7161248401d` e `dd934dcd0d3a3b60bbdf81a5d69d3b02c414312b`.
+- Tsunagu commit `5aad20224f0880233d13b65590ea12407e9b80aa`; teste legado ajustado em `09f7eb5ed977ad71579154f07f89c0109ebca82f`.
+- Moku CI #49919284347 passou para a remoção dos filtros. A validação mais recente #49920648885, para infinite scroll, também passou em diagnósticos Svelte/TypeScript, testes unitários e build de produção.
+- Tsunagu CI #49919743768 passou por `go build`, `go vet`, `go test` e Gradle sandbox; cross-compile ainda estava em execução na última verificação.
+- PR Tsunagu #1 continua aberto em draft; não fazer merge.
 
-**Próxima tarefa exata — Fase 2, navegação por fonte (P1), conforme seção 6.3:**
+**Fase 2 — navegação por fonte:**
+- Infinite scroll inicial implementado em `SourceTab.svelte` nos commits Moku `ded2a6182646f03504893a5cf317060342391da8`, `682f0feb48230dbe67174bebec0d18a348a77f79` e `571b57e81c6d80446282d4ae03ff4967e6c6b59c`.
+- Implementa `IntersectionObserver`, paginação incremental, trava contra chamadas duplicadas, cancelamento ao trocar fonte/consulta, verificação da identidade da resposta, deduplicação entre páginas e retry em falhas. O botão `Load more` saiu do fluxo normal.
+- CI Moku #49920648885 passou integralmente.
+- Instalador isolado Moku Test #49920648775 estava compilando. Não disponibilizar até confirmar sucesso e o artefato enviado.
+- A próxima tarefa funcional é integrar os filtros nativos da extensão em `SourceTab.svelte`, com renderização recursiva para Header/Separator/Select/Text/Checkbox/TriState/Sort/Group e envio de `FilterInput[]` a `tsunagu.search()`. Depois: pesquisas salvas por fonte, opção de ocultar itens já na biblioteca, ações rápidas e Popular/Recentes.
 
-1. Substituir o botão `Load more` da tela de uma extensão por infinite scroll com paginação incremental e proteção contra requisições duplicadas/obsoletas.
-2. Integrar todos os tipos de filtros nativos já suportados pela API de extensões do Tsunagu, incluindo grupos e filtros aninhados, sem inventar filtros.
-3. Adicionar pesquisas salvas por extensão, com consulta e filtros associados.
-4. Adicionar opção para ocultar itens já salvos e ação rápida segura de adicionar/remover da biblioteca.
-5. Completar as áreas Popular e Recentes quando a fonte suportar, com estados claros de carregamento, fim, erro e repetição.
-6. Testar com várias fontes e validar que troca rápida de fonte/consulta não mistura páginas nem resultados.
-
-Trabalhar nessa etapa como uma tarefa delimitada, sem alterar a biblioteca original e sem misturar projetos diferentes.
-
----
+Trabalhar em uma tarefa delimitada por vez, sem tocar na biblioteca original e sem misturar os projetos Moku/Tsunagu com outros forks.
 
 ## 12. Instruções para qualquer nova conversa
 
@@ -1057,3 +1052,27 @@ Implementação:
 - Tsunagu removeu a configuração persistida `content_filter_level`, a leitura de nível de configuração, os hooks de rerank do startup/import e a condição SQL por `content_block_rank` da consulta da biblioteca. `SetLevel` não faz nada, `Level` sempre retorna `Unrestricted` e `BrowseAllowed` sempre permite o título.
 - As colunas/tabelas antigas `media.content_block_rank` e `content_filter_rules` são mantidas para compatibilidade com bancos existentes; não há migração destrutiva nem exclusão dos dados antigos. Esses campos não devem voltar a esconder obras.
 - O CI Moku #49919284347 passou. O CI Tsunagu #49919743768 deve ser verificado antes de declarar a etapa concluída. O workflow Windows Test Installer #49919284524 também precisa terminar antes de disponibilizar um novo instalador.
+
+
+## 15. Continuidade — infinite scroll na navegação por fonte (16/12/2026)
+
+### Implementação
+
+Em `src/lib/components/browse/SourceTab.svelte`, o botão manual `Load more` foi substituído por um sentinel observado via `IntersectionObserver`, com margem de pré-carregamento. A paginação continua incremental; não busca o catálogo inteiro ao abrir a fonte.
+
+Proteções adicionadas:
+- Bloqueio de nova página enquanto uma busca inicial ou outra página está ativa.
+- Cancelamento da requisição anterior ao iniciar outra fonte/consulta.
+- Verificação da fonte ativa e da consulta depois de cada resposta, impedindo que resultados atrasados apareçam em outra tela.
+- Deduplicação de itens repetidos entre páginas usando identidade de extensão e ID externo.
+- Preservação dos resultados já carregados quando uma página adicional falha, com retry explícito.
+- Recriação do sentinel após cada página usando keyed block para continuar observando enquanto ele permanecer próximo da área visível.
+- Tratamento preservado do estado vazio quando a extensão retorna SOURCE_NOT_FOUND.
+
+### Commits e validação
+- Moku commits: `ded2a6182646f03504893a5cf317060342391da8`, `682f0feb48230dbe67174bebec0d18a348a77f79`, `571b57e81c6d80446282d4ae03ff4967e6c6b59c`.
+- Moku CI #49920648885: diagnósticos Svelte/TypeScript, testes unitários e build de produção passaram.
+- Tsunagu CI #49919743768: `go build`, `go vet`, `go test` e Gradle sandbox passaram; cross-compile ainda estava em execução na última verificação.
+- Instalador Windows Test #49920648775 estava em execução. O teste manual no Windows ainda depende desse artefato.
+
+A etapa visual/funcional do infinite scroll está validada pelo CI, mas a experiência real de scroll em múltiplas fontes deve ser confirmada pelo usuário no próximo Moku Test antes de encerrar a subfase.
