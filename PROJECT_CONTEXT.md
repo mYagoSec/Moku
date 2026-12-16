@@ -968,3 +968,45 @@ Também foi localizado o banco H2 `database.mv.db` (69,11 MB), mas ele não deve
 O relatório do JSON já confirmou 453 registros e a distribuição por categoria, com 451 referências `thumbnailUrl` e 2 ausentes. Isso ainda não substitui a leitura/validação integral do arquivo `.tachibk` mais recente.
 
 **Próxima tarefa P0:** escolher o backup automático mais recente (16/12/2026) como candidato, mantendo-o intacto; confirmar localmente que sua estrutura/contagem corresponde ao relatório JSON de 453 obras; então produzir uma associação local e verificável entre as entradas do backup e os 423 arquivos de capa identificados pelos IDs do Suwayomi. Não iniciar upload público, nem alterar o backup ou cache. Se a correspondência não puder ser feita sem ambiguidade apenas com os relatórios atuais, criar um script local para gerar um manifesto derivado, minimizando títulos/URLs expostos no chat.
+
+
+### Auditoria integral local do backup e associação das 423 capas — 16/12/2026
+
+O usuário executou localmente o script de auditoria sobre o backup automático mais recente, sem enviar backup, JSON, banco ou imagens ao GitHub/ChatGPT. Arquivo analisado: `org.suwayomi.tachidesk.auto_2026-12-16_00-00.tachibk` (1,74 MB compactado; 7,57 MB descompactado).
+
+**Correspondência de biblioteca — resultado conclusivo:**
+- Obras no backup: **453**.
+- Obras na biblioteca local: **453**.
+- Correspondências exatas por `sourceId + URL`: **453**.
+- Obras do backup sem correspondência: **0**.
+- Obras locais ausentes do backup: **0**.
+- Identidades duplicadas no backup: **0**.
+- Identidades duplicadas na biblioteca: **0**.
+
+**Capas — resultado conclusivo:**
+- Capas associadas pelo inventário local ao backup: **423**.
+- Obras sem arquivo de capa local: **30**.
+- Arquivos de capa não usados pelo backup: **0**.
+- Total de arquivos no cache: **423**.
+- Backup com `thumbnailUrl`: **451**; sem `thumbnailUrl`: **2**.
+- Portanto, cada arquivo de imagem do cache corresponde a uma das 453 obras do backup, sem sobras; as 30 restantes são registros válidos sem bytes de capa nesse cache e devem ser importadas mesmo assim.
+
+**Outros dados encontrados no backup:**
+- Capítulos: **67.185**.
+- Registros de histórico: **820**.
+- Obras de fonte local (`sourceId=0`): **0**.
+- Fontes listadas: **46**.
+
+**Categorias efetivamente presentes neste .tachibk:**
+- Default: 0
+- Manga: 191
+- Manwhas: 95
+- HQ: 3
+- Aquelas crocancias: 168
+- Total: 453
+
+**Reconciliação importante:** o relatório de um JSON de visualização anterior indicava Manga=188 e Aquelas crocancias=167. O backup `.tachibk` mais recente auditado agora indica Manga=191 e Aquelas crocancias=168; os totais gerais continuam em 453, mas três entradas foram distribuídas diferentemente entre essas categorias. Para a validação de importação, usar a estrutura e categorias do `.tachibk` escolhido (191/95/3/168) como referência, e tratar o relatório JSON anterior como outro snapshot/exportação ou representação divergente, não como autoridade para sobrescrever o backup.
+
+**Decisão:** a fase de auditoria de correspondência de biblioteca e cache está concluída. Não é necessário pedir ao usuário JSON, `.tachibk`, banco H2 ou imagens. Todo o conteúdo permanece local. O fluxo de implementação pode avançar para um pacote suplementar de capas, com manifesto estável baseado na correspondência exata `sourceId + URL` (e título como validação auxiliar), sem condicionar a importação das 30 obras sem imagem.
+
+**Próxima tarefa técnica:** projetar e implementar o formato de pacote de capas e a integração import/export no Tsunagu. Primeiro inspecionar o fluxo de backup/API/armazenamento existente, definir compatibilidade explícita com `.tachibk`, validar arquivo/manifesto/hash e testes de importação; então adicionar o fluxo UI correspondente no Moku caso seja necessário. Não alterar o `.tachibk` original nem escrever no banco do Suwayomi.
