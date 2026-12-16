@@ -127,7 +127,9 @@
     for (const node of nodes) {
       switch (node.__typename) {
         case "HeaderFilter":
-        case "SeparatorFilter": break;
+        case "SeparatorFilter":
+          out.push({ name: node.name });
+          break;
         case "SelectFilter": out.push({ name: node.name, select: { state: node.state } }); break;
         case "TextFilter": out.push({ name: node.name, text: { state: node.state } }); break;
         case "CheckBoxFilter": out.push({ name: node.name, checkbox: { state: node.state } }); break;
@@ -137,12 +139,19 @@
           break;
         case "GroupFilter": {
           const children = toFilterInputs(node.children);
-          if (children.length) out.push({ name: node.name, group: { children } });
+          out.push({ name: node.name, group: { children } });
           break;
         }
       }
     }
     return out;
+  }
+
+  function hasInteractiveFilters(nodes: FilterNode[]): boolean {
+    return nodes.some((node) => {
+      if (node.__typename === "GroupFilter") return hasInteractiveFilters(node.children);
+      return node.__typename !== "HeaderFilter" && node.__typename !== "SeparatorFilter";
+    });
   }
 
   async function srcLoadFilterOptions(src: Source) {
@@ -176,7 +185,7 @@
     if (!src_activeSource || src_activeSource.id === localSource?.id) return;
     const filters = toFilterInputs(src_filterNodes);
     const query = src_browseQuery.trim();
-    if (!query && !filters.length) return;
+    if (!query && !hasInteractiveFilters(src_filterNodes)) return;
     src_appliedFilters = filters;
     src_submitted = query;
     src_browseType = "SEARCH";
@@ -305,7 +314,7 @@
     if (!src_activeSource) return;
     const query = src_browseQuery.trim();
     const filters = toFilterInputs(src_filterNodes);
-    if (!query && !filters.length) return;
+    if (!query && !hasInteractiveFilters(src_filterNodes)) return;
     src_appliedFilters = filters;
     src_submitted = query;
     src_browseType = "SEARCH";
@@ -463,13 +472,13 @@
             <button class="clearBtn" title={t("browse.source.clearSearch")} onclick={srcClearSearch}>×</button>
           {/if}
         </div>
-        <button class="searchBtn" onclick={srcHandleSearch} disabled={(!src_browseQuery.trim() && !toFilterInputs(src_filterNodes).length) || src_loadingBrowse}>{t("common.search")}</button>
+        <button class="searchBtn" onclick={srcHandleSearch} disabled={(!src_browseQuery.trim() && !hasInteractiveFilters(src_filterNodes)) || src_loadingBrowse}>{t("common.search")}</button>
       </div>
 
       {#if src_activeSource.id !== localSource?.id}
         <div class="nativeFilterBar">
           <button class="filterToggle" class:filterToggleActive={src_filterPanelOpen || src_appliedFilters.length > 0}
-            onclick={() => src_filterPanelOpen = !src_filterPanelOpen} disabled={src_filterLoading || src_filterNodes.length === 0}>
+            onclick={() => src_filterPanelOpen = !src_filterPanelOpen} disabled={src_filterLoading || !hasInteractiveFilters(src_filterNodes)}>
             <span>Filters</span>
             {#if src_filterLoading}<span class="filterTinySpinner"></span>{:else}<span class="filterCount">{src_filterNodes.length}</span>{/if}
             <span class="filterChevron">{src_filterPanelOpen ? "▴" : "▾"}</span>
@@ -481,12 +490,12 @@
             <span class="filterHint">This source has no native filters.</span>
           {/if}
         </div>
-        {#if src_filterPanelOpen && src_filterNodes.length > 0}
+        {#if src_filterPanelOpen && hasInteractiveFilters(src_filterNodes)}
           <div class="nativeFilterPanel">
             <SourceFilters nodes={src_filterNodes} onChange={(next) => src_filterNodes = next} />
             <div class="nativeFilterActions">
               <button class="filterReset" onclick={srcResetFilters}>Reset</button>
-              <button class="filterApply" onclick={srcApplyFilters} disabled={!src_browseQuery.trim() && !toFilterInputs(src_filterNodes).length}>Apply filters</button>
+              <button class="filterApply" onclick={srcApplyFilters} disabled={!src_browseQuery.trim() && !hasInteractiveFilters(src_filterNodes)}>Apply filters</button>
             </div>
           </div>
         {/if}
