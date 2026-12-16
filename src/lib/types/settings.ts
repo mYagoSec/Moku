@@ -12,7 +12,6 @@ export type ReadingDirection = 'ltr' | 'rtl'
 export type TapZoneLayout = 'default' | 'kindle' | 'disabled'
 export type ChapterSortDir = 'desc' | 'asc'
 export type ChapterSortMode = 'source' | 'chapterNumber' | 'uploadDate'
-export type ContentLevel = 'strict' | 'moderate' | 'unrestricted'
 export type ContentTypeFilter = 'all' | 'MANGA' | 'NOVEL' | 'ANIME'
 
 
@@ -152,10 +151,6 @@ export interface Settings {
 	autoNextChapter: boolean
 	libraryCropCovers: boolean
 	libraryPageSize: number
-	contentLevel: ContentLevel
-	sourceOverridesEnabled: boolean
-	nsfwAllowedSourceIds: string[]
-	nsfwBlockedSourceIds: string[]
 	discordRpc: boolean
 	chapterSortDir: ChapterSortDir
 	chapterSortMode: ChapterSortMode
@@ -261,10 +256,6 @@ export const DEFAULT_SETTINGS: Settings = {
 	autoNextChapter: true,
 	libraryCropCovers: true,
 	libraryPageSize: 48,
-	contentLevel: 'moderate',
-	sourceOverridesEnabled: false,
-	nsfwAllowedSourceIds: [],
-	nsfwBlockedSourceIds: [],
 	discordRpc: false,
 	chapterSortDir: 'desc',
 	chapterSortMode: 'source',

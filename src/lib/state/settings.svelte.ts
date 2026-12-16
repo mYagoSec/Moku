@@ -40,6 +40,11 @@ export async function loadSettingsIntoState(raw: unknown) {
   if (raw && typeof raw === 'object') {
     const loaded = raw as Record<string, unknown>
     const migrated = migrateReaderSettings(loaded)
+    // Remove legacy content-filter preferences. Moku is permanently unrestricted.
+    delete migrated.contentLevel
+    delete migrated.sourceOverridesEnabled
+    delete migrated.nsfwAllowedSourceIds
+    delete migrated.nsfwBlockedSourceIds
     const mangaSettings = loaded.mangaReaderSettings
     if (mangaSettings && typeof mangaSettings === 'object' && !Array.isArray(mangaSettings)) {
       migrated.mangaReaderSettings = Object.fromEntries(

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte'
-  import { X, Book, FilmSlate, Image, Sliders, Info, Keyboard, Gear, HardDrives, PaintBrush, ShieldCheck, Robot, Bug, Broadcast, Database, LockKey, ArrowsClockwise } from 'phosphor-svelte'
+  import { X, Book, FilmSlate, Image, Sliders, Info, Keyboard, Gear, HardDrives, PaintBrush, Robot, Bug, Broadcast, Database, LockKey, ArrowsClockwise } from 'phosphor-svelte'
   import { settingsState, updateSettings } from '#lib/state/settings.svelte.ts'
   import { app } from '#lib/state/app.svelte.ts'
   import { eventToKeybind } from '#lib/core/keybinds/keybindEngine.ts'
@@ -20,7 +20,6 @@
   import KeybindsSettings    from './sections/KeybindsSettings.svelte'
   import StorageSettings     from './sections/StorageSettings.svelte'
   import FoldersSettings     from './sections/FoldersSettings.svelte'
-  import ContentSettings     from './sections/ContentSettings.svelte'
   import AboutSettings       from './sections/AboutSettings.svelte'
   import DevtoolsSettings    from './sections/DevToolsSettings.svelte'
   import TrackingSettings    from './sections/TrackingSettings.svelte'
@@ -34,7 +33,7 @@
   interface Props { onclose?: () => void; onOpenThemeEditor?: (id?: string | null) => void }
   let { onclose, onOpenThemeEditor }: Props = $props()
 
-  type Tab = 'general'|'appearance'|'reader'|'player'|'library'|'automation'|'tracking'|'performance'|'keybinds'|'storage'|'content'|'sync'|'server'|'auth'|'about'
+  type Tab = 'general'|'appearance'|'reader'|'player'|'library'|'automation'|'tracking'|'performance'|'keybinds'|'storage'|'sync'|'server'|'auth'|'about'
   const TABS: { id: Tab; label: MessageKey; icon: any }[] = [
     { id: 'general',     label: 'settings.shell.tabGeneral',     icon: Gear        },
     { id: 'appearance',  label: 'settings.shell.tabAppearance',  icon: PaintBrush  },
@@ -46,7 +45,6 @@
     { id: 'performance', label: 'settings.shell.tabPerformance', icon: Sliders     },
     { id: 'keybinds',    label: 'settings.shell.tabKeybinds',    icon: Keyboard    },
     { id: 'storage',     label: 'settings.shell.tabStorage',     icon: HardDrives  },
-    { id: 'content',     label: 'settings.shell.tabContent',     icon: ShieldCheck },
     { id: 'sync',        label: 'settings.shell.tabSync',        icon: ArrowsClockwise },
     { id: 'server',      label: 'settings.shell.tabServer',      icon: Database    },
     { id: 'auth',        label: 'settings.shell.tabAuth',        icon: LockKey     },
@@ -212,8 +210,6 @@
           <KeybindsSettings bind:listeningKey />
         {:else if tab === 'storage'}
           <StorageSettings />
-        {:else if tab === 'content'}
-          <ContentSettings />
         {:else if tab === 'sync'}
           <SyncSettings bind:popupOpen={syncPopupOpen} />
         {:else if tab === 'server'}
