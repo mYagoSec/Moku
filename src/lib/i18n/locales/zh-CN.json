@@ -113,6 +113,12 @@
 			"noMatchingGenres": "没有匹配的类型",
 			"noResultsHint": "尝试其他题材或状态。",
 			"noResultsHintAnd": "尝试“或”模式或减少标签数量。",
+			"metadataErrors": "无法从来源获取 {{count}} 部作品的分类数据。",
+			"filterSourceErrors": "无法从 {{count}} 个来源加载原生筛选器。",
+			"detailErrors": "无法核实 {{count}} 个搜索结果的分类。",
+			"unverified": "{{count}} 个结果缺少可靠的分类数据，已跳过。",
+			"retryMetadata": "重试元数据",
+			"retrySources": "重试来源",
 			"removeFilter": "移除 {{name}}",
 			"resultCount": "{{shown}} 条结果",
 			"status": "状态"

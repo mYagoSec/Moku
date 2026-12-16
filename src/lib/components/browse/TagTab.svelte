@@ -17,11 +17,15 @@
     sourceCacheReady:     boolean;
     sourceCacheLoading:   boolean;
     sourceCacheEnriching: boolean;
+    sourceCacheEnrichErrorCount: number;
+    sourceCacheRevision: number;
+    onRetryGenreEnrichment: () => void;
     onPreview:            (m: Manga) => void;
   }
   let {
     allSources, sourceCache,
     sourceCacheReady, sourceCacheLoading, sourceCacheEnriching,
+    sourceCacheEnrichErrorCount, sourceCacheRevision, onRetryGenreEnrichment,
     onPreview,
   }: Props = $props();
 
@@ -45,6 +49,9 @@
   let tag_page                 = $state(1);
   let tag_hasMore              = $state(false);
   let tag_abort: AbortController | null = null;
+  let tag_filterSourceErrors: string[] = $state([]);
+  let tag_metadataFailures = $state(0);
+  let tag_unverifiedResults = $state(0);
 
   const filterNodeCache = new Map<string, FilterNode[]>();
 
@@ -69,23 +76,41 @@
     tag_abort?.abort();
     if (tags.length === 0 && statuses.length === 0) {
       tag_fanOut = []; tag_loading = false; tag_hasMore = false; tag_page = 1;
+      tag_filterSourceErrors = [];
+      tag_metadataFailures = 0;
+      tag_unverifiedResults = 0;
       return;
     }
     const ctrl = new AbortController();
     tag_abort = ctrl;
     if (append) tag_loadingMore = true;
-    else { tag_fanOut = []; tag_loading = true; tag_page = 1; }
+    else {
+      tag_fanOut = [];
+      tag_loading = true;
+      tag_page = 1;
+      tag_filterSourceErrors = [];
+      tag_metadataFailures = 0;
+      tag_unverifiedResults = 0;
+    }
 
     const srcs = allSources;
     const seenIds    = new Set(tag_fanOut.map((m) => m.id));
     const seenTitles = new Set(tag_fanOut.map((m) => normalizeTitle(m.title)).filter(Boolean));
     let anySourceHasMore = false;
+    let remainingEnrichmentBudget = 80;
+    const failedSources: string[] = [];
+    let metadataFailures = 0;
+    let unverifiedResults = 0;
 
     await runConcurrent(srcs, async (src) => {
       let nodes: FilterNode[] | null = null;
       if (tags.length > 0) {
-        // Skipped like a source whose search failed: searching the tag as text would bring back titles without it.
-        try { nodes = await getFilterNodes(src.id); } catch { return; }
+        try {
+          nodes = await getFilterNodes(src.id);
+        } catch {
+          if (!ctrl.signal.aborted) failedSources.push(src.displayName);
+          return;
+        }
       }
       if (ctrl.signal.aborted) return;
       const built = nodes ? buildGenreFilterInputs(nodes, tags) : { inputs: [], matched: 0 };
@@ -101,18 +126,58 @@
           } else {
             result = await tsunagu.popularManga(src.id, p, ctrl.signal);
           }
-        } catch { return; }
+        } catch {
+          if (!ctrl.signal.aborted) failedSources.push(src.displayName);
+          return;
+        }
         if (!result || ctrl.signal.aborted) return;
 
         const sourceFiltered = built.matched > 0;
-        const candidates = result.results
+        const rawCandidates = result.results
           .map((r) => toBrowseManga(r, src.id, undefined, src.contentType))
-          .filter((m) => {
-            if (!matchesStatus(m, statuses)) return false;
-            if (tags.length === 0) return true;
-            if ((m.genre ?? []).length === 0) return sourceFiltered;
-            return matchesTagMode(m, tags, mode);
-          });
+          .filter((m) => matchesStatus(m, statuses));
+        let candidates: Manga[];
+
+        if (tags.length === 0 || sourceFiltered) {
+          // A native extension filter is authoritative even if search summaries omit genre metadata.
+          candidates = rawCandidates;
+        } else {
+          const candidatesWithGenres = rawCandidates.filter((m) =>
+            (m.genre ?? []).length > 0 && matchesTagMode(m, tags, mode)
+          );
+          const missingGenres = rawCandidates.filter((m) => !(m.genre ?? []).length);
+          const detailBatch = missingGenres.slice(0, remainingEnrichmentBudget);
+          remainingEnrichmentBudget -= detailBatch.length;
+          const verified: Manga[] = [];
+
+          await runConcurrent(detailBatch, async (m) => {
+            if (ctrl.signal.aborted) return;
+            if (!m.sourceEntryId) {
+              unverifiedResults++;
+              return;
+            }
+            try {
+              const info = await tsunagu.mangaInfo(src.id, m.sourceEntryId, false);
+              if (ctrl.signal.aborted) return;
+              const genres = (info.genres ?? []).map((genre) => genre.trim()).filter(Boolean);
+              if (!genres.length) {
+                unverifiedResults++;
+                return;
+              }
+              const hydrated: Manga = {
+                ...m,
+                genre: genres,
+                status: m.status ?? info.status ?? undefined,
+              };
+              if (matchesTagMode(hydrated, tags, mode)) verified.push(hydrated);
+            } catch (error: any) {
+              if (!ctrl.signal.aborted && error?.name !== "AbortError") metadataFailures++;
+            }
+          }, ctrl.signal);
+
+          unverifiedResults += Math.max(0, missingGenres.length - detailBatch.length);
+          candidates = [...candidatesWithGenres, ...verified];
+        }
 
         const toAdd: Manga[] = [];
         for (const m of candidates) {
@@ -130,6 +195,9 @@
     }, ctrl.signal);
 
     if (ctrl.signal.aborted) return;
+    tag_filterSourceErrors = [...new Set(failedSources)];
+    tag_metadataFailures = metadataFailures;
+    tag_unverifiedResults = unverifiedResults;
     tag_hasMore = anySourceHasMore && tag_fanOut.length < SEARCH_LIMIT;
     tag_loading = false;
     tag_loadingMore = false;
@@ -142,6 +210,7 @@
   }
 
   const tag_cacheFiltered = $derived.by(() => {
+    void sourceCacheRevision;
     if (!tag_hasActiveFilters) return [] as CachedManga[];
     return filterSourceCache(sourceCache, tag_activeTags, tag_tagMode, tag_activeStatuses, settingsState.settings);
   });
@@ -229,6 +298,25 @@
         <p class="emptyHint">{t("browse.tag.emptyHint")}</p>
       </div>
     {:else}
+
+      {#if sourceCacheEnrichErrorCount > 0 || tag_filterSourceErrors.length > 0 || tag_metadataFailures > 0 || tag_unverifiedResults > 0}
+        <div class="tagDataWarning">
+          {#if sourceCacheEnrichErrorCount > 0}
+            <span>{t("browse.tag.metadataErrors", { count: sourceCacheEnrichErrorCount })}</span>
+            <button onclick={onRetryGenreEnrichment}>{t("browse.tag.retryMetadata")}</button>
+          {/if}
+          {#if tag_filterSourceErrors.length > 0}
+            <span>{t("browse.tag.filterSourceErrors", { count: tag_filterSourceErrors.length })}</span>
+            <button onclick={() => runTagSearch(tag_activeTags, tag_tagMode, tag_activeStatuses, 1, false)}>{t("browse.tag.retrySources")}</button>
+          {/if}
+          {#if tag_metadataFailures > 0}
+            <span>{t("browse.tag.detailErrors", { count: tag_metadataFailures })}</span>
+          {/if}
+          {#if tag_unverifiedResults > 0}
+            <span>{t("browse.tag.unverified", { count: tag_unverifiedResults })}</span>
+          {/if}
+        </div>
+      {/if}
 
       <div class="tagActiveBar">
         <div class="tagPillRow">
@@ -322,6 +410,8 @@
 </div>
 
 <style>
+  .tagDataWarning       { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); margin: 0 var(--sp-4) var(--sp-2); padding: 7px 9px; border: 1px solid var(--border-dim); border-radius: var(--radius-md); color: var(--text-muted); font-size: var(--text-xs); }
+  .tagDataWarning button { border: 0; background: none; color: var(--accent-fg); font-size: var(--text-xs); cursor: pointer; }
   .splitRoot            { flex: 1; display: flex; overflow: hidden; }
   .splitSidebar         { width: 180px; flex-shrink: 0; border-right: 1px solid var(--border-dim); overflow: hidden; display: flex; flex-direction: column; }
   .splitSearchWrap      { display: flex; align-items: center; gap: var(--sp-1); padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--border-dim); flex-shrink: 0; }

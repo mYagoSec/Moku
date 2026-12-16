@@ -49,6 +49,7 @@ export interface CachedManga {
   genre:         string[];
   lowerGenres:   string[];
   sourceId:      string;
+  sourceEntryId: string;
   genreEnriched: boolean;
 }
 
@@ -129,7 +130,7 @@ export function filterSourceCache(
 }
 
 export function toCachedManga(
-  m:     { id: string; title: string; thumbnailUrl: string | null; inLibrary: boolean; genres?: string[]; status?: string | null },
+  m:     { id: string; sourceEntryId?: string; title: string; thumbnailUrl: string | null; inLibrary: boolean; genres?: string[]; status?: string | null },
   srcId: string,
 ): CachedManga {
   const genre = m.genres ?? [];
@@ -142,6 +143,7 @@ export function toCachedManga(
     genre,
     lowerGenres:   genre.map((g) => g.toLowerCase()),
     sourceId:      srcId,
+    sourceEntryId: m.sourceEntryId ?? "",
     genreEnriched: genre.length > 0,
   };
 }

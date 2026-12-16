@@ -209,6 +209,8 @@
   let sourceCacheReady     = $state(false);
   let sourceCacheLoading   = $state(false);
   let sourceCacheEnriching = $state(false);
+  let sourceCacheEnrichErrorCount = $state(0);
+  let sourceCacheRevision = $state(0);
   let sourceCacheAbort: AbortController | null = null;
 
   async function buildSourceCache(sources: Source[], signal: AbortSignal) {
@@ -231,7 +233,64 @@
     }, signal);
   }
 
-  async function enrichGenres(_signal: AbortSignal) {}
+  async function enrichGenres(signal: AbortSignal) {
+    sourceCacheEnriching = true;
+    sourceCacheEnrichErrorCount = 0;
+    let failures = 0;
+    try {
+      const buckets = new Map<string, CachedManga[]>();
+      for (const item of sourceCache.values()) {
+        if (item.genreEnriched || !item.sourceEntryId) continue;
+        const bucket = buckets.get(item.sourceId) ?? [];
+        bucket.push(item);
+        buckets.set(item.sourceId, bucket);
+      }
+
+      // Enrich a small, even sample from every extension first. This avoids
+      // letting one large source monopolize all metadata requests.
+      const tasks: CachedManga[] = [];
+      const sourceIds = [...buckets.keys()];
+      for (let round = 0; round < 8; round++) {
+        for (const sourceId of sourceIds) {
+          const item = buckets.get(sourceId)?.[round];
+          if (item) tasks.push(item);
+        }
+      }
+
+      await runConcurrent(tasks, async (item) => {
+        if (signal.aborted) return;
+        try {
+          const info = await tsunagu.mangaInfo(item.sourceId, item.sourceEntryId, false);
+          if (signal.aborted) return;
+          const current = sourceCache.get(item.id);
+          if (!current) return;
+          const genres = (info.genres ?? []).map((genre) => genre.trim()).filter(Boolean);
+          sourceCache.set(item.id, {
+            ...current,
+            status: info.status ?? current.status,
+            genre: genres,
+            lowerGenres: genres.map((genre) => genre.toLocaleLowerCase()),
+            genreEnriched: true,
+          });
+        } catch (error: any) {
+          if (!signal.aborted && error?.name !== "AbortError") failures++;
+        }
+      }, signal);
+
+      if (!signal.aborted) {
+        sourceCacheEnrichErrorCount = failures;
+        sourceCacheRevision++;
+      }
+    } finally {
+      if (sourceCacheAbort?.signal === signal) sourceCacheEnriching = false;
+    }
+  }
+
+  function retryGenreEnrichment() {
+    const signal = sourceCacheAbort?.signal;
+    if (!sourceCacheReady || sourceCacheEnriching || !signal || signal.aborted) return;
+    void enrichGenres(signal);
+  }
 
   function startSourceCacheBuild() {
     if (sourceCacheLoading || sourceCacheReady) return;
@@ -245,7 +304,8 @@
         if (ctrl.signal.aborted) return;
         sourceCacheReady   = true;
         sourceCacheLoading = false;
-        enrichGenres(ctrl.signal);
+        sourceCacheRevision++;
+        void enrichGenres(ctrl.signal);
       })
       .catch((e) => {
         if (e?.name !== "AbortError") console.error(e);
@@ -268,6 +328,9 @@
       sourceCache.clear();
       sourceCacheReady   = false;
       sourceCacheLoading = false;
+      sourceCacheEnriching = false;
+      sourceCacheEnrichErrorCount = 0;
+      sourceCacheRevision++;
     });
   });
 
@@ -343,6 +406,9 @@
       {sourceCacheReady}
       {sourceCacheLoading}
       {sourceCacheEnriching}
+      {sourceCacheEnrichErrorCount}
+      {sourceCacheRevision}
+      onRetryGenreEnrichment={retryGenreEnrichment}
       onPreview={(m) => { seriesState.previewManga = m }}
     />
   {:else}

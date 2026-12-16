@@ -1851,6 +1851,12 @@
       "resultCount": "{{shown}} results",
       "caching": "· caching…",
       "noResultsHintAnd": "Try OR mode or fewer tags.",
+      "metadataErrors": "Couldn't enrich {{count}} cached works with source genres.",
+      "filterSourceErrors": "Couldn't load native filters from {{count}} sources.",
+      "detailErrors": "Couldn't verify genres for {{count}} search results.",
+      "unverified": "{{count}} results lacked reliable genre data and were left out.",
+      "retryMetadata": "Retry metadata",
+      "retrySources": "Retry sources",
       "noResultsHint": "Try a different genre or status."
     },
     "source": {
