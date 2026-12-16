@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 16/12/2026  
-**Estado atual:** a importação real foi validada pelo usuário no Moku Test: 453 obras, capas aparentes em todas e categorias 188/95/3/167. As restrições de conteúdo foram removidas da interface e desativadas no backend. O infinite scroll da navegação por fonte está implementado em `SourceTab.svelte`; Moku CI #49920648885 passou em diagnósticos, testes e build de produção. Tsunagu CI #49919743768 passou em build/vet/test e sandbox; cross-compile está em andamento. O instalador isolado atualizado #49920648775 está compilando.  
+**Estado atual:** biblioteca real importada e conferida pelo usuário no Moku Test (453 obras, capas aparentes em todas e categorias 188/95/3/167). A filtragem de conteúdo foi removida. Infinite scroll está implementado e passou no CI Moku #49920648885. Filtros nativos das extensões foram adicionados ao `SourceTab.svelte` no commit `ae77a6d`; Moku CI #49921777097 e instalador Windows #49921776675 estão em execução. Tsunagu CI #49919743768 passou integralmente, incluindo cross-compile e sandbox.  
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -687,18 +687,20 @@ A primeira execução do Go CI revelou que o helper de importação passava um `
 **Remoção permanente das restrições de conteúdo:**
 - Moku commits `b5b75d71ac919c6cc547b87c7ee7c7161248401d` e `dd934dcd0d3a3b60bbdf81a5d69d3b02c414312b`.
 - Tsunagu commit `5aad20224f0880233d13b65590ea12407e9b80aa`; teste legado ajustado em `09f7eb5ed977ad71579154f07f89c0109ebca82f`.
-- Moku CI #49919284347 passou para a remoção dos filtros. A validação mais recente #49920648885, para infinite scroll, também passou em diagnósticos Svelte/TypeScript, testes unitários e build de produção.
-- Tsunagu CI #49919743768 passou por `go build`, `go vet`, `go test` e Gradle sandbox; cross-compile ainda estava em execução na última verificação.
+- Moku CI #49919284347 passou após remoção dos filtros. Moku CI #49920648885 passou integralmente para infinite scroll.
+- Tsunagu CI #49919743768 passou integralmente: `go build`, `go vet`, `go test`, cross-compile e Gradle sandbox.
 - PR Tsunagu #1 continua aberto em draft; não fazer merge.
 
 **Fase 2 — navegação por fonte:**
-- Infinite scroll inicial implementado em `SourceTab.svelte` nos commits Moku `ded2a6182646f03504893a5cf317060342391da8`, `682f0feb48230dbe67174bebec0d18a348a77f79` e `571b57e81c6d80446282d4ae03ff4967e6c6b59c`.
-- Implementa `IntersectionObserver`, paginação incremental, trava contra chamadas duplicadas, cancelamento ao trocar fonte/consulta, verificação da identidade da resposta, deduplicação entre páginas e retry em falhas. O botão `Load more` saiu do fluxo normal.
-- CI Moku #49920648885 passou integralmente.
-- Instalador isolado Moku Test #49920648775 estava compilando. Não disponibilizar até confirmar sucesso e o artefato enviado.
-- A próxima tarefa funcional é integrar os filtros nativos da extensão em `SourceTab.svelte`, com renderização recursiva para Header/Separator/Select/Text/Checkbox/TriState/Sort/Group e envio de `FilterInput[]` a `tsunagu.search()`. Depois: pesquisas salvas por fonte, opção de ocultar itens já na biblioteca, ações rápidas e Popular/Recentes.
+- Infinite scroll implementado em `SourceTab.svelte`, commits `ded2a6182646f03504893a5cf317060342391da8`, `682f0feb48230dbe67174bebec0d18a348a77f79` e `571b57e81c6d80446282d4ae03ff4967e6c6b59c`. CI #49920648885 passou integralmente.
+- Filtros nativos da fonte implementados no Moku commit `ae77a6d3e4193940553821d08a9ab3a98086faf1`: carregar `filterOptions()`, renderização recursiva de Header/Separator/Select/Text/Checkbox/TriState/Sort/Group e envio dos `FilterInput[]` à busca. A busca pode ser feita só com filtros, sem exigir texto, e a paginação seguinte reutiliza os mesmos filtros.
+- Moku CI #49921777097 está em execução para a implementação dos filtros. O instalador isolado Moku Test #49921776675 está em execução com esse código.
+- O instalador anterior #49920648775 foi cancelado por concorrência quando entrou o commit novo; não usar esse run.
+- Não disponibilizar instalador atualizado antes de confirmar CI, build Windows e upload do artifact.
 
-Trabalhar em uma tarefa delimitada por vez, sem tocar na biblioteca original e sem misturar os projetos Moku/Tsunagu com outros forks.
+**Próxima tarefa exata:** validar o CI dos filtros e testar o comportamento real em várias extensões (filtros simples, tri-state, sort, grupos, busca só com filtros e paginação). Depois, avançar para pesquisas salvas por fonte e controles de biblioteca nos cards (ocultar itens já salvos/adicionar/remover com segurança), seguidos de Popular/Recentes conforme o suporte de cada extensão.
+
+Trabalhar numa tarefa delimitada por vez, sem tocar na biblioteca original e sem misturar Moku/Tsunagu com outros forks.
 
 ## 12. Instruções para qualquer nova conversa
 
@@ -1076,3 +1078,22 @@ Proteções adicionadas:
 - Instalador Windows Test #49920648775 estava em execução. O teste manual no Windows ainda depende desse artefato.
 
 A etapa visual/funcional do infinite scroll está validada pelo CI, mas a experiência real de scroll em múltiplas fontes deve ser confirmada pelo usuário no próximo Moku Test antes de encerrar a subfase.
+
+## 16. Continuidade — filtros nativos de extensões (16/12/2026)
+
+### Implementação inicial
+
+Moku commit `ae77a6d3e4193940553821d08a9ab3a98086faf1` adicionou:
+- Carregamento de `filterOptions(extensionId)` ao selecionar uma extensão, com proteção contra resposta obsoleta quando a pessoa troca de fonte.
+- Componente `SourceFilters.svelte` com suporte aos tipos reais anunciados pelo backend: cabeçalho, separador, select, texto, checkbox, tri-state, sort e grupos recursivos.
+- Conversão dos valores selecionados para a árvore `FilterInput[]` esperada pela API GraphQL.
+- Aplicação de filtro com ou sem texto de busca.
+- Reutilização dos mesmos filtros em cada página do infinite scroll.
+- Reset dos filtros para os valores iniciais da extensão e tratamento visível de erro no carregamento.
+
+O adaptador `discovery.ts` e o resolver GraphQL do Tsunagu já suportavam `filterOptions` e `search(..., filters)`; não foi preciso inventar nem ampliar o contrato de API.
+
+### Validação pendente
+- Moku CI #49921777097 está em execução.
+- Windows Test Installer #49921776675 está em execução.
+- A etapa manual ainda precisa confirmar a renderização e aplicação de vários filtros de fontes reais. Não considerar concluído antes do CI e do teste no aplicativo.
