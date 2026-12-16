@@ -902,3 +902,30 @@ A afirmação anterior de que “30 têm URL registrada” deve ser desconsidera
 3. Só depois de conhecer os endereços originais, classificar cada item como URL ausente, URL presente ou referência local; testes de rede devem ser feitos de maneira controlada e sem substituir os dados existentes.
 
 Nenhuma imagem foi solicitada ao endpoint nesta etapa, e nenhum arquivo/cache/banco original foi alterado. Nenhum código funcional foi modificado nos forks.
+
+
+## 15. Regra de preservação independente de fonte e migração posterior — 16/12/2026
+
+O usuário esclareceu o comportamento esperado da biblioteca: **preservar a obra é independente de a fonte/extensão continuar funcionando**. A presença de uma extensão ativa, de capítulos disponíveis ou de metadados recuperáveis na fonte não pode ser pré-requisito para importar/manter uma obra que consta no backup.
+
+### Comportamento obrigatório
+- Importar todas as obras presentes no backup, inclusive quando a extensão original foi removida, está quebrada, deixou de existir ou perdeu os dados.
+- Manter esses registros visíveis na biblioteca como obras preservadas com fonte indisponível/órfã. Não descartá-los, não exigir recadastro e não tentar reativar/reinstalar automaticamente a extensão.
+- Preservar todos os metadados realmente presentes no backup e a identidade de origem que puder ser comprovada. Não inventar capítulos, páginas, URL, descrição ou outros dados.
+- A capa é independente da disponibilidade da fonte: se houver arquivo local em cache associado à obra, importar/preservar os bytes da imagem; se não houver, manter a obra normalmente sem capa (placeholder/estado sem imagem).
+- A ausência da capa também não pode bloquear a importação.
+- Migração/relink para outra fonte é uma tarefa posterior, explícita e controlada pelo usuário. Deve atualizar/associar a origem da obra preservada sem exigir que a obra seja cadastrada novamente e sem apagar seu histórico/metadados locais preservados.
+
+### Consequências para o pacote de capas
+- Os 423 arquivos encontrados em `downloads/thumbnails` estão associados um a um às obras atuais pelos IDs internos do Suwayomi e devem ser preservados como imagens locais, sem depender das URLs das extensões.
+- Os 30 registros sem arquivo nesse diretório também devem ser importados normalmente. Não fazer a migração de fonte nem tentar buscar capas como condição para a importação.
+- O pacote complementar de capas precisa carregar um manifesto que associe cada imagem à identidade correta da obra do backup; não confiar apenas no ID interno do Suwayomi caso a importação crie novos IDs no banco do Moku/Tsunagu. Investigar uma chave de correspondência verificável entre os dados do backup e o inventário local (por exemplo, identidade de fonte + URL da obra, com título como validação secundária), tratando duplicidades/ambiguidade explicitamente.
+- O formato `.tachibk` deve continuar compatível. A proposta atual é um pacote complementar de imagens/manifesto, ou uma extensão compatível e documentada, mas a decisão de formato depende da auditoria de como correlacionar sem ambiguidade as obras do backup com os IDs locais.
+
+### Limites do levantamento atual
+- `database.mv.db` é o banco H2 da instalação e não deve ser aberto como SQLite. Ainda não é necessário consultá-lo para afirmar a regra de preservação.
+- O resultado confirmado é: 453 obras na biblioteca; 423 arquivos de capa no cache, todos correspondentes a obras; 30 sem arquivo no diretório. O GraphQL retornou rotas locais `/api/v1/manga/{id}/thumbnail` para as 30, o que não prova que exista URL original nem bytes recuperáveis.
+- Não acessar endpoints de thumbnail como teste de leitura na instalação original sem verificar antes se podem baixar/gravar imagens no cache.
+- Nenhum dado original deve ser alterado durante as próximas auditorias.
+
+Esta decisão refina o P0 e tem precedência sobre qualquer interpretação anterior que condicionasse a preservação da obra à disponibilidade da extensão ou da URL/capa.
