@@ -793,4 +793,58 @@ Se houver divergência entre as duas cópias, reconciliar os documentos antes de
 - Foi feita somente a atualização deste documento de continuidade, espelhada nos dois forks.
 - O próximo passo continua sendo receber uma **cópia** do backup `.tachibk` real, manter o original intacto e executar a auditoria numa base isolada. A partir do conteúdo efetivamente presente no arquivo, verificar os campos ainda não restaurados (histórico individual, última página, notas, excluded scanlators, preferências do viewer e flags/version metadata) e então estudar a preservação dos bytes das capas no cache do Suwayomi.
 - Não iniciar a próxima área funcional do Moku antes de fechar a validação P0 da biblioteca e registrar suas limitações.
+---
 
+## 14. Auditoria local do JSON e investigação de capas — 16/12/2026
+
+### Relatório gerado localmente pelo usuário
+O usuário não consegue anexar arquivos ao ChatGPT no plano atual. Para avançar sem upload, executou localmente um script PowerShell que leu o JSON exportado do visualizador e colou apenas o relatório textual. Portanto, os totais abaixo vêm da leitura local do JSON real, mas o arquivo JSON integral e o .tachibk original ainda não foram recebidos/analisados diretamente.
+
+| Categoria | Obras | Com URL | Sem URL |
+|---|---:|---:|---:|
+| Default | 0 | 0 | 0 |
+| Manga | 188 | 188 | 0 |
+| Manwhas | 95 | 95 | 0 |
+| HQ | 3 | 2 | 1 |
+| Aquelas crocancias | 167 | 166 | 1 |
+| **Total** | **453** | **451** | **2** |
+
+As duas obras sem thumbnailUrl são My Milk, Mom's Milk (Aquelas crocancias) e Supergirl - Mulher do Amanhã (2021) (HQ). Não há obras sem categoria no relatório. Os principais hosts relatados incluem bulbasaur.poke-black-and-white.net, xcomic.me, static.mfcdn.nl, static.mangaflix.net, awshc.r2d2storage.com, hentaidatia.com, hentaiteca.net e m9.imhentai.xxx; as contagens informadas são apenas os quatro hosts mais frequentes por categoria, não um inventário completo.
+
+**Interpretação:** 451 URLs presentes não significam 451 imagens acessíveis. O relatório prova que quase todas as obras têm uma referência de capa no JSON, mas não comprova que os endereços ainda respondam ou que os bytes das imagens estejam no backup.
+
+### Testes de acesso relatados pelo usuário
+- Uma URL de capa no host n02.mbopg.org falhou com DNS_PROBE_POSSIBLE.
+- Outras URLs testadas apresentaram páginas/mensagens 'Sorry, we have been blocked'.
+- O usuário relatou que a falha ao abrir diretamente uma URL também ocorreu com pelo menos uma obra cuja capa aparece no visualizador, além de obras cuja capa não aparece.
+- Logo, abrir a URL numa nova guia não é um teste conclusivo para determinar se a imagem já foi exibida/carregada pelo visualizador. DNS, bloqueio do host/CDN, política de Referer/hotlink e cache HTTP do navegador são hipóteses distintas; não escolher uma sem evidência adicional.
+
+### Confirmações no código consultado
+- O schema Mihon/Suwayomi representa a capa de cada obra como thumbnailUrl (string), não como bytes da imagem.
+- O Mihon Backup Viewer usa customThumbnailUrl ou thumbnailUrl diretamente como img.src, com apenas uma substituição específica de domínio para ExHentai. Ele não consulta o cache de imagens do Suwayomi.
+- O Moku usa o componente Thumbnail.svelte; URLs relativas são resolvidas através do baseUrl do backend.
+- No Suwayomi Server consultado (4081b05f02456ec099c85127dfa5253e968d48a7), getMangaThumbnail() para obras na biblioteca usa ThumbnailDownloadHelper para procurar a cópia persistida, atualizá-la quando considerada antiga e baixá-la se estiver ausente.
+- ThumbnailFileProvider guarda essas cópias em ApplicationDirs.thumbnailDownloadsRoot, cujo padrão é dataRoot/downloads/thumbnails (ou a pasta configurada em downloadsPath). Há ainda um cache temporário em java.io.tmpdir/Tachidesk/thumbnails.
+- O teste BackupRestoreCoverTest confirma que a restauração preserva os arquivos de capa já existentes quando a URL não muda ou está ausente; quando a URL muda, limpa a cópia antiga para permitir buscar a nova. Isso preserva cache local existente, mas não transporta os bytes da imagem dentro do .tachibk.
+
+Referências de código consultadas:
+- Suwayomi-Server/server/src/main/kotlin/suwayomi/tachidesk/manga/impl/Manga.kt
+- Suwayomi-Server/server/src/main/kotlin/suwayomi/tachidesk/manga/impl/ThumbnailDownloadHelper.kt
+- Suwayomi-Server/server/src/main/kotlin/suwayomi/tachidesk/manga/impl/download/fileProvider/impl/ThumbnailFileProvider.kt
+- Suwayomi-Server/server/src/main/kotlin/suwayomi/tachidesk/server/ServerSetup.kt
+- Suwayomi-Server/server/src/test/kotlin/suwayomi/tachidesk/manga/impl/backup/proto/handlers/BackupRestoreCoverTest.kt
+- Mihon-Backup-Viewer/site/scripts/loadBackup.js e site/scripts/library.js
+- Fork Moku: src/lib/components/shared/manga/Thumbnail.svelte
+
+### Próximo passo técnico — capas
+1. Identificar com segurança o diretório de dados real da instalação Suwayomi original do usuário, sem modificar/copiar por cima de arquivos originais.
+2. Fazer um inventário somente de leitura de downloads/thumbnails e, separadamente, do cache temporário; descobrir como os IDs numéricos dos nomes dos arquivos se relacionam às obras na base de dados.
+3. Comparar o inventário com as 453 obras e identificar quantas capas ainda existem localmente, inclusive para fontes/extensões indisponíveis.
+4. Só então desenhar a exportação/importação de um pacote complementar de capas, com associação estável à obra, integridade verificada e compatibilidade com o fluxo de backup do Moku/Tsunagu.
+
+### Decisões e limites
+- Não criar ainda um fork separado do Suwayomi apenas por causa do visualizador.
+- Não concluir que o visualizador está simplesmente com bug: ele usa URLs diretas, enquanto o Suwayomi pode entregar uma cópia local em cache.
+- Não afirmar que URLs presentes são imagens recuperáveis.
+- Não tocar no banco, nas pastas de dados ou no cache original do usuário. Toda auditoria futura deverá começar em modo somente leitura e trabalhar com cópias.
+- Esta etapa foi apenas investigação e atualização documental; nenhum código funcional foi alterado em Moku ou Tsunagu.
