@@ -1,15 +1,12 @@
 name: Windows Test Installer
 
 on:
-  push:
-    branches: [work/windows-desktop]
-    paths:
-      - 'src/**'
-      - 'src-tauri/**'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - '.github/workflows/windows-test-build.yml'
   workflow_dispatch:
+    inputs:
+      milestone:
+        description: "Name of the completed development milestone"
+        required: true
+        type: string
 
 permissions:
   contents: read

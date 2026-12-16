@@ -34,6 +34,7 @@
 
   let src_selectedLang  = $state(LANG_ALL);
   let src_activeSource: Source | null = $state(null);
+  let src_activeSourceId = $state("");
   let src_browseResults: Manga[]      = $state([]);
   let src_loadingBrowse               = $state(false);
   let src_loadingMore                  = $state(false);
@@ -62,7 +63,7 @@
 
   const pinnedIds     = $derived(settingsState.settings.pinnedSourceIds ?? []);
   const src_savedSearches = $derived(
-    src_activeSource ? (settingsState.settings.savedSourceSearches?.[src_activeSource.id] ?? []) : []
+    settingsState.settings.savedSourceSearches?.[src_activeSourceId] ?? []
   );
   const src_hideSavedResults = $derived(settingsState.settings.hideSavedSourceResults ?? false);
   const src_visibleResults = $derived(
@@ -87,6 +88,7 @@
       src_abortCtrl = null;
       untrack(() => {
         src_activeSource = null;
+        src_activeSourceId = "";
         src_browseQuery = "";
         src_submitted = "";
         src_browseResults = [];
@@ -197,9 +199,9 @@
   }
 
   function srcUpdateSavedSearches(next: SavedSourceSearch[]) {
-    if (!src_activeSource) return;
+    if (!src_activeSourceId) return;
     const current = settingsState.settings.savedSourceSearches ?? {};
-    updateSettings({ savedSourceSearches: { ...current, [src_activeSource.id]: next } });
+    updateSettings({ savedSourceSearches: { ...current, [src_activeSourceId]: next } });
   }
 
   function srcSaveSearch() {
@@ -416,6 +418,7 @@
 
   function srcSelectSource(src: Source) {
     src_activeSource = src;
+    src_activeSourceId = src.id;
     src_browseQuery = "";
     src_submitted = "";
     src_appliedFilters = [];
