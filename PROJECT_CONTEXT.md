@@ -882,3 +882,23 @@ O relatório local anterior do JSON encontrou 451 obras com `thumbnailUrl` e 2 s
 
 #### Próximo passo exato
 Consultar, pela API GraphQL local, o campo `thumbnailUrl` das 30 obras sem arquivo de cache e classificar cada uma como: URL presente, URL ausente ou endpoint local. Depois verificar, sem alterar os dados originais, se existem bytes dessas 30 capas em outros caches locais ou se será necessário buscar novamente nas fontes. A partir dessa classificação, especificar o pacote complementar de capas para Moku/Tsunagu, usando IDs estáveis e verificação de integridade. Não começar a implementação do pacote antes de fechar essa auditoria.
+
+
+### Correção — significado de GraphQL `thumbnailUrl` nas 30 entradas (16/12/2026)
+
+A segunda consulta local do usuário retornou `/api/v1/manga/{id}/thumbnail` para as 30 obras sem arquivo de cache. **Isso não comprova que as 30 tenham uma URL de imagem original registrada ou que as imagens possam ser recuperadas.** O campo GraphQL `MangaDataClass.thumbnailUrl` é um endereço de proxy gerado pelo próprio Suwayomi via `proxyThumbnailUrl(mangaId)`; não é a coluna persistida `MangaTable.thumbnail_url` com o endereço da extensão. A coluna do banco `thumbnail_url` é o endereço original da fonte, enquanto o GraphQL expõe o endpoint local de thumbnail. Referência técnica: Suwayomi Server, `MangaList.kt: proxyThumbnailUrl`, `MangaTable.kt: thumbnail_url` e `MangaTable.toDataClass`; também conferido na documentação técnica indexada em https://deepwiki.com/Suwayomi/Suwayomi-Server/3.1-manga-system (linhas 102, 119 e 135).
+
+Assim, o resultado correto da consulta é:
+- 30 obras sem arquivo na pasta persistente de thumbnails;
+- 30 obras com uma rota local de proxy gerada pelo GraphQL;
+- quantidade de URLs originais não determinada;
+- disponibilidade efetiva das imagens não determinada.
+
+A afirmação anterior de que “30 têm URL registrada” deve ser desconsiderada. O resultado anterior de **423 arquivos, todos associados a obras da biblioteca e zero arquivos excedentes**, continua válido.
+
+#### Próxima investigação segura
+1. Obter, em modo somente leitura, os valores reais da coluna `MangaTable.thumbnail_url` para os 30 IDs, consultando uma cópia do banco de dados ou outro mecanismo comprovadamente não mutável.
+2. Não testar os 30 endpoints locais `/api/v1/manga/{id}/thumbnail` diretamente na instalação original antes de entender seu comportamento: o fluxo de thumbnail do servidor pode atualizar/baixar e gravar o cache, alterando o estado que estamos tentando auditar.
+3. Só depois de conhecer os endereços originais, classificar cada item como URL ausente, URL presente ou referência local; testes de rede devem ser feitos de maneira controlada e sem substituir os dados existentes.
+
+Nenhuma imagem foi solicitada ao endpoint nesta etapa, e nenhum arquivo/cache/banco original foi alterado. Nenhum código funcional foi modificado nos forks.
