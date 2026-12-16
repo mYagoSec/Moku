@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 16/12/2026  
-**Estado atual:** primeira implementação de preservação da importação `.tachibk` enviada ao fork Tsunagu; cobertura de teste ampliada e SQL validado isoladamente, mas sem execução confirmada do Go CI. Moku frontend ainda sem alterações funcionais.  
+**Estado atual:** importação preservadora `.tachibk` implementada no Tsunagu; exportação também mantém o ID Mihon de fontes ainda indisponíveis, com teste de round-trip adicionado. CI de backend e sandbox acionado em 16/12/2026, ainda aguardando conclusão. Moku frontend segue sem alterações funcionais.  
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -446,7 +446,7 @@ Na branch `work/windows-desktop`, foi iniciada a primeira correção do fluxo Mi
 
 **Limitações ainda abertas desta etapa:**
 
-- Os testes Go ainda não têm resultado confirmado. O PR de validação #1 permanece como rascunho, sem merge, e GitHub Actions continua sem mostrar execuções ou checks mesmo após configurar o gatilho `push` na branch de trabalho. A documentação oficial informa que workflows em forks não rodam até que GitHub Actions seja habilitado no fork. Não marcar a implementação como validada.
+- Os testes Go ainda não têm resultado confirmado. O PR de validação #1 permanece como rascunho, sem merge. Após a ativação de GitHub Actions no fork, as execuções `push` #49737915316 e `pull_request` #49737916908 foram iniciadas para o commit `9748de91dc8aa2d71b0be9725128ddc45a05c99b`; a última consulta as mostrava em andamento. Não marcar a implementação como validada até obter as conclusões e logs.
 - O clone local não pôde ser obtido neste ambiente por indisponibilidade de DNS para github.com; portanto, não foi possível executar `gofmt`, `go test`, `go vet` ou `go build` localmente.
 - O backup real do usuário ainda não foi inspecionado. Os totais 453/172/281 continuam sendo números relatados, não um relatório produzido a partir do arquivo.
 - Registros `source=0` cujo URL não siga o formato `local:manga/...`, `local:novel/...` ou equivalente reconhecido ainda são contabilizados como ignorados com aviso, pois o tipo do conteúdo não pode ser inferido com segurança.
@@ -456,6 +456,15 @@ Na branch `work/windows-desktop`, foi iniciada a primeira correção do fluxo Mi
 - Capas ainda preservam a URL disponível; bytes de cache do Suwayomi ainda precisam ser encontrados/exportados.
 - A associação automática por source ID evita colisão de package/external ID; quando já existe outra obra com a mesma identidade de fonte, o vínculo legado não é fundido automaticamente. Esse caso deve permanecer seguro e ser tratado como possível duplicata, não resolvido por merge silencioso.
 
+### Tsunagu — exportação preservadora de fontes indisponíveis (validação pendente)
+
+A revisão do fluxo de exportação encontrou uma perda de identidade no round-trip: antes da extensão retornar, uma fonte órfã tem `media.extension_id = NULL`. O exportador usava apenas esse campo para calcular `BackupManga.Source`, gravando `0` para uma obra remota. Na importação seguinte, `Source=0` é reservado para entradas locais e uma URL remota não passa pelo parser local.
+
+- `backend/internal/db/sqlcgen/backup_import.go`: helper manual `ListUnavailableSourcesForBackup` lista apenas fontes de extensão ativas (`priority=0`), ainda órfãs, pertencentes à biblioteca e fora do tipo anime.
+- `backend/internal/backup/export.go`: usa `legacy_source_id` para preencher `BackupManga.Source` e inclui o nome da fonte em `Backup.Sources`, sem alterar a lógica de fontes normais ou locais.
+- `backend/internal/backup/roundtrip_test.go`: `TestUnavailableSourceExportImportRoundTrip` importa uma fonte órfã, exporta e reimporta em outro banco isolado; confere ID/nome da fonte, título, capítulo, bookmark e progresso.
+- Commit Tsunagu: `9748de91dc8aa2d71b0be9725128ddc45a05c99b` — [Fix: Keep Unavailable Mihon Sources in Backup Exports](https://github.com/mYagoSec/Tsunagu/commit/9748de91dc8aa2d71b0be9725128ddc45a05c99b).
+- O teste foi adicionado, mas ainda não foi declarado aprovado. As execuções `push` #49737915316 e `pull_request` #49737916908 foram iniciadas para esse commit e precisam terminar antes de validar o resultado.
 ### Tsunagu — filtros e últimas atualizações
 
 - \`backend/internal/api/graph/schema.graphqls\`: declara \`search\` com argumento \`filters\` e \`filterOptions\`.
@@ -668,6 +677,17 @@ Manter registro cronológico. Cada entrada deve mencionar data, repositório/bra
 - Resultado: implementação e testes escritos, ainda não validados. Nenhuma base de dados/biblioteca do usuário foi acessada.
 - Próxima etapa: resolver a execução do CI ou obter uma via local de teste; corrigir eventuais falhas; então validar com uma cópia do backup real.
 
+### 16/12/2026 — round-trip de fontes órfãs preservado na exportação
+
+- Repositório alterado: `mYagoSec/Tsunagu`, branch `work/windows-desktop`; nenhuma alteração funcional no Moku nesta etapa.
+- Encontrado o caso de perda: antes do relink, o exportador transformava fontes remotas ainda órfãs em `Source=0`, que é reservado para fontes locais no formato Mihon.
+- Implementado helper para consultar fontes órfãs ativas da biblioteca; a exportação agora mantém `legacy_source_id` em `BackupManga.Source` e inclui os dados de nome em `Backup.Sources`.
+- Adicionado `TestUnavailableSourceExportImportRoundTrip`, com importação, exportação e reimportação entre bancos de teste, incluindo checagem de capítulos, bookmark e progresso. Corrigida também uma mensagem diagnóstica de contagem no teste anterior.
+- Arquivos alterados: `backend/internal/backup/export.go`, `backend/internal/db/sqlcgen/backup_import.go`, `backend/internal/backup/roundtrip_test.go`.
+- Commit: `9748de91dc8aa2d71b0be9725128ddc45a05c99b`.
+- CI `push` #49737915316 e `pull_request` #49737916908 iniciados. Ainda sem conclusão; `go build`, `go vet`, `go test`, cross-compile e Gradle continuam sem aprovação até leitura dos resultados.
+- PR #1 permanece aberto, em draft, validation-only e **não deve ser mesclado**.
+- Nenhum backup real ou banco do usuário foi acessado.
 ### Modelo para entradas futuras
 
 ~~~text
@@ -687,15 +707,14 @@ Manter registro cronológico. Cada entrada deve mencionar data, repositório/bra
 
 ## 11. Estado atual e próxima tarefa exata
 
-**Estado:** a primeira implementação de preservação da importação está na branch `work/windows-desktop` do Tsunagu, com testes ampliados e sanity checks SQL/SQLite aprovados. O build/test/vet Go ainda não foi executado. Moku não recebeu alterações funcionais. Os dois `PROJECT_CONTEXT.md` permanecem idênticos. PR #1 está aberto em draft, sem merge.
+**Estado:** a importação de fontes conhecidas/desinstaladas/ausentes e locais está implementada no Tsunagu; o exportador também preserva `legacy_source_id` para fontes órfãs ativas, com teste de round-trip adicionado. O commit atual é `9748de91dc8aa2d71b0be9725128ddc45a05c99b`. CI `push` #49737915316 e `pull_request` #49737916908 foi acionado e estava em andamento na última consulta; ainda não há aprovação de build/test/vet. Moku não recebeu alterações funcionais. Os dois `PROJECT_CONTEXT.md` são mantidos em sincronia. PR #1 está aberto em draft, sem merge.
 
 **Próxima tarefa exata:**
 
-1. Habilitar GitHub Actions no fork Tsunagu na aba Actions (forks não executam workflows até isso ser habilitado). O CI já está configurado para `push` na branch `work/windows-desktop` e `pull_request`; a API ainda mostra zero execuções/checks. `workflow_dispatch` está no arquivo, mas o botão manual só ficará disponível depois que esse workflow chegar ao branch padrão.
-2. Executar e corrigir `go build ./...`, `go vet ./...`, `go test ./...` e os testes Gradle do sandbox. Não marcar como aprovado sem os resultados.
-3. Depois de CI verde, auditar uma cópia real do backup `.tachibk` e comparar os 453 registros relatados com os importados, sem tocar no banco original.
-4. Completar os campos restantes do backup (histórico individual, última página, notas/flags quando houver suporte no modelo) e pesquisar a extração das capas em cache do Suwayomi.
-5. Só então começar a próxima área funcional do Moku.
+1. Acompanhar as execuções `push` #49737915316 e `pull_request` #49737916908 até a conclusão; inspecionar logs e corrigir qualquer falha em `go build`, `go vet`, `go test`, cross-compile ou Gradle. Não inferir sucesso apenas pelo início dos jobs.
+2. Com CI verde, auditar uma cópia real do backup `.tachibk` e comparar os 453 registros relatados com os importados, sem tocar no banco original.
+3. Completar os campos restantes do backup (histórico individual, última página, notas/flags quando houver suporte no modelo) e pesquisar a extração das capas em cache do Suwayomi.
+4. Só então começar a próxima área funcional do Moku.
 
 ---
 
