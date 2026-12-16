@@ -110,7 +110,6 @@
 
   function describeBrowseError(error: unknown): string {
     const info = sourceErrorInfo(error);
-    if (info?.code === "SOURCE_NOT_FOUND") return t("browse.common.noResults");
     if (info) {
       return info.cloudflare
         ? t("browse.source.cloudflareError")
@@ -172,8 +171,18 @@
     } catch (error: unknown) {
       if (!ctrl.signal.aborted) {
         console.error(error);
-        if (page === 1) src_browseError = describeBrowseError(error);
-        else src_loadMoreError = describeBrowseError(error);
+        const info = sourceErrorInfo(error);
+        if (info?.code === "SOURCE_NOT_FOUND") {
+          if (page === 1) src_browseError = null;
+          else {
+            src_hasNextPage = false;
+            src_loadMoreError = null;
+          }
+        } else if (page === 1) {
+          src_browseError = describeBrowseError(error);
+        } else {
+          src_loadMoreError = describeBrowseError(error);
+        }
       }
     } finally {
       if (!ctrl.signal.aborted && src_abortCtrl === ctrl) {
