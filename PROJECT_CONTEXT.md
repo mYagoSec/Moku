@@ -759,3 +759,38 @@ Antes de editar qualquer arquivo:
 Se houver divergência entre as duas cópias, reconciliar os documentos antes de implementar. Não apagar requisitos antigos por serem trabalhosos; registrar explicitamente qualquer mudança aprovada pelo usuário.
 
 **A prioridade central permanece: preservar integralmente a biblioteca e o comportamento funcional do Suwayomi, entregando uma experiência Moku Desktop Windows mais refinada.**
+
+---
+
+## 13. Revisão de continuidade — 16/12/2026
+
+### Repositórios e branches conferidos
+- Forks: `mYagoSec/Moku` e `mYagoSec/Tsunagu`.
+- Branch ativa: `work/windows-desktop` em ambos.
+- Os dois `PROJECT_CONTEXT.md` estavam idênticos antes desta atualização (blob SHA `1c9205e241e859be502d602feb8d80517b0e5311`).
+- READMEs conferidos: Moku é o frontend/aplicativo desktop Tauri + Svelte; Tsunagu é o backend Go e hospeda a API/sandbox.
+
+### Estado de código verificado
+- **Moku:** comparação `main...work/windows-desktop` com 10 commits à frente e 0 atrás. A única diferença de arquivo é `PROJECT_CONTEXT.md`; não há alteração funcional no frontend nesta etapa. Não há PR aberto no fork e a consulta de Actions para a branch retornou zero execuções.
+- **Tsunagu:** comparação `main...work/windows-desktop` com 32 commits à frente e 0 atrás. Arquivos funcionais alterados: workflow de CI, importador/exportador Mihon, helpers SQL, migração `0032_mihon_unavailable_sources.sql` e testes de importação/round-trip. O código funcional atual continua sendo o que foi validado no commit `2223e35f4c8d51131c504a31b27d0f0b4915f448`; os commits posteriores no branch são somente documentação.
+- Head atual de Tsunagu: `fb04437bb9d23f5b789aceb81fb3e2b914448523`.
+- Head atual de Moku: `93054d9dd2d7fd33f58d01063b83b015b432605e`.
+
+### PR e CI
+- Tsunagu PR #1: aberto, draft, não mesclado; base `main`, head `work/windows-desktop`. Continua sendo apenas PR de validação e **não deve ser mesclado**.
+- Push run #49738914853 e pull-request run #49738923451: ambos concluídos com sucesso no commit funcional `2223e35f4c8d51131c504a31b27d0f0b4915f448`; os jobs `backend` e `sandbox` passaram.
+- A tentativa anterior #49737915316/#49737916908 falhou por causa do formato da data SQLite; a correção está incluída no commit verde `2223e35`.
+- Nenhum código funcional foi alterado depois dessas execuções verdes.
+
+### Disponibilidade do backup real
+- Nesta revisão, foram verificados os anexos da conversa e a biblioteca de arquivos acessível; nenhum arquivo `.tachibk` ou backup Suwayomi/Mihon foi encontrado.
+- Portanto, os totais de 453 obras e 281 ausentes continuam sendo números relatados anteriormente, não uma auditoria independente.
+- Nenhum arquivo pessoal do computador, banco de dados local ou biblioteca original do usuário foi acessado.
+- Não inventar contagens, diferenças, campos ausentes ou resultados de importação para substituir a auditoria real.
+
+### Resultado desta revisão
+- Nenhuma alteração funcional foi feita em Moku ou Tsunagu nesta revisão.
+- Foi feita somente a atualização deste documento de continuidade, espelhada nos dois forks.
+- O próximo passo continua sendo receber uma **cópia** do backup `.tachibk` real, manter o original intacto e executar a auditoria numa base isolada. A partir do conteúdo efetivamente presente no arquivo, verificar os campos ainda não restaurados (histórico individual, última página, notas, excluded scanlators, preferências do viewer e flags/version metadata) e então estudar a preservação dos bytes das capas no cache do Suwayomi.
+- Não iniciar a próxima área funcional do Moku antes de fechar a validação P0 da biblioteca e registrar suas limitações.
+
