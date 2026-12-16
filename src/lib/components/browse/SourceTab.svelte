@@ -27,8 +27,9 @@
     localSource:          Source | null;
     onPreview:            (m: Manga) => void;
     preselectedSourceId?: string;
+    preselectedQuery?: string;
   }
-  let { allSources, availableLangs, loadingSources, localSource, onPreview, preselectedSourceId }: Props = $props();
+  let { allSources, availableLangs, loadingSources, localSource, onPreview, preselectedSourceId, preselectedQuery = "" }: Props = $props();
 
   const preferredLang = $derived(canonicalLang(settingsState.settings.preferredExtensionLang ?? LANG_ALL));
 
@@ -78,7 +79,7 @@
   $effect(() => {
     if (!preselectedSourceId || !allSources.length || src_activeSource) return;
     const target = allSources.find((s) => s.id === preselectedSourceId);
-    if (target) srcSelectSource(target);
+    if (target) srcSelectSource(target, preselectedQuery.trim());
   });
 
   $effect(() => {
@@ -416,17 +417,17 @@
     return { destroy: () => observer.disconnect() };
   }
 
-  function srcSelectSource(src: Source) {
+  function srcSelectSource(src: Source, initialQuery = "") {
     src_activeSource = src;
     src_activeSourceId = src.id;
-    src_browseQuery = "";
-    src_submitted = "";
+    src_browseQuery = initialQuery;
+    src_submitted = initialQuery;
     src_appliedFilters = [];
     src_filterPanelOpen = false;
     src_filterError = null;
-    src_browseType = "POPULAR";
+    src_browseType = initialQuery ? "SEARCH" : "POPULAR";
     void srcLoadFilterOptions(src);
-    void srcFetchBrowse(src, "POPULAR");
+    void srcFetchBrowse(src, initialQuery ? "SEARCH" : "POPULAR", initialQuery || undefined);
   }
 
   function srcHandleSearch() {

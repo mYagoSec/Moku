@@ -3,10 +3,10 @@
   import { onDestroy, untrack } from "svelte";
   import { tsunagu }            from "#lib/server-adapters/tsunagu/index.ts";
   import { settingsState }      from "#lib/state/settings.svelte.ts";
-  import { dedupeMangaById, dedupeMangaByTitle } from "#lib/core/titles.ts";
   import { sourceErrorInfo } from "#lib/core/sourceErrors.ts";
   import { resolvedCover } from "#lib/core/cover/coverResolver.ts";
   import Thumbnail              from "#lib/components/shared/manga/Thumbnail.svelte";
+  import ExtensionIcon          from "#lib/components/extensions/ExtensionIcon.svelte";
   import type { Manga, Source } from "#lib/types/index.ts";
   import { toBrowseManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
   import { canonicalLang, langBadge, LANG_ALL } from "#lib/core/lang.ts";
@@ -27,13 +27,14 @@
     onQueryChange:     (q: string) => void;
     onPrefillConsumed: () => void;
     onPreview:         (m: Manga) => void;
+    onOpenSource:      (source: Source, query: string) => void;
   }
   let {
     allSources, availableLangs, hasMultipleLangs, loadingSources,
     pendingPrefill, popularResults, popularLoading, popularExhausted, onPopularLoadMore,
     sourceCache,
     query, onQueryChange,
-    onPrefillConsumed, onPreview,
+    onPrefillConsumed, onPreview, onOpenSource,
   }: Props = $props();
 
   const preferredLang = $derived(canonicalLang(settingsState.settings.preferredExtensionLang ?? LANG_ALL));
@@ -61,6 +62,7 @@
   let kw_observer: IntersectionObserver | null = null;
 
   const RENDER_PAGE = 36;
+  const GROUP_RENDER_PAGE = 6;
   let kw_renderCount = $state(RENDER_PAGE);
   let kw_renderSentinel: HTMLDivElement | undefined = $state();
   let kw_renderObserver: IntersectionObserver | null = null;
@@ -119,14 +121,18 @@
     const trimmed = q.trim();
     if (!trimmed) return;
     const visible = kw_visibleSources;
-    if (!visible.length) return;
+    if (!visible.length) {
+      kw_results = [];
+      kw_pending = false;
+      return;
+    }
 
     kw_abortCtrl?.abort();
     const ctrl = new AbortController();
     kw_abortCtrl = ctrl;
 
     kw_results = visible.map((src) => ({ source: src, mangas: [], loading: true, error: null, page: 1, hasMore: false }));
-    kw_renderCount = RENDER_PAGE;
+    kw_renderCount = GROUP_RENDER_PAGE;
     const idxOf = new Map(visible.map((src, i) => [src.id, i]));
 
     await Promise.allSettled(visible.map(async (src) => {
@@ -168,14 +174,23 @@
         if (ctrl.signal.aborted) return;
         const mangas = result.results
           .map((x) => toBrowseManga(x, r.source.id, r.source.id, r.source.contentType));
+        const seen = new Set(kw_results[i].mangas.map((item) => item.id));
+        const appended = mangas.filter((item) => {
+          if (seen.has(item.id)) return false;
+          seen.add(item.id);
+          return true;
+        });
         kw_results[i] = {
           ...kw_results[i],
-          mangas: [...kw_results[i].mangas, ...mangas],
+          mangas: [...kw_results[i].mangas, ...appended],
           page: next,
           hasMore: !!result.hasNextPage,
+          error: null,
         };
-      } catch {
-        kw_results[i] = { ...kw_results[i], hasMore: false };
+      } catch (error: any) {
+        if (ctrl.signal.aborted || error?.name === "AbortError") return;
+        const info = sourceErrorInfo(error);
+        kw_results[i] = { ...kw_results[i], error: info?.label ?? error?.message ?? t("common.error") };
       }
     }));
     kw_loadingMore = false;
@@ -190,22 +205,24 @@
 
   const kw_visibleCount = $derived(kw_visibleSources.length);
   const kw_anyLoading   = $derived(kw_results.some((r) => r.loading));
-  const kw_allDone      = $derived(kw_results.length > 0 && kw_results.every((r) => !r.loading));
+  const kw_allDone      = $derived(kw_visibleCount === 0 || (kw_results.length > 0 && kw_results.every((r) => !r.loading)));
   const kw_hasResults   = $derived(kw_results.some((r) => r.mangas.length > 0));
   const kw_searchingParts = $derived(tSplit("browse.keyword.searchingSources", "count", { count: kw_visibleCount }));
 
-  const kw_flatResults = $derived.by(() => {
-    const all = kw_results.flatMap((r) =>
-      r.mangas.map((m) => ({ ...m, _sourceName: r.source.displayName }))
-    );
-    const deduped = dedupeMangaByTitle(
-      dedupeMangaById(all),
-      settingsState.settings.mangaLinks,
-    ) as (Manga & { _sourceName?: string })[];
-    return coverFirst(deduped).map((m, i) => ({ ...m, _priority: i < 12 ? 12 - i : 0 }));
-  });
-
-  const kw_renderedResults = $derived(kw_flatResults.slice(0, kw_renderCount));
+  // Keep each extension's matches separate. Duplicate titles across sources are valid discoveries.
+  const kw_flatResults = $derived(kw_results.flatMap((row) => row.mangas));
+  const kw_hasUnrenderedResults = $derived(kw_results.some((row) => row.mangas.length > kw_renderCount));
+  const kw_renderedGroups = $derived.by(() =>
+    kw_results
+      .map((row) => ({
+        ...row,
+        rendered: coverFirst(row.mangas.slice(0, kw_renderCount)).map((m, index) => ({
+          ...m,
+          _priority: index < 12 ? 12 - index : 0,
+        })),
+      }))
+      .filter((row) => row.rendered.length > 0 || row.loading || !!row.error)
+  );
   const pop_renderedResults = $derived(popularResults.slice(0, pop_renderCount));
 
   $effect(() => {
@@ -228,8 +245,9 @@
     if (!kw_renderSentinel) return;
     kw_renderObserver = new IntersectionObserver((entries) => {
       if (!entries[0]?.isIntersecting) return;
-      if (kw_renderCount < kw_flatResults.length) {
-        kw_renderCount = Math.min(kw_renderCount + RENDER_PAGE, kw_flatResults.length);
+      const maxPerSource = Math.max(0, ...kw_results.map((row) => row.mangas.length));
+      if (kw_renderCount < maxPerSource) {
+        kw_renderCount = Math.min(kw_renderCount + GROUP_RENDER_PAGE, maxPerSource);
       }
     }, { rootMargin: "1600px" });
     kw_renderObserver.observe(kw_renderSentinel);
@@ -366,28 +384,51 @@
     {#each Array(12) as _, i (i)}<div class="skCard"><div class="skeleton skCover"></div></div>{/each}
   </div>
 {:else}
-  {#if kw_flatResults.length > 0}
+  {#if kw_flatResults.length > 0 || kw_anyLoading || kw_results.some((row) => !!row.error)}
     <div class="searchHeader">
       <span class="searchLabel">{t("browse.keyword.resultsFor", { count: kw_flatResults.length, query: kw_localQuery.trim() })}</span>
     </div>
-    <div class="searchGrid">
-      {#each kw_renderedResults as m (`${m.extensionId}-${m.sourceEntryId}`)}
-        <button class="srchCard" onclick={() => onPreview(m)}>
-          <div class="srchCoverWrap">
-            <Thumbnail src={resolvedCover(m.id, m.thumbnailUrl)} fallbackSrc={m.metadata?.coverUrl} alt={m.title} class="cover" priority={m._priority} id={m.id} contentType={m.contentType} />
-            <div class="srchGradient"></div>
-            {#if isInLibrary(m)}<span class="inLibBadge">{t("browse.common.saved")}</span>{/if}
-            <div class="srchFooter">
-              <p class="srchTitle">{m.title}</p>
-              {#if (m as any)._sourceName}<p class="srchSource">{(m as any)._sourceName}</p>{/if}
+    <div class="groupedSearchResults">
+      {#each kw_renderedGroups as group (group.source.id)}
+        <section class="sourceResultGroup">
+          <button class="sourceGroupHeader" onclick={() => onOpenSource(group.source, kw_localQuery.trim())}>
+            <ExtensionIcon src={group.source.iconUrl} alt="" size={20} />
+            <span class="sourceGroupIdentity">
+              <strong>{group.source.displayName}</strong>
+              <small>{langBadge(group.source.lang)} · {t("browse.keyword.sourceResults", { count: group.mangas.length })}</small>
+            </span>
+            <span class="sourceGroupOpen">{t("browse.keyword.openSourceSearch")} →</span>
+          </button>
+          {#if group.rendered.length > 0}
+            <div class="sourceGroupGrid">
+              {#each group.rendered as m (`${m.extensionId}-${m.sourceEntryId}`)}
+                <button class="srchCard" onclick={() => onPreview(m)}>
+                  <div class="srchCoverWrap">
+                    <Thumbnail src={resolvedCover(m.id, m.thumbnailUrl)} fallbackSrc={m.metadata?.coverUrl} alt={m.title} class="cover" priority={m._priority} id={m.id} contentType={m.contentType} />
+                    <div class="srchGradient"></div>
+                    {#if isInLibrary(m)}<span class="inLibBadge">{t("browse.common.saved")}</span>{/if}
+                    <div class="srchFooter"><p class="srchTitle">{m.title}</p></div>
+                  </div>
+                </button>
+              {/each}
             </div>
-          </div>
-        </button>
+          {/if}
+          {#if group.error}
+            <div class="sourceGroupError">
+              <span>{group.error}</span>
+              <button onclick={() => kwDoSearch(kw_localQuery)}>{t("common.retry")}</button>
+            </div>
+          {:else if group.loading}
+            <div class="sourceGroupLoading">{t("common.loading")}</div>
+          {/if}
+        </section>
       {/each}
       {#if kw_anyLoading || kw_loadingMore}
-        {#each Array(6) as _, i (i)}<div class="skCard"><div class="skeleton skCover"></div></div>{/each}
+        <div class="searchGridLoading">
+          {#each Array(6) as _, i (i)}<div class="skCard"><div class="skeleton skCover"></div></div>{/each}
+        </div>
       {/if}
-      {#if kw_renderCount < kw_flatResults.length}
+      {#if kw_hasUnrenderedResults}
         <div bind:this={kw_renderSentinel} class="kw-sentinel" aria-hidden="true"></div>
       {/if}
       <div bind:this={kw_sentinel} class="kw-sentinel" aria-hidden="true"></div>
@@ -399,7 +440,7 @@
   {:else if kw_allDone && !kw_hasResults}
     <div class="empty">
       <svg width="36" height="36" viewBox="0 0 256 256" fill="currentColor" class="emptyIcon" aria-hidden="true">
-        <path d="M229.66,218.34l-50.07-50.07a88,88,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.31ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"/>
+        <path d="M229.66,218.34a8,8,0,0,0-11.32-11.31L40,112a72,72,0,1,1 72,72A72.08,72.08,0,0,1 40,112Z"/>
       </svg>
       <p class="emptyText">{t("browse.keyword.noResults", { query: kw_localQuery.trim() })}</p>
       <p class="emptyHint">{t("browse.keyword.noResultsHint")}</p>
@@ -435,6 +476,19 @@
   .searchHeader  { display: flex; align-items: center; justify-content: space-between; padding: var(--sp-3) var(--sp-4) var(--sp-1); flex-shrink: 0; }
   .searchLabel   { font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); letter-spacing: var(--tracking-wider); text-transform: uppercase; }
   .searchGrid    { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(90px, 11vw, 130px), 1fr)); gap: var(--sp-2); padding: var(--sp-2) var(--sp-4) var(--sp-6); overflow-y: auto; flex: 1; align-content: start; }
+  .groupedSearchResults { flex: 1; overflow-y: auto; padding: 0 var(--sp-4) var(--sp-6); }
+  .sourceResultGroup { padding: var(--sp-3) 0 var(--sp-4); border-bottom: 1px solid var(--border-dim); }
+  .sourceGroupHeader { display: flex; align-items: center; gap: var(--sp-2); width: 100%; padding: 5px 0 9px; background: none; border: 0; text-align: left; cursor: pointer; }
+  .sourceGroupIdentity { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+  .sourceGroupIdentity strong { color: var(--text-secondary); font-family: var(--font-ui); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+  .sourceGroupIdentity small { color: var(--text-faint); font-size: 10px; }
+  .sourceGroupOpen { color: var(--accent-fg); font-size: var(--text-xs); opacity: .75; }
+  .sourceGroupHeader:hover .sourceGroupOpen { opacity: 1; }
+  .sourceGroupGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(90px, 11vw, 130px), 1fr)); gap: var(--sp-2); }
+  .sourceGroupError { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: 8px 0; color: var(--color-error); font-size: var(--text-xs); }
+  .sourceGroupError button { border: 0; background: none; color: var(--accent-fg); cursor: pointer; }
+  .sourceGroupLoading { padding: 8px 0; color: var(--text-faint); font-size: var(--text-xs); }
+  .searchGridLoading { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 100px)); gap: var(--sp-2); padding: var(--sp-2) 0; }
   .srchCard      { background: none; border: none; padding: 0; cursor: pointer; text-align: left; contain: layout style paint; }
   .srchCard:hover .srchCoverWrap { filter: brightness(1.08) saturate(1.05); }
   .srchCoverWrap { position: relative; aspect-ratio: 2/3; border-radius: var(--radius-md); clip-path: inset(0 round var(--radius-md)); background: var(--bg-raised); border: 1px solid var(--border-dim); transition: filter var(--t-base); }

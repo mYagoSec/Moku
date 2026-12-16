@@ -27,11 +27,22 @@
 
   const urlTab   = $derived((page.url.searchParams.get("tab") as SearchTab | null) ?? initialTab ?? "keyword");
   const urlQuery = $derived(page.url.searchParams.get("q") ?? "");
+  const urlSourceId = $derived(page.url.searchParams.get("source") ?? preselectedSourceId ?? "");
 
   function setTab(next: SearchTab) {
     const u = new URL(page.url.href);
     u.searchParams.set("tab", next);
+    if (next !== "source") u.searchParams.delete("source");
     goto(u.toString(), { replace: true, reset: false });
+  }
+
+  function openSourceSearch(source: Source, query: string) {
+    const u = new URL(page.url.href);
+    u.searchParams.set("tab", "source");
+    u.searchParams.set("source", source.id);
+    if (query) u.searchParams.set("q", query);
+    else u.searchParams.delete("q");
+    goto(u.toString(), { replace: false, reset: false });
   }
 
   function setQuery(next: string) {
@@ -323,6 +334,7 @@
       onQueryChange={setQuery}
       onPrefillConsumed={() => { pendingPrefill = ""; }}
       onPreview={(m) => { seriesState.previewManga = m }}
+      onOpenSource={openSourceSearch}
     />
   {:else if urlTab === "tag"}
     <TagTab
@@ -339,7 +351,8 @@
       {availableLangs}
       {loadingSources}
       {localSource}
-      {preselectedSourceId}
+      preselectedSourceId={urlSourceId || preselectedSourceId}
+      preselectedQuery={urlQuery}
       onPreview={(m) => { seriesState.previewManga = m }}
     />
   {/if}

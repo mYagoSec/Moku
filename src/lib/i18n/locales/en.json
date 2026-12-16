@@ -1817,6 +1817,8 @@
       "advancedOptions": "Language & filter options",
       "languages": "LANGUAGES",
       "searchingSources_one": "Searching {{count}} source",
+      "sourceResults": "{{count}} results",
+      "openSourceSearch": "Search in this source",
       "searchingSources_other": "Searching {{count}} sources",
       "popular": "Popular right now",
       "emptyTitle": "Search across sources",
