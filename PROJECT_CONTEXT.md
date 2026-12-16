@@ -1032,7 +1032,7 @@ Commit `30dfe0339286a3cf4145bdaecbf2f6443fa27a9a`:
 - A descrição da interface lista os dois formatos e o toast informa as capas restauradas/preservadas.
 
 #### Gerador local do pacote
-Foi criado em ambiente de trabalho o script `Criar-Pacote-Moku.ps1`, destinado a ser executado localmente pelo usuário no Windows. Ele seleciona o backup automático mais recente, consulta a biblioteca GraphQL local, associa os 423 arquivos pelo ID atual e grava um pacote ZIP com manifesto e hashes na Área de Trabalho. O script não modifica o backup, o cache, o banco H2 nem envia arquivos à internet; a consulta GraphQL é local. O script ainda precisa ser entregue/executado pelo usuário e testado na máquina dele. Não compartilhar o pacote `.mokubackup` em repositório público.
+Foi criado em ambiente de trabalho o script `Criar-Pacote-Moku.ps1`, destinado a ser executado localmente pelo usuário no Windows. Ele seleciona especificamente o backup auditado `org.suwayomi.tachidesk.auto_2026-12-16_00-00.tachibk`, consulta a biblioteca GraphQL local, associa os 423 arquivos pelo ID atual e grava um pacote ZIP com manifesto e hashes na Área de Trabalho. O script não modifica o backup, o cache, o banco H2 nem envia arquivos à internet; a consulta GraphQL é local. O script ainda precisa ser entregue/executado pelo usuário e testado na máquina dele. Não compartilhar o pacote `.mokubackup` em repositório público.
 
 #### Validação
 - CI Tsunagu push #49906988543 para `7b5fd76b51c2f70cff37de78e7fdba02ce006d4c`: **concluído com sucesso**. `build / vet / test`, `cross-compile` e `gradle test` passaram.
