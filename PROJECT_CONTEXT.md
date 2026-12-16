@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 16/12/2026  
-**Estado atual:** biblioteca real importada e conferida pelo usuário no Moku Test (453 obras, capas aparentes em todas e categorias 188/95/3/167). A filtragem de conteúdo foi removida. Infinite scroll passou no CI Moku #49920648885. Filtros nativos e correção da estrutura recursiva estão no Moku commits `ae77a6d` e `a679a34`; o CI #49922304877 passou em diagnósticos/testes e executa o build final. O instalador isolado Windows #49922305049 está em execução. Tsunagu CI #49919743768 passou integralmente, incluindo cross-compile e sandbox.  
+**Estado atual:** biblioteca real importada e conferida pelo usuário no Moku Test (453 obras, capas aparentes em todas e categorias 188/95/3/167). A filtragem de conteúdo foi removida. Infinite scroll e filtros nativos passaram no CI Moku, incluindo diagnóstico Svelte/TypeScript, testes unitários e build de produção (#49920648885 e #49922304877). Tsunagu CI #49919743768 passou integralmente, incluindo cross-compile e sandbox. O instalador isolado Windows #49922305049 está em execução.  
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -694,7 +694,7 @@ A primeira execução do Go CI revelou que o helper de importação passava um `
 **Fase 2 — navegação por fonte:**
 - Infinite scroll implementado em `SourceTab.svelte`, commits `ded2a6182646f03504893a5cf317060342391da8`, `682f0feb48230dbe67174bebec0d18a348a77f79` e `571b57e81c6d80446282d4ae03ff4967e6c6b59c`. CI #49920648885 passou integralmente.
 - Filtros nativos da fonte implementados no Moku commits `ae77a6d3e4193940553821d08a9ab3a98086faf1` e `a679a3483a3a6e6422d07e7025d11c465d18df1a`: carregar `filterOptions()`, renderização recursiva de Header/Separator/Select/Text/Checkbox/TriState/Sort/Group e envio dos `FilterInput[]` à busca. A busca pode ser feita só com filtros, sem exigir texto, e a paginação seguinte reutiliza os mesmos filtros. Cabeçalhos, separadores e grupos vazios são preservados na árvore enviada para manter a correspondência por nome/posição usada pelo backend; uma árvore sem controles interativos não habilita busca vazia.
-- Moku CI #49922304877: diagnósticos Svelte/TypeScript e testes unitários passaram; build de produção ainda estava em execução na última verificação. O instalador isolado Moku Test #49922305049 está em execução com essa revisão.
+- Moku CI #49922304877 passou integralmente: diagnósticos Svelte/TypeScript, testes unitários e build de produção. O instalador isolado Moku Test #49922305049 está em execução com essa revisão.
 - O instalador anterior #49921776675 foi cancelado por concorrência quando entrou a correção estrutural; não usar esse run.
 - Não disponibilizar instalador atualizado antes de confirmar CI, build Windows e upload do artifact.
 
@@ -1101,4 +1101,4 @@ O adaptador `discovery.ts` e o resolver GraphQL do Tsunagu já suportavam `filte
 
 ### Complemento da revisão dos filtros — 16/12/2026
 
-O commit `a679a3483a3a6e6422d07e7025d11c465d18df1a` preserva também os nós estruturais (Header/Separator) e grupos vazios quando converte `FilterNode` em `FilterInput`. Isso mantém a mesma posição e identidade dos filtros originais na aplicação dos estados pelo backend. Uma busca sem texto só é aceita quando há ao menos um controle interativo. CI #49922304877 já passou em diagnóstico e testes; build final estava em andamento. O instalador #49922305049 está em execução.
+O commit `a679a3483a3a6e6422d07e7025d11c465d18df1a` preserva também os nós estruturais (Header/Separator) e grupos vazios quando converte `FilterNode` em `FilterInput`. Isso mantém a mesma posição e identidade dos filtros originais na aplicação dos estados pelo backend. Uma busca sem texto só é aceita quando há ao menos um controle interativo. CI #49922304877 passou em diagnóstico, testes e build final. O instalador #49922305049 está em execução.
