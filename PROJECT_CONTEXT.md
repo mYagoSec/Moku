@@ -929,3 +929,22 @@ O usuário esclareceu o comportamento esperado da biblioteca: **preservar a obra
 - Nenhum dado original deve ser alterado durante as próximas auditorias.
 
 Esta decisão refina o P0 e tem precedência sobre qualquer interpretação anterior que condicionasse a preservação da obra à disponibilidade da extensão ou da URL/capa.
+
+
+### Auditoria estática do importador de fontes ausentes — 16/12/2026
+
+Foi relido o código atual de `mYagoSec/Tsunagu`, branch `work/windows-desktop`, nos arquivos `backend/internal/backup/import.go`, `export.go`, `importdb_test.go`, `roundtrip_test.go` e migração `0032_mihon_unavailable_sources.sql`.
+
+Confirmações no backend:
+- Quando `bm.Source` não corresponde a uma extensão conhecida no banco do Tsunagu, o importador cria `media` + `media_sources` como fonte indisponível, retendo o nome conhecido (ou rótulo `Unavailable source #ID`), `legacy_source_id`, `external_id`, título e metadados disponíveis no backup.
+- O registro é adicionado à biblioteca mesmo sem extensão ativa.
+- Capítulos, bookmarks, estado lido/progresso, categorias, gêneros e data de inclusão são processados depois da criação da obra preservada.
+- A exportação mantém o `legacy_source_id` em `BackupManga.Source` e o nome da fonte em `Backup.Sources`; testes de round-trip cobrem reimportação e relink posterior sem duplicar o registro.
+- A migração instala triggers para associar a fonte órfã se uma extensão com o mesmo source ID for adicionada futuramente, sem fazer merge silencioso quando já existir uma fonte concorrente com a mesma identidade.
+
+Limitação confirmada:
+- O valor `CoverPath` da obra órfã continua recebendo `bm.ThumbnailUrl` (URL/referência do backup), não os bytes da imagem no cache local. O código atual não exporta nem injeta os 423 arquivos de `downloads/thumbnails`; o pacote complementar de capas continua sendo trabalho pendente.
+- O ramo de fonte local (`Source=0`) ainda descarta a entrada quando `ParseLocalExternalID(bm.Url)` não reconhece o identificador. Isso deve ser avaliado contra o backup real antes de declarar que absolutamente todo registro, inclusive entradas locais incomuns, é preservado.
+- A inspeção foi estática; nenhum teste novo foi executado nesta revisão e nenhum código funcional foi alterado.
+
+Conclusão: a base atual do Tsunagu já implementa o comportamento central pedido para fontes de extensão ausentes. O trabalho pendente é provar a importação integral do backup real, resolver eventuais exceções como entradas locais não reconhecidas, integrar os bytes das capas locais e validar a apresentação no Moku Desktop. A existência do registro órfão não deve ser confundida com capacidade de buscar capítulos/páginas na fonte antiga.
