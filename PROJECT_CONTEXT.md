@@ -948,3 +948,23 @@ Limitação confirmada:
 - A inspeção foi estática; nenhum teste novo foi executado nesta revisão e nenhum código funcional foi alterado.
 
 Conclusão: a base atual do Tsunagu já implementa o comportamento central pedido para fontes de extensão ausentes. O trabalho pendente é provar a importação integral do backup real, resolver eventuais exceções como entradas locais não reconhecidas, integrar os bytes das capas locais e validar a apresentação no Moku Desktop. A existência do registro órfão não deve ser confundida com capacidade de buscar capítulos/páginas na fonte antiga.
+
+
+### Backups automáticos locais encontrados — 16/12/2026
+
+O usuário localizou, sem enviar arquivos, backups automáticos do Suwayomi em `C:\Users\Yago\AppData\Local\Tachidesk\backups`. Foram listados:
+- `org.suwayomi.tachidesk.auto_2026-12-04_18-47.tachibk` — 1,49 MB
+- `org.suwayomi.tachidesk.auto_2026-12-05_00-00.tachibk` — 1,68 MB
+- `org.suwayomi.tachidesk.auto_2026-12-06_00-00.tachibk` — 1,68 MB
+- `org.suwayomi.tachidesk.auto_2026-12-12_14-54.tachibk` — 1,68 MB
+- `org.suwayomi.tachidesk.auto_2026-12-14_00-00.tachibk` — 1,73 MB
+- `org.suwayomi.tachidesk.auto_2026-12-15_00-00.tachibk` — 1,74 MB
+- `org.suwayomi.tachidesk.auto_2026-12-16_00-00.tachibk` — 1,74 MB
+
+Também foi localizado o banco H2 `database.mv.db` (69,11 MB), mas ele não deve ser tratado como SQLite nem manipulado diretamente. As consultas anteriores ao JSON e à API GraphQL foram somente de leitura.
+
+**Decisão de privacidade e fluxo:** não solicitar que o usuário publique o backup `.tachibk`, o JSON completo ou a base de dados em forks públicos/GitHub. Esses arquivos podem conter biblioteca, fontes, URLs e histórico/progresso de leitura. Fazer a próxima auditoria localmente com scripts somente de leitura, retornando apenas relatórios derivados mínimos por clipboard. O usuário não consegue anexar arquivos no plano atual; não insistir em upload.
+
+O relatório do JSON já confirmou 453 registros e a distribuição por categoria, com 451 referências `thumbnailUrl` e 2 ausentes. Isso ainda não substitui a leitura/validação integral do arquivo `.tachibk` mais recente.
+
+**Próxima tarefa P0:** escolher o backup automático mais recente (16/12/2026) como candidato, mantendo-o intacto; confirmar localmente que sua estrutura/contagem corresponde ao relatório JSON de 453 obras; então produzir uma associação local e verificável entre as entradas do backup e os 423 arquivos de capa identificados pelos IDs do Suwayomi. Não iniciar upload público, nem alterar o backup ou cache. Se a correspondência não puder ser feita sem ambiguidade apenas com os relatórios atuais, criar um script local para gerar um manifesto derivado, minimizando títulos/URLs expostos no chat.
