@@ -1058,3 +1058,13 @@ Foi acrescentado um fluxo de build de teste, separado do release normal:
 - O instalador é deliberadamente identificado como **Moku Test**, com o identificador Tauri `io.github.MokuProject.Moku.Test`. Isso o separa de uma instalação regular do Moku e evita misturar os respectivos diretórios de dados.
 - O workflow publica apenas o instalador como artifact da execução do Actions por 14 dias; não cria release nem faz merge.
 - Destinado à validação do pacote local `Moku-Library-Backup.mokubackup` antes de considerar qualquer migração para a instalação principal.
+
+
+### Instalador Windows isolado para validar importação do pacote — 16/12/2026
+
+Foi acrescentado um fluxo de build de teste, separado do release normal:
+- `.github/workflows/windows-test-build.yml` compila o backend Go diretamente de `mYagoSec/Tsunagu`, branch `work/windows-desktop`.
+- O sandbox usa os artefatos oficiais do runtime/Sandbox da versão já pinada `0.9.0`, verificando SHA-256 antes do build.
+- O instalador é deliberadamente identificado como **Moku Test**, com o identificador Tauri `io.github.MokuProject.Moku.Test`. Isso o separa de uma instalação regular do Moku e evita misturar os respectivos diretórios de dados.
+- O workflow publica apenas o instalador como artifact da execução do Actions por 14 dias; não cria release nem faz merge.
+- Destinado à validação do pacote local `Moku-Library-Backup.mokubackup` antes de considerar qualquer migração para a instalação principal.
