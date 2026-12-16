@@ -120,7 +120,7 @@ pub async fn import_mihon_backup(app: tauri::AppHandle) -> Result<tauri::ipc::Re
         .dialog()
         .file()
         .set_title("Open Tachiyomi/Mihon backup")
-        .add_filter("Backup", &["tachibk"])
+        .add_filter("Backup", &["tachibk", "mokubackup"])
         .blocking_pick_file()
         .ok_or("Cancelled")?;
 

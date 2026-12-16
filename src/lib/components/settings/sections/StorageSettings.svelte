@@ -437,7 +437,9 @@
       if (!bytes) return
       importingFile = true
       const form = new FormData()
-      form.append('file', new Blob([bytes as Uint8Array<ArrayBuffer>]), 'backup.tachibk')
+      const isMokuArchive = bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b
+      const backupFileName = isMokuArchive ? 'backup.mokubackup' : 'backup.tachibk'
+      form.append('file', new Blob([bytes as Uint8Array<ArrayBuffer>]), backupFileName)
       const res = await serverFetch('/api/backups/import-file', {
         method:  'POST',
         body:    form,
@@ -447,6 +449,8 @@
       const parts = [t('settings.storage.importedCount', { count: result.mangaImported })]
       if (result.mangaSkipped) parts.push(t('settings.storage.skippedCount', { count: result.mangaSkipped }))
       if (result.trackingImported) parts.push(t('settings.storage.trackingLinksCount', { count: result.trackingImported }))
+      if (result.coversImported) parts.push(`${result.coversImported} covers restored`)
+      if (result.coversSkipped) parts.push(`${result.coversSkipped} existing covers kept`)
       toast({ kind: result.mangaSkipped ? 'error' : 'success', title: t('settings.storage.importedToast'), body: parts.join(' · ') })
       if (result.warnings?.length) {
         for (const w of result.warnings.slice(0, 5)) toast({ kind: 'error', title: t('settings.storage.importWarningToast'), body: w })
@@ -907,7 +911,7 @@
         <div class="s-row">
           <div class="s-row-info">
             <span class="s-label">{t('settings.storage.importBackup')}</span>
-            <span class="s-desc">{importPick[0]}<span style="font-family:monospace">.tachibk</span>{importPick[1]}</span>
+            <span class="s-desc">{importPick[0]}<span style="font-family:monospace">.tachibk / .mokubackup</span>{importPick[1]}</span>
           </div>
           <button class="s-btn s-btn-accent" disabled={importingFile} onclick={importBackupFile}>
             {importingFile ? t('settings.storage.importing') : t('settings.storage.importFile')}

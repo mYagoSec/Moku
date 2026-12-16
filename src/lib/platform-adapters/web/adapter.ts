@@ -78,7 +78,7 @@ export class WebAdapter implements PlatformAdapter {
   async pickFolder(): Promise<string | null> { return null }
   async pickFile(_extensions?: string[]): Promise<string | null> { return null }
   async importMihonBackupFile(): Promise<Uint8Array | null> {
-    return (await pickBrowserBytes('.tachibk'))?.bytes ?? null
+    return (await pickBrowserBytes('.tachibk,.mokubackup'))?.bytes ?? null
   }
   async pickExtensionFile(): Promise<{ name: string; bytes: Uint8Array } | null> {
     return pickBrowserBytes('.apk')
