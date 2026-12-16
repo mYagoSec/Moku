@@ -1032,7 +1032,7 @@ Commit `30dfe0339286a3cf4145bdaecbf2f6443fa27a9a`:
 - A descrição da interface lista os dois formatos e o toast informa as capas restauradas/preservadas.
 
 #### Gerador local do pacote
-Foi criado em ambiente de trabalho o script `Criar-Pacote-Moku.ps1`, destinado a ser executado localmente pelo usuário no Windows. Ele seleciona especificamente o backup auditado `org.suwayomi.tachidesk.auto_2026-12-16_00-00.tachibk`, consulta a biblioteca GraphQL local, associa os 423 arquivos pelo ID atual e grava um pacote ZIP com manifesto e hashes na Área de Trabalho. O script não modifica o backup, o cache, o banco H2 nem envia arquivos à internet; a consulta GraphQL é local. O script ainda precisa ser entregue/executado pelo usuário e testado na máquina dele. Não compartilhar o pacote `.mokubackup` em repositório público.
+Foi criado em ambiente de trabalho o script `Criar-Pacote-Moku.ps1`, destinado a ser executado localmente pelo usuário no Windows. Ele seleciona especificamente o backup auditado `org.suwayomi.tachidesk.auto_2026-12-16_00-00.tachibk`, consulta a biblioteca GraphQL local, associa os 423 arquivos pelo ID atual e grava um pacote ZIP com manifesto e hashes na Área de Trabalho. O script não modifica o backup, o cache, o banco H2 nem envia arquivos à internet; a consulta GraphQL é local. O usuário executou o script com sucesso em 16/12/2026: relatório final `Obras verificadas: 453`, `Capas incluídas: 423`, `Obras sem imagem: 30`; pacote criado em `Desktop\\Moku-Library-Backup.mokubackup`. O relatório confirma a saída do script e não modifica o backup/cache originais. Não compartilhar o pacote `.mokubackup` em repositório público.
 
 #### Validação
 - CI Tsunagu push #49906988543 para `7b5fd76b51c2f70cff37de78e7fdba02ce006d4c`: **concluído com sucesso**. `build / vet / test`, `cross-compile` e `gradle test` passaram.
@@ -1056,7 +1056,7 @@ Foi acrescentado um fluxo de build de teste, separado do release normal:
 - `.github/workflows/windows-test-build.yml` compila o backend Go diretamente de `mYagoSec/Tsunagu`, branch `work/windows-desktop`.
 - O sandbox usa os artefatos oficiais do runtime/Sandbox da versão já pinada `0.9.0`, verificando SHA-256 antes do build.
 - O instalador é deliberadamente identificado como **Moku Test**, com o identificador Tauri `io.github.MokuProject.Moku.Test`. Isso o separa de uma instalação regular do Moku e evita misturar os respectivos diretórios de dados.
-- O workflow publica apenas o instalador como artifact da execução do Actions por 14 dias; não cria release nem faz merge.
+- O workflow publica apenas o instalador como artifact da execução do Actions por 14 dias; não cria release nem faz merge. Como o repositório é público, não tratar esse artifact como armazenamento privado.
 - Destinado à validação do pacote local `Moku-Library-Backup.mokubackup` antes de considerar qualquer migração para a instalação principal.
 
 
