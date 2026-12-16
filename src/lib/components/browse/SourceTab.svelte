@@ -31,6 +31,8 @@
   let src_activeSource: Source | null = $state(null);
   let src_browseResults: Manga[]      = $state([]);
   let src_loadingBrowse               = $state(false);
+  let src_loadingMore                  = $state(false);
+  let src_loadMoreError: string | null = $state(null);
   let src_browseQuery                 = $state("");
   let src_submitted                   = $state("");
   let src_hasNextPage                 = $state(false);
@@ -58,7 +60,18 @@
   $effect(() => {
     const active = src_activeSource;
     if (active && allSources.length && !allSources.some((s) => s.id === active.id)) {
-      untrack(() => { src_activeSource = null; src_browseQuery = ""; src_submitted = ""; });
+      src_abortCtrl?.abort();
+      src_abortCtrl = null;
+      untrack(() => {
+        src_activeSource = null;
+        src_browseQuery = "";
+        src_submitted = "";
+        src_browseResults = [];
+        src_hasNextPage = false;
+        src_loadingBrowse = false;
+        src_loadingMore = false;
+        src_loadMoreError = null;
+      });
     }
   });
 
@@ -95,46 +108,99 @@
     return Array.from(map.values());
   });
 
+  function describeBrowseError(error: unknown): string {
+    const info = sourceErrorInfo(error);
+    if (info?.code === "SOURCE_NOT_FOUND") return t("browse.common.noResults");
+    if (info) {
+      return info.cloudflare
+        ? t("browse.source.cloudflareError")
+        : t("browse.source.errorDetail", { label: info.label, message: info.message });
+    }
+    return /connection reset|socket|timeout|timed out|ECONN|unreachable|handshake/i.test(String((error as any)?.message ?? error))
+      ? t("browse.source.unreachable")
+      : String((error as any)?.message ?? t("browse.source.loadFailed"));
+  }
+
   async function srcFetchBrowse(src: Source, type: "POPULAR" | "SEARCH", q?: string, page = 1) {
-    src_abortCtrl?.abort();
+    const query = type === "SEARCH" ? (q ?? "").trim() : "";
+    if (page > 1) {
+      if (src_loadingBrowse || src_loadingMore || !src_hasNextPage || src_activeSource?.id !== src.id || src_submitted !== query) return;
+      src_loadingMore = true;
+      src_loadMoreError = null;
+    } else {
+      src_abortCtrl?.abort();
+      src_loadingBrowse = true;
+      src_loadingMore = false;
+      src_loadMoreError = null;
+      src_browseResults = [];
+      src_browseError = null;
+      src_hasNextPage = false;
+    }
+
     const ctrl = new AbortController();
     src_abortCtrl = ctrl;
-    if (page === 1) { src_loadingBrowse = true; src_browseResults = []; src_browseError = null; }
+    const sourceId = src.id;
     try {
       const pkgName = src.id;
       const isLocal = !!localSource && src.id === localSource.id;
       const result = isLocal
-        ? await tsunagu.localSourceSearch(type === "SEARCH" ? (q ?? "") : "", page, ctrl.signal)
-        : type === "SEARCH" && q
-          ? await tsunagu.search(pkgName, q, page, undefined, ctrl.signal)
+        ? await tsunagu.localSourceSearch(query, page, ctrl.signal)
+        : type === "SEARCH" && query
+          ? await tsunagu.search(pkgName, query, page, undefined, ctrl.signal)
           : await tsunagu.popularManga(pkgName, page, ctrl.signal);
-      if (ctrl.signal.aborted) return;
-      const incoming = result.results
-        .map((r) => toBrowseManga(r, pkgName, src.id, src.contentType));
-      src_browseResults = coverFirst(page === 1 ? incoming : [...src_browseResults, ...incoming]);
-      src_hasNextPage   = result.hasNextPage;
-      src_currentPage   = page;
-    } catch (e: any) {
-      if (e?.name !== "AbortError") {
-        console.error(e);
-        if (!ctrl.signal.aborted && page === 1) {
-          const info = sourceErrorInfo(e);
-          if (info?.code === "SOURCE_NOT_FOUND") {
-            src_browseError = null;
-          } else if (info) {
-            src_browseError = info.cloudflare
-              ? t("browse.source.cloudflareError")
-              : t("browse.source.errorDetail", { label: info.label, message: info.message });
-          } else {
-            src_browseError = /connection reset|socket|timeout|timed out|ECONN|unreachable|handshake/i.test(String(e?.message ?? e))
-              ? t("browse.source.unreachable")
-              : (e?.message ?? t("browse.source.loadFailed"));
-          }
-        }
+      if (
+        ctrl.signal.aborted ||
+        src_activeSource?.id !== sourceId ||
+        src_submitted !== query
+      ) return;
+
+      const incoming = result.results.map((item) => toBrowseManga(item, pkgName, src.id, src.contentType));
+      if (page === 1) {
+        src_browseResults = coverFirst(incoming);
+      } else {
+        const seen = new Set(src_browseResults.map((item) => `${item.extensionId ?? item.sourceId ?? src.id}-${item.sourceEntryId ?? item.id}`));
+        const appended = incoming.filter((item) => {
+          const key = `${item.extensionId ?? item.sourceId ?? src.id}-${item.sourceEntryId ?? item.id}`;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+        src_browseResults = coverFirst([...src_browseResults, ...appended]);
+      }
+      src_hasNextPage = result.hasNextPage;
+      src_currentPage = page;
+    } catch (error: unknown) {
+      if (!ctrl.signal.aborted) {
+        console.error(error);
+        if (page === 1) src_browseError = describeBrowseError(error);
+        else src_loadMoreError = describeBrowseError(error);
       }
     } finally {
-      if (!ctrl.signal.aborted) src_loadingBrowse = false;
+      if (!ctrl.signal.aborted && src_abortCtrl === ctrl) {
+        if (page === 1) src_loadingBrowse = false;
+        else src_loadingMore = false;
+        src_abortCtrl = null;
+      }
     }
+  }
+
+  function srcLoadNextPage() {
+    if (!src_activeSource || src_loadingBrowse || src_loadingMore || !src_hasNextPage) return;
+    void srcFetchBrowse(
+      src_activeSource,
+      src_submitted ? "SEARCH" : "POPULAR",
+      src_submitted || undefined,
+      src_currentPage + 1,
+    );
+  }
+
+  function observeLoadMore(node: HTMLElement) {
+    if (typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) srcLoadNextPage();
+    }, { rootMargin: "480px 0px" });
+    observer.observe(node);
+    return { destroy: () => observer.disconnect() };
   }
 
   function srcSelectSource(src: Source) {
@@ -317,15 +383,18 @@
             </button>
           {/each}
           {#if src_hasNextPage}
-            <div class="showMoreCell">
-              <button
-                class="showMoreBtn"
-                disabled={src_loadingBrowse}
-                onclick={() => src_activeSource && srcFetchBrowse(src_activeSource, src_submitted ? "SEARCH" : "POPULAR", src_submitted || undefined, src_currentPage + 1)}
-              >
-                {src_loadingBrowse ? t("common.loading") : t("browse.common.loadMore")}
-              </button>
-            </div>
+            {#if src_loadMoreError}
+              <div class="showMoreCell">
+                <p class="loadMoreError">{src_loadMoreError}</p>
+                <button class="showMoreBtn" onclick={srcLoadNextPage}>{t("common.retry")}</button>
+              </div>
+            {:else}
+              <div class="showMoreCell" use:observeLoadMore aria-live="polite">
+                {#if src_loadingMore}
+                  <span class="loadMoreStatus">{t("common.loading")}</span>
+                {/if}
+              </div>
+            {/if}
           {/if}
         </div>
       {:else if src_browseError}
@@ -424,6 +493,8 @@
   .showMoreBtn        { display: inline-flex; align-items: center; gap: var(--sp-1); padding: 5px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-dim); background: none; font-family: var(--font-ui); font-size: var(--text-xs); letter-spacing: var(--tracking-wide); color: var(--text-muted); cursor: pointer; transition: background var(--t-base), color var(--t-base), border-color var(--t-base); }
   .showMoreBtn:hover:not(:disabled) { background: var(--bg-raised); color: var(--text-secondary); border-color: var(--border-strong); }
   .showMoreBtn:disabled { opacity: 0.4; cursor: default; }
+  .loadMoreStatus     { font-family: var(--font-ui); font-size: var(--text-xs); color: var(--text-faint); padding: var(--sp-2); }
+  .loadMoreError      { font-family: var(--font-ui); font-size: var(--text-xs); color: var(--color-error); margin: 0; text-align: center; }
   .skCard             { display: flex; flex-direction: column; gap: var(--sp-2); }
   .skeleton           { position: relative; overflow: hidden; border-radius: var(--radius-sm); background: var(--bg-raised); }
   .skeleton::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, var(--bg-overlay, color-mix(in srgb, var(--bg-raised) 80%, var(--text-primary) 6%)), transparent); transform: translateX(-100%); animation: gpu-shimmer 1.6s ease-in-out infinite; }
