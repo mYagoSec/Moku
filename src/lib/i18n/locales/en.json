@@ -645,6 +645,7 @@
       "solverVersion": "Version",
       "solverAddress": "Service address",
       "solverRunning": "Running · connected to Tsunagu",
+      "solverStarting": "Starting · waiting for the health check…",
       "solverInstalled": "Installed · waiting for the service",
       "advancedTitle": "Advanced",
       "readOnlyTitle": "Read-only",
