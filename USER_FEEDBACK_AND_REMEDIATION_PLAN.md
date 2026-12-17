@@ -433,7 +433,7 @@ A hero stage usa altura fixa (374 px) e a coluna de capa largura fixa (256 px), 
 
 ## 14. Integração gerenciada do FlareSolverr no Moku/Tsunagu (17/12/2026)
 
-**Status:** implementação funcional no Tsunagu e Moku; Moku frontend CI aprovado (#50142076483), Tsunagu sandbox CI aprovado (#50141626911); backend `build / vet / test` e cross-compile ainda pendentes, assim como testes manuais no Windows.
+**Status:** implementação funcional no Moku/Tsunagu. Moku frontend CI aprovado (#50142076483). A integração inicial do Tsunagu passou em backend build/vet/test, cross-compile e sandbox (#50141626911). Uma revisão adicional de ciclo de vida foi enviada em commits posteriores; CI dessa revisão (#50147124326 push e #50147137986 PR) ainda está em execução. Testes manuais no Windows continuam pendentes.
 
 ### Critérios de aceite
 - Selecionar Gerenciado no Moku deve persistir a escolha, baixar a release suportada se necessário e iniciar FlareSolverr junto com Tsunagu/Moku, sem janela de CMD.
@@ -460,3 +460,12 @@ A hero stage usa altura fixa (374 px) e a coluna de capa largura fixa (256 px), 
 - Não embutir automaticamente o grande pacote Windows no instalador principal: o download gerenciado ocorre apenas quando o usuário escolhe Managed.
 - A disponibilidade do FlareSolverr não significa que todo Cloudflare, CAPTCHA ou proteção de origem será resolvido.
 - Não marcar como concluído até os workflows backend/sandbox/frontend concluírem com sucesso e a validação de ciclo de vida ser realizada no Windows real.
+
+
+### Revisão de ciclo de vida pós-implementação (17/12/2026)
+- Download, extração e startup agora pertencem ao contexto de vida do Tsunagu. Ao fechar o backend, o contexto é cancelado e o shutdown espera tarefas registradas terminarem; não deve ocorrer start tardio do FlareSolverr.
+- O processo e o canal de `cmd.Wait` são supervisionados até o encerramento. A remoção sincroniza com instalação/startup.
+- O managed mode só considera saudável um FlareSolverr que responda /health e cujo processo filho tenha sido iniciado pelo Manager. Uma instância externa na porta 8191 é tratada como conflito, não como Managed.
+- Testes incluídos: shutdown cancela background work e impede novos trabalhos; listener externo não é adotado; teste Linux inicia processo auxiliar e filho e confirma a conclusão do reaper no shutdown.
+- Commits: `c7fa433ae8c4fa4208137758ca8403b25bca62aa`, `31e74236e0739cc2c1f406ab2d4cf7a945956e88`, `9791f4e39bc3895412d7099e8f2f9162bfc69d1d`, `1791f4c060e79ec9af3f5ad8d43745897a6628a7`, `6e799253eceba70e19a10f2c5c80961d7b9d23dc`.
+- CI atual (#50147124326 push e #50147137986 PR) está em execução; não marcar a revisão como concluída até os jobs backend, cross-compile e sandbox passarem.
