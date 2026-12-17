@@ -4,7 +4,7 @@
   import { tsunagu }             from "#lib/server-adapters/tsunagu/index.ts";
   import { settingsState }       from "#lib/state/settings.svelte.ts";
   import { dedupeMangaById, dedupeMangaByTitle, normalizeTitle } from "#lib/core/titles.ts";
-  import { runConcurrent, filterSourceCache, buildGenreFilterInputs, buildTagSearchPlans, isNativeTagFilterAuthoritative, matchesTagMode, matchesStatus, COMMON_GENRES, MANGA_STATUSES, toBrowseManga, type TagMode, type CachedManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
+  import { runConcurrent, filterSourceCache, buildGenreFilterInputs, buildTagSearchPlans, isNativeTagFilterAuthoritative, matchesTagMode, matchesStatus, needsTagSearchDetails, matchesTagSearchResult, COMMON_GENRES, MANGA_STATUSES, toBrowseManga, type TagMode, type CachedManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
   import { resolvedCover } from "#lib/core/cover/coverResolver.ts";
   import Thumbnail               from "#lib/components/shared/manga/Thumbnail.svelte";
   import type { Manga, Source }  from "#lib/types/index.ts";
@@ -145,55 +145,61 @@
           if (!result.hasNextPage) activePlanIndexes.delete(planIndex);
 
           const nativeFilterUsed = built.matched > 0;
+          const nativeTagFilterAuthoritative = !plan.queryTag
+            || isNativeTagFilterAuthoritative(plan, built.matched, mode);
+          const validateTags = !!plan.queryTag && !nativeTagFilterAuthoritative;
+          // When the native filter guarantees the first AND tag, only the remaining
+          // tags need local metadata verification.
+          const validationTags = nativeFilterUsed && mode === "AND"
+            ? plan.validationTags.slice(1)
+            : plan.validationTags;
           const rawCandidates = result.results
-            .map((r) => toBrowseManga(r, src.id, undefined, src.contentType))
-            .filter((m) => matchesStatus(m, statuses));
-          let candidates: Manga[];
+            .map((r) => toBrowseManga(r, src.id, undefined, src.contentType));
+          const candidates = rawCandidates.filter((m) =>
+            matchesTagSearchResult(m, validationTags, mode, validateTags, statuses)
+          );
+          const needingDetails = rawCandidates.filter((m) =>
+            needsTagSearchDetails(m, validationTags, mode, validateTags, statuses)
+          );
+          const detailBatch = needingDetails.slice(0, remainingEnrichmentBudget);
+          remainingEnrichmentBudget -= detailBatch.length;
+          const verified: Manga[] = [];
 
-          if (!plan.queryTag || isNativeTagFilterAuthoritative(plan, built.matched, mode)) {
-            // A native filter is authoritative for its own single-tag query.
-            candidates = rawCandidates;
-          } else {
-            // For AND, the native filter already guarantees the first tag; verify the rest.
-            const validationTags = nativeFilterUsed && mode === "AND"
-              ? plan.validationTags.slice(1)
-              : plan.validationTags;
-            const candidatesWithGenres = rawCandidates.filter((m) =>
-              (m.genre ?? []).length > 0 && matchesTagMode(m, validationTags, mode)
-            );
-            const missingGenres = rawCandidates.filter((m) => !(m.genre ?? []).length);
-            const detailBatch = missingGenres.slice(0, remainingEnrichmentBudget);
-            remainingEnrichmentBudget -= detailBatch.length;
-            const verified: Manga[] = [];
-
-            await runConcurrent(detailBatch, async (m) => {
+          await runConcurrent(detailBatch, async (m) => {
+            if (ctrl.signal.aborted) return;
+            if (!m.sourceEntryId) {
+              unverifiedResults++;
+              return;
+            }
+            try {
+              const info = await tsunagu.mangaInfo(src.id, m.sourceEntryId, false);
               if (ctrl.signal.aborted) return;
-              if (!m.sourceEntryId) {
+              const genres = (info.genres ?? []).map((genre) => genre.trim()).filter(Boolean);
+              const status = m.status ?? info.status ?? "UNKNOWN";
+              const hydrated: Manga = {
+                ...m,
+                genre: genres.length ? genres : (m.genre ?? []),
+                status,
+              };
+              const tagsUnverified = validateTags && !(hydrated.genre ?? []).length;
+              const statusUnverified = statuses.length > 0
+                && !statuses.includes("UNKNOWN")
+                && !m.status
+                && !info.status;
+              if (tagsUnverified || statusUnverified) {
                 unverifiedResults++;
                 return;
               }
-              try {
-                const info = await tsunagu.mangaInfo(src.id, m.sourceEntryId, false);
-                if (ctrl.signal.aborted) return;
-                const genres = (info.genres ?? []).map((genre) => genre.trim()).filter(Boolean);
-                if (!genres.length) {
-                  unverifiedResults++;
-                  return;
-                }
-                const hydrated: Manga = {
-                  ...m,
-                  genre: genres,
-                  status: m.status ?? info.status ?? undefined,
-                };
-                if (matchesTagMode(hydrated, validationTags, mode)) verified.push(hydrated);
-              } catch (error: any) {
-                if (!ctrl.signal.aborted && error?.name !== "AbortError") metadataFailures++;
+              if (matchesTagSearchResult(hydrated, validationTags, mode, validateTags, statuses)) {
+                verified.push(hydrated);
               }
-            }, ctrl.signal);
+            } catch (error: any) {
+              if (!ctrl.signal.aborted && error?.name !== "AbortError") metadataFailures++;
+            }
+          }, ctrl.signal);
 
-            unverifiedResults += Math.max(0, missingGenres.length - detailBatch.length);
-            candidates = [...candidatesWithGenres, ...verified];
-          }
+          unverifiedResults += Math.max(0, needingDetails.length - detailBatch.length);
+          candidates.push(...verified);
 
           const toAdd: Manga[] = [];
           for (const m of candidates) {
