@@ -40,6 +40,41 @@ export async function runConcurrent<T>(
 
 export type TagMode = "AND" | "OR";
 
+export interface TagSearchPlan {
+  queryTag: string | null;
+  validationTags: string[];
+}
+
+/**
+ * OR searches each selected tag independently and unions the results.
+ * AND searches the first tag as a candidate set, then verifies every selected tag.
+ * A null query represents a status-only browse.
+ */
+export function buildTagSearchPlans(tags: string[], mode: TagMode): TagSearchPlan[] {
+  const uniqueTags = [...new Map(
+    tags.map((tag) => tag.trim()).filter(Boolean).map((tag) => [tag.toLowerCase(), tag])
+  ).values()];
+
+  if (uniqueTags.length === 0) return [{ queryTag: null, validationTags: [] }];
+
+  const queryTags = mode === "OR" ? uniqueTags : [uniqueTags[0]];
+  return queryTags.map((queryTag) => ({
+    queryTag,
+    validationTags: mode === "AND" ? uniqueTags : [queryTag],
+  }));
+}
+
+/** A native filter is authoritative only for the query it actually applies. */
+export function isNativeTagFilterAuthoritative(
+  plan: TagSearchPlan,
+  matchedCount: number,
+  mode: TagMode,
+): boolean {
+  return plan.queryTag !== null
+    && matchedCount > 0
+    && (mode === "OR" || plan.validationTags.length === 1);
+}
+
 export interface CachedManga {
   id:            string;
   title:         string;
