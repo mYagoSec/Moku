@@ -1,4 +1,5 @@
 import type { DuplicatePair, DuplicateMediaSummary } from "#lib/server-adapters/types.ts";
+import type { Manga } from "#lib/types/index.ts";
 
 export interface DuplicateGroup {
   id: string;
@@ -72,4 +73,50 @@ export function hasLibraryCover(input: {
 }): boolean {
   return [input.overrideUrl, input.thumbnailUrl, input.metadataCoverUrl]
     .some(value => typeof value === "string" && value.trim().length > 0);
+}
+
+
+export interface ChapterGapScanTarget {
+  id: string;
+  title: string;
+  extensionId: string;
+  sourceEntryId: string;
+  sourceName: string | null;
+}
+
+export interface ChapterGapDiagnostic extends ChapterGapScanTarget {
+  chapterCount: number | null;
+  missingChapterCount: number;
+}
+
+/** Only in-library entries with a still-present original source can be scanned. */
+export function buildChapterGapScanTargets(entries: readonly Manga[]): ChapterGapScanTarget[] {
+  return entries
+    .filter((entry) =>
+      entry.inLibrary &&
+      typeof entry.extensionId === "string" && entry.extensionId.trim().length > 0 &&
+      typeof entry.sourceEntryId === "string" && entry.sourceEntryId.trim().length > 0 &&
+      !entry.extensionRemovedAt,
+    )
+    .map((entry) => ({
+      id: entry.id,
+      title: entry.title,
+      extensionId: entry.extensionId!,
+      sourceEntryId: entry.sourceEntryId!,
+      sourceName: entry.sourceName ?? entry.source?.displayName ?? null,
+    }));
+}
+
+/** Unknown or complete sequences are intentionally omitted from the findings list. */
+export function createChapterGapDiagnostic(
+  target: ChapterGapScanTarget,
+  missingChapterCount: number | null,
+  chapterCount: number | null,
+): ChapterGapDiagnostic | null {
+  if (missingChapterCount === null || !Number.isFinite(missingChapterCount) || missingChapterCount <= 0) return null;
+  return {
+    ...target,
+    chapterCount: chapterCount !== null && Number.isFinite(chapterCount) ? Math.max(0, Math.trunc(chapterCount)) : null,
+    missingChapterCount: Math.trunc(missingChapterCount),
+  };
 }

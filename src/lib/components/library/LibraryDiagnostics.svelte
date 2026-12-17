@@ -4,11 +4,12 @@
   import { tsunagu } from "#lib/server-adapters/tsunagu/index.ts";
   import { libraryState } from "#lib/state/library.svelte.ts";
   import { seriesState, seriesHref } from "#lib/state/series.svelte.ts";
-  import { hasLibraryCover, groupDuplicatePairs } from "#lib/core/libraryDiagnostics.ts";
+  import { hasLibraryCover, groupDuplicatePairs, buildChapterGapScanTargets, createChapterGapDiagnostic } from "#lib/core/libraryDiagnostics.ts";
+  import { loadChapterInventory } from "#lib/core/chapterInventory.ts";
   import type { DuplicatePair, DuplicateMediaSummary } from "#lib/server-adapters/types.ts";
   import type { Manga } from "#lib/types/index.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
-  import { X, Copy, ImageSquare, WarningCircle, ArrowSquareOut, CircleNotch, CheckCircle, Info } from "phosphor-svelte";
+  import { X, Copy, ImageSquare, WarningCircle, ArrowSquareOut, CircleNotch, CheckCircle, Info, MagnifyingGlass } from "phosphor-svelte";
 
   interface Props { onClose: () => void }
   let { onClose }: Props = $props();
@@ -16,6 +17,12 @@
   let duplicateState: "loading" | "ready" | "unsupported" | "error" = $state("loading");
   let duplicateError = $state("");
   let dismissing = $state<string[]>([]);
+  let chapterGapState: "idle" | "scanning" | "complete" | "cancelled" = $state("idle");
+  let chapterGapResults = $state<import("#lib/core/libraryDiagnostics.ts").ChapterGapDiagnostic[]>([]);
+  let chapterGapProgress = $state({ total: 0, done: 0, unknown: 0, failed: 0 });
+  let chapterGapSkipped = $state(0);
+  let chapterGapCancelled = false;
+  let chapterGapRun = 0;
 
   const entries = $derived(libraryState.items.filter(item => item.inLibrary));
   const missingCovers = $derived(entries.filter(item => !hasLibraryCover({
@@ -26,6 +33,83 @@
   const removedSources = $derived(entries.filter(item => !!item.extensionRemovedAt));
   const duplicateGroups = $derived(groupDuplicatePairs(duplicatePairs));
   const pairCount = $derived(duplicatePairs.length);
+  const chapterGapTargets = $derived(buildChapterGapScanTargets(entries));
+
+  function close(): void {
+    chapterGapCancelled = true;
+    chapterGapRun++;
+    onClose();
+  }
+
+  async function scanChapterGaps(): Promise<void> {
+    if (chapterGapState === "scanning") return;
+    const targets = [...chapterGapTargets];
+    const run = ++chapterGapRun;
+    chapterGapCancelled = false;
+    chapterGapResults = [];
+    chapterGapProgress = { total: targets.length, done: 0, unknown: 0, failed: 0 };
+    chapterGapSkipped = Math.max(0, entries.length - targets.length);
+    chapterGapState = "scanning";
+
+    if (targets.length === 0) {
+      chapterGapState = "complete";
+      return;
+    }
+
+    let cursor = 0;
+    let done = 0;
+    let unknown = 0;
+    let failed = 0;
+    const findings: import("#lib/core/libraryDiagnostics.ts").ChapterGapDiagnostic[] = [];
+
+    const worker = async () => {
+      while (!chapterGapCancelled && run === chapterGapRun) {
+        const index = cursor++;
+        if (index >= targets.length) return;
+        const target = targets[index];
+        try {
+          const inventory = await loadChapterInventory(
+            target.extensionId,
+            target.sourceEntryId,
+            () => tsunagu.mangaInfo(target.extensionId, target.sourceEntryId, true),
+          );
+          if (run !== chapterGapRun) return;
+          if (inventory.missingChapterCount === null) {
+            unknown++;
+          } else {
+            const total = Number.isFinite(inventory.details.chapterCount)
+              ? Math.max(0, Math.trunc(inventory.details.chapterCount))
+              : null;
+            const finding = createChapterGapDiagnostic(target, inventory.missingChapterCount, total);
+            if (finding) findings.push(finding);
+          }
+        } catch {
+          if (run !== chapterGapRun) return;
+          failed++;
+        }
+
+        done++;
+        chapterGapProgress = { total: targets.length, done, unknown, failed };
+      }
+    };
+
+    await Promise.all(Array.from({ length: Math.min(3, targets.length) }, () => worker()));
+    if (run !== chapterGapRun) return;
+
+    chapterGapResults = findings.sort((a, b) =>
+      b.missingChapterCount - a.missingChapterCount || a.title.localeCompare(b.title),
+    );
+    chapterGapState = chapterGapCancelled ? "cancelled" : "complete";
+  }
+
+  function stopChapterGapScan(): void {
+    chapterGapCancelled = true;
+  }
+
+  function openGapEntry(entry: import("#lib/core/libraryDiagnostics.ts").ChapterGapDiagnostic): void {
+    close();
+    void goto(seriesHref({ id: entry.id, extensionId: entry.extensionId, sourceEntryId: entry.sourceEntryId }));
+  }
 
   function pairKey(pair: DuplicatePair): string {
     return [pair.a.id, pair.b.id].sort().join(":");
@@ -35,7 +119,7 @@
     const href = "externalId" in entry
       ? seriesHref({ id: entry.id, extensionId: entry.extensionId ?? undefined, sourceEntryId: entry.externalId })
       : seriesHref(entry);
-    onClose();
+    close();
     void goto(href);
   }
 
@@ -73,7 +157,7 @@
 
   onMount(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") close();
     };
     window.addEventListener("keydown", onKeyDown);
     void loadDuplicates();
@@ -89,7 +173,7 @@
         <h2 id="diagnostics-title">{t("library.diagnostics.title")}</h2>
         <p>{t("library.diagnostics.description")}</p>
       </div>
-      <button class="close-btn" type="button" onclick={onClose} title={t("common.close")}><X size={17} /></button>
+      <button class="close-btn" type="button" onclick={close} title={t("common.close")}><X size={17} /></button>
     </header>
 
     <div class="summary">
@@ -99,6 +183,63 @@
     </div>
 
     <div class="content">
+      <section class="section">
+        <div class="section-heading">
+          <div>
+            <h3>{t("library.diagnostics.chapterGapsTitle")}</h3>
+            <p>{t("library.diagnostics.chapterGapsDescription")}</p>
+          </div>
+          {#if chapterGapState === "scanning"}
+            <button class="subtle-btn" type="button" onclick={stopChapterGapScan}>{t("library.diagnostics.stopScan")}</button>
+          {:else}
+            <button class="subtle-btn" type="button" onclick={() => void scanChapterGaps()} disabled={chapterGapTargets.length === 0}>
+              <MagnifyingGlass size={13} /> {t("library.diagnostics.scanChapterGaps")}
+            </button>
+          {/if}
+        </div>
+
+        <p class="scan-notice">{t("library.diagnostics.chapterGapScanNotice")}</p>
+        {#if chapterGapState === "idle"}
+          <div class="state"><Info size={17} /><span>{t("library.diagnostics.chapterGapIdle", { count: chapterGapTargets.length })}</span></div>
+        {:else if chapterGapState === "scanning"}
+          <div class="scan-progress">
+            <div class="scan-progress-copy">
+              <CircleNotch size={14} class="spin" />
+              <span>{t("library.diagnostics.chapterGapProgress", { done: chapterGapProgress.done, total: chapterGapProgress.total })}</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" style="width:{chapterGapProgress.total ? (chapterGapProgress.done / chapterGapProgress.total) * 100 : 0}%"></div></div>
+          </div>
+        {:else if chapterGapState === "cancelled"}
+          <div class="state"><Info size={17} /><span>{t("library.diagnostics.chapterGapCancelled", { done: chapterGapProgress.done, total: chapterGapProgress.total })}</span></div>
+        {:else if chapterGapResults.length === 0}
+          <div class="state"><CheckCircle size={17} /><span>{t("library.diagnostics.noChapterGaps")}</span></div>
+        {/if}
+
+        {#if chapterGapState !== "idle"}
+          <div class="scan-summary">
+            <span>{t("library.diagnostics.chapterGapFindings", { count: chapterGapResults.length })}</span>
+            {#if chapterGapProgress.unknown > 0}<span>{t("library.diagnostics.chapterGapUnknown", { count: chapterGapProgress.unknown })}</span>{/if}
+            {#if chapterGapProgress.failed > 0}<span>{t("library.diagnostics.chapterGapFailures", { count: chapterGapProgress.failed })}</span>{/if}
+            {#if chapterGapSkipped > 0}<span>{t("library.diagnostics.chapterGapSkipped", { count: chapterGapSkipped })}</span>{/if}
+          </div>
+        {/if}
+
+        {#if chapterGapResults.length > 0}
+          <div class="issue-list">
+            {#each chapterGapResults as item (item.id)}
+              <div class="issue-row">
+                <div>
+                  <strong>{item.title}</strong>
+                  <span>{t("library.diagnostics.chapterGapResult", { missing: item.missingChapterCount, total: item.chapterCount ?? "—" })} · {item.sourceName ?? t("library.diagnostics.unknownSource")}</span>
+                </div>
+                <button class="subtle-btn" type="button" onclick={() => openGapEntry(item)}>{t("library.diagnostics.openEntry")}<ArrowSquareOut size={12} /></button>
+              </div>
+            {/each}
+          </div>
+        {/if}
+        <p class="safety-note">{t("library.diagnostics.chapterGapReadOnly")}</p>
+      </section>
+
       <section class="section">
         <div class="section-heading">
           <div>
@@ -217,6 +358,12 @@
   .dismiss-btn:disabled { opacity: .5; cursor: default; }
   .done-btn { border-color: var(--accent-dim); color: var(--accent-fg); background: var(--accent-muted); padding: 7px 13px; }
   .state { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 64px; color: var(--text-faint); font-size: var(--text-xs); }
+  .scan-notice { margin: 0 0 9px; color: var(--text-faint); font-size: var(--text-2xs); line-height: 1.5; }
+  .scan-progress { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--border-dim); border-radius: var(--radius-md); background: var(--bg-raised); }
+  .scan-progress-copy { display: flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: var(--text-xs); }
+  .progress-track { height: 4px; overflow: hidden; border-radius: var(--radius-full); background: var(--bg-overlay); }
+  .progress-fill { height: 100%; border-radius: inherit; background: var(--accent); transition: width .15s ease; }
+  .scan-summary { display: flex; flex-wrap: wrap; gap: 6px 13px; padding: 8px 0; color: var(--text-faint); font-size: var(--text-2xs); }
   .error-state, .inline-error { color: var(--color-error); }
   .inline-error { margin: 8px 0 0; font-size: var(--text-xs); }
   .duplicate-group { margin-top: 10px; overflow: hidden; border: 1px solid var(--border-dim); border-radius: var(--radius-md); }

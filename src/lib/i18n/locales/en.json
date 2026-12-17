@@ -2361,7 +2361,22 @@
       "sourceRemovedAt": "{{source}} removed on {{date}}",
       "unknownSource": "Unknown source",
       "openEntry": "Open entry",
-      "footer": "These checks are read-only except for dismissing a false duplicate suggestion."
+      "footer": "These checks are read-only except for dismissing a false duplicate suggestion.",
+      "chapterGapsTitle": "Possible missing chapters",
+      "chapterGapsDescription": "Scan library titles whose original source is still available. Only confidently detected internal gaps in integer chapter numbering are reported.",
+      "scanChapterGaps": "Scan chapter gaps",
+      "stopScan": "Stop scan",
+      "chapterGapScanNotice": "This synchronizes source chapter inventories, with up to three requests at a time. Reading progress, downloads and library membership are not changed.",
+      "chapterGapIdle": "{{count}} library titles are eligible for scanning. Titles with unavailable sources or missing source IDs are skipped.",
+      "chapterGapProgress": "{{done}} of {{total}} titles checked",
+      "chapterGapCancelled": "Scan stopped after {{done}} of {{total}} titles. Results include only titles already checked.",
+      "chapterGapFindings": "{{count}} titles have confirmed internal gaps",
+      "noChapterGaps": "No confirmed internal chapter gaps were found among assessed titles.",
+      "chapterGapUnknown": "{{count}} titles could not be assessed confidently.",
+      "chapterGapFailures": "{{count}} chapter inventories could not be loaded.",
+      "chapterGapSkipped": "{{count}} titles were skipped because their source is unavailable.",
+      "chapterGapResult": "{{missing}} missing chapters · {{total}} total chapters",
+      "chapterGapReadOnly": "This check never removes or creates library entries and never changes reading progress. Chapter lists may be synchronized from the original source to make the analysis possible."
     }
   },
   "recent": {
