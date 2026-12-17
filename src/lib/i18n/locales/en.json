@@ -1884,7 +1884,9 @@
       "unverified": "{{count}} results lacked reliable genre data and were left out.",
       "retryMetadata": "Retry metadata",
       "retrySources": "Retry sources",
-      "noResultsHint": "Try a different genre or status."
+      "noResultsHint": "Try a different genre or status.",
+      "metadataPending": "{{count}} cached works can still be checked for genres.",
+      "loadMoreMetadata": "Load more metadata"
     },
     "source": {
       "cloudflareError": "This source is behind Cloudflare protection. Enable the Cloudflare solver in settings, then retry.",
