@@ -190,3 +190,10 @@ test("shuffleItems handles empty and single-result lists", () => {
   assert.deepEqual(shuffleItems([]), []);
   assert.deepEqual(shuffleItems(["only"]), ["only"]);
 });
+
+
+test("shuffleItems safely clamps a random sample at the upper boundary", () => {
+  const shuffled = shuffleItems([1, 2, 3], () => 1);
+  assert.deepEqual(shuffled, [2, 3, 1]);
+  assert.deepEqual([...shuffled].sort(), [1, 2, 3]);
+});
