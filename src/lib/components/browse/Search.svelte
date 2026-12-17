@@ -211,6 +211,7 @@
   let sourceCacheEnriching = $state(false);
   let sourceCacheEnrichErrorCount = $state(0);
   let sourceCacheEnrichRemaining = $state(0);
+  let sourceCacheEnrichInFlight = $state(0);
   let sourceCacheRevision = $state(0);
   let sourceCacheAbort: AbortController | null = null;
 
@@ -240,7 +241,7 @@
   }
 
   function updateSourceCacheEnrichProgress() {
-    let remaining = sourceCacheEnrichFailed.size;
+    let remaining = sourceCacheEnrichFailed.size + sourceCacheEnrichInFlight;
     for (const [sourceId, queue] of sourceCacheEnrichQueues) {
       remaining += Math.max(0, queue.length - (sourceCacheEnrichCursors.get(sourceId) ?? 0));
     }
@@ -303,6 +304,7 @@
         }
       }
 
+      sourceCacheEnrichInFlight = tasks.length;
       updateSourceCacheEnrichProgress();
       await runConcurrent(tasks, async ({ sourceId, task }) => {
         if (signal.aborted) {
@@ -333,6 +335,7 @@
       if (!signal.aborted) sourceCacheRevision++;
     } finally {
       if (sourceCacheAbort?.signal === signal) {
+        sourceCacheEnrichInFlight = 0;
         sourceCacheEnriching = false;
         updateSourceCacheEnrichProgress();
       }
@@ -357,6 +360,7 @@
     sourceCacheEnrichFailed.clear();
     sourceCacheEnrichRemaining = 0;
     sourceCacheEnrichErrorCount = 0;
+    sourceCacheEnrichInFlight = 0;
     buildSourceCache(allSources, ctrl.signal)
       .then(() => {
         if (ctrl.signal.aborted) return;
@@ -390,6 +394,7 @@
       sourceCacheEnriching = false;
       sourceCacheEnrichErrorCount = 0;
       sourceCacheEnrichRemaining = 0;
+      sourceCacheEnrichInFlight = 0;
       sourceCacheEnrichQueues.clear();
       sourceCacheEnrichCursors.clear();
       sourceCacheEnrichFailed.clear();
