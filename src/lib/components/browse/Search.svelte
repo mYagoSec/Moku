@@ -9,6 +9,7 @@
   import type { Manga, Source } from "#lib/types/index.ts";
   import { canonicalLang, LANG_ALL } from "#lib/core/lang.ts";
   import { normalizeTitle }     from "#lib/core/titles.ts";
+  import { createPopularPageStates, getPopularNextPage, setPopularPageResult, hasPopularPagesRemaining } from "#lib/components/browse/lib/popularPagination.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
 
   import KeywordTab from "#lib/components/browse/KeywordTab.svelte";
@@ -119,7 +120,7 @@
   let popular_abortCtrl: AbortController | null = null;
   let popular_sourcePool:   Source[] = [];
   let popular_sourceCursor             = 0;
-  let popular_round                    = 0;
+  const popular_nextPageBySource = new Map<string, number>();
   let popular_roundAdded               = 0;
   let popular_seenIds    = new Set<string>();
   let popular_seenTitles = new Set<string>();
@@ -151,17 +152,23 @@
       popular_sourceCursor = popular_sourcePool.length;
       return;
     }
-    const from = popular_round * SEARCH_PAGES + 1;
-    const to   = from + SEARCH_PAGES - 1;
+
     await runConcurrent(batch, async (src) => {
-      for (let p = from; p <= to; p++) {
-        if (signal.aborted) return;
+      for (let request = 0; request < SEARCH_PAGES; request++) {
+        if (signal.aborted || popular_raw.length >= POPULAR_CEILING) return;
+        const page = getPopularNextPage(popular_nextPageBySource, src.id);
+        if (!page) return;
+
         try {
-          const result = await tsunagu.popularManga(src.id, p, signal);
+          const result = await tsunagu.popularManga(src.id, page, signal);
           if (signal.aborted) return;
+          setPopularPageResult(popular_nextPageBySource, src.id, page, result.hasNextPage);
           popular_push(result.results.map((r) => toBrowseManga(r, src.id, undefined, src.contentType)));
-          if (!result.hasNextPage) break;
-        } catch { break; }
+          if (!result.hasNextPage) return;
+        } catch {
+          // Keep this page as the next attempt so a later load-more can retry it.
+          return;
+        }
       }
     }, signal);
     popular_sourceCursor += batch.length;
@@ -175,7 +182,8 @@
       }
     } catch {}
     if (signal.aborted) return;
-    if (popular_roundAdded === 0 || popular_raw.length >= POPULAR_CEILING) popular_exhausted = true;
+    popular_exhausted = !hasPopularPagesRemaining(popular_nextPageBySource)
+      || popular_raw.length >= POPULAR_CEILING;
     popular_loading = false;
   }
 
@@ -188,9 +196,12 @@
     popular_seenTitles.clear();
     popular_raw = [];
     popular_exhausted = false;
-    popular_round = 0;
     popular_sourcePool   = sources;
     popular_sourceCursor = 0;
+    popular_nextPageBySource.clear();
+    for (const [sourceId, nextPage] of createPopularPageStates(sources.map((source) => source.id))) {
+      popular_nextPageBySource.set(sourceId, nextPage);
+    }
     popular_loading = true;
     popular_run(ctrl.signal);
   }
@@ -199,7 +210,6 @@
     if (popular_loading || popular_exhausted || !popular_raw.length) return;
     const ctrl = popular_abortCtrl;
     if (!ctrl || ctrl.signal.aborted) return;
-    popular_round += 1;
     popular_sourceCursor = 0;
     popular_loading = true;
     popular_run(ctrl.signal);
@@ -387,6 +397,7 @@
       popular_seenIds.clear();
       popular_seenTitles.clear();
       popular_sourceCursor = 0;
+      popular_nextPageBySource.clear();
       sourceCacheAbort?.abort();
       sourceCache.clear();
       sourceCacheReady   = false;
