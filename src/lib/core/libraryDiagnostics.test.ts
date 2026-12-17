@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupDuplicatePairs, hasLibraryCover, buildChapterGapScanTargets, createChapterGapDiagnostic } from "#lib/core/libraryDiagnostics.ts";
+import { groupDuplicatePairs, hasLibraryCover, buildChapterGapScanTargets, buildAlternativeChapterGapScanTargets, createChapterGapDiagnostic } from "#lib/core/libraryDiagnostics.ts";
 import type { Manga } from "#lib/types/index.ts";
-import type { DuplicateMediaSummary, DuplicatePair } from "#lib/server-adapters/types.ts";
+import type { DuplicateMediaSummary, DuplicatePair, MediaSource } from "#lib/server-adapters/types.ts";
 
 function entry(id: string, title = id): DuplicateMediaSummary {
   return {
@@ -72,4 +72,57 @@ test("chapter-gap findings tolerate unavailable total counts without inventing t
   const finding = createChapterGapDiagnostic(target, 3, null);
   assert.equal(finding?.chapterCount, null);
   assert.equal(finding?.missingChapterCount, 3);
+});
+
+
+function mediaSource(overrides: Partial<MediaSource> = {}): MediaSource {
+  return {
+    id: "source-1",
+    kind: "extension",
+    extensionId: "11",
+    extensionName: "Alternative Source",
+    packageName: "org.example.alternative",
+    externalId: "/entry",
+    title: "Example",
+    coverUrl: null,
+    active: false,
+    priority: 1,
+    chapterCount: 120,
+    available: true,
+    extensionRemovedAt: null,
+    chaptersSyncedAt: null,
+    addedAt: "2026-01-01T00:00:00Z",
+    ...overrides,
+  };
+}
+
+test("fallback chapter-gap targets use installed attached sources in source priority order", () => {
+  const entry = manga();
+  const targets = buildAlternativeChapterGapScanTargets(entry, [
+    mediaSource({ id: "late", packageName: "org.example.late", priority: 4, extensionName: "Late" }),
+    mediaSource({ id: "missing", available: false, packageName: "org.example.missing" }),
+    mediaSource({ id: "local", kind: "local", packageName: "local" }),
+    mediaSource({ id: "first", packageName: "org.example.first", priority: 0, extensionName: "First" }),
+    mediaSource({ id: "removed", extensionRemovedAt: "2026-12-01T00:00:00Z" }),
+  ]);
+  assert.deepEqual(targets.map(target => target.sourceName), ["First", "Alternative Source", "Late"]);
+  assert.equal(targets[0].extensionId, "org.example.first");
+  assert.equal(targets[0].id, entry.id);
+  assert.equal(targets[0].isAlternative, true);
+});
+
+test("fallback scan can omit the failed active source and deduplicates source identities", () => {
+  const targets = buildAlternativeChapterGapScanTargets(manga(), [
+    mediaSource({ id: "active", active: true, packageName: "org.example.primary" }),
+    mediaSource({ id: "fallback", active: false, packageName: "org.example.fallback", priority: 1 }),
+    mediaSource({ id: "duplicate", active: false, packageName: "org.example.fallback", priority: 2 }),
+  ], true);
+  assert.deepEqual(targets.map(target => target.sourceName), ["Alternative Source"]);
+  assert.equal(targets[0].sourceEntryId, "/entry");
+});
+
+test("primary chapter-gap targets carry a stable source identity", () => {
+  const target = buildChapterGapScanTargets([manga()])[0];
+  assert.equal(target.isAlternative, false);
+  assert.equal(target.scanKey, "primary:source-1:entry-1");
 });

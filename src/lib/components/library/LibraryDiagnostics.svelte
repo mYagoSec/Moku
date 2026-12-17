@@ -4,7 +4,7 @@
   import { tsunagu } from "#lib/server-adapters/tsunagu/index.ts";
   import { libraryState } from "#lib/state/library.svelte.ts";
   import { seriesState, seriesHref } from "#lib/state/series.svelte.ts";
-  import { hasLibraryCover, groupDuplicatePairs, buildChapterGapScanTargets, createChapterGapDiagnostic } from "#lib/core/libraryDiagnostics.ts";
+  import { hasLibraryCover, groupDuplicatePairs, buildChapterGapScanTargets, buildAlternativeChapterGapScanTargets, createChapterGapDiagnostic } from "#lib/core/libraryDiagnostics.ts";
   import { loadChapterInventory } from "#lib/core/chapterInventory.ts";
   import type { DuplicatePair, DuplicateMediaSummary } from "#lib/server-adapters/types.ts";
   import type { Manga } from "#lib/types/index.ts";
@@ -19,8 +19,7 @@
   let dismissing = $state<string[]>([]);
   let chapterGapState: "idle" | "scanning" | "complete" | "cancelled" = $state("idle");
   let chapterGapResults = $state<import("#lib/core/libraryDiagnostics.ts").ChapterGapDiagnostic[]>([]);
-  let chapterGapProgress = $state({ total: 0, done: 0, unknown: 0, failed: 0 });
-  let chapterGapSkipped = $state(0);
+  let chapterGapProgress = $state({ total: 0, done: 0, unknown: 0, failed: 0, skipped: 0, alternatives: 0, unsupported: 0 });
   let chapterGapCancelled = false;
   let chapterGapRun = 0;
 
@@ -43,12 +42,15 @@
 
   async function scanChapterGaps(): Promise<void> {
     if (chapterGapState === "scanning") return;
-    const targets = [...chapterGapTargets];
+    const targets = [...entries];
+    const primaryByMedia = new Map(chapterGapTargets.map((target) => [target.id, target]));
     const run = ++chapterGapRun;
     chapterGapCancelled = false;
     chapterGapResults = [];
-    chapterGapProgress = { total: targets.length, done: 0, unknown: 0, failed: 0 };
-    chapterGapSkipped = Math.max(0, entries.length - targets.length);
+    chapterGapProgress = {
+      total: targets.length, done: 0, unknown: 0, failed: 0,
+      skipped: 0, alternatives: 0, unsupported: 0,
+    };
     chapterGapState = "scanning";
 
     if (targets.length === 0) {
@@ -60,36 +62,87 @@
     let done = 0;
     let unknown = 0;
     let failed = 0;
+    let skipped = 0;
+    let alternatives = 0;
+    let unsupported = 0;
     const findings: import("#lib/core/libraryDiagnostics.ts").ChapterGapDiagnostic[] = [];
+
+    const reportInventory = async (target: import("#lib/core/libraryDiagnostics.ts").ChapterGapScanTarget): Promise<void> => {
+      const inventory = await loadChapterInventory(
+        target.extensionId,
+        target.sourceEntryId,
+        () => tsunagu.mangaInfo(target.extensionId, target.sourceEntryId, true),
+      );
+      if (run !== chapterGapRun) return;
+      // A source lookup must resolve back to the library title being diagnosed.
+      if (inventory.details.id !== target.id) {
+        throw new Error("Attached source resolved to a different library title");
+      }
+      if (inventory.missingChapterCount === null) {
+        unknown++;
+        return;
+      }
+      const total = Number.isFinite(inventory.details.chapterCount)
+        ? Math.max(0, Math.trunc(inventory.details.chapterCount))
+        : null;
+      const finding = createChapterGapDiagnostic(target, inventory.missingChapterCount, total);
+      if (finding) findings.push(finding);
+    };
 
     const worker = async () => {
       while (!chapterGapCancelled && run === chapterGapRun) {
         const index = cursor++;
         if (index >= targets.length) return;
-        const target = targets[index];
-        try {
-          const inventory = await loadChapterInventory(
-            target.extensionId,
-            target.sourceEntryId,
-            () => tsunagu.mangaInfo(target.extensionId, target.sourceEntryId, true),
-          );
-          if (run !== chapterGapRun) return;
-          if (inventory.missingChapterCount === null) {
-            unknown++;
-          } else {
-            const total = Number.isFinite(inventory.details.chapterCount)
-              ? Math.max(0, Math.trunc(inventory.details.chapterCount))
-              : null;
-            const finding = createChapterGapDiagnostic(target, inventory.missingChapterCount, total);
-            if (finding) findings.push(finding);
+        const entry = targets[index];
+        const primary = primaryByMedia.get(entry.id);
+        let primarySucceeded = false;
+
+        if (primary) {
+          try {
+            await reportInventory(primary);
+            primarySucceeded = true;
+          } catch {
+            if (run !== chapterGapRun) return;
+            // If the primary source is unavailable, try other installed sources attached to this title.
           }
-        } catch {
-          if (run !== chapterGapRun) return;
-          failed++;
         }
 
+        if (!primarySucceeded && !chapterGapCancelled && run === chapterGapRun) {
+          try {
+            const sources = await tsunagu.mediaSources(entry.id);
+            if (run !== chapterGapRun) return;
+            if (sources === null) {
+              unsupported++;
+              skipped++;
+            } else {
+              const fallbackTargets = buildAlternativeChapterGapScanTargets(entry, sources, !!primary);
+              if (fallbackTargets.length === 0) {
+                skipped++;
+              } else {
+                for (const fallback of fallbackTargets) {
+                  if (chapterGapCancelled || run !== chapterGapRun) break;
+                  alternatives++;
+                  try {
+                    await reportInventory(fallback);
+                  } catch {
+                    if (run !== chapterGapRun) return;
+                    failed++;
+                  }
+                }
+              }
+            }
+          } catch {
+            if (run !== chapterGapRun) return;
+            failed++;
+          }
+        }
+
+        if (run !== chapterGapRun) return;
         done++;
-        chapterGapProgress = { total: targets.length, done, unknown, failed };
+        chapterGapProgress = {
+          total: targets.length, done, unknown, failed,
+          skipped, alternatives, unsupported,
+        };
       }
     };
 
@@ -97,7 +150,9 @@
     if (run !== chapterGapRun) return;
 
     chapterGapResults = findings.sort((a, b) =>
-      b.missingChapterCount - a.missingChapterCount || a.title.localeCompare(b.title),
+      b.missingChapterCount - a.missingChapterCount ||
+      a.title.localeCompare(b.title) ||
+      (a.sourceName ?? "").localeCompare(b.sourceName ?? ""),
     );
     chapterGapState = chapterGapCancelled ? "cancelled" : "complete";
   }
@@ -108,7 +163,7 @@
 
   function openGapEntry(entry: import("#lib/core/libraryDiagnostics.ts").ChapterGapDiagnostic): void {
     close();
-    void goto(seriesHref({ id: entry.id, extensionId: entry.extensionId, sourceEntryId: entry.sourceEntryId }));
+    void goto(seriesHref({ id: entry.id }));
   }
 
   function pairKey(pair: DuplicatePair): string {
@@ -192,7 +247,7 @@
           {#if chapterGapState === "scanning"}
             <button class="subtle-btn" type="button" onclick={stopChapterGapScan}>{t("library.diagnostics.stopScan")}</button>
           {:else}
-            <button class="subtle-btn" type="button" onclick={() => void scanChapterGaps()} disabled={chapterGapTargets.length === 0}>
+            <button class="subtle-btn" type="button" onclick={() => void scanChapterGaps()} disabled={entries.length === 0}>
               <MagnifyingGlass size={13} /> {t("library.diagnostics.scanChapterGaps")}
             </button>
           {/if}
@@ -200,7 +255,7 @@
 
         <p class="scan-notice">{t("library.diagnostics.chapterGapScanNotice")}</p>
         {#if chapterGapState === "idle"}
-          <div class="state"><Info size={17} /><span>{t("library.diagnostics.chapterGapIdle", { count: chapterGapTargets.length })}</span></div>
+          <div class="state"><Info size={17} /><span>{t("library.diagnostics.chapterGapIdle", { count: entries.length })}</span></div>
         {:else if chapterGapState === "scanning"}
           <div class="scan-progress">
             <div class="scan-progress-copy">
@@ -220,17 +275,19 @@
             <span>{t("library.diagnostics.chapterGapFindings", { count: chapterGapResults.length })}</span>
             {#if chapterGapProgress.unknown > 0}<span>{t("library.diagnostics.chapterGapUnknown", { count: chapterGapProgress.unknown })}</span>{/if}
             {#if chapterGapProgress.failed > 0}<span>{t("library.diagnostics.chapterGapFailures", { count: chapterGapProgress.failed })}</span>{/if}
-            {#if chapterGapSkipped > 0}<span>{t("library.diagnostics.chapterGapSkipped", { count: chapterGapSkipped })}</span>{/if}
+            {#if chapterGapProgress.skipped > 0}<span>{t("library.diagnostics.chapterGapSkipped", { count: chapterGapProgress.skipped })}</span>{/if}
+            {#if chapterGapProgress.alternatives > 0}<span>{t("library.diagnostics.chapterGapAlternativeScans", { count: chapterGapProgress.alternatives })}</span>{/if}
+            {#if chapterGapProgress.unsupported > 0}<span>{t("library.diagnostics.chapterGapFallbackUnsupported", { count: chapterGapProgress.unsupported })}</span>{/if}
           </div>
         {/if}
 
         {#if chapterGapResults.length > 0}
           <div class="issue-list">
-            {#each chapterGapResults as item (item.id)}
+            {#each chapterGapResults as item (item.scanKey)}
               <div class="issue-row">
                 <div>
                   <strong>{item.title}</strong>
-                  <span>{t("library.diagnostics.chapterGapResult", { missing: item.missingChapterCount, total: item.chapterCount ?? "—" })} · {item.sourceName ?? t("library.diagnostics.unknownSource")}</span>
+                  <span>{t("library.diagnostics.chapterGapResult", { missing: item.missingChapterCount, total: item.chapterCount ?? "—" })} · {item.sourceName ?? t("library.diagnostics.unknownSource")}{#if item.isAlternative} · {t("library.diagnostics.alternateSource")}{/if}</span>
                 </div>
                 <button class="subtle-btn" type="button" onclick={() => openGapEntry(item)}>{t("library.diagnostics.openEntry")}<ArrowSquareOut size={12} /></button>
               </div>

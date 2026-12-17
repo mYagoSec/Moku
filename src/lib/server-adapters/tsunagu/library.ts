@@ -1,6 +1,6 @@
 import { gql, baseUrl, allLibraryPages } from './gql'
 import { GraphQLError } from '#lib/graphql/client.ts'
-import type { ContentType, LibraryEntry, Chapter, MediaMetadata, MetadataCandidate, DuplicateTitle, DuplicatePair } from '#lib/server-adapters/types.ts'
+import type { ContentType, LibraryEntry, Chapter, MediaSource, MediaMetadata, MetadataCandidate, DuplicateTitle, DuplicatePair } from '#lib/server-adapters/types.ts'
 
 const SOURCE_FIELDS = `id kind extensionId extensionName packageName externalId title coverUrl active priority chapterCount available extensionRemovedAt chaptersSyncedAt addedAt`
 
@@ -129,6 +129,31 @@ export const library = {
 
 	supportsSources(): boolean {
 		return sourcesSupport.get(baseUrl()) === true
+	},
+
+	/**
+	 * Loads only the attached source rows for one title. Used by diagnostics when
+	 * the original source is gone, avoiding a full media query with every chapter.
+	 * Returns null when the connected Tsunagu predates media.sources.
+	 */
+	async mediaSources(mediaId: string): Promise<MediaSource[] | null> {
+		const server = baseUrl()
+		if (sourcesSupport.get(server) === false) return null
+		try {
+			const data = await gql<{ media: { sources: MediaSource[] } | null }>(
+				`query MediaSources($id: ID!) {
+					media(id: $id) { sources { ${SOURCE_FIELDS} } }
+				}`,
+				{ id: mediaId },
+				server,
+			)
+			sourcesSupport.set(server, true)
+			return data.media?.sources ?? []
+		} catch (e) {
+			if (!isValidationError(e)) throw e
+			sourcesSupport.set(server, false)
+			return null
+		}
 	},
 
 	async queryLibraryEntry(id: string, withSources: boolean): Promise<LibraryEntry | null> {

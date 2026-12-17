@@ -1,4 +1,4 @@
-import type { DuplicatePair, DuplicateMediaSummary } from "#lib/server-adapters/types.ts";
+import type { DuplicatePair, DuplicateMediaSummary, MediaSource } from "#lib/server-adapters/types.ts";
 import type { Manga } from "#lib/types/index.ts";
 
 export interface DuplicateGroup {
@@ -78,10 +78,13 @@ export function hasLibraryCover(input: {
 
 export interface ChapterGapScanTarget {
   id: string;
+  scanKey: string;
   title: string;
+  /** ID or package name accepted by Tsunagu's resolveMedia resolver. */
   extensionId: string;
   sourceEntryId: string;
   sourceName: string | null;
+  isAlternative: boolean;
 }
 
 export interface ChapterGapDiagnostic extends ChapterGapScanTarget {
@@ -100,10 +103,12 @@ export function buildChapterGapScanTargets(entries: readonly Manga[]): ChapterGa
     )
     .map((entry) => ({
       id: entry.id,
+      scanKey: `primary:${entry.extensionId}:${entry.sourceEntryId}`,
       title: entry.title,
       extensionId: entry.extensionId!,
       sourceEntryId: entry.sourceEntryId!,
       sourceName: entry.sourceName ?? entry.source?.displayName ?? null,
+      isAlternative: false,
     }));
 }
 
@@ -119,4 +124,44 @@ export function createChapterGapDiagnostic(
     chapterCount: chapterCount !== null && Number.isFinite(chapterCount) ? Math.max(0, Math.trunc(chapterCount)) : null,
     missingChapterCount: Math.trunc(missingChapterCount),
   };
+}
+
+
+/**
+ * Build scan targets from installed extension sources already attached to a
+ * title. When the primary source failed, exclude it so the same request is not
+ * retried as a fallback. Priority preserves Tsunagu's configured fallback order.
+ */
+export function buildAlternativeChapterGapScanTargets(
+  entry: Manga,
+  sources: readonly MediaSource[],
+  excludeActive = false,
+): ChapterGapScanTarget[] {
+  const seen = new Set<string>();
+  return [...sources]
+    .filter((source) =>
+      source.kind === "extension" &&
+      source.available &&
+      (!excludeActive || !source.active) &&
+      source.packageName.trim().length > 0 &&
+      source.externalId.trim().length > 0 &&
+      !source.extensionRemovedAt,
+    )
+    .sort((a, b) => a.priority - b.priority || a.extensionName.localeCompare(b.extensionName))
+    .filter((source) => {
+      const identity = `${source.packageName}\u0000${source.externalId}`;
+      if (seen.has(identity)) return false;
+      seen.add(identity);
+      return true;
+    })
+    .map((source) => ({
+      id: entry.id,
+      scanKey: `alternative:${source.id}:${source.packageName}:${source.externalId}`,
+      title: entry.title,
+      // packageName is stable even when the old extension database ID is gone.
+      extensionId: source.packageName,
+      sourceEntryId: source.externalId,
+      sourceName: source.extensionName || source.title,
+      isAlternative: true,
+    }));
 }
