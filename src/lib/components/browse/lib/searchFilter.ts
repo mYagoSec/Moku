@@ -38,42 +38,7 @@ export async function runConcurrent<T>(
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, items.length) }, worker));
 }
 
-export type TagMode = "AND" | "OR";
-
-export interface TagSearchPlan {
-  queryTag: string | null;
-  validationTags: string[];
-}
-
-/**
- * OR searches each selected tag independently and unions the results.
- * AND searches the first tag as a candidate set, then verifies every selected tag.
- * A null query represents a status-only browse.
- */
-export function buildTagSearchPlans(tags: string[], mode: TagMode): TagSearchPlan[] {
-  const uniqueTags = [...new Map(
-    tags.map((tag) => tag.trim()).filter(Boolean).map((tag) => [tag.toLowerCase(), tag])
-  ).values()];
-
-  if (uniqueTags.length === 0) return [{ queryTag: null, validationTags: [] }];
-
-  const queryTags = mode === "OR" ? uniqueTags : [uniqueTags[0]];
-  return queryTags.map((queryTag) => ({
-    queryTag,
-    validationTags: mode === "AND" ? uniqueTags : [queryTag],
-  }));
-}
-
-/** A native filter is authoritative only for the query it actually applies. */
-export function isNativeTagFilterAuthoritative(
-  plan: TagSearchPlan,
-  matchedCount: number,
-  mode: TagMode,
-): boolean {
-  return plan.queryTag !== null
-    && matchedCount > 0
-    && (mode === "OR" || plan.validationTags.length === 1);
-}
+export { buildTagSearchPlans, isNativeTagFilterAuthoritative, type TagMode, type TagSearchPlan } from "./tagSearch.ts";
 
 export interface CachedManga {
   id:            string;
@@ -104,13 +69,7 @@ export const MANGA_STATUSES: { value: string; label: MessageKey }[] = [
   { value: "UNKNOWN",   label: "common.unknown"         },
 ];
 
-export function matchesTagMode(m: { genre?: string[] }, tags: string[], mode: TagMode): boolean {
-  if (tags.length === 0) return true;
-  const g = (m.genre ?? []).map((x) => x.toLowerCase());
-  if (g.length === 0) return false;
-  const hit = (tag: string) => g.some((x) => x.includes(tag.toLowerCase()));
-  return mode === "AND" ? tags.every(hit) : tags.some(hit);
-}
+export { matchesTagMode } from "./tagSearch.ts";
 
 export function matchesStatus(m: { status?: string | null }, statuses: string[]): boolean {
   if (statuses.length === 0) return true;
