@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 16/12/2026  
-**Estado atual:** biblioteca real importada e conferida no Moku Test isolado (453 obras; auditoria do .tachibk confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); biblioteca original intacta. Remoção de filtros de conteúdo concluída. Fase 2 de navegação por fonte implementada, mas validação manual no Windows pendente. Pesquisa global agrupada por fonte; AND/OR, metadados ausentes, filtros combinados, enriquecimento progressivo, shuffle local do Popular Right Now, histórico local de pesquisas e atalhos de autor/artista implementados. Moku CIs #49946010342, #49957914312, #49958501187, #49959077127 e #49959720376 passaram em diagnóstico, i18n, testes e build estático. Tsunagu não recebeu mudança funcional nesta rodada; backend/sandbox CI #49922700263 aprovado.
+**Estado atual:** biblioteca real importada e conferida no Moku Test isolado (453 obras; auditoria do .tachibk confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); biblioteca original intacta. Remoção de filtros de conteúdo concluída. Fase 2 de navegação por fonte implementada, mas validação manual no Windows pendente. Pesquisa global agrupada por fonte; AND/OR, metadados ausentes, filtros combinados, enriquecimento progressivo, shuffle local, histórico local global, atalhos de autor/artista e paginação independente do Popular Right Now implementados. CIs Moku #49946010342, #49957914312, #49958501187, #49959077127, #49959720376 e #49960705418 passaram em diagnóstico, i18n, testes e build estático. Tsunagu sem alteração funcional nesta rodada; backend/sandbox CI #49922700263 aprovado.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -503,8 +503,9 @@ A prioridade pode ser ajustada por uma decisão explícita do usuário, mas não
 - [x] Corrigir a semântica de seleção de várias tags em AND/OR e filtros nativos parciais.
 - [x] Recuperar gêneros/status ausentes na busca por tags, distribuir detalhes em rodízio por fonte e oferecer enriquecimento progressivo do cache local em lotes de até 80, com retry e sem repetição de itens já consultados.
 - [x] Adicionar shuffle local ao Popular Right Now, preservando itens já carregados, paginação de renderização e resultados que chegam depois sem refazer chamadas de rede.
-- [ ] Continuar equilibrando a cobertura e a qualidade dos resultados do Popular Right Now entre fontes.
-- [ ] Adicionar histórico de pesquisa e atalhos por metadados.
+- [x] Manter cursores independentes do Popular Right Now por fonte e deixar de consultar fontes esgotadas; testes do helper e CI aprovados.
+- [ ] Continuar avaliando a qualidade e a contribuição de fontes com volumes diferentes para o Popular Right Now.
+- [x] Adicionar histórico local de pesquisas globais, reutilização/limpeza e atalhos de autor/artista para pesquisa global.
 
 ### Fase 4 — Migração
 
@@ -714,7 +715,7 @@ A primeira execução do Go CI revelou que o helper de importação passava um `
 - Testes unitários novos cobrem planos AND/OR, tags repetidas/vazias, navegação só por status e autoridade dos filtros nativos.
 - Moku CI #49944689377 passou em diagnóstico, verificação de interface, 36 testes unitários e build estático. O resultado automatizado não substitui teste visual/manual nas fontes reais.
 
-**Próxima tarefa exata:** corrigir a paginação do Popular Right Now em Search.svelte. Hoje o número de página é calculado globalmente e reutilizado para todas as fontes; uma extensão que informa hasNextPage=false pode voltar a receber chamadas em rodadas posteriores enquanto outras fontes ainda têm páginas. Introduzir estado independente por sourceId (próxima página e esgotada), manter lotes de fontes, deduplicação global, limite POPULAR_CEILING e shuffle local, e nunca consultar novamente uma fonte esgotada. Criar primeiro helpers puros e testes de avanço independente/fonte esgotada e só então integrar ao componente. A validação manual das Fases 2 e 3 continua pendente e deve usar apenas o Moku Test isolado.
+**Próxima tarefa exata:** auditar precisão e cobertura da busca global e Popular Right Now. Comparar, em amostras controladas, resultados da mesma consulta entre fontes/idiomas e avaliar o comportamento equivalente no Suwayomi, sem acessar nem alterar a biblioteca original. Investigar como fontes com volumes diferentes contribuem para a lista Popular, incluindo deduplicação global por ID/título e o limite de 3.000 itens. Propor uma mudança pequena e testável, preservando a pesquisa agrupada por fonte, os cursores independentes, a distribuição justa entre fontes e o shuffle local. Não iniciar migração nem alterar o backend nesta etapa. A validação manual das Fases 2 e 3 continua pendente e deve usar apenas o Moku Test isolado.
 
 Trabalhar numa tarefa delimitada por vez, sem tocar na biblioteca original e sem misturar Moku/Tsunagu com outros forks.
 
@@ -1416,4 +1417,47 @@ Essa regra vale para Moku e Tsunagu e prevalece sobre orientações genéricas d
 - Garantir que fontes com hasNextPage=false não recebam chamadas em rodadas posteriores, enquanto as restantes continuam.
 - Preservar deduplicação por ID/título, limite POPULAR_CEILING, lotes e shuffle local.
 - Criar helper puro e testes para fontes esgotadas, cursores independentes e recomeço da paginação quando o usuário pede mais resultados.
+- A validação manual das Fases 2 e 3 continua pendente no Moku Test isolado.
+
+## 25. Continuidade — paginação independente do Popular Right Now por fonte (16/12/2026; CI aprovado)
+
+### Problema anterior
+- Search.svelte calculava uma faixa global de páginas baseada em popular_round e aplicava a mesma faixa a todas as extensões.
+- Se uma extensão retornava hasNextPage=false numa página anterior, ela parava naquele ciclo, mas não era marcada como esgotada. Quando o usuário carregava mais resultados para continuar outras fontes, a extensão encerrada podia receber uma chamada de página futura.
+- Falhas de rede também não preservavam explicitamente a página pendente para uma tentativa posterior.
+
+### Implementação no Moku
+- Novo helper popularPagination.ts mantém um cursor por sourceId. O valor zero significa fonte esgotada; números positivos identificam a próxima página a solicitar.
+- Cada resposta atualiza apenas o cursor da própria fonte. hasNextPage=true avança para page+1; hasNextPage=false marca a fonte como esgotada.
+- Uma resposta de página obsoleta não consegue alterar um cursor que já avançou.
+- Search.svelte mantém os lotes originais de fontes e continua fazendo até SEARCH_PAGES chamadas por fonte em cada rodada. Fontes esgotadas são ignoradas sem chamadas ao Tsunagu.
+- Ao carregar mais, a paginação reinicia o cursor dos lotes, mas cada extensão continua de sua própria próxima página. Extensões que terminaram continuam marcadas como esgotadas.
+- Em caso de erro de rede, o cursor não avança. A próxima ação de carregar mais tenta novamente a mesma página, sem saltar resultados.
+- A condição global de esgotamento depende de não existir nenhuma fonte com página pendente, ou do limite POPULAR_CEILING ter sido alcançado. Uma rodada com apenas duplicatas não é suficiente para declarar que todas as fontes terminaram.
+- Mantidos o teto de 3.000 obras, deduplicação global por ID/título, lotes de fontes e shuffle local já implementado. O contador global de rodada foi removido por não ser mais necessário.
+
+### Arquivos
+- src/lib/components/browse/lib/popularPagination.ts
+- src/lib/components/browse/lib/popularPagination.test.ts
+- src/lib/components/browse/Search.svelte
+
+### Testes
+- Cursores avançam de forma independente entre fontes com comprimentos diferentes.
+- Fonte com hasNextPage=false não volta a ser elegível em rodadas posteriores.
+- Falhas deixam o número da página inalterado para retry.
+- Resposta obsoleta não avança cursor.
+- Disponibilidade global de mais resultados só termina quando todas as fontes se esgotam.
+- Seeds de página inválidas retornam à primeira página.
+
+### Commits e CI
+- Helper de paginação: 6339e6bc57c10ed5dc3ebbe94f1efa774954ae16.
+- Testes: 9032044b897df6aa7cea0ba48e874f23a05bf593.
+- Integração em Search.svelte: 8b8186ee9f833b65c58516b9d3a4f8951c8eb510.
+- Remoção do contador global antigo: 573feb195acbed8f6a1c804ca7fcb3e5c16e5b9c.
+- Moku CI #49960705418: **success**. Passaram diagnóstico Svelte/TypeScript, pnpm check:i18n, testes unitários e build frontend estático.
+- Nenhum código funcional de Tsunagu alterado, nenhum instalador gerado e nenhum backup/banco/cache original do Suwayomi acessado.
+
+### Próxima tarefa
+- Auditar a precisão da busca global e a contribuição de fontes/idiomas ao Popular Right Now, com amostras controladas e sem tocar nos dados privados do Suwayomi.
+- Preservar agrupamento por fonte, cursores independentes, shuffle local e deduplicação global.
 - A validação manual das Fases 2 e 3 continua pendente no Moku Test isolado.
