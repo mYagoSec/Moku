@@ -905,7 +905,7 @@
             {#if readerSourceLang}<span>{readerSourceLang.toUpperCase()}</span>{/if}
             {#if readerSourceMissing}
               <span class="reader-error-source-missing">
-                {readerSource.extensionRemovedAt ? t("series.sources.removed") : t("series.sources.notInstalled")}
+                {readerSource?.extensionRemovedAt ? t("series.sources.removed") : t("series.sources.notInstalled")}
               </span>
             {/if}
           </div>
