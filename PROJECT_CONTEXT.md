@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 17/12/2026  
-**Estado atual:** biblioteca real importada e conferida no Moku Test isolado (453 obras; auditoria do .tachibk confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); biblioteca original intacta. Remoção de filtros de conteúdo concluída. Fase 2 de navegação por fonte implementada, mas validação manual no Windows pendente. Pesquisa global agrupada por fonte; AND/OR, metadados ausentes, filtros combinados, enriquecimento progressivo, shuffle local, histórico global local, atalhos de autor/artista e paginação independente do Popular Right Now implementados. Moku CI #49946010342, #49957914312, #49958501187, #49959077127, #49959720376, #49960705418 e #49961249431 passaram; o último concluiu diagnóstico Svelte/TypeScript, checagem de traduções, testes unitários e build estático. Tsunagu sem alteração funcional nesta rodada; backend/sandbox CI #49922700263 aprovado. As decisões aprovadas em 17/12/2026 estão em implementação incremental: histórico recente independente por fonte concluído; contagem de capítulos e indicador conservador de lacunas integrados à busca global e à busca da migração; fluxo Show entry/Migrate na busca de migração implementado e validado; restauração da busca global por palavra-chave após abrir uma ficha completa implementada e validada; filtros por obra (ordenação, lido/não lido, baixado/não baixado e favoritado/não favoritado, além dos filtros de scanlator já existentes) também implementados e validados em CI; diagnósticos de duplicatas por nomes normalizados/metadados, capas ausentes e fontes originais removidas agora implementados no painel da biblioteca; detector de lacunas na biblioteca segue pendente.
+**Estado atual:** biblioteca real importada e conferida no Moku Test isolado (453 obras; auditoria do .tachibk confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); biblioteca original intacta. Remoção de filtros de conteúdo concluída. Fase 2 de navegação por fonte implementada, mas validação manual no Windows pendente. Pesquisa global agrupada por fonte; AND/OR, metadados ausentes, filtros combinados, enriquecimento progressivo, shuffle local, histórico global local, atalhos de autor/artista e paginação independente do Popular Right Now implementados. Moku CI #49946010342, #49957914312, #49958501187, #49959077127, #49959720376, #49960705418 e #49961249431 passaram; o último concluiu diagnóstico Svelte/TypeScript, checagem de traduções, testes unitários e build estático. Tsunagu sem alteração funcional nesta rodada; backend/sandbox CI #49922700263 aprovado. As decisões aprovadas em 17/12/2026 estão em implementação incremental: histórico recente independente por fonte concluído; contagem de capítulos e indicador conservador de lacunas integrados à busca global e à busca da migração; fluxo Show entry/Migrate na busca de migração implementado e validado; restauração da busca global por palavra-chave após abrir uma ficha completa implementada e validada; filtros por obra (ordenação, lido/não lido, baixado/não baixado e favoritado/não favoritado, além dos filtros de scanlator já existentes) também implementados e validados em CI; diagnósticos de duplicatas por nomes normalizados/metadados, capas ausentes e fontes originais removidas agora implementados no painel da biblioteca; detector de lacunas na biblioteca implementado no painel e aprovado em CI; validação manual no Moku Test/Windows segue pendente.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -1761,4 +1761,37 @@ Sempre que o usuário abrir uma obra a partir de qualquer lista de pesquisa e vo
 - O backend limita a consulta de sugestões ao número solicitado (100 nesta interface). O painel mostra os pares retornados, não afirma que a lista esteja completa se a biblioteca exceder o limite.
 - A checagem de capas só identifica ausência de referência; não faz HEAD/GET das imagens para detectar links quebrados ou arquivos locais ilegíveis.
 - Fontes removidas são sinalizadas a partir de `extensionRemovedAt`; a disponibilidade de outras fontes anexadas é verificada manualmente na ficha, não inferida pelo painel.
-- Próxima etapa: detector de capítulos faltantes por obra, reutilizando `chapterGaps.ts` e inventário existente, com tratamento conservador de especiais, numeração decimal, scanlators e sincronização. Não alterar a biblioteca automaticamente.
+- O detector conservador de lacunas por obra foi implementado e aprovado em CI na seção 33. Não há exclusão, mesclagem nem alteração automática da biblioteca.
+- Continuar com validação manual no Moku Test/Windows e, depois, auditar os limites restantes: inventários de fontes alternativas anexadas quando a original foi removida e restauração de estado nas abas Tag/Source/Popular.
+
+## 33. Detector conservador de capítulos ausentes na biblioteca (17/12/2026; CI aprovado)
+
+### Fluxo implementado
+- O painel **Library diagnostics** agora inclui a seção **Possible missing chapters**. A verificação só começa quando o usuário aciona **Scan chapter gaps**; abrir o painel não sincroniza automaticamente centenas de obras.
+- O scanner seleciona títulos que pertencem à biblioteca, têm extensionId e sourceEntryId válidos e não estão marcados com a fonte original removida. Itens locais, downloads fora da biblioteca, IDs ausentes e fontes removidas são ignorados e contabilizados como ignorados.
+- Cada título usa o inventário compartilhado loadChapterInventory e mangaInfo(..., true), portanto reaproveita o cache de 15 minutos e o limite global de três sincronizações concorrentes já usado pelas pesquisas. O scanner não cria outra implementação de análise numérica.
+- O processamento usa até três workers, mostra progresso e resultados parciais, e o botão **Stop scan** impede que novos títulos sejam despachados. Até três consultas já iniciadas podem terminar. Fechar o painel invalida a execução e impede a fila local de continuar enviando novas obras.
+- Só aparecem títulos com uma quantidade positiva e confiável de lacunas internas. Sequências sem lacunas não entram na lista; casos inconclusivos e falhas de carregamento são contabilizados separadamente, sem convertê-los em zero.
+- Cada resultado mostra o título, a origem, o total quando disponível e o número confirmado de capítulos ausentes. **Open entry** abre a ficha comum para revisão.
+- A análise continua usando chapterGaps.ts: números inteiros positivos são combinados entre scanlators, números repetidos são deduplicados, capítulos decimais/especiais são ignorados e lacunas só são inferidas entre números internos observados. Não se presume conteúdo antes do primeiro capítulo nem depois do último.
+- A sincronização pode atualizar o inventário de capítulos recebido da fonte; a verificação não altera pertencimento à biblioteca, progresso de leitura, downloads, nem apaga/mescla obras ou capítulos. O rodapé do painel foi ajustado para explicar isso sem chamar a sincronização de totalmente somente leitura.
+
+### Arquivos e testes
+- src/lib/core/libraryDiagnostics.ts — seleção de títulos escaneáveis e criação de resultados apenas para lacunas confirmadas.
+- src/lib/core/libraryDiagnostics.test.ts — três testes adicionais cobrem fontes/IDs indisponíveis, títulos fora da biblioteca, exclusão de fontes removidas, omissão de resultados zero/inconclusivos e totais não disponíveis.
+- src/lib/components/library/LibraryDiagnostics.svelte — ação explícita, progresso, cancelamento, resultados, estados desconhecidos/falhos e abertura da ficha.
+- src/lib/i18n/locales/en.json — textos do scanner e explicação dos efeitos da sincronização. O arquivo legado zh-CN não foi alterado.
+- Nenhum código funcional do backend Tsunagu precisou ser alterado.
+
+### Commits e validação
+- Moku: 41b2d08feefe92fb2c46cb047dfafba03a1e2660 — feat(library): scan confirmed missing chapter gaps.
+- Moku CI #49980590216: **success**. Passaram diagnóstico Svelte/TypeScript, checagem de traduções, testes unitários e build frontend de produção.
+- Moku: 5376f5dfa6f35c9ac224cb2929c07e8ee471aee3 — ajuste da descrição geral do rodapé para distinguir sincronização de inventário das verificações que não alteram progresso ou pertencimento.
+- Moku CI #49980856337: **success**. Passaram novamente diagnóstico, checagem de traduções, testes unitários e build frontend.
+- Tsunagu: nenhum código funcional alterado. Os documentos de continuidade foram atualizados nos dois forks e devem continuar byte a byte idênticos.
+- Nenhum instalador foi gerado nem dados originais do Suwayomi foram acessados ou modificados.
+
+### Limites e validação pendente
+- A seleção atual verifica somente a fonte original ainda disponível indicada no registro da obra. Não percorre automaticamente fontes alternativas anexadas quando a extensão original foi removida.
+- O detector identifica apenas lacunas internas em sequências inteiras confiáveis; especiais e decimais não são contados como lacunas.
+- A validação visual e funcional manual ainda precisa conferir uma fonte real com sequência contínua, outra com lacunas confirmadas, uma numeração especial/decimal e um título com fonte removida.
