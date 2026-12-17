@@ -7,6 +7,7 @@
   import Thumbnail     from "#lib/components/shared/manga/Thumbnail.svelte";
   import ExtensionIcon from "#lib/components/extensions/ExtensionIcon.svelte";
   import { resolvedCover } from "#lib/core/cover/coverResolver.ts";
+  import { mergeSourceMigrationCandidates, preferredSourceMigrationCandidate, type SourceMigrationCandidate } from "#lib/components/extensions/lib/sourceMigrationCandidates.ts";
 
   import { addToast }        from "#lib/state/notifications.svelte.ts";
   import { t }               from "#lib/i18n/index.svelte.ts";
@@ -33,6 +34,9 @@
   interface EntryResult {
     manga:      LibraryManga;
     match:      Manga | null;
+    options:    SourceMigrationCandidate[];
+    selectedSource: Source | null;
+    excluded:   boolean;
     chapters:   PreviewChapter[];
     similarity: number;
     status:     "pending" | "searching" | "found" | "no-match" | "migrating" | "migrated" | "failed";
@@ -45,7 +49,12 @@
   let phase: Phase              = $state("pick-target");
   let allSources: Source[]      = $state([]);
   let loadingSources            = $state(true);
-  let targetSource: Source | null = $state(null);
+  let targetSources: Source[]   = $state([]);
+  let selectedTargetIds         = $state<string[]>([]);
+  let migrationTargetSourceIds  = $state<string[]>([]);
+  let matchPickerIndex          = $state<number | null>(null);
+  let searchAbort: AbortController | null = null;
+  let searchRun = 0;
   let selectedLang              = $state(LANG_ALL);
   let langStripEl: HTMLDivElement | undefined = $state();
   let langStripOverflow = $state(false);
@@ -77,15 +86,10 @@
     ro.observe(el);
     return () => ro.disconnect();
   });
-  const visibleSources   = $derived.by(() => {
-    if (selectedLang !== LANG_ALL) return allSources.filter(s => s.lang === selectedLang);
-    const map = new Map<string, Source>();
-    for (const s of allSources) {
-      const existing = map.get(s.name);
-      if (!existing || s.lang < existing.lang) map.set(s.name, s);
-    }
-    return Array.from(map.values());
-  });
+  const visibleSources = $derived(
+    selectedLang === LANG_ALL ? allSources : allSources.filter(s => s.lang === selectedLang)
+  );
+  const selectedSources = $derived(allSources.filter(source => selectedTargetIds.includes(source.id)));
 
   const foundCount   = $derived(entries.filter(e => e.status === "found").length);
   const noMatchCount = $derived(entries.filter(e => e.status === "no-match").length);
@@ -98,6 +102,9 @@
         allSources = exts
           .filter(e => e.installed && e.id !== sourceId && (!contentType || e.contentType === contentType))
           .map(toSource);
+        if (migrationTargetSourceIds.length) {
+          targetSources = allSources.filter(source => migrationTargetSourceIds.includes(source.id));
+        }
         const prefLang = canonicalLang(settingsState.settings.preferredExtensionLang ?? LANG_ALL);
         const langs    = new Set(allSources.map(s => s.lang));
         if (prefLang !== LANG_ALL && langs.has(prefLang) && langs.size > 1) selectedLang = prefLang;
@@ -106,7 +113,7 @@
       .finally(() => { loadingSources = false; });
 
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => { window.removeEventListener("keydown", onKey); searchAbort?.abort(); searchRun++; };
   });
 
   function scrollLangStrip(dir: -1 | 1) {
@@ -122,38 +129,143 @@
     }
   }
 
-  async function startSearch(target: Source) {
-    targetSource = target;
-    phase = "review";
-    entries = manga.map(m => ({ manga: m, match: null, chapters: [], similarity: 0, status: "pending" }));
-    searchProgress = { done: 0, total: manga.length };
-
-    for (let i = 0; i < entries.length; i++) {
-      entries[i] = { ...entries[i], status: "searching" };
-      try {
-        const resp = await tsunagu.search(target.id, entries[i].manga.title, 1);
-        const results = resp.results
-          .map((r) => ({ manga: toBrowseManga(r, target.id), similarity: titleSimilarity(entries[i].manga.title, r.title) }))
-          .sort((a, b) => b.similarity - a.similarity);
-
-        if (results.length > 0 && results[0].similarity > 0.3) {
-          entries[i] = { ...entries[i], match: results[0].manga, similarity: results[0].similarity, status: "found" };
-        } else {
-          entries[i] = { ...entries[i], status: "no-match" };
-        }
-      } catch (e: any) {
-        entries[i] = { ...entries[i], status: "no-match", error: e.message };
-      }
-      searchProgress = { done: i + 1, total: manga.length };
-    }
+  function toggleTargetSource(sourceId: string) {
+    selectedTargetIds = selectedTargetIds.includes(sourceId)
+      ? selectedTargetIds.filter(id => id !== sourceId)
+      : [...selectedTargetIds, sourceId];
   }
 
-  function setEntryMatch(idx: number, match: Manga, similarity: number) {
-    entries[idx] = { ...entries[idx], match, similarity, status: "found" };
+  function toggleVisibleSources() {
+    const visibleIds = visibleSources.map(source => source.id);
+    const allVisibleSelected = visibleIds.length > 0 && visibleIds.every(id => selectedTargetIds.includes(id));
+    selectedTargetIds = allVisibleSelected
+      ? selectedTargetIds.filter(id => !visibleIds.includes(id))
+      : [...new Set([...selectedTargetIds, ...visibleIds])];
+  }
+
+  async function startSearch(targets: Source[]) {
+    const uniqueTargets = [...new Map(targets.map(source => [source.id, source])).values()];
+    if (!uniqueTargets.length) return;
+
+    searchAbort?.abort();
+    const ctrl = new AbortController();
+    searchAbort = ctrl;
+    const run = ++searchRun;
+    targetSources = uniqueTargets;
+    migrationTargetSourceIds = uniqueTargets.map(source => source.id);
+    matchPickerIndex = null;
+    phase = "review";
+    entries = manga.map(m => ({
+      manga: m, match: null, options: [], selectedSource: null, excluded: false,
+      chapters: [], similarity: 0, status: "searching",
+    }));
+
+    const tasks = manga.flatMap((entry, entryIndex) =>
+      uniqueTargets.map(source => ({ entry, entryIndex, source })),
+    );
+    searchProgress = { done: 0, total: tasks.length };
+    const optionsByEntry = manga.map(() => [] as SourceMigrationCandidate[]);
+    const errorsByEntry = manga.map(() => [] as string[]);
+    let cursor = 0;
+    let done = 0;
+
+    const worker = async () => {
+      while (!ctrl.signal.aborted && run === searchRun) {
+        const task = tasks[cursor++];
+        if (!task) return;
+        try {
+          const response = await tsunagu.search(task.source.id, task.entry.title, 1, undefined, ctrl.signal);
+          if (ctrl.signal.aborted || run !== searchRun) return;
+          const candidates = response.results
+            .map((result) => {
+              const destination = toBrowseManga(result, task.source.id, task.source.id, task.source.contentType);
+              destination.sourceName = task.source.displayName;
+              destination.source = {
+                id: task.source.id,
+                name: task.source.name,
+                displayName: task.source.displayName,
+                isNsfw: task.source.isNsfw,
+                iconUrl: task.source.iconUrl,
+              };
+              return {
+                manga: destination,
+                similarity: titleSimilarity(task.entry.title, result.title),
+                source: task.source,
+              };
+            })
+            .sort((a, b) => b.similarity - a.similarity)
+            .slice(0, 8);
+
+          optionsByEntry[task.entryIndex] = mergeSourceMigrationCandidates(
+            optionsByEntry[task.entryIndex],
+            candidates,
+          );
+          entries[task.entryIndex] = {
+            ...entries[task.entryIndex],
+            options: optionsByEntry[task.entryIndex],
+          };
+        } catch (cause: any) {
+          if (ctrl.signal.aborted || cause?.name === "AbortError" || run !== searchRun) return;
+          errorsByEntry[task.entryIndex].push(
+            `${task.source.displayName}: ${cause?.message ?? String(cause)}`,
+          );
+        }
+
+        done++;
+        searchProgress = { done, total: tasks.length };
+      }
+    };
+
+    await Promise.all(Array.from({ length: Math.min(4, tasks.length) }, () => worker()));
+    if (ctrl.signal.aborted || run !== searchRun) return;
+
+    entries = entries.map((entry, index) => {
+      const options = optionsByEntry[index];
+      const automatic = preferredSourceMigrationCandidate(options);
+      return {
+        ...entry,
+        options,
+        match: automatic?.manga ?? null,
+        selectedSource: automatic?.source ?? null,
+        similarity: automatic?.similarity ?? options[0]?.similarity ?? 0,
+        status: automatic ? "found" : "no-match",
+        excluded: false,
+        error: errorsByEntry[index].length ? errorsByEntry[index].join(" · ") : undefined,
+      };
+    });
+  }
+
+  function setEntryMatch(idx: number, option: SourceMigrationCandidate) {
+    entries[idx] = {
+      ...entries[idx],
+      match: option.manga,
+      selectedSource: option.source,
+      similarity: option.similarity,
+      status: "found",
+      excluded: false,
+    };
+    matchPickerIndex = null;
   }
 
   function excludeEntry(idx: number) {
-    entries[idx] = { ...entries[idx], status: "no-match", match: null };
+    entries[idx] = {
+      ...entries[idx],
+      status: "no-match",
+      match: null,
+      selectedSource: null,
+      excluded: true,
+    };
+    matchPickerIndex = null;
+  }
+
+  function changeTargetSources() {
+    searchAbort?.abort();
+    searchRun++;
+    targetSources = [];
+    migrationTargetSourceIds = [];
+    matchPickerIndex = null;
+    entries = [];
+    phase = "pick-target";
   }
 
   const oldChapters = new Map<string, Chapter[]>();
@@ -177,7 +289,7 @@
     let job: MigrationJob | null;
     try {
       job = await tsunagu.startMigration(toMigrate.map(e => ({
-        mediaId: e.manga.id, toExtensionId: targetSource!.id, toExternalId: e.match!.sourceEntryId!,
+        mediaId: e.manga.id, toExtensionId: e.selectedSource!.id, toExternalId: e.match!.sourceEntryId!,
       })));
     } catch (e) {
       addToast({ kind: "error", title: t("extensions.migrate.failed"), body: e instanceof Error ? e.message : String(e) });
@@ -190,6 +302,8 @@
 
   function follow(job: MigrationJob) {
     serverRun = true;
+    migrationTargetSourceIds = [...new Set(job.items.map(item => item.toExtensionId))];
+    targetSources = allSources.filter(source => migrationTargetSourceIds.includes(source.id));
     const byId = new Map(job.items.map(it => [it.mediaId, it]));
     entries = entries.map(e => {
       const it = byId.get(e.manga.id);
@@ -239,7 +353,7 @@
       const idx = entries.indexOf(entry);
       entries[idx] = { ...entries[idx], status: "migrating" };
       try {
-        await migrateMedia(entry.manga.id, targetSource!.id, entry.match!.sourceEntryId!);
+        await migrateMedia(entry.manga.id, entry.selectedSource!.id, entry.match!.sourceEntryId!);
         entries[idx] = { ...entries[idx], status: "migrated" };
         migrateProgress = { ...migrateProgress, done: migrateProgress.done + 1 };
       } catch (e: any) {
@@ -263,7 +377,8 @@
       const known = new Map(manga.map(m => [m.id, m]));
       entries = job.items.map(it => ({
         manga: known.get(it.mediaId) ?? { id: it.mediaId, title: it.title, thumbnailUrl: "", unreadCount: 0, downloadCount: 0, source: null },
-        match: null, chapters: [], similarity: 0, status: "pending",
+        match: null, options: [], selectedSource: null, excluded: false,
+        chapters: [], similarity: 0, status: "pending",
       }));
       phase = "migrating";
       follow(job);
@@ -292,7 +407,8 @@
 
       {#if phase === "pick-target"}
         <div class="phase-label-row">
-          <span class="phase-label">{t("extensions.migrate.selectDestination")}</span>
+          <span class="phase-label">{t("extensions.migrate.selectDestinations")}</span>
+          <button class="select-visible-btn" type="button" onclick={toggleVisibleSources} disabled={visibleSources.length === 0}>{t("extensions.migrate.toggleVisibleSources")}</button>
         </div>
         {#if loadingSources}
           <div class="centered"><CircleNotch size={16} weight="light" class="anim-spin" style="color:var(--text-faint)" /></div>
@@ -318,8 +434,14 @@
             </div>
           {/if}
           <div class="source-list">
-            {#each visibleSources as src}
-              <button class="source-row" onclick={() => startSearch(src)}>
+            {#each visibleSources as src (src.id)}
+              <button
+                class="source-row"
+                class:source-row-selected={selectedTargetIds.includes(src.id)}
+                type="button"
+                aria-pressed={selectedTargetIds.includes(src.id)}
+                onclick={() => toggleTargetSource(src.id)}
+              >
                 <div class="source-icon-wrap">
                   <ExtensionIcon src={src.iconUrl} alt={src.name} class="source-icon" size={36} />
                 </div>
@@ -327,9 +449,19 @@
                   <span class="source-name">{src.displayName}</span>
                   <span class="source-meta">{src.isNsfw ? t("extensions.migrate.sourceMetaNsfw", { lang: langBadge(src.lang) }) : langBadge(src.lang)}</span>
                 </div>
-                <ArrowRight size={13} weight="light" class="source-arrow" />
+                {#if selectedTargetIds.includes(src.id)}
+                  <Check size={15} weight="bold" class="source-selected-icon" />
+                {:else}
+                  <span class="source-unselected-icon"></span>
+                {/if}
               </button>
             {/each}
+          </div>
+          <div class="source-picker-actions">
+            <span>{t("extensions.migrate.selectedSources", { count: selectedSources.length })}</span>
+            <button class="migrate-btn" type="button" onclick={() => startSearch(selectedSources)} disabled={selectedSources.length === 0}>
+              <MagnifyingGlass size={13} weight="bold" /> {t("extensions.migrate.searchSelectedSources")}
+            </button>
           </div>
         {/if}
 
@@ -343,12 +475,12 @@
               <span class="review-source-name">{sourceName}</span>
             </div>
             <ArrowRight size={14} weight="light" style="color:var(--text-faint);flex-shrink:0" />
-            {#if targetSource}
+            {#if targetSources.length > 0}
               <div class="review-source">
                 <div class="source-icon-wrap small">
-                  <ExtensionIcon src={targetSource.iconUrl} alt={targetSource.name} class="source-icon" size={20} />
+                  <ExtensionIcon src={targetSources[0].iconUrl} alt={targetSources[0].name} class="source-icon" size={20} />
                 </div>
-                <span class="review-source-name">{targetSource.displayName}</span>
+                <span class="review-source-name">{targetSources.length === 1 ? targetSources[0].displayName : t("extensions.migrate.searchAcrossSources", { count: targetSources.length })}</span>
               </div>
             {/if}
           </div>
@@ -397,9 +529,10 @@
                     <Sparkle size={9} weight="fill" style="color:var(--accent-fg);flex-shrink:0" />
                     {entry.match.title}
                     <span class="entry-sim">{Math.round(entry.similarity * 100)}%</span>
+                    <small>{entry.selectedSource?.displayName}</small>
                   </span>
                 {:else if entry.status === "no-match"}
-                  <span class="entry-no-match">{t("extensions.migrate.noMatch")}</span>
+                  <span class="entry-no-match">{entry.options.length ? t("extensions.migrate.noAutomaticMatch") : t("extensions.migrate.noMatch")}</span>
                 {:else if entry.status === "searching"}
                   <span class="entry-searching">{t("extensions.migrate.searching")}</span>
                 {:else if entry.status === "migrating"}
@@ -408,6 +541,26 @@
                   <span class="entry-done">{t("extensions.migrate.migrated")}</span>
                 {:else if entry.status === "failed"}
                   <span class="entry-fail">{entry.error ?? t("extensions.migrate.failed")}</span>
+                {/if}
+                {#if phase === "review" && entry.options.length > 0 && !entry.excluded}
+                  <button class="entry-pick-btn" type="button" onclick={() => matchPickerIndex = matchPickerIndex === idx ? null : idx}>
+                    {entry.match ? t("extensions.migrate.changeMatch") : t("extensions.migrate.chooseMatch")} · {entry.options.length}
+                  </button>
+                {/if}
+                {#if phase === "review" && matchPickerIndex === idx}
+                  <div class="entry-match-picker">
+                    {#each entry.options as option (option.source.id + ":" + (option.manga.sourceEntryId ?? option.manga.id))}
+                      <button
+                        class="entry-match-option"
+                        class:entry-match-option-selected={entry.match?.sourceEntryId === option.manga.sourceEntryId && entry.selectedSource?.id === option.source.id}
+                        type="button"
+                        onclick={() => setEntryMatch(idx, option)}
+                      >
+                        <span>{option.manga.title}</span>
+                        <small>{option.source.displayName} · {Math.round(option.similarity * 100)}%</small>
+                      </button>
+                    {/each}
+                  </div>
                 {/if}
               </div>
 
@@ -435,7 +588,7 @@
 
         {#if phase === "review" && searchProgress.done === searchProgress.total}
           <div class="review-actions">
-            <button class="back-btn" onclick={() => { phase = "pick-target"; entries = []; }}>{t("extensions.migrate.changeSource")}</button>
+            <button class="back-btn" onclick={changeTargetSources}>{t("extensions.migrate.changeSource")}</button>
             <button class="migrate-btn" onclick={startMigration} disabled={foundCount === 0}>
               <Swap size={13} weight="bold" />
               {t("extensions.migrate.migrateTitles", { count: foundCount })}
@@ -490,6 +643,12 @@
   .source-list { flex: 1; overflow-y: auto; padding: var(--sp-2); display: flex; flex-direction: column; gap: 1px; }
   .source-row { display: flex; align-items: center; gap: var(--sp-3); padding: 8px var(--sp-3); border-radius: var(--radius-md); border: 1px solid transparent; background: none; text-align: left; width: 100%; cursor: pointer; transition: background var(--t-fast), border-color var(--t-fast); }
   .source-row:hover { background: var(--bg-raised); border-color: var(--border-dim); }
+  .source-row-selected { background: var(--accent-muted); border-color: var(--accent-dim); }
+  .source-selected-icon { flex-shrink: 0; color: var(--accent-fg); }
+  .source-unselected-icon { width: 15px; height: 15px; flex-shrink: 0; border: 1px solid var(--border-strong); border-radius: 4px; }
+  .select-visible-btn { margin-left: auto; border: 0; background: none; color: var(--accent-fg); font-size: var(--text-2xs); cursor: pointer; }
+  .source-picker-actions { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--border-dim); flex-shrink: 0; }
+  .source-picker-actions > span { color: var(--text-faint); font-size: var(--text-xs); }
   .source-info { flex: 1; display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
   .source-name { font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .source-meta { font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); letter-spacing: var(--tracking-wide); }
@@ -518,6 +677,13 @@
   .entry-title { font-size: var(--text-sm); color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .entry-match { display: flex; align-items: center; gap: 4px; font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); letter-spacing: var(--tracking-wide); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .entry-sim { background: var(--bg-overlay); border: 1px solid var(--border-dim); border-radius: var(--radius-sm); padding: 0 4px; font-size: 9px; flex-shrink: 0; }
+  .entry-match small { color: var(--text-faint); font-size: 9px; }
+  .entry-pick-btn { align-self: flex-start; padding: 2px 0; border: 0; background: none; color: var(--accent-fg); font-family: var(--font-ui); font-size: 10px; cursor: pointer; }
+  .entry-match-picker { display: flex; flex-direction: column; gap: 2px; max-height: 132px; overflow: auto; padding: 4px; border: 1px solid var(--border-dim); border-radius: var(--radius-sm); background: var(--bg-surface); }
+  .entry-match-option { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-2); min-width: 0; padding: 5px 7px; border: 1px solid transparent; border-radius: var(--radius-sm); background: none; color: var(--text-secondary); text-align: left; cursor: pointer; }
+  .entry-match-option:hover, .entry-match-option-selected { background: var(--accent-muted); border-color: var(--accent-dim); }
+  .entry-match-option span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-xs); }
+  .entry-match-option small { flex-shrink: 0; color: var(--text-faint); font-size: 9px; }
   .entry-no-match { font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); letter-spacing: var(--tracking-wide); }
   .entry-searching { font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); letter-spacing: var(--tracking-wide); }
   .entry-done { font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--color-success); letter-spacing: var(--tracking-wide); }

@@ -1824,7 +1824,15 @@
       "migrateTitles_one": "Migrate {{count}} title",
       "migrateTitles_other": "Migrate {{count}} titles",
       "migrating": "Migrating…",
-      "keepsRunning": "This keeps running on the server if you close this window."
+      "keepsRunning": "This keeps running on the server if you close this window.",
+      "selectDestinations": "Select destination sources",
+      "toggleVisibleSources": "Select / clear visible",
+      "selectedSources": "{{count}} sources selected",
+      "searchSelectedSources": "Search selected sources",
+      "searchAcrossSources": "Searching across {{count}} sources",
+      "chooseMatch": "Choose match",
+      "changeMatch": "Change match",
+      "noAutomaticMatch": "No automatic match"
     }
   },
   "browse": {

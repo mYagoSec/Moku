@@ -1,0 +1,51 @@
+import type { Manga, Source } from "#lib/types/index.ts";
+
+export interface SourceMigrationCandidate {
+  manga: Manga;
+  similarity: number;
+  source: Source;
+}
+
+/**
+ * Merge search results from several target extensions without collapsing
+ * identical external IDs from different sources. Keep a useful number of
+ * alternatives per source so one extension cannot crowd out the others.
+ */
+export function mergeSourceMigrationCandidates(
+  existing: readonly SourceMigrationCandidate[],
+  incoming: readonly SourceMigrationCandidate[],
+  perSourceLimit = 6,
+  totalLimit = 24,
+): SourceMigrationCandidate[] {
+  const bestByIdentity = new Map<string, SourceMigrationCandidate>();
+  for (const candidate of [...existing, ...incoming]) {
+    if (!Number.isFinite(candidate.similarity)) continue;
+    const identity = `${candidate.source.id}\u0000${candidate.manga.sourceEntryId ?? candidate.manga.id}`;
+    const current = bestByIdentity.get(identity);
+    if (!current || candidate.similarity > current.similarity) bestByIdentity.set(identity, candidate);
+  }
+
+  const ordered = [...bestByIdentity.values()].sort((a, b) =>
+    b.similarity - a.similarity ||
+    a.manga.title.localeCompare(b.manga.title) ||
+    a.source.displayName.localeCompare(b.source.displayName),
+  );
+  const perSource = new Map<string, number>();
+  const selected: SourceMigrationCandidate[] = [];
+  for (const candidate of ordered) {
+    const count = perSource.get(candidate.source.id) ?? 0;
+    if (count >= Math.max(1, perSourceLimit)) continue;
+    perSource.set(candidate.source.id, count + 1);
+    selected.push(candidate);
+    if (selected.length >= Math.max(1, totalLimit)) break;
+  }
+  return selected;
+}
+
+export function preferredSourceMigrationCandidate(
+  candidates: readonly SourceMigrationCandidate[],
+  minimumSimilarity = 0.3,
+): SourceMigrationCandidate | null {
+  const best = candidates[0];
+  return best && best.similarity > minimumSimilarity ? best : null;
+}
