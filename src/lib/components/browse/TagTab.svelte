@@ -18,6 +18,7 @@
     sourceCacheLoading:   boolean;
     sourceCacheEnriching: boolean;
     sourceCacheEnrichErrorCount: number;
+    sourceCacheEnrichRemaining: number;
     sourceCacheRevision: number;
     onRetryGenreEnrichment: () => void;
     onPreview:            (m: Manga) => void;
@@ -25,7 +26,7 @@
   let {
     allSources, sourceCache,
     sourceCacheReady, sourceCacheLoading, sourceCacheEnriching,
-    sourceCacheEnrichErrorCount, sourceCacheRevision, onRetryGenreEnrichment,
+    sourceCacheEnrichErrorCount, sourceCacheEnrichRemaining, sourceCacheRevision, onRetryGenreEnrichment,
     onPreview,
   }: Props = $props();
 
@@ -375,11 +376,16 @@
       </div>
     {:else}
 
-      {#if sourceCacheEnrichErrorCount > 0 || tag_filterSourceErrors.length > 0 || tag_metadataFailures > 0 || tag_unverifiedResults > 0}
+      {#if sourceCacheEnrichErrorCount > 0 || sourceCacheEnrichRemaining > 0 || tag_filterSourceErrors.length > 0 || tag_metadataFailures > 0 || tag_unverifiedResults > 0}
         <div class="tagDataWarning">
           {#if sourceCacheEnrichErrorCount > 0}
             <span>{t("browse.tag.metadataErrors", { count: sourceCacheEnrichErrorCount })}</span>
-            <button onclick={onRetryGenreEnrichment}>{t("browse.tag.retryMetadata")}</button>
+          {/if}
+          {#if sourceCacheEnrichRemaining > 0}
+            <span>{t("browse.tag.metadataPending", { count: sourceCacheEnrichRemaining })}</span>
+            <button disabled={sourceCacheEnriching} onclick={onRetryGenreEnrichment}>
+              {sourceCacheEnrichErrorCount > 0 ? t("browse.tag.retryMetadata") : t("browse.tag.loadMoreMetadata")}
+            </button>
           {/if}
           {#if tag_filterSourceErrors.length > 0}
             <span>{t("browse.tag.filterSourceErrors", { count: tag_filterSourceErrors.length })}</span>
