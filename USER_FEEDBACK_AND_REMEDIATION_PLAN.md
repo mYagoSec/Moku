@@ -429,3 +429,34 @@ A hero stage usa altura fixa (374 px) e a coluna de capa largura fixa (256 px), 
 - CI #147 (`50133957632`) e #148 (`50134203698`) concluíram com sucesso: Svelte/TypeScript, traduções, testes unitários e build estático.
 - Testar no Windows a independência em ambas as direções, persistência após reiniciar, estado com todas as fontes Popular desligadas e troca de tipo de conteúdo.
 - Próxima etapa: validação manual de variantes `ALL` no Windows e continuação do P0 relativo a intervalos/lacunas de capítulos.
+
+
+## 14. Integração gerenciada do FlareSolverr no Moku/Tsunagu (17/12/2026)
+
+**Status:** implementação iniciada; aguardando CI completo e testes manuais no Windows.
+
+### Critérios de aceite
+- Selecionar Gerenciado no Moku deve persistir a escolha, baixar a release suportada se necessário e iniciar FlareSolverr junto com Tsunagu/Moku, sem janela de CMD.
+- O processo gerenciado deve ser supervisionado, reportar falha/saída inesperada e encerrar a árvore de processos no fechamento do Tsunagu/Moku.
+- O startup do Tsunagu não deve ficar bloqueado pelo download ou pela inicialização do FlareSolverr.
+- O status no Moku deve mostrar modo, estado, progresso, versão, endereço, conectividade e erro; atualizar enquanto o serviço está habilitado.
+- Managed: instalar, iniciar/reiniciar quando necessário e remover. Remover deve desativar o modo antes de excluir arquivos.
+- External: mostrar o endereço configurado e testar o endpoint `/health`, sem tentar iniciar ou remover o processo externo.
+- Disabled: nenhum processo FlareSolverr deve ser iniciado.
+- Requisições das extensões devem continuar passando pelo CloudflareInterceptor existente, que só chama o solver quando identifica um desafio compatível.
+- Corrigir a resposta GraphQL da remoção para respeitar o Boolean declarado no schema.
+- Testes unitários cobrem /health real, rejeição de resposta HTTP 200 genérica e estados External saudável/não alcançável.
+
+### Matriz de validação
+- Managed na primeira execução: baixar, instalar, iniciar, verificar saúde e estado no painel.
+- Managed em reinicializações seguintes: iniciar sem baixar novamente e sem abrir CMD.
+- Shutdown do Moku: não deixar FlareSolverr/Chrome órfãos.
+- Testar erro de download, falta de Chrome/Chromium, processo que encerra antes de ficar saudável e conflito na porta 8191.
+- External com endpoint saudável e inválido, incluindo endereço sem esquema/porta incorreta.
+- Desativar/remover e confirmar que a preferência e o processo correspondem ao estado escolhido.
+- Confirmar que o modo Disabled permanece o padrão e não baixa o pacote sem escolha explícita.
+
+### Observações
+- Não embutir automaticamente o grande pacote Windows no instalador principal: o download gerenciado ocorre apenas quando o usuário escolhe Managed.
+- A disponibilidade do FlareSolverr não significa que todo Cloudflare, CAPTCHA ou proteção de origem será resolvido.
+- Não marcar como concluído até os workflows backend/sandbox/frontend concluírem com sucesso e a validação de ciclo de vida ser realizada no Windows real.
