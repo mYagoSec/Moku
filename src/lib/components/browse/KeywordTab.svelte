@@ -540,6 +540,9 @@
           {t("browse.keyword.sourceCount", { count: kw_visibleCount })}
         {/if}
       </p>
+      {#if !popularExhausted}
+        <button class="popularRetryButton" type="button" onclick={onPopularLoadMore}>{t("browse.common.loadMore")}</button>
+      {/if}
     </div>
   {/if}
 {:else if kw_pending}
@@ -686,6 +689,8 @@
   .emptyIcon     { color: var(--text-faint); opacity: 0.5; }
   .emptyText     { font-size: var(--text-sm); color: var(--text-muted); font-weight: var(--weight-medium); margin: 0; }
   .emptyHint     { font-family: var(--font-ui); font-size: var(--text-xs); color: var(--text-faint); letter-spacing: var(--tracking-wide); margin: 0; }
+  .popularRetryButton { margin-top: var(--sp-2); padding: 6px 14px; border: 1px solid var(--border-dim); border-radius: var(--radius-md); background: var(--bg-raised); color: var(--text-muted); font-family: var(--font-ui); font-size: var(--text-xs); cursor: pointer; transition: color var(--t-base), border-color var(--t-base), background var(--t-base); }
+  .popularRetryButton:hover { color: var(--accent-fg); border-color: var(--accent-dim); background: var(--accent-muted); }
   @keyframes anim-spin { from { transform: rotate(0deg) } to { transform: rotate(360deg) } }
   .anim-spin     { animation: anim-spin 0.8s linear infinite; }
 </style>
