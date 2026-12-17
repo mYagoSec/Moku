@@ -42,6 +42,7 @@ test("failed or stale page requests do not skip a source page", () => {
   const pages = createPopularPageStates(["A"]);
   // A network failure makes no setPopularPageResult call, so page 1 can retry.
   assert.equal(getPopularNextPage(pages, "A"), 1);
+  assert.equal(hasPopularPagesRemaining(pages), true);
   setPopularPageResult(pages, "A", 2, true); // stale response
   assert.equal(getPopularNextPage(pages, "A"), 1);
   setPopularPageResult(pages, "A", 1, true);
