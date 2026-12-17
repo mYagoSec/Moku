@@ -134,7 +134,3 @@ export function clearPopularViewSnapshot(): void {
   popularViewSnapshot = null;
 }
 
-
-export function savePopularResultsSnapshot(snapshot: PopularResultsSnapshot): void {
-  popularResultsSnapshot = clone(snapshot);
-}
