@@ -70,12 +70,7 @@ export const MANGA_STATUSES: { value: string; label: MessageKey }[] = [
   { value: "UNKNOWN",   label: "common.unknown"         },
 ];
 
-export { matchesTagMode } from "./tagSearch.ts";
-
-export function matchesStatus(m: { status?: string | null }, statuses: string[]): boolean {
-  if (statuses.length === 0) return true;
-  return !!m.status && statuses.includes(m.status);
-}
+export { matchesTagMode, matchesStatus, needsTagSearchDetails, matchesTagSearchResult } from "./tagSearch.ts";
 
 export function buildGenreFilterInputs(
   nodes: FilterNode[],
@@ -110,7 +105,7 @@ export function filterSourceCache(
   _settings?: unknown,
 ): CachedManga[] {
   return [...sourceCache.values()].filter((m) => {
-    const statusMatch = statuses.length === 0 || statuses.includes(m.status);
+    const statusMatch = matchesStatus(m, statuses);
 
     let genreMatch = true;
     if (tags.length > 0) {
