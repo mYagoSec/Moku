@@ -4,7 +4,7 @@
   import { tsunagu }             from "#lib/server-adapters/tsunagu/index.ts";
   import { settingsState }       from "#lib/state/settings.svelte.ts";
   import { dedupeMangaById, dedupeMangaByTitle, normalizeTitle } from "#lib/core/titles.ts";
-  import { runConcurrent, filterSourceCache, buildGenreFilterInputs, buildTagSearchPlans, isNativeTagFilterAuthoritative, matchesTagMode, matchesStatus, needsTagSearchDetails, matchesTagSearchResult, COMMON_GENRES, MANGA_STATUSES, toBrowseManga, type TagMode, type CachedManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
+  import { runConcurrent, filterSourceCache, buildGenreFilterInputs, buildTagSearchPlans, isNativeTagFilterAuthoritative, matchesTagMode, matchesStatus, needsTagSearchDetails, matchesTagSearchResult, takeFairSourceTasks, COMMON_GENRES, MANGA_STATUSES, toBrowseManga, type TagMode, type CachedManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
   import { resolvedCover } from "#lib/core/cover/coverResolver.ts";
   import Thumbnail               from "#lib/components/shared/manga/Thumbnail.svelte";
   import type { Manga, Source }  from "#lib/types/index.ts";
@@ -97,12 +97,35 @@
     const seenIds    = new Set(tag_fanOut.map((m) => m.id));
     const seenTitles = new Set(tag_fanOut.map((m) => normalizeTitle(m.title)).filter(Boolean));
     let anySourceHasMore = false;
-    let remainingEnrichmentBudget = 80;
     const failedSources: string[] = [];
+    const detailQueues = new Map<string, Map<string, {
+      manga: Manga;
+      validationPlans: Array<{ tags: string[]; validateTags: boolean }>;
+      planKeys: Set<string>;
+    }>>();
     let metadataFailures = 0;
     let unverifiedResults = 0;
 
+    const appendUnique = (incoming: Manga[]) => {
+      const toAdd: Manga[] = [];
+      for (const manga of incoming) {
+        if (seenIds.has(manga.id)) continue;
+        const key = normalizeTitle(manga.title);
+        if (key && seenTitles.has(key)) continue;
+        seenIds.add(manga.id);
+        if (key) seenTitles.add(key);
+        toAdd.push(manga);
+      }
+      if (toAdd.length) tag_fanOut = [...tag_fanOut, ...toAdd].slice(0, SEARCH_LIMIT);
+    };
+
     await runConcurrent(srcs, async (src) => {
+      const sourceDetailQueue = new Map<string, {
+        manga: Manga;
+        validationPlans: Array<{ tags: string[]; validateTags: boolean }>;
+        planKeys: Set<string>;
+      }>();
+      detailQueues.set(src.id, sourceDetailQueue);
       let nodes: FilterNode[] | null = null;
       if (tags.length > 0) {
         try {
@@ -161,58 +184,25 @@
           const needingDetails = rawCandidates.filter((m) =>
             needsTagSearchDetails(m, validationTags, mode, validateTags, statuses)
           );
-          const detailBatch = needingDetails.slice(0, remainingEnrichmentBudget);
-          remainingEnrichmentBudget -= detailBatch.length;
-          const verified: Manga[] = [];
-
-          await runConcurrent(detailBatch, async (m) => {
-            if (ctrl.signal.aborted) return;
-            if (!m.sourceEntryId) {
+          for (const manga of needingDetails) {
+            if (!manga.sourceEntryId) {
               unverifiedResults++;
-              return;
+              continue;
             }
-            try {
-              const info = await tsunagu.mangaInfo(src.id, m.sourceEntryId, false);
-              if (ctrl.signal.aborted) return;
-              const genres = (info.genres ?? []).map((genre) => genre.trim()).filter(Boolean);
-              const status = m.status && m.status !== "UNKNOWN"
-                ? m.status
-                : info.status ?? "UNKNOWN";
-              const hydrated: Manga = {
-                ...m,
-                genre: genres.length ? genres : (m.genre ?? []),
-                status,
-              };
-              const tagsUnverified = validateTags && !(hydrated.genre ?? []).length;
-              const statusUnverified = statuses.length > 0
-                && !statuses.includes("UNKNOWN")
-                && (!m.status || m.status === "UNKNOWN")
-                && (!info.status || info.status === "UNKNOWN");
-              if (tagsUnverified || statusUnverified) {
-                unverifiedResults++;
-                return;
-              }
-              if (matchesTagSearchResult(hydrated, validationTags, mode, validateTags, statuses)) {
-                verified.push(hydrated);
-              }
-            } catch (error: any) {
-              if (!ctrl.signal.aborted && error?.name !== "AbortError") metadataFailures++;
+            const pending = sourceDetailQueue.get(manga.id) ?? {
+              manga,
+              validationPlans: [],
+              planKeys: new Set<string>(),
+            };
+            const planKey = `${validateTags ? "tags" : "status"}:${validationTags.map((value) => value.toLowerCase()).join("|")}`;
+            if (!pending.planKeys.has(planKey)) {
+              pending.planKeys.add(planKey);
+              pending.validationPlans.push({ tags: validationTags, validateTags });
             }
-          }, ctrl.signal);
-
-          unverifiedResults += Math.max(0, needingDetails.length - detailBatch.length);
-          candidates.push(...verified);
-
-          const toAdd: Manga[] = [];
-          for (const m of candidates) {
-            if (seenIds.has(m.id)) continue;
-            const key = normalizeTitle(m.title);
-            if (key && seenTitles.has(key)) continue;
-            seenIds.add(m.id);
-            if (key) seenTitles.add(key);
-            toAdd.push(m);
+            sourceDetailQueue.set(manga.id, pending);
           }
-          if (toAdd.length) tag_fanOut = [...tag_fanOut, ...toAdd].slice(0, SEARCH_LIMIT);
+
+          appendUnique(candidates);
           if (tag_fanOut.length >= SEARCH_LIMIT) break;
         }
 
@@ -221,6 +211,58 @@
       }
 
       if (sourceHasMore) anySourceHasMore = true;
+    }, ctrl.signal);
+
+    if (ctrl.signal.aborted) return;
+
+    const fairDetailTasks = takeFairSourceTasks(
+      srcs.map((source) => ({
+        sourceId: source.id,
+        tasks: [...(detailQueues.get(source.id)?.values() ?? [])],
+      })),
+      80,
+    );
+    const selectedDetailIds = new Set(
+      fairDetailTasks.map(({ sourceId, task }) => `${sourceId}:${task.manga.id}`)
+    );
+    for (const [sourceId, queue] of detailQueues) {
+      for (const pending of queue.values()) {
+        if (!selectedDetailIds.has(`${sourceId}:${pending.manga.id}`)) unverifiedResults++;
+      }
+    }
+
+    await runConcurrent(fairDetailTasks, async ({ sourceId, task }) => {
+      if (ctrl.signal.aborted) return;
+      try {
+        const info = await tsunagu.mangaInfo(sourceId, task.manga.sourceEntryId, false);
+        if (ctrl.signal.aborted) return;
+        const genres = (info.genres ?? []).map((genre) => genre.trim()).filter(Boolean);
+        const status = task.manga.status && task.manga.status !== "UNKNOWN"
+          ? task.manga.status
+          : info.status ?? "UNKNOWN";
+        const hydrated: Manga = {
+          ...task.manga,
+          genre: genres.length ? genres : (task.manga.genre ?? []),
+          status,
+        };
+        const tagsUnverified = task.validationPlans.some((plan) =>
+          plan.validateTags && !(hydrated.genre ?? []).length
+        );
+        const statusUnverified = statuses.length > 0
+          && !statuses.includes("UNKNOWN")
+          && (!task.manga.status || task.manga.status === "UNKNOWN")
+          && (!info.status || info.status === "UNKNOWN");
+        if (tagsUnverified || statusUnverified) {
+          unverifiedResults++;
+          return;
+        }
+        const matched = task.validationPlans.some((plan) =>
+          matchesTagSearchResult(hydrated, plan.tags, mode, plan.validateTags, statuses)
+        );
+        if (matched) appendUnique([hydrated]);
+      } catch (error: any) {
+        if (!ctrl.signal.aborted && error?.name !== "AbortError") metadataFailures++;
+      }
     }, ctrl.signal);
 
     if (ctrl.signal.aborted) return;
