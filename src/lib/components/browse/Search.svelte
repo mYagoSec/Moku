@@ -471,12 +471,9 @@
     if (ct === prevContentType) return;
     prevContentType = ct;
     untrack(() => {
-      popular_abortCtrl?.abort();
-      popular_raw = [];
-      popular_seenIds.clear();
-      popular_seenTitles.clear();
-      popular_sourceCursor = 0;
-      popular_nextPageBySource.clear();
+      // Clear the source-pool identity too, so the next Popular effect rebuilds
+      // even when every remaining source has the newly selected content type.
+      resetPopularState();
       sourceCacheAbort?.abort();
       sourceCache.clear();
       sourceCacheReady   = false;
