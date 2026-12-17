@@ -26,7 +26,7 @@ export function carryOverPrefs(fromMediaId: string, toMediaId: string | null | u
 	}
 }
 
-export function carryOverBookmarks(fromMediaId: string, oldChapters: Chapter[], entry: LibraryEntry) {
+export function carryOverBookmarks(fromMediaId: string, oldChapters: ReadonlyArray<Pick<Chapter, "id" | "number">>, entry: LibraryEntry) {
 	const oldNumById = new Map(oldChapters.map((c) => [c.id, c.number ?? -1]))
 	const numToNew = new Map<number, string>()
 	for (const c of entry.chapters ?? []) {

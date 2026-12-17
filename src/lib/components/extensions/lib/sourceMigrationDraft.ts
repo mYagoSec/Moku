@@ -23,6 +23,37 @@ export interface SourceMigrationDraft {
   entries: SourceMigrationDraftEntry[];
 }
 
+export interface SourceMigrationChapterSnapshot {
+  id: string;
+  number: number | null;
+}
+
+/** In-memory handoff used to reattach to the same server job after closing the modal. */
+export interface SourceMigrationJobResume {
+  version: 1;
+  sourceId: string;
+  mangaIds: string[];
+  jobId: string;
+  oldChaptersByMediaId: Record<string, SourceMigrationChapterSnapshot[]>;
+}
+
+function hasExactMangaIdSet(expectedIds: readonly string[], storedIds: readonly string[]): boolean {
+  const expected = [...new Set(expectedIds)].sort();
+  const stored = [...new Set(storedIds)].sort();
+  return expected.length === expectedIds.length && stored.length === storedIds.length &&
+    expected.length === stored.length && expected.every((id, index) => id === stored[index]);
+}
+
+export function isSourceMigrationJobResumeFor(
+  resume: SourceMigrationJobResume | null | undefined,
+  sourceId: string,
+  mangaIds: readonly string[],
+): resume is SourceMigrationJobResume {
+  return !!resume && resume.version === 1 && !!resume.jobId && resume.sourceId === sourceId &&
+    hasExactMangaIdSet(mangaIds, resume.mangaIds) &&
+    Object.keys(resume.oldChaptersByMediaId).every(id => resume.mangaIds.includes(id));
+}
+
 export function sourceMigrationTaskKey(mediaId: string, sourceId: string): string {
   return JSON.stringify([mediaId, sourceId]);
 }
@@ -40,13 +71,8 @@ export function isSourceMigrationDraftFor(
   sourceId: string,
   mangaIds: readonly string[],
 ): draft is SourceMigrationDraft {
-  if (!draft || draft.version !== 1 || draft.sourceId !== sourceId) return false;
-  const expected = [...new Set(mangaIds)].sort();
-  const stored = [...new Set(draft.mangaIds)].sort();
-  return expected.length === mangaIds.length &&
-    stored.length === draft.mangaIds.length &&
-    expected.length === stored.length &&
-    expected.every((id, index) => id === stored[index]);
+  return !!draft && draft.version === 1 && draft.sourceId === sourceId &&
+    hasExactMangaIdSet(mangaIds, draft.mangaIds);
 }
 
 /** Drops removed destinations and all candidate/progress references tied to them. */

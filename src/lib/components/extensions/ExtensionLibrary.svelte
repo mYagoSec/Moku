@@ -12,7 +12,7 @@
   import { t, type MessageKey } from "#lib/i18n/index.svelte.ts";
 
   import { libraryByExtension, type LibraryManga, type SourceNode, type SourceLibrary } from "#lib/components/extensions/lib/extensionLibrary.ts";
-  import { isSourceMigrationDraftFor, type SourceMigrationDraft } from "#lib/components/extensions/lib/sourceMigrationDraft.ts";
+  import { isSourceMigrationDraftFor, isSourceMigrationJobResumeFor, type SourceMigrationDraft, type SourceMigrationJobResume } from "#lib/components/extensions/lib/sourceMigrationDraft.ts";
   import SourceMigrateModal  from "#lib/components/extensions/panels/SourceMigrateModal.svelte";
 
   type SourceEntry = { id: string; displayName: string };
@@ -53,6 +53,7 @@
 
   let migrateTarget: { sourceId: string; sourceName: string; iconUrl: string; contentType: string | null; manga: LibraryManga[] } | null = $state(null);
   let migrateDraft: SourceMigrationDraft | null = $state(null);
+  let migrateJobResume: SourceMigrationJobResume | null = $state(null);
   const allManga = $derived(isLocal ? localItems : groups.flatMap(g => g.manga));
 
   const filtered = $derived((() => {
@@ -239,8 +240,12 @@
 
   function openMigrate(group: SourceLibrary) {
     const node = sourceNodes.find(s => s.id === group.sourceId);
-    if (!isSourceMigrationDraftFor(migrateDraft, group.sourceId, group.manga.map(item => item.id))) {
+    const mangaIds = group.manga.map(item => item.id);
+    if (!isSourceMigrationDraftFor(migrateDraft, group.sourceId, mangaIds)) {
       migrateDraft = null;
+    }
+    if (!isSourceMigrationJobResumeFor(migrateJobResume, group.sourceId, mangaIds)) {
+      migrateJobResume = null;
     }
     migrateTarget = {
       sourceId:   group.sourceId,
@@ -535,8 +540,9 @@
     contentType={migrateTarget.contentType}
     manga={migrateTarget.manga}
     initialDraft={migrateDraft}
-    onClose={(draft) => { migrateDraft = draft; migrateTarget = null; }}
-    onDone={() => { migrateDraft = null; migrateTarget = null; load(); }}
+    initialJobResume={migrateJobResume}
+    onClose={(draft, jobResume) => { migrateDraft = draft; migrateJobResume = jobResume; migrateTarget = null; }}
+    onDone={() => { migrateDraft = null; migrateJobResume = null; migrateTarget = null; load(); }}
   />
 {/if}
 

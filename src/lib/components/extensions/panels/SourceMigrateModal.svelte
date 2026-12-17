@@ -13,11 +13,11 @@
   import { t }               from "#lib/i18n/index.svelte.ts";
   import { settingsState }  from "#lib/state/settings.svelte.ts";
   import type { Manga, Source } from "#lib/types/index.ts";
-  import type { PreviewChapter, Chapter } from "#lib/server-adapters/types.ts";
+  import type { PreviewChapter } from "#lib/server-adapters/types.ts";
   import { canonicalLang, langBadge, LANG_ALL } from "#lib/core/lang.ts";
   import { toBrowseManga, toSource } from "#lib/components/browse/lib/searchFilter.ts";
   import type { LibraryManga }          from "#lib/components/extensions/lib/extensionLibrary.ts";
-  import { canCloseSourceMigration, isSourceMigrationDraftFor, revalidateSourceMigrationDraft, sourceMigrationTaskKey, type SourceMigrationDraft } from "#lib/components/extensions/lib/sourceMigrationDraft.ts";
+  import { canCloseSourceMigration, isSourceMigrationDraftFor, revalidateSourceMigrationDraft, sourceMigrationTaskKey, type SourceMigrationDraft, type SourceMigrationChapterSnapshot, type SourceMigrationJobResume } from "#lib/components/extensions/lib/sourceMigrationDraft.ts";
 
   interface Props {
     sourceId:      string;
@@ -26,10 +26,11 @@
     contentType?:  string | null;
     manga:         LibraryManga[];
     initialDraft?: SourceMigrationDraft | null;
-    onClose:       (draft: SourceMigrationDraft | null) => void;
+    initialJobResume?: SourceMigrationJobResume | null;
+    onClose:       (draft: SourceMigrationDraft | null, jobResume: SourceMigrationJobResume | null) => void;
     onDone:        () => void;
   }
-  let { sourceId, sourceName, sourceIconUrl, contentType = null, manga, initialDraft = null, onClose, onDone }: Props = $props();
+  let { sourceId, sourceName, sourceIconUrl, contentType = null, manga, initialDraft = null, initialJobResume = null, onClose, onDone }: Props = $props();
 
   type Phase = "pick-target" | "review" | "migrating" | "done";
 
@@ -73,12 +74,25 @@
     };
   }
 
+  function buildJobResume(): SourceMigrationJobResume | null {
+    if (!serverRun || !serverJobId) return null;
+    return {
+      version: 1,
+      sourceId,
+      mangaIds: manga.map(item => item.id),
+      jobId: serverJobId,
+      oldChaptersByMediaId: Object.fromEntries(
+        [...oldChapters].map(([mediaId, chapters]) => [mediaId, chapters.map(({ id, number }) => ({ id, number }))]),
+      ),
+    };
+  }
+
   function close(): void {
     // A backend job survives unmounting and can be reattached on reopen. The legacy
     // client-driven fallback cannot, so keep its modal mounted until it completes.
     if (!canCloseSourceMigration(phase, serverRun)) return;
     searchAbort?.abort();
-    onClose(buildDraft());
+    onClose(buildDraft(), buildJobResume());
   }
 
   function onKey(e: KeyboardEvent) { if (e.key === "Escape") close(); }
@@ -97,6 +111,10 @@
   let langStripOverflow = $state(false);
 
   let entries: EntryResult[]    = $state([]);
+  let serverJobId = $state<string | null>(initialJobResume?.jobId ?? null);
+  const oldChapters = new Map<string, SourceMigrationChapterSnapshot[]>(
+    Object.entries(initialJobResume?.oldChaptersByMediaId ?? {}).map(([mediaId, chapters]) => [mediaId, chapters.map(chapter => ({ ...chapter }))]),
+  );
   let searchProgress            = $state({ done: 0, total: 0 });
   let migrateProgress           = $state({ done: 0, total: 0, failed: 0, skipped: 0 });
   let cancellingItemIds          = $state<string[]>([]);
@@ -373,7 +391,6 @@
     phase = "pick-target";
   }
 
-  const oldChapters = new Map<string, Chapter[]>();
   let serverRun = $state(false);
   const carried = new Set<string>();
   let destroyed = false;
@@ -382,6 +399,7 @@
 
   async function startMigration() {
     const toMigrate = entries.filter(e => e.status === "found" && e.match);
+    serverJobId = null;
     migrateProgress = { done: 0, total: toMigrate.length, failed: 0, skipped: 0 };
     phase = "migrating";
 
@@ -405,7 +423,8 @@
     follow(job);
   }
 
-  function follow(job: MigrationJob) {
+  function follow(job: MigrationJob, notify = true) {
+    serverJobId = job.id;
     if (pollTimer) {
       clearTimeout(pollTimer);
       pollTimer = null;
@@ -448,11 +467,13 @@
     phase = "done";
     const migrated = job.items.filter(item => item.state === "MIGRATED").length;
     const skipped = job.items.filter(item => item.state === "SKIPPED").length;
-    addToast({
-      kind: "success",
-      title: t("extensions.migrate.toastComplete"),
-      body: t("extensions.migrate.toastBody", { migrated, failed: job.failed, skipped }),
-    });
+    if (notify) {
+      addToast({
+        kind: "success",
+        title: t("extensions.migrate.toastComplete"),
+        body: t("extensions.migrate.toastBody", { migrated, failed: job.failed, skipped }),
+      });
+    }
   }
 
   async function carryOver(it: MigrationItem) {
@@ -508,18 +529,20 @@
     });
   }
 
-  // Reopened while a batch runs on the server: show it instead of starting over.
+  // Reopened while a batch runs on the server, or after it finished while the modal was closed.
   $effect(() => {
     tsunagu.migrationJob().then(job => {
-      if (!job?.running || destroyed) return;
+      if (!job || destroyed) return;
+      const restoringCompletedJob = !!initialJobResume && job.id === initialJobResume.jobId && !job.running;
+      if (!job.running && !restoringCompletedJob) return;
       const known = new Map(manga.map(m => [m.id, m]));
       entries = job.items.map(it => ({
         manga: known.get(it.mediaId) ?? { id: it.mediaId, title: it.title, thumbnailUrl: "", unreadCount: 0, downloadCount: 0, source: null },
         match: null, options: [], selectedSource: null, excluded: false,
         chapters: [], similarity: 0, status: "pending", manualSelection: false,
       }));
-      phase = "migrating";
-      follow(job);
+      phase = job.running ? "migrating" : "done";
+      follow(job, !restoringCompletedJob);
     }).catch(() => {});
   });
 </script>

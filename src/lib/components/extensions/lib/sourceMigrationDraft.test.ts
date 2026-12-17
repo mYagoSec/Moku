@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   canCloseSourceMigration,
+  isSourceMigrationJobResumeFor,
   isSourceMigrationDraftFor,
   revalidateSourceMigrationDraft,
   sourceMigrationTaskKey,
@@ -85,4 +86,20 @@ test("a legacy client-driven batch cannot be closed before it finishes", () => {
   assert.equal(canCloseSourceMigration("pick-target", false), true);
   assert.equal(canCloseSourceMigration("review", false), true);
   assert.equal(canCloseSourceMigration("done", false), true);
+});
+
+
+test("server job resume is bound to the exact source and library group", () => {
+  const resume = {
+    version: 1 as const,
+    sourceId: "original",
+    mangaIds: ["one", "two"],
+    jobId: "17",
+    oldChaptersByMediaId: { one: [{ id: "chapter-1", number: 1 }] },
+  };
+  assert.equal(isSourceMigrationJobResumeFor(resume, "original", ["two", "one"]), true);
+  assert.equal(isSourceMigrationJobResumeFor(resume, "other", ["one", "two"]), false);
+  assert.equal(isSourceMigrationJobResumeFor(resume, "original", ["one"]), false);
+  assert.equal(isSourceMigrationJobResumeFor(resume, "original", ["one", "two", "three"]), false);
+  assert.equal(isSourceMigrationJobResumeFor({ ...resume, oldChaptersByMediaId: { unrelated: [] } }, "original", ["one", "two"]), false);
 });
