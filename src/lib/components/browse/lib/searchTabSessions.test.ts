@@ -98,3 +98,68 @@ test("Source snapshots are defensive across nested filters and result rows", () 
   assert.equal(readSourceBrowseSnapshot()?.filterNodes[0].__typename, "TriStateFilter");
   assert.equal(readSourceBrowseSnapshot()?.results.length, 1);
 });
+
+
+import {
+  clearPopularResultsSnapshot,
+  clearPopularViewSnapshot,
+  readPopularResultsSnapshot,
+  readPopularViewSnapshot,
+  savePopularResultsSnapshot,
+  savePopularViewSnapshot,
+  type PopularResultsSnapshot,
+  type PopularViewSnapshot,
+} from "#lib/components/browse/lib/searchTabSessions.ts";
+
+const popularResultsSample = (): PopularResultsSnapshot => ({
+  results: [manga("popular-a")],
+  sourcePool: [source()],
+  sourceCursor: 1,
+  nextPageBySource: [["source-a", 4]],
+  exhausted: false,
+  resumePending: true,
+});
+
+const popularViewSample = (): PopularViewSnapshot => ({
+  renderCount: 72,
+  shuffled: true,
+  shuffledIds: ["popular-a", "popular-b", "popular-c"],
+  scrollTop: 640,
+});
+
+test("Popular results snapshot preserves per-source cursors and in-flight resume state", () => {
+  savePopularResultsSnapshot(popularResultsSample());
+  const restored = readPopularResultsSnapshot();
+  assert.ok(restored);
+  assert.equal(restored.sourceCursor, 1);
+  assert.deepEqual(restored.nextPageBySource, [["source-a", 4]]);
+  assert.equal(restored.resumePending, true);
+  assert.equal(restored.results[0].id, "popular-a");
+});
+
+test("Popular results snapshots return defensive copies", () => {
+  savePopularResultsSnapshot(popularResultsSample());
+  const restored = readPopularResultsSnapshot();
+  assert.ok(restored);
+  restored.results.push(manga("mutated"));
+  restored.nextPageBySource.push(["source-b", 1]);
+  assert.equal(readPopularResultsSnapshot()?.results.length, 1);
+  assert.deepEqual(readPopularResultsSnapshot()?.nextPageBySource, [["source-a", 4]]);
+});
+
+test("Popular view snapshot preserves shuffle order, rendered count and scroll", () => {
+  savePopularViewSnapshot(popularViewSample());
+  const restored = readPopularViewSnapshot();
+  assert.ok(restored);
+  assert.equal(restored.renderCount, 72);
+  assert.equal(restored.shuffled, true);
+  assert.deepEqual(restored.shuffledIds, ["popular-a", "popular-b", "popular-c"]);
+  assert.equal(restored.scrollTop, 640);
+  restored.shuffledIds.reverse();
+  assert.deepEqual(readPopularViewSnapshot()?.shuffledIds, ["popular-a", "popular-b", "popular-c"]);
+});
+
+afterEach(() => {
+  clearPopularResultsSnapshot();
+  clearPopularViewSnapshot();
+});

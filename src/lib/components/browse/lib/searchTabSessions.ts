@@ -89,3 +89,52 @@ export function readSourceBrowseSnapshot(
 export function clearSourceBrowseSnapshot(): void {
   sourceSnapshot = null;
 }
+
+
+export interface PopularResultsSnapshot {
+  results: Manga[];
+  sourcePool: Source[];
+  sourceCursor: number;
+  nextPageBySource: [string, number][];
+  exhausted: boolean;
+  resumePending: boolean;
+}
+
+export interface PopularViewSnapshot {
+  renderCount: number;
+  shuffled: boolean;
+  shuffledIds: string[];
+  scrollTop: number;
+}
+
+let popularResultsSnapshot: PopularResultsSnapshot | null = null;
+let popularViewSnapshot: PopularViewSnapshot | null = null;
+
+export function savePopularResultsSnapshot(snapshot: PopularResultsSnapshot): void {
+  popularResultsSnapshot = clone(snapshot);
+}
+
+export function readPopularResultsSnapshot(): PopularResultsSnapshot | null {
+  return popularResultsSnapshot ? clone(popularResultsSnapshot) : null;
+}
+
+export function clearPopularResultsSnapshot(): void {
+  popularResultsSnapshot = null;
+}
+
+export function savePopularViewSnapshot(snapshot: PopularViewSnapshot): void {
+  popularViewSnapshot = clone(snapshot);
+}
+
+export function readPopularViewSnapshot(): PopularViewSnapshot | null {
+  return popularViewSnapshot ? clone(popularViewSnapshot) : null;
+}
+
+export function clearPopularViewSnapshot(): void {
+  popularViewSnapshot = null;
+}
+
+
+export function savePopularResultsSnapshot(snapshot: PopularResultsSnapshot): void {
+  popularResultsSnapshot = clone(snapshot);
+}

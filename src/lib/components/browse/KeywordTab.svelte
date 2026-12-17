@@ -12,6 +12,7 @@
   import { toBrowseManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
   import { reconcileShuffledOrder, shuffleItems } from "#lib/components/browse/lib/shuffle.ts";
   import { recordSearchHistory } from "#lib/core/searchHistory.ts";
+  import { readPopularViewSnapshot, savePopularViewSnapshot, clearPopularViewSnapshot } from "#lib/components/browse/lib/searchTabSessions.ts";
   import {
     readKeywordSearchSnapshot,
     saveKeywordSearchSnapshot,
@@ -47,6 +48,7 @@
   }: Props = $props();
 
   const preferredLang = $derived(canonicalLang(settingsState.settings.preferredExtensionLang ?? LANG_ALL));
+  const restoredPopularView = query.trim() ? null : readPopularViewSnapshot();
   const restoredKeywordSearch = readKeywordSearchSnapshot(query);
   let restoringKeywordSearch = restoredKeywordSearch !== null;
 
@@ -92,11 +94,13 @@
   let kw_renderSentinel: HTMLDivElement | undefined = $state();
   let kw_renderObserver: IntersectionObserver | null = null;
 
-  let pop_renderCount = $state(RENDER_PAGE);
+  let pop_renderCount = $state(restoredPopularView?.renderCount ?? RENDER_PAGE);
   let pop_renderSentinel: HTMLDivElement | undefined = $state();
   let pop_renderObserver: IntersectionObserver | null = null;
-  let pop_isShuffled = $state(false);
-  let pop_shuffledIds = $state<string[]>([]);
+  let pop_isShuffled = $state(restoredPopularView?.shuffled ?? false);
+  let pop_shuffledIds = $state<string[]>(restoredPopularView?.shuffledIds ?? []);
+  let pop_resultsEl: HTMLDivElement | undefined = $state();
+  let pop_restoreScrollTop = $state<number | null>(restoredPopularView?.scrollTop ?? null);
 
   $effect(() => {
     if (!allSources.length || restoringKeywordSearch) return;
@@ -445,6 +449,19 @@
   });
 
   $effect(() => {
+    const element = pop_resultsEl;
+    const target = pop_restoreScrollTop;
+    void popularResults.length;
+    if (target === null || !element || popularLoading) return;
+    const frame = requestAnimationFrame(() => {
+      if (pop_resultsEl !== element || pop_restoreScrollTop !== target) return;
+      element.scrollTop = Math.min(target, Math.max(0, element.scrollHeight - element.clientHeight));
+      pop_restoreScrollTop = null;
+    });
+    return () => cancelAnimationFrame(frame);
+  });
+
+  $effect(() => {
     pop_renderObserver?.disconnect();
     if (!pop_renderSentinel) return;
     pop_renderObserver = new IntersectionObserver((entries) => {
@@ -474,6 +491,16 @@
       });
     } else {
       clearKeywordSearchSnapshot();
+    }
+    if (!kw_localQuery.trim() && !query.trim()) {
+      savePopularViewSnapshot({
+        renderCount: pop_renderCount,
+        shuffled: pop_isShuffled,
+        shuffledIds: pop_shuffledIds,
+        scrollTop: pop_resultsEl?.scrollTop ?? pop_restoreScrollTop ?? 0,
+      });
+    } else {
+      clearPopularViewSnapshot();
     }
     kw_abortCtrl?.abort();
     kw_observer?.disconnect();
@@ -579,7 +606,7 @@
 
 {#if !kw_localQuery.trim()}
   {#if popularLoading && popularResults.length === 0}
-    <div class="searchGrid">
+    <div class="searchGrid" bind:this={pop_resultsEl}>
       {#each Array(24) as _, i (i)}<div class="skCard"><div class="skeleton skCover"></div></div>{/each}
     </div>
   {:else if popularResults.length > 0}
@@ -597,7 +624,7 @@
         </button>
       {/if}
     </div>
-    <div class="searchGrid">
+    <div class="searchGrid" bind:this={pop_resultsEl}>
       {#each pop_renderedResults as m (`${m.extensionId}-${m.sourceEntryId}`)}
         <button class="srchCard" onclick={() => onPreview(m)}>
           <div class="srchCoverWrap">

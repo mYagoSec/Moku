@@ -10,6 +10,7 @@
   import { canonicalLang, LANG_ALL } from "#lib/core/lang.ts";
   import { normalizeTitle }     from "#lib/core/titles.ts";
   import { createPopularPageStates, getPopularNextPage, setPopularPageResult, hasPopularPagesRemaining, interleavePopularResults } from "#lib/components/browse/lib/popularPagination.ts";
+  import { readPopularResultsSnapshot, savePopularResultsSnapshot, clearPopularResultsSnapshot } from "#lib/components/browse/lib/searchTabSessions.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
 
   import KeywordTab from "#lib/components/browse/KeywordTab.svelte";
@@ -82,6 +83,11 @@
       : allSourcesRaw.filter((s) => s.contentType === contentTypeFilter)
   );
 
+  const restoredPopularSession = urlTab === "keyword" && !urlQuery.trim()
+    ? readPopularResultsSnapshot()
+    : null;
+  let popular_restoring = restoredPopularSession !== null;
+
   const preferredLang    = $derived(canonicalLang(settingsState.settings.preferredExtensionLang ?? LANG_ALL));
   const availableLangs   = $derived(Array.from(new Set<string>(allSources.map((s) => s.lang))).sort());
   const hasMultipleLangs = $derived(availableLangs.length > 1);
@@ -114,15 +120,18 @@
     return () => { ctrl.abort(); };
   });
 
-  let popular_raw:          Manga[] = $state([]);
+  let popular_raw:          Manga[] = $state(restoredPopularSession?.results ?? []);
   let popular_loading                  = $state(false);
-  let popular_exhausted                = $state(false);
+  let popular_exhausted                = $state(restoredPopularSession?.exhausted ?? false);
   let popular_abortCtrl: AbortController | null = null;
-  let popular_sourcePool:   Source[] = [];
-  let popular_sourceCursor             = 0;
-  const popular_nextPageBySource = new Map<string, number>();
-  let popular_seenIds    = new Set<string>();
-  let popular_seenTitles = new Set<string>();
+  let popular_sourcePool:   Source[] = restoredPopularSession?.sourcePool ?? [];
+  let popular_sourceCursor             = restoredPopularSession?.sourceCursor ?? 0;
+  const popular_nextPageBySource = new Map<string, number>(restoredPopularSession?.nextPageBySource ?? []);
+  let popular_seenIds = new Set(popular_raw.map((manga) => manga.id));
+  let popular_seenTitles = new Set(popular_raw.map((manga) => normalizeTitle(manga.title)).filter(Boolean));
+  let popular_batchInFlight = false;
+  let popular_batchStartCursor = popular_sourceCursor;
+  let popular_batchStartPages = new Map(popular_nextPageBySource);
 
   const POPULAR_CEILING = 3000;
 
@@ -147,9 +156,13 @@
 
   async function popular_fanOut(signal: AbortSignal) {
     if (signal.aborted) return;
+    popular_batchStartCursor = popular_sourceCursor;
+    popular_batchStartPages = new Map(popular_nextPageBySource);
+    popular_batchInFlight = true;
     const batch = popular_sourcePool.slice(popular_sourceCursor, popular_sourceCursor + SEARCH_BATCH);
     if (!batch.length) {
       popular_sourceCursor = popular_sourcePool.length;
+      popular_batchInFlight = false;
       return;
     }
 
@@ -184,6 +197,7 @@
       }))));
     }
     popular_sourceCursor += batch.length;
+    popular_batchInFlight = false;
   }
 
   async function popular_run(signal: AbortSignal) {
@@ -199,6 +213,46 @@
   }
 
   function popularStart(sources: Source[]) {
+    if (popular_restoring) {
+      popular_restoring = false;
+      const savedSourceIds = popular_sourcePool.map((source) => source.id);
+      const currentSourceIds = sources.map((source) => source.id);
+      const sameSourcePool = savedSourceIds.length === currentSourceIds.length &&
+        savedSourceIds.every((id, index) => id === currentSourceIds[index]);
+
+      if (sameSourcePool) {
+        // Refresh Source objects but preserve their original order and per-source page cursors.
+        popular_sourcePool = sources;
+        popular_seenIds = new Set(popular_raw.map((manga) => manga.id));
+        popular_seenTitles = new Set(popular_raw.map((manga) => normalizeTitle(manga.title)).filter(Boolean));
+        popular_abortCtrl?.abort();
+        const ctrl = new AbortController();
+        popular_abortCtrl = ctrl;
+        popular_batchInFlight = false;
+        popular_batchStartCursor = popular_sourceCursor;
+        popular_batchStartPages = new Map(popular_nextPageBySource);
+        if (restoredPopularSession?.resumePending) {
+          popular_loading = true;
+          void popular_run(ctrl.signal);
+        } else {
+          popular_loading = false;
+        }
+        return;
+      }
+
+      // The installed/filtered source pool changed; old per-source cursors no longer align.
+      clearPopularResultsSnapshot();
+      popular_raw = [];
+      popular_sourcePool = [];
+      popular_sourceCursor = 0;
+      popular_nextPageBySource.clear();
+      popular_seenIds.clear();
+      popular_seenTitles.clear();
+      popular_exhausted = false;
+      popular_loading = false;
+      popular_batchInFlight = false;
+    }
+
     if (popular_raw.length > 0) return;
     popular_abortCtrl?.abort();
     const ctrl = new AbortController();
@@ -207,14 +261,17 @@
     popular_seenTitles.clear();
     popular_raw = [];
     popular_exhausted = false;
-    popular_sourcePool   = sources;
+    popular_sourcePool = sources;
     popular_sourceCursor = 0;
     popular_nextPageBySource.clear();
     for (const [sourceId, nextPage] of createPopularPageStates(sources.map((source) => source.id))) {
       popular_nextPageBySource.set(sourceId, nextPage);
     }
+    popular_batchStartCursor = 0;
+    popular_batchStartPages = new Map(popular_nextPageBySource);
+    popular_batchInFlight = false;
     popular_loading = true;
-    popular_run(ctrl.signal);
+    void popular_run(ctrl.signal);
   }
 
   export function popularLoadMore() {
@@ -437,6 +494,20 @@
 
   onDestroy(() => {
     sourcesAbort?.abort();
+    if (urlQuery.trim() === "" && popular_sourcePool.length > 0) {
+      const pages = popular_batchInFlight ? popular_batchStartPages : popular_nextPageBySource;
+      const cursor = popular_batchInFlight ? popular_batchStartCursor : popular_sourceCursor;
+      savePopularResultsSnapshot({
+        results: popular_raw,
+        sourcePool: popular_sourcePool,
+        sourceCursor: cursor,
+        nextPageBySource: [...pages.entries()],
+        exhausted: popular_exhausted,
+        resumePending: popular_loading,
+      });
+    } else {
+      clearPopularResultsSnapshot();
+    }
     popular_abortCtrl?.abort();
     sourceCacheAbort?.abort();
   });
