@@ -2361,7 +2361,7 @@
       "sourceRemovedAt": "{{source}} removed on {{date}}",
       "unknownSource": "Unknown source",
       "openEntry": "Open entry",
-      "footer": "These checks are read-only except for dismissing a false duplicate suggestion.",
+      "footer": "These checks do not change library membership or reading progress. Chapter scans may synchronize source chapter lists; dismissing a duplicate only hides that suggestion.",
       "chapterGapsTitle": "Possible missing chapters",
       "chapterGapsDescription": "Scan library titles whose original source is still available. Only confidently detected internal gaps in integer chapter numbering are reported.",
       "scanChapterGaps": "Scan chapter gaps",
