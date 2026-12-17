@@ -1817,7 +1817,7 @@
         "external": "外部",
         "managed": "托管"
       },
-      "solverRunning": "运行中 · 约 230 MB",
+      "solverRunning": "运行中 · 已连接到 Tsunagu",
       "solverToastTitle": "Cloudflare Solver"
     },
     "shell": {
