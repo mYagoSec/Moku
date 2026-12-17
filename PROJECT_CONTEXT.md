@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 17/12/2026  
-**Estado atual:** biblioteca real importada e conferida no Moku Test isolado (453 obras; auditoria do .tachibk confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); biblioteca original intacta. Remoção de filtros de conteúdo concluída. Fase 2 de navegação por fonte implementada, mas validação manual no Windows pendente. Pesquisa global agrupada por fonte; AND/OR, metadados ausentes, filtros combinados, enriquecimento progressivo, shuffle local, histórico global local, atalhos de autor/artista e paginação independente do Popular Right Now implementados. Moku CI #49946010342, #49957914312, #49958501187, #49959077127, #49959720376, #49960705418 e #49961249431 passaram; o último concluiu diagnóstico Svelte/TypeScript, checagem de traduções, testes unitários e build estático. Tsunagu sem alteração funcional nesta rodada; backend/sandbox CI #49922700263 aprovado. As decisões aprovadas em 17/12/2026 estão em implementação incremental: histórico recente independente por fonte concluído; contagem de capítulos e indicador conservador de lacunas integrados à busca global e à busca da migração; fluxo Show entry/Migrate na busca de migração implementado e validado; restauração da busca global por palavra-chave após abrir uma ficha completa também implementada e validada em CI, preservando resultados/páginas, filtros e scroll; filtros por obra e diagnósticos da biblioteca seguem pendentes ou parciais.
+**Estado atual:** biblioteca real importada e conferida no Moku Test isolado (453 obras; auditoria do .tachibk confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); biblioteca original intacta. Remoção de filtros de conteúdo concluída. Fase 2 de navegação por fonte implementada, mas validação manual no Windows pendente. Pesquisa global agrupada por fonte; AND/OR, metadados ausentes, filtros combinados, enriquecimento progressivo, shuffle local, histórico global local, atalhos de autor/artista e paginação independente do Popular Right Now implementados. Moku CI #49946010342, #49957914312, #49958501187, #49959077127, #49959720376, #49960705418 e #49961249431 passaram; o último concluiu diagnóstico Svelte/TypeScript, checagem de traduções, testes unitários e build estático. Tsunagu sem alteração funcional nesta rodada; backend/sandbox CI #49922700263 aprovado. As decisões aprovadas em 17/12/2026 estão em implementação incremental: histórico recente independente por fonte concluído; contagem de capítulos e indicador conservador de lacunas integrados à busca global e à busca da migração; fluxo Show entry/Migrate na busca de migração implementado e validado; restauração da busca global por palavra-chave após abrir uma ficha completa implementada e validada; filtros por obra (ordenação, lido/não lido, baixado/não baixado e favoritado/não favoritado, além dos filtros de scanlator já existentes) também implementados e validados em CI; diagnósticos da biblioteca seguem pendentes ou parciais.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -1689,4 +1689,41 @@ Sempre que o usuário abrir uma obra a partir de qualquer lista de pesquisa e vo
 - O snapshot é intencionalmente temporário e em memória; não sobrevive ao fechamento completo do aplicativo.
 - Se o usuário sair durante o debounce de uma consulta recém-digitada, o snapshot anterior é descartado em vez de restaurar uma consulta que ainda não foi enviada.
 - Pesquisa Popular, Tag, Source e busca individual da página de uma fonte precisam de auditoria própria antes de receber restauração equivalente.
-- Próximas prioridades aprovadas: filtros avançados salvos por obra; detector e diagnósticos de lacunas/inventário da biblioteca; detector de obras duplicadas. Auditar as estruturas existentes antes de adicionar novos componentes.
+- Filtros avançados e preferências de ordenação salvos por obra foram implementados na seção 31. Próximas prioridades aprovadas: detector e diagnósticos de lacunas/inventário da biblioteca e detector de obras duplicadas. Auditar as estruturas existentes antes de adicionar novos componentes.
+
+## 31. Filtros avançados e ordenação salvos por obra (17/12/2026; CI aprovado)
+
+### Auditoria do estado anterior
+- Os filtros Prefer/Block por scanlator, com opção Enforce, já eram persistidos em `mangaPrefs[mediaId]`; foram preservados.
+- A ordenação por ordem da fonte/número de capítulo/data de upload e a direção ainda vinham de `settings.chapterSortMode` e `settings.chapterSortDir`, compartilhadas entre todas as obras.
+- A lista de capítulos ainda não oferecia filtros diretos por leitura, download e favoritos. Os favoritos, por sua vez, são guardados em uma lista separada de bookmarks, não no campo `Chapter.bookmarked` recebido da fonte.
+
+### Implementação no Moku
+- Cada obra pode agora sobrescrever o modo e a direção de ordenação em suas próprias preferências. Até o usuário alterar essas opções, a obra continua herdando o padrão global atual; assim, títulos já existentes não perdem seu comportamento.
+- Novo painel **Chapter filters** na barra da lista, com três filtros combináveis por AND:
+  - Reading status: All / Read only / Unread only.
+  - Download status: All / Downloaded only / Not downloaded.
+  - Bookmark status: All / Bookmarked only / Not bookmarked.
+- Os três estados e a ordenação são persistidos em `mangaPrefs[mediaId]`, sem alterar os filtros nem a ordenação de outras obras. O clear do painel restaura os três filtros de status para All.
+- O estado de bookmark é hidratado a partir da lista de bookmarks da obra, incluindo qualquer página marcada do capítulo; isso evita depender de um campo da fonte que não representa os favoritos locais.
+- A lista virtualizada mostra uma mensagem de estado vazio quando uma combinação de filtros não encontra capítulos. O progresso, os totais gerais e a lista de capítulos usada pelo leitor continuam baseados no inventário completo, sem serem reduzidos pelos filtros visuais.
+- A alteração é somente frontend do Moku; não foi necessária mudança no backend Tsunagu nem migração do formato de dados existente. Os campos novos são opcionais, e títulos sem preferência explícita continuam usando a configuração global.
+
+### Arquivos alterados
+- `src/lib/types/settings.ts` — tipos de preferências opcionais por obra para sort e status.
+- `src/lib/state/series.svelte.ts` — aplica sort salvo da obra com fallback global e calcula o estado local de bookmark nos itens de lista.
+- `src/lib/core/chapterFilters.ts` — filtro puro e combinação AND dos três estados.
+- `src/lib/core/chapterFilters.test.ts` — cinco testes para valores padrão, leitura, download, bookmarks e combinação de filtros.
+- `src/lib/components/series/SeriesDetail.svelte` — liga preferências, filtros e lista de capítulos.
+- `src/lib/components/series/SeriesActions.svelte` — painel e controles por obra.
+- `src/lib/components/series/ChapterList.svelte` — mensagem de lista vazia para filtros ativos.
+- `src/lib/i18n/locales/en.json` — textos em inglês para o novo painel.
+
+### Commit e validação
+- Moku: `543bd43ae4ee1de1dea570c3e5df0eb86589b983` — `feat(chapters): add per-title saved status filters and sorting`.
+- Moku CI #49976918074: **success**. Passaram diagnóstico Svelte/TypeScript, checagem de traduções, testes unitários e build frontend de produção.
+- Não houve alteração funcional no Tsunagu. Os documentos de contexto são sincronizados e permanecem byte a byte idênticos.
+- A aparência e a persistência continuam precisando de teste manual no Moku Test/Windows; CI não substitui esse teste.
+
+### Próxima etapa
+- Auditar e implementar os diagnósticos reais da biblioteca: lacunas de capítulos, inventário/capas/fontes ausentes e detector de duplicatas. Não apagar, mesclar ou modificar obras automaticamente.
