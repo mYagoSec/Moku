@@ -295,6 +295,8 @@
             {:else if cf.state === 'RUNNING' && cf.reachable}
               <span class="s-desc">{t('settings.server.solverRunning')}</span>
               <button class="s-btn s-btn-danger" disabled={cfBusy} onclick={() => cfAction(removeManagedSolver)}>{t('common.remove')}</button>
+            {:else if cf.state === 'STARTING'}
+              <span class="s-desc">{t('settings.server.solverStarting')}</span>
             {:else if cf.state === 'INSTALLED'}
               <span class="s-desc">{t('settings.server.solverInstalled')}</span>
               <button class="s-btn" disabled={cfBusy} onclick={() => cfAction(tsunagu.installCloudflareSolver)}>{t('settings.server.solverStart')}</button>
