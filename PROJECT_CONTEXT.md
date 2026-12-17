@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 16/12/2026  
-**Estado atual:** biblioteca real importada e conferida pelo usuário no Moku Test (453 obras e capas aparentes em todas; a auditoria do `.tachibk` mais recente confirmou 453 obras, 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais). A filtragem de conteúdo foi removida. No Moku, a Fase 2 de navegação por fonte está implementada no código: infinite scroll, filtros nativos recursivos, buscas salvas, ocultação de obras já salvas, ações rápidas na biblioteca e modos Popular/Recentes/Pesquisa. Moku CI #49941576085 passou com `pnpm check`, `pnpm check:i18n`, `pnpm test` e `pnpm build:static`. Tsunagu CI #49922700263 passou em backend e sandbox. A validação manual de filtros em fontes reais e um novo instalador Windows para o head atual ainda estão pendentes.
+**Estado atual:** biblioteca real importada e conferida pelo usuário no Moku Test isolado (453 obras; a auditoria do `.tachibk` confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); a biblioteca original permaneceu intacta. A remoção de filtros de conteúdo está concluída. No Moku, a Fase 2 de navegação por fonte está implementada, mas aguarda validação manual no Windows. A pesquisa global por palavra-chave já estava agrupada por extensão/fonte, com paginação e controles independentes; nesta etapa foi corrigida a semântica de busca com múltiplas tags AND/OR. Moku CI #49944689377 passou em `pnpm check`, `pnpm check:i18n`, `pnpm test` e `pnpm build:static`. Tsunagu continua sem alterações funcionais nesta etapa; o CI backend/sandbox #49922700263 foi aprovado. Moku `work/windows-desktop`: 67 commits à frente e 0 atrás de `main`; Tsunagu: 60 à frente e 0 atrás. Um novo instalador Moku Test para o head atual e a validação manual permanecem pendentes.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -496,11 +496,12 @@ A prioridade pode ser ajustada por uma decisão explícita do usuário, mas não
 
 ### Fase 3 — Pesquisa global, tags e populares
 
-- [ ] Agrupar pesquisa global por extensão.
-- [ ] Garantir que uma fonte não desapareça por deduplicação de outra.
-- [ ] Adicionar controle de fontes/idiomas e priorização configurável.
-- [ ] Melhorar precisão e avaliar consultas de comparação com Suwayomi.
-- [ ] Corrigir enriquecimento de gêneros e bug de tags.
+- [x] Agrupar pesquisa global por extensão (já existente em `KeywordTab.svelte`, com estado e paginação por fonte).
+- [x] Manter resultados agrupados por fonte, sem fazer uma fonte desaparecer por deduplicação de outra.
+- [x] Controles de fontes/idiomas e priorização configurável já disponíveis na pesquisa por palavra-chave.
+- [ ] Melhorar precisão e comparar amostras com o comportamento do Suwayomi.
+- [x] Corrigir a semântica de seleção de várias tags em AND/OR e filtros nativos parciais.
+- [ ] Completar a cobertura de enriquecimento de gêneros e status, inclusive metadados ausentes na resposta de pesquisa.
 - [ ] Equilibrar Popular Right Now e incluir shuffle.
 - [ ] Adicionar histórico de pesquisa e atalhos por metadados.
 
@@ -699,12 +700,20 @@ A primeira execução do Go CI revelou que o helper de importação passava um `
 - Ação rápida de adicionar/remover nos cards implementada; remoção verifica pastas e solicita confirmação antes de alterar a biblioteca.
 - Modos Popular, Recentes (quando a extensão anuncia suporte) e Pesquisa já conectados.
 - Infinite scroll mantém carregamento incremental, bloqueio de chamadas simultâneas, cancelamento e proteção contra respostas obsoletas, deduplicação e retry de falha na página seguinte.
-- Textos dos controles de filtro foram integrados ao i18n, com traduções em inglês e chinês. Os commits da correção são `6dd894e53ae91a2a64c6e50cb6b0d25f1bdb6da9`, `b1d2f15b184eb9316fd285ac5f3ab609fb67532a`, `9e88a3a806236b9f04a15a32ecc4b71c53f8d3e0`, `22e87a522e9f43ff64deafb16074d153d33af146` e `69bd731c88af3f9702ef95c18d5bcc662c82441c`.
+- Textos dos controles de filtro foram integrados ao sistema de mensagens; inglês é a base e PT-BR é o único idioma adicional que receberá novas traduções neste projeto. O arquivo legado `zh-CN.json` foi deixado como estava e não receberá novas tarefas de tradução. Os commits da correção são `6dd894e53ae91a2a64c6e50cb6b0d25f1bdb6da9`, `b1d2f15b184eb9316fd285ac5f3ab609fb67532a`, `9e88a3a806236b9f04a15a32ecc4b71c53f8d3e0`, `22e87a522e9f43ff64deafb16074d153d33af146` e `69bd731c88af3f9702ef95c18d5bcc662c82441c`.
 - O workflow Moku agora inclui `pnpm check:i18n`, como exigido por `CONTRIBUTING.md`. Moku CI #49941576085 passou integralmente: `pnpm check`, `pnpm check:i18n`, `pnpm test` e `pnpm build:static`.
 - O instalador isolado #49922305049 terminou com sucesso e gerou artifact, mas foi compilado no commit `a679a348`; não contém os commits mais recentes desta etapa. Ainda não foi gerado instalador para o head atual.
 - **Validação manual pendente:** testar em Windows Desktop, com várias fontes reais, filtros simples/tri-state/sort/grupos, busca sem texto usando somente filtros, paginação, salvar/renomear/excluir pesquisa, ocultar salvos, adicionar/remover à biblioteca e Popular/Recentes. Usar exclusivamente o Moku Test isolado; não testar contra nem modificar a biblioteca original do Suwayomi.
 
-**Próxima tarefa exata:** executar a validação manual da navegação por fonte no Windows com um instalador Moku Test construído a partir do head atual. O workflow `.github/workflows/windows-test-build.yml` é manual (`workflow_dispatch`) e exige um nome de milestone; o artifact #49922305049 é anterior e não deve ser tratado como build atual. Depois da validação, seguir para a próxima fase do roadmap, começando pela revisão/teste da pesquisa global agrupada por fonte e do enriquecimento de tags/gêneros.
+**Fase 3 — pesquisa global e tags, estado atual:**
+- A pesquisa por palavra-chave já estava agrupada por extensão em `KeywordTab.svelte`. Cada fonte mantém seu próprio grupo/estado de carregamento e paginação; os controles de idioma e prioridade já existem. Esta capacidade foi auditada, não reimplementada.
+- A busca por tags em `TagTab.svelte` agora cria uma consulta por tag no modo OR e combina os resultados; no modo AND usa uma tag como conjunto de candidatos e valida as restantes.
+- Filtros nativos só são tratados como suficientes quando cobrem a consulta daquela tag. No AND com várias tags, os metadados restantes ainda são conferidos.
+- Consultas OR que esgotam suas páginas deixam de receber novas requisições durante a rodada atual; tags repetidas são deduplicadas sem alterar a grafia da primeira ocorrência.
+- Testes unitários novos cobrem planos AND/OR, tags repetidas/vazias, navegação só por status e autoridade dos filtros nativos.
+- Moku CI #49944689377 passou em diagnóstico, verificação de interface, 36 testes unitários e build estático. O resultado automatizado não substitui teste visual/manual nas fontes reais.
+
+**Próxima tarefa exata de código:** revisar o tratamento de metadados incompletos em `TagTab.svelte`. Hoje a filtragem por status descarta itens com `SearchResult.status` vazio antes de tentar consultar `mangaInfo`; verificar se status ausente pode ser enriquecido em vez de excluir resultados válidos. Depois revisar a rota `GenreDrillPage.svelte` para confirmar que combinações de várias tags são aplicadas também aos resultados remotos e à paginação. Em paralelo, a validação manual da Fase 2 continua pendente e deve usar apenas o Moku Test isolado. O workflow `.github/workflows/windows-test-build.yml` é manual (`workflow_dispatch`) e exige um nome de milestone; o artifact #49922305049 é antigo e não deve ser tratado como build atual.
 
 Trabalhar numa tarefa delimitada por vez, sem tocar na biblioteca original e sem misturar Moku/Tsunagu com outros forks.
 
@@ -1149,3 +1158,41 @@ Este fork é um projeto **pessoal, feito para o uso do usuário**, não um esfor
 Há conteúdo de outros idiomas que já existia ou foi adicionado anteriormente no repositório (incluindo `zh-CN.json`). **Deixar como está.** Não gastar tempo removendo, revertendo ou limpando esse conteúdo só por existir. Ele não deve ser ampliado nem virar foco de manutenção. A interface padrão também não deve passar a exibir chinês: manter inglês como fallback para idiomas do sistema sem tradução pt-BR e, quando a localização brasileira for implementada, usar pt-BR para o usuário no Brasil. A presença de um arquivo legado de idioma não é motivo para iniciar uma limpeza.
 
 Essa regra vale para Moku e Tsunagu e prevalece sobre orientações genéricas de contribuição/localização comunitária. Só ampliar esse escopo mediante pedido explícito do usuário.
+
+## 18. Continuidade — pesquisa global agrupada e semântica de tags (16/12/2026)
+
+### Estado dos repositórios e escopo
+- Moku: `mYagoSec/Moku`, branch `work/windows-desktop`, head funcional/documental consultado após a implementação: `563f9ccb81272094b5b5713866988e88d51947ab`; 67 commits à frente e 0 atrás de `main`.
+- Tsunagu: `mYagoSec/Tsunagu`, branch `work/windows-desktop`, head `adfac5f2174ac164bf735a2c8c84c9506166e832`; 60 commits à frente e 0 atrás de `main`.
+- As duas cópias deste contexto estavam idênticas antes desta atualização. Continuam obrigadas a permanecer idênticas.
+- Nenhum código funcional do Tsunagu foi alterado nesta tarefa. Nenhum banco, backup ou cache do Suwayomi foi acessado.
+- Tsunagu PR #1 segue aberto, draft, não mesclado, validation-only; não mesclar.
+
+### Auditoria sem duplicar o que já existia
+- `KeywordTab.svelte` já agrupava resultados de pesquisa global por extensão/fonte, mantendo estado/paginação individuais. Os controles de idiomas, filtros de fontes e priorização também já existiam. Essa parte foi conferida, não recriada.
+- `Search.svelte` constrói o cache Popular por fonte e enriquece uma amostra equilibrada de gêneros por extensão. A cobertura completa de gêneros/status ainda merece revisão separada; não considerar essa parte concluída.
+
+### Correção no Moku — AND/OR e filtros nativos
+- Problema encontrado: em OR, fontes sem filtros nativos pesquisavam apenas a primeira tag selecionada, perdendo resultados de outras tags. Em AND, um filtro nativo parcial podia ser tratado como se cobrisse todas as tags selecionadas.
+- `tagSearch.ts`: plano de busca puro e isolado para facilitar testes. OR gera uma consulta para cada tag única; AND consulta uma tag candidata e valida as restantes; tags vazias/repetidas são removidas mantendo a primeira grafia.
+- `TagTab.svelte`: consulta cada tag no OR e une resultados com deduplicação; no AND, verifica as tags restantes usando os gêneros retornados ou enriquecidos por `mangaInfo`. Um filtro nativo só é autoritativo para a consulta individual que realmente representa. Planos que esgotam as páginas deixam de ser consultados novamente na rodada atual.
+- `searchFilter.ts`: reexporta os helpers puros e importa o tipo compartilhado.
+- `searchFilter.test.ts`: testes para planos AND/OR, tags repetidas/vazias, status-only, autoridade de filtros nativos e semântica local AND/OR.
+
+### Commits finais relevantes no Moku
+- `3f5d0ede3706a91ebd274a76d01c95eb4d0e4ac1` e `bacd3cad96903abea13081835296e5889a8e31bc`: implementação e ajuste da paginação dos planos por tag em `TagTab.svelte`.
+- `4bf685f7167983e847ab10d75dba1ba21668ab9f` e `e9694220b8a15147326cf5ac993a65ee66fc5044`: isolamento/exportação dos helpers e ajuste da importação do tipo em `searchFilter.ts`.
+- `e0bb9349fb53458c2b4cb01272b896b530101b15` e `563f9ccb81272094b5b5713866988e88d51947ab`: módulo `tagSearch.ts`, preservando a primeira grafia de cada tag.
+- `9e001ea5c829f4ea009553bdf18c6338e4e23432`: testes unitários para o planejamento e a semântica das tags.
+
+### CI e validação
+- Moku Actions #49944689377: **success**. Passaram `pnpm check`, `pnpm check:i18n`, `pnpm test` e `pnpm build:static`.
+- O conjunto de testes terminou com 36 testes aprovados e nenhum teste falho.
+- Os resultados anteriores com falha eram tentativas intermediárias que identificaram e permitiram corrigir a importação JSON no ambiente Node, a importação do tipo `TagMode` e a preservação da grafia na deduplicação; a execução final acima foi verde.
+- Nenhum instalador Windows foi produzido nesta tarefa. A validação visual no Windows das Fases 2 e 3 continua pendente.
+- Nenhuma tradução nova para idioma além de inglês/PT-BR foi planejada. O arquivo legado `zh-CN.json` foi deixado intocado, conforme a regra permanente de projeto pessoal.
+
+### Próxima tarefa
+- Tratar status ausente na resposta de pesquisa sem descartar obras antes de tentar obter metadados de detalhe.
+- Revisar `GenreDrillPage.svelte` para verificar que filtros de várias tags se aplicam a resultados remotos e a páginas carregadas depois.
+- Continuar depois o aprimoramento da cobertura de enriquecimento de gêneros, mantendo chamadas limitadas e equilibradas por fonte.
