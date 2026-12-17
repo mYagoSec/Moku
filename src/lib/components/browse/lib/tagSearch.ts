@@ -70,13 +70,13 @@ export function needsTagSearchDetails(
   validateTags: boolean,
   statuses: string[],
 ): boolean {
-  if (statuses.length > 0 && manga.status && !matchesStatus(manga, statuses)) return false;
+  if (statuses.length > 0 && manga.status && manga.status !== "UNKNOWN" && !matchesStatus(manga, statuses)) return false;
   const genres = manga.genre ?? [];
   if (validateTags && genres.length > 0 && !matchesTagMode(manga, validationTags, mode)) return false;
 
   const needsGenres = validateTags && genres.length === 0;
   const needsStatus = statuses.length > 0
-    && !manga.status
+    && (!manga.status || manga.status === "UNKNOWN")
     && !statuses.includes("UNKNOWN");
   return needsGenres || needsStatus;
 }
