@@ -9,6 +9,7 @@
   import ExtensionIcon          from "#lib/components/extensions/ExtensionIcon.svelte";
   import type { Manga, Source } from "#lib/types/index.ts";
   import { toBrowseManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
+  import { shuffleItems } from "#lib/components/browse/lib/shuffle.ts";
   import { canonicalLang, langBadge, LANG_ALL } from "#lib/core/lang.ts";
   import { t, tSplit } from "#lib/i18n/index.svelte.ts";
 
@@ -70,6 +71,8 @@
   let pop_renderCount = $state(RENDER_PAGE);
   let pop_renderSentinel: HTMLDivElement | undefined = $state();
   let pop_renderObserver: IntersectionObserver | null = null;
+  let pop_isShuffled = $state(false);
+  let pop_shuffledIds = $state<string[]>([]);
 
   $effect(() => {
     if (!allSources.length) return;
@@ -257,7 +260,47 @@
       }))
       .filter((row) => row.rendered.length > 0 || row.loading || !!row.error)
   );
-  const pop_renderedResults = $derived(popularResults.slice(0, pop_renderCount));
+  const pop_orderedResults = $derived.by(() => {
+    if (!pop_isShuffled) return popularResults;
+    const byId = new Map(popularResults.map((manga) => [manga.id, manga]));
+    const ordered = pop_shuffledIds
+      .map((id) => byId.get(id))
+      .filter((manga): manga is (typeof popularResults)[number] => !!manga);
+    const existing = new Set(pop_shuffledIds);
+    for (const manga of popularResults) {
+      if (!existing.has(manga.id)) ordered.push(manga);
+    }
+    return ordered;
+  });
+
+  $effect(() => {
+    const incomingIds = popularResults.map((manga) => manga.id);
+    untrack(() => {
+      if (incomingIds.length === 0) {
+        pop_isShuffled = false;
+        pop_shuffledIds = [];
+        return;
+      }
+      if (!pop_isShuffled) {
+        pop_shuffledIds = incomingIds;
+        return;
+      }
+      const available = new Set(incomingIds);
+      const current = pop_shuffledIds.filter((id) => available.has(id));
+      const existing = new Set(current);
+      const added = incomingIds.filter((id) => !existing.has(id));
+      pop_shuffledIds = [...current, ...shuffleItems(added)];
+    });
+  });
+
+  function shufflePopular() {
+    const current = pop_orderedResults;
+    if (current.length < 2) return;
+    pop_shuffledIds = shuffleItems(current.map((manga) => manga.id));
+    pop_isShuffled = true;
+  }
+
+  const pop_renderedResults = $derived(pop_orderedResults.slice(0, pop_renderCount));
 
   $effect(() => {
     kw_observer?.disconnect();
@@ -398,6 +441,17 @@
   {:else if popularResults.length > 0}
     <div class="searchHeader">
       <span class="searchLabel">{t("browse.keyword.popular")}</span>
+      {#if popularResults.length > 1}
+        <button class="popularShuffleButton" type="button" title={t("browse.keyword.shuffle")} aria-label={t("browse.keyword.shuffle")} onclick={shufflePopular}>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m18 14 4 4-4 4" />
+            <path d="m18 2 4 4-4 4" />
+            <path d="M2 18h2.5c3.5 0 5.5-12 9-12H22" />
+            <path d="M2 6h2.5c3.5 0 5.5 12 9 12H22" />
+          </svg>
+          <span>{t("browse.keyword.shuffle")}</span>
+        </button>
+      {/if}
     </div>
     <div class="searchGrid">
       {#each pop_renderedResults as m (`${m.extensionId}-${m.sourceEntryId}`)}
@@ -540,6 +594,8 @@
   .advancedFooter { font-family: var(--font-ui); font-size: var(--text-xs); color: var(--text-faint); }
   .searchHeader  { display: flex; align-items: center; justify-content: space-between; padding: var(--sp-3) var(--sp-4) var(--sp-1); flex-shrink: 0; }
   .searchLabel   { font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); letter-spacing: var(--tracking-wider); text-transform: uppercase; }
+  .popularShuffleButton { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border: 1px solid var(--border-dim); border-radius: var(--radius-md); background: var(--bg-raised); color: var(--text-faint); font-family: var(--font-ui); font-size: var(--text-2xs); letter-spacing: var(--tracking-wide); cursor: pointer; transition: color var(--t-base), border-color var(--t-base), background var(--t-base); }
+  .popularShuffleButton:hover { color: var(--accent-fg); border-color: var(--accent-dim); background: var(--accent-muted); }
   .searchGrid    { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(90px, 11vw, 130px), 1fr)); gap: var(--sp-2); padding: var(--sp-2) var(--sp-4) var(--sp-6); overflow-y: auto; flex: 1; align-content: start; }
   .groupedSearchResults { flex: 1; overflow-y: auto; padding: 0 var(--sp-4) var(--sp-6); }
   .sourceResultGroup { padding: var(--sp-3) 0 var(--sp-4); border-bottom: 1px solid var(--border-dim); }
