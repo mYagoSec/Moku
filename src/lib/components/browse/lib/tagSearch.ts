@@ -1,0 +1,48 @@
+export type TagMode = "AND" | "OR";
+
+export interface TagSearchPlan {
+  queryTag: string | null;
+  validationTags: string[];
+}
+
+/**
+ * OR searches each selected tag independently and unions the results.
+ * AND searches one tag as a candidate set, then verifies every selected tag.
+ * A null query represents a status-only browse.
+ */
+export function buildTagSearchPlans(tags: string[], mode: TagMode): TagSearchPlan[] {
+  const uniqueTags = [...new Map(
+    tags.map((tag) => tag.trim()).filter(Boolean).map((tag) => [tag.toLowerCase(), tag])
+  ).values()];
+
+  if (uniqueTags.length === 0) return [{ queryTag: null, validationTags: [] }];
+
+  const queryTags = mode === "OR" ? uniqueTags : [uniqueTags[0]];
+  return queryTags.map((queryTag) => ({
+    queryTag,
+    validationTags: mode === "AND" ? uniqueTags : [queryTag],
+  }));
+}
+
+/** A native filter is authoritative only for the query it actually applies. */
+export function isNativeTagFilterAuthoritative(
+  plan: TagSearchPlan,
+  matchedCount: number,
+  mode: TagMode,
+): boolean {
+  return plan.queryTag !== null
+    && matchedCount > 0
+    && (mode === "OR" || plan.validationTags.length === 1);
+}
+
+export function matchesTagMode(
+  manga: { genre?: string[] },
+  tags: string[],
+  mode: TagMode,
+): boolean {
+  if (tags.length === 0) return true;
+  const genres = (manga.genre ?? []).map((genre) => genre.toLowerCase());
+  if (genres.length === 0) return false;
+  const matches = (tag: string) => genres.some((genre) => genre.includes(tag.toLowerCase()));
+  return mode === "AND" ? tags.every(matches) : tags.some(matches);
+}
