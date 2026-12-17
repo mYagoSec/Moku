@@ -66,7 +66,7 @@
     { title: 'settings.server.groups.diagnostics',  keys: ['pprof_addr'] },
   ]
 
-  const SOLVER_MODES: [string, MessageKey][] = [['disabled', 'settings.server.solverModes.disabled'], ['external', 'settings.server.solverModes.external'], ['managed', 'settings.server.solverModes.managed']]
+  const SOLVER_MODES: [string, MessageKey][] = [['managed', 'settings.server.solverModes.managed'], ['external', 'settings.server.solverModes.external']]
 
   const HINTS: Record<string, MessageKey> = {
     cloudflare_solver_mode: 'settings.server.hints.cloudflareSolverMode',
@@ -141,18 +141,6 @@
     const timer = setInterval(() => { void loadCf() }, 3000)
     return () => clearInterval(timer)
   })
-
-  async function removeManagedSolver(): Promise<CloudflareSolver> {
-    // Removing the managed binary also disables its mode so Tsunagu won't
-    // try to use or silently reinstall a service the user explicitly removed.
-    const modeSetting = settings.find(s => s.key === 'cloudflare_solver_mode')
-    if (modeSetting?.value === 'managed') {
-      const res = await tsunagu.updateServerSetting(modeSetting.key, 'disabled')
-      settings = settings.map(s => s.key === modeSetting.key ? res.setting : s)
-      drafts = { ...drafts, [modeSetting.key]: res.setting.value }
-    }
-    return tsunagu.uninstallCloudflareSolver()
-  }
 
   async function cfAction(fn: () => Promise<CloudflareSolver>) {
     if (cfBusy) return
@@ -294,13 +282,11 @@
               <button class="s-btn" disabled={cfBusy} onclick={() => cfAction(tsunagu.installCloudflareSolver)}>{t('common.retry')}</button>
             {:else if cf.state === 'RUNNING' && cf.reachable}
               <span class="s-desc">{t('settings.server.solverRunning')}</span>
-              <button class="s-btn s-btn-danger" disabled={cfBusy} onclick={() => cfAction(removeManagedSolver)}>{t('common.remove')}</button>
             {:else if cf.state === 'STARTING'}
               <span class="s-desc">{t('settings.server.solverStarting')}</span>
             {:else if cf.state === 'INSTALLED'}
               <span class="s-desc">{t('settings.server.solverInstalled')}</span>
               <button class="s-btn" disabled={cfBusy} onclick={() => cfAction(tsunagu.installCloudflareSolver)}>{t('settings.server.solverStart')}</button>
-              <button class="s-btn s-btn-danger" disabled={cfBusy} onclick={() => cfAction(removeManagedSolver)}>{t('common.remove')}</button>
             {:else}
               <span class="s-desc">{t('settings.server.solverNotInstalled')}</span>
               <button class="s-btn" disabled={cfBusy} onclick={() => cfAction(tsunagu.installCloudflareSolver)}>{t('settings.server.solverInstall')}</button>

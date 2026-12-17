@@ -621,7 +621,7 @@
         "managed": "Managed"
       },
       "hints": {
-        "cloudflareSolverMode": "Managed automatically downloads and starts FlareSolverr; External connects to your own service.",
+        "cloudflareSolverMode": "Managed is the default: Moku keeps FlareSolverr running and automatically restarts it if it stops while the app is open. External connects to your own service.",
         "cloudflareSolverUrl": "Only used in External mode.",
         "idleTimeoutMinutes": "0 disables the idle timeout.",
         "trackerPollHours": "0 disables background tracker polling.",

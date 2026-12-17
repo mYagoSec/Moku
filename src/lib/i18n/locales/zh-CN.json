@@ -1756,7 +1756,7 @@
         "sandbox": "沙箱"
       },
       "hints": {
-        "cloudflareSolverMode": "托管模式会自动下载并启动 FlareSolverr；外部模式连接到你已有的服务。",
+        "cloudflareSolverMode": "托管模式为默认模式：Moku 打开期间会持续运行 FlareSolverr，并在服务意外停止时自动重启；外部模式连接到你已有的服务。",
         "cloudflareSolverUrl": "仅在外部模式下使用。",
         "idleTimeoutMinutes": "0 表示禁用空闲超时。",
         "metadataBackfill": "启动时重新扫描库中缺失的元数据。",

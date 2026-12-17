@@ -351,6 +351,8 @@ async fn start(app: AppHandle) -> Result<(), String> {
     cmd.arg("--data-dir")
         .arg(&data)
         .env("TSUNAGU_EXIT_WITH_STDIN", "1")
+        // Keep FlareSolverr managed and supervised for the entire desktop session.
+        .env("MOKU_KEEP_FLARESOLVERR_ACTIVE", "1")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
