@@ -10,6 +10,7 @@
   import type { Manga, Source } from "#lib/types/index.ts";
   import { toBrowseManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
   import { reconcileShuffledOrder, shuffleItems } from "#lib/components/browse/lib/shuffle.ts";
+  import { recordSearchHistory } from "#lib/core/searchHistory.ts";
   import { canonicalLang, langBadge, LANG_ALL } from "#lib/core/lang.ts";
   import { t, tSplit } from "#lib/i18n/index.svelte.ts";
 
@@ -49,6 +50,25 @@
   let kw_localQuery     = $state("");
   let kw_pending        = $state(false);
 
+  const kw_recentSearches = $derived(settingsState.settings.searchHistory ?? []);
+
+  function kwRecordSearch(value: string) {
+    updateSettings({ searchHistory: recordSearchHistory(settingsState.settings.searchHistory, value) });
+  }
+
+  function kwUseRecentSearch(value: string) {
+    if (kw_debounceTimer) clearTimeout(kw_debounceTimer);
+    kw_localQuery = value;
+    kw_pending = false;
+    onQueryChange(value);
+    kwRecordSearch(value);
+    void kwDoSearch(value);
+  }
+
+  function kwClearSearchHistory() {
+    updateSettings({ searchHistory: [] });
+  }
+
   interface SourceResult {
     source:  Source;
     mangas:  Manga[];
@@ -86,11 +106,32 @@
   });
 
   $effect(() => {
+    const incoming = query.trim();
+    const current = untrack(() => kw_localQuery.trim());
+    if (incoming === current) return;
+
+    untrack(() => {
+      if (kw_debounceTimer) clearTimeout(kw_debounceTimer);
+      kw_localQuery = incoming;
+      kw_pending = false;
+      if (!incoming) {
+        kw_abortCtrl?.abort();
+        kw_results = [];
+        return;
+      }
+      kwRecordSearch(incoming);
+      void kwDoSearch(incoming);
+    });
+  });
+
+  $effect(() => {
     if (!loadingSources && pendingPrefill && allSources.length) {
-      const q = pendingPrefill;
+      const q = pendingPrefill.trim();
       onPrefillConsumed();
+      if (!q) return;
       kw_localQuery = q;
       onQueryChange(q);
+      kwRecordSearch(q);
       kwDoSearch(q);
     }
   });
@@ -109,6 +150,7 @@
     kw_debounceTimer = setTimeout(() => {
       kw_pending = false;
       onQueryChange(value);
+      kwRecordSearch(value);
       kwDoSearch(value);
     }, 2000);
   }
@@ -382,6 +424,20 @@
     {/if}
   </div>
 
+  {#if !kw_localQuery.trim() && kw_recentSearches.length > 0}
+    <div class="recentSearches">
+      <div class="recentSearchesHeader">
+        <span class="recentSearchesTitle">{t("browse.keyword.recentSearches")}</span>
+        <button class="recentSearchesClear" type="button" onclick={kwClearSearchHistory}>{t("browse.keyword.clearSearchHistory")}</button>
+      </div>
+      <div class="recentSearchesList">
+        {#each kw_recentSearches as entry (entry.query)}
+          <button class="recentSearchChip" type="button" title={entry.query} onclick={() => kwUseRecentSearch(entry.query)}>{entry.query}</button>
+        {/each}
+      </div>
+    </div>
+  {/if}
+
   {#if kw_showAdvanced && (hasMultipleLangs || allSources.length > 1)}
     <div class="advancedPanel">
       <div class="advancedHeader">
@@ -560,6 +616,14 @@
   .keywordBar    { padding: var(--sp-3) var(--sp-4) var(--sp-2); flex-shrink: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
   .searchBar     { display: flex; align-items: center; gap: var(--sp-2); background: var(--bg-raised); border: 1px solid var(--border-dim); border-radius: var(--radius-lg); padding: var(--sp-2) var(--sp-3); transition: border-color var(--t-base); }
   .searchBar:focus-within { border-color: var(--border-strong); }
+  .recentSearches { display: flex; flex-direction: column; gap: var(--sp-1); padding: 2px 1px var(--sp-1); }
+  .recentSearchesHeader { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+  .recentSearchesTitle { font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); letter-spacing: var(--tracking-wide); text-transform: uppercase; }
+  .recentSearchesClear { border: 0; background: none; color: var(--text-faint); font-family: var(--font-ui); font-size: var(--text-2xs); cursor: pointer; }
+  .recentSearchesClear:hover { color: var(--accent-fg); }
+  .recentSearchesList { display: flex; flex-wrap: wrap; gap: 5px; }
+  .recentSearchChip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 8px; border: 1px solid var(--border-dim); border-radius: var(--radius-md); background: var(--bg-raised); color: var(--text-muted); font-size: var(--text-2xs); cursor: pointer; transition: color var(--t-base), border-color var(--t-base), background var(--t-base); }
+  .recentSearchChip:hover { color: var(--accent-fg); border-color: var(--accent-dim); background: var(--accent-muted); }
   .searchIcon    { color: var(--text-faint); flex-shrink: 0; }
   .searchInput   { flex: 1; background: none; border: none; outline: none; font-size: var(--text-sm); color: var(--text-primary); min-width: 0; }
   .searchInput::placeholder { color: var(--text-faint); }
