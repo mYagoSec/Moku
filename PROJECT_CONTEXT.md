@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 16/12/2026  
-**Estado atual:** biblioteca real importada e conferida no Moku Test isolado (453 obras; auditoria do .tachibk confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); biblioteca original intacta. Remoção de filtros de conteúdo concluída. Fase 2 de navegação por fonte implementada, mas validação manual no Windows pendente. Pesquisa global por palavra-chave agrupada por fonte; AND/OR, metadados ausentes, filtros combinados da página de gênero e enriquecimento progressivo com rodízio por fonte passaram nos CIs #49946010342, #49957914312 e #49958501187. O Popular Right Now agora tem shuffle local sobre resultados carregados, sem novas consultas de rede; Moku CI #49959077127 passou em diagnóstico, i18n, testes e build estático. Tsunagu permanece sem alteração funcional nesta rodada; CI backend/sandbox #49922700263 aprovado.
+**Estado atual:** biblioteca real importada e conferida no Moku Test isolado (453 obras; auditoria do .tachibk confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); biblioteca original intacta. Remoção de filtros de conteúdo concluída. Fase 2 de navegação por fonte implementada, mas validação manual no Windows pendente. Pesquisa global agrupada por fonte; AND/OR, metadados ausentes, filtros combinados, enriquecimento progressivo, shuffle local do Popular Right Now, histórico local de pesquisas e atalhos de autor/artista implementados. Moku CIs #49946010342, #49957914312, #49958501187, #49959077127 e #49959720376 passaram em diagnóstico, i18n, testes e build estático. Tsunagu não recebeu mudança funcional nesta rodada; backend/sandbox CI #49922700263 aprovado.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -714,7 +714,7 @@ A primeira execução do Go CI revelou que o helper de importação passava um `
 - Testes unitários novos cobrem planos AND/OR, tags repetidas/vazias, navegação só por status e autoridade dos filtros nativos.
 - Moku CI #49944689377 passou em diagnóstico, verificação de interface, 36 testes unitários e build estático. O resultado automatizado não substitui teste visual/manual nas fontes reais.
 
-**Próxima tarefa exata:** auditar histórico de pesquisa e atalhos por metadados. Primeiro verificar se o app já possui armazenamento/reutilização de consultas ou uma estrutura de comandos; não duplicar recursos que já existam. O escopo candidato é salvar um histórico local e limitado das pesquisas globais do usuário (consulta, data e, quando útil, fontes/idiomas), permitir reutilizar uma consulta e oferecer atalhos relevantes na tela de pesquisa/detalhes sem alterar a pesquisa por extensão nem adicionar chamadas de rede automáticas. Definir critérios de privacidade, limite e limpeza com base nas preferências existentes antes de implementar. A validação manual das Fases 2 e 3 continua pendente e deve usar apenas o Moku Test isolado.
+**Próxima tarefa exata:** corrigir a paginação do Popular Right Now em Search.svelte. Hoje o número de página é calculado globalmente e reutilizado para todas as fontes; uma extensão que informa hasNextPage=false pode voltar a receber chamadas em rodadas posteriores enquanto outras fontes ainda têm páginas. Introduzir estado independente por sourceId (próxima página e esgotada), manter lotes de fontes, deduplicação global, limite POPULAR_CEILING e shuffle local, e nunca consultar novamente uma fonte esgotada. Criar primeiro helpers puros e testes de avanço independente/fonte esgotada e só então integrar ao componente. A validação manual das Fases 2 e 3 continua pendente e deve usar apenas o Moku Test isolado.
 
 Trabalhar numa tarefa delimitada por vez, sem tocar na biblioteca original e sem misturar Moku/Tsunagu com outros forks.
 
@@ -1372,4 +1372,48 @@ Essa regra vale para Moku e Tsunagu e prevalece sobre orientações genéricas d
 - Auditar se já existe histórico/reutilização de pesquisa e atalhos por metadados no Moku; não duplicar funções.
 - Caso não exista, desenhar primeiro um histórico local limitado, reutilizável e apagável, sem consultas automáticas ou envio de pesquisas para fora do dispositivo.
 - Revisar atalhos a partir da tela de pesquisa/detalhes com foco em uso real e sem inventar novos acessos à rede.
+- A validação manual das Fases 2 e 3 continua pendente no Moku Test isolado.
+
+## 24. Continuidade — histórico local de pesquisa global e atalhos por criador (16/12/2026; CI aprovado)
+
+### Auditoria e escopo
+- A pesquisa global já era agrupada por extensão, mas não havia histórico global recente. As buscas salvas existentes em SourceTab.svelte pertencem a uma extensão e guardam filtros nativos; não substituem o histórico da pesquisa global.
+- O cabeçalho SeriesHeader.svelte já exibia gênero como atalho para a navegação por gênero, mas autor/artista eram texto sem ação.
+- Search.svelte passa o parâmetro q da URL para KeywordTab.svelte, mas o componente não sincronizava esse valor com seu estado local, então links com q não preenchiam o campo automaticamente.
+
+### Implementação no Moku
+- Novo tipo SearchHistoryEntry e campo searchHistory nas Settings, com valor padrão vazio.
+- Novo helper src/lib/core/searchHistory.ts normaliza a lista, remove entradas inválidas/vazias/duplicadas por consulta sem diferenciar caixa e normaliza espaços para deduplicação, mantém no máximo 12 consultas e move a consulta repetida para o topo com timestamp atualizado.
+- settings.svelte.ts normaliza os dados ao carregar configurações antigas. O histórico usa a persistência local de Settings do Moku e não é enviado ao Tsunagu nem a serviço externo.
+- KeywordTab.svelte grava consultas globais efetivamente disparadas, exibe pesquisas recentes quando o campo está vazio, permite reutilizá-las e limpar todo o histórico. Alterações automáticas de fontes/idiomas não geram novas entradas.
+- KeywordTab.svelte sincroniza a propriedade query recebida da URL com o campo local. Isso cobre links externos e os atalhos de criador; pesquisa vazia limpa resultados locais sem criar entrada no histórico.
+- SeriesHeader.svelte transforma autor e artista em botões de atalho para abrir /browse?tab=keyword&q=...; SeriesDetail.svelte fornece o callback. Os atalhos de gênero existentes foram preservados.
+- en.json recebeu browse.keyword.recentSearches, browse.keyword.clearSearchHistory e series.header.searchByCreator. Nenhum arquivo de idioma legado foi modificado.
+
+### Arquivos
+- src/lib/types/settings.ts
+- src/lib/state/settings.svelte.ts
+- src/lib/core/searchHistory.ts
+- src/lib/core/searchHistory.test.ts
+- src/lib/components/browse/KeywordTab.svelte
+- src/lib/components/series/SeriesHeader.svelte
+- src/lib/components/series/SeriesDetail.svelte
+- src/lib/i18n/locales/en.json
+
+### Commits e validação
+- Histórico e helper: 7dbaa75c05bbaa06b3b9a9de6f7cd5ae55b93f21.
+- Testes do histórico: e3cb0534d4349ca967c03b94c6fdb88fc5ada78a.
+- Tipo e persistência Settings: ce7a91730ae70223363080b338d9d09195b32072 e 7760b5527f7417266b01b0dae803f568ac63ce9a.
+- Interface e sincronização da query: 3a2e59a5471f995fd1f64890a7f2aab1ecb49ea5.
+- Atalhos de criador e integração da rota: 6234cc78256d51939631481dde1f285515930f91 e 3bc1d7c8e280d1b89af1d0e8fd640b9531745577.
+- Traduções: 876d3fa72c04ea84927ca55d855d6a5c20696063.
+- Ajuste de SeriesHeader para derivar os criadores no script Svelte: f9a7806cb2e4a0f9e58cb07bda1ea5124393ef26.
+- Moku CI #49959720376: **success**. Passaram pnpm check, pnpm check:i18n, pnpm test e pnpm build:static.
+- Nenhum código funcional do Tsunagu alterado; nenhum backup, banco ou cache original do Suwayomi acessado. Nenhum instalador produzido.
+
+### Próxima tarefa
+- Corrigir paginação do Popular Right Now com cursor individual por fonte e estado esgotado persistente por rodada/coleção.
+- Garantir que fontes com hasNextPage=false não recebam chamadas em rodadas posteriores, enquanto as restantes continuam.
+- Preservar deduplicação por ID/título, limite POPULAR_CEILING, lotes e shuffle local.
+- Criar helper puro e testes para fontes esgotadas, cursores independentes e recomeço da paginação quando o usuário pede mais resultados.
 - A validação manual das Fases 2 e 3 continua pendente no Moku Test isolado.
