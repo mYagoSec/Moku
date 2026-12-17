@@ -182,6 +182,7 @@ export interface SearchResult {
 	status: string | null
 	genres: string[]
 	metadata?: { coverUrl: string | null } | null
+	names?: TitleName[] | null
 }
 
 export interface SearchResponse {

@@ -7,29 +7,37 @@ import { canonicalLang } from "#lib/core/lang.ts";
  * contained phrases and conservative fuzzy matches. Stable source order is
  * retained for equal scores so extension relevance remains the tie-breaker.
  */
-export function rankSearchResultsByTitle<T extends { title: string }>(
+export function rankSearchResultsByTitle<T extends { title: string; names?: readonly { name: string }[] | null }>(
   results: readonly T[],
   query: string,
 ): T[] {
   const normalizedQuery = normalizeTitle(query);
   if (!normalizedQuery) return [...results];
 
-  const score = (title: string): number => {
+  const scoreTitle = (title: string, isAlias = false): number => {
     const normalizedTitle = normalizeTitle(title);
     if (!normalizedTitle) return 0;
-    if (normalizedTitle === normalizedQuery) return 100;
-    if (normalizedTitle.startsWith(normalizedQuery)) return 80;
-    if ((` ${normalizedTitle} `).includes(` ${normalizedQuery} `)) return 70;
-    if (normalizedTitle.includes(normalizedQuery)) return 60;
+    const aliasPenalty = isAlias ? 6 : 0;
+    if (normalizedTitle === normalizedQuery) return 100 - aliasPenalty;
+    if (normalizedTitle.startsWith(normalizedQuery)) return 80 - aliasPenalty;
+    if ((` ${normalizedTitle} `).includes(` ${normalizedQuery} `)) return 70 - aliasPenalty;
+    if (normalizedTitle.includes(normalizedQuery)) return 60 - aliasPenalty;
 
     const wordSimilarity = titleSimilarity(query, title);
     const editSimilarity = editSimilarityRatio(normalizedQuery, normalizedTitle);
     const similarity = Math.max(wordSimilarity, editSimilarity);
-    return similarity >= 0.55 ? 30 + similarity : 0;
+    return similarity >= 0.55 ? 30 + similarity - (isAlias ? 4 : 0) : 0;
+  };
+  const score = (item: T): number => {
+    let best = scoreTitle(item.title);
+    for (const alias of item.names ?? []) {
+      if (alias.name) best = Math.max(best, scoreTitle(alias.name, true));
+    }
+    return best;
   };
 
   return results
-    .map((item, index) => ({ item, index, score: score(item.title) }))
+    .map((item, index) => ({ item, index, score: score(item) }))
     .sort((a, b) => b.score - a.score || a.index - b.index)
     .map(({ item }) => item);
 }

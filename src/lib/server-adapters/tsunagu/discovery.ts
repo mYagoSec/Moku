@@ -33,7 +33,7 @@ export const discovery = {
 		const data = await gql<{ search: SearchResponse }>(
 			`query Search($extensionId: ID!, $query: String!, $page: Int, $filters: [FilterInput!]) {
 				search(extensionId: $extensionId, query: $query, page: $page, filters: $filters) {
-					results { id externalId title thumbnailUrl inLibrary status genres metadata { coverUrl } }
+					results { id externalId title thumbnailUrl inLibrary status genres metadata { coverUrl } names { name origin kind } }
 					hasNextPage
 				}
 			}`,

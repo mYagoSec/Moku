@@ -297,3 +297,19 @@ test("keyword source ordering does not mutate inputs or resurrect missing pinned
   assert.deepEqual(sources.map((source) => source.id), ["pt", "en"]);
   assert.deepEqual(pins, ["missing", "pt"]);
 });
+
+
+test("keyword ranking considers source and metadata aliases below the primary title", () => {
+  const results = [
+    { id: "alias-prefix", title: "Boruto: Two Blue Vortex", names: [{ name: "Naruto Next Generations", origin: "source", kind: null }] },
+    { id: "title-prefix", title: "Naruto Shippuden" },
+    { id: "alias-exact", title: "Sasuke Story", names: [{ name: "Naruto", origin: "metadata", kind: "synonym" }] },
+    { id: "title-exact", title: "NARUTO" },
+    { id: "unrelated", title: "One Piece" },
+  ];
+
+  assert.deepEqual(
+    rankSearchResultsByTitle(results, "naruto").map((item) => item.id),
+    ["title-exact", "alias-exact", "title-prefix", "alias-prefix", "unrelated"],
+  );
+});

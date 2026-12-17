@@ -152,6 +152,7 @@ export function toBrowseManga(
     sourceEntryId:  r.externalId,
     extensionId,
     metadata:       r.metadata?.coverUrl ? { coverUrl: r.metadata.coverUrl } : undefined,
+    names:          r.names?.length ? r.names : undefined,
   };
 }
 
