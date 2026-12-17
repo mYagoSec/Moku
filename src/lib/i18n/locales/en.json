@@ -621,7 +621,7 @@
         "managed": "Managed"
       },
       "hints": {
-        "cloudflareSolverMode": "Managed downloads a bundled solver; External points at your own FlareSolverr.",
+        "cloudflareSolverMode": "Managed automatically downloads and starts FlareSolverr; External connects to your own service.",
         "cloudflareSolverUrl": "Only used in External mode.",
         "idleTimeoutMinutes": "0 disables the idle timeout.",
         "trackerPollHours": "0 disables background tracker polling.",
