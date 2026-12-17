@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   createPopularPageStates,
+  interleavePopularResults,
   getPopularNextPage,
   hasPopularPagesRemaining,
   setPopularPageResult,
@@ -59,4 +60,21 @@ test("global popular availability reflects any source with a remaining page", ()
 test("popular page state handles invalid page seeds", () => {
   assert.deepEqual([...createPopularPageStates(["A"], 0)], [["A", 1]]);
   assert.deepEqual([...createPopularPageStates(["A"], 2)], [["A", 2]]);
+});
+
+
+test("popular results are interleaved fairly without changing each source's order", () => {
+  assert.deepEqual(interleavePopularResults([
+    { sourceId: "fast", items: ["f1", "f2", "f3"] },
+    { sourceId: "short", items: ["s1"] },
+    { sourceId: "other", items: ["o1", "o2"] },
+  ]), ["f1", "s1", "o1", "f2", "o2", "f3"]);
+});
+
+test("popular interleaving handles empty sources and empty batches", () => {
+  assert.deepEqual(interleavePopularResults([]), []);
+  assert.deepEqual(interleavePopularResults([
+    { sourceId: "empty", items: [] },
+    { sourceId: "only", items: ["x"] },
+  ]), ["x"]);
 });
