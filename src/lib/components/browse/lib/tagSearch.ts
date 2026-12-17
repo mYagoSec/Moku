@@ -101,3 +101,37 @@ export function matchesAllTags(manga: { genre?: string[] }, tags: string[]): boo
   const genres = new Set((manga.genre ?? []).map((genre) => genre.trim().toLowerCase()));
   return tags.every((tag) => genres.has(tag.trim().toLowerCase()));
 }
+
+
+export interface FairSourceQueue<T> {
+  sourceId: string;
+  tasks: readonly T[];
+}
+
+/**
+ * Selects pending tasks in source round-robin order, preserving each source's
+ * internal order. A source cannot consume the whole shared budget before the
+ * other sources have had a chance to contribute one task.
+ */
+export function takeFairSourceTasks<T>(
+  queues: readonly FairSourceQueue<T>[],
+  limit: number,
+): Array<{ sourceId: string; task: T }> {
+  const budget = Math.max(0, Math.floor(limit));
+  const selected: Array<{ sourceId: string; task: T }> = [];
+  if (budget === 0) return selected;
+
+  for (let round = 0; selected.length < budget; round++) {
+    let addedInRound = false;
+    for (const queue of queues) {
+      const task = queue.tasks[round];
+      if (task === undefined) continue;
+      selected.push({ sourceId: queue.sourceId, task });
+      addedInRound = true;
+      if (selected.length >= budget) break;
+    }
+    if (!addedInRound) break;
+  }
+
+  return selected;
+}
