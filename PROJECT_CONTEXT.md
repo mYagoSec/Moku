@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 17/12/2026  
-**Estado atual:** biblioteca real importada e conferida no Moku Test isolado (453 obras; auditoria do .tachibk confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); biblioteca original intacta. Remoção de filtros de conteúdo concluída. Fase 2 de navegação por fonte implementada, mas validação manual no Windows pendente. Pesquisa global agrupada por fonte; AND/OR, metadados ausentes, filtros combinados, enriquecimento progressivo, shuffle local, histórico global local, atalhos de autor/artista e paginação independente do Popular Right Now implementados. Moku CI #49946010342, #49957914312, #49958501187, #49959077127, #49959720376, #49960705418 e #49961249431 passaram; o último concluiu diagnóstico Svelte/TypeScript, checagem de traduções, testes unitários e build estático. Tsunagu sem alteração funcional nesta rodada; backend/sandbox CI #49922700263 aprovado. As decisões aprovadas em 17/12/2026 estão em implementação incremental: histórico recente independente por fonte concluído; contagem de capítulos e indicador conservador de lacunas integrados à busca global e à busca da migração; fluxo Show entry/Migrate na busca de migração implementado e validado; restauração da busca global por palavra-chave após abrir uma ficha completa implementada e validada; filtros por obra (ordenação, lido/não lido, baixado/não baixado e favoritado/não favoritado, além dos filtros de scanlator já existentes) também implementados e validados em CI; diagnósticos da biblioteca seguem pendentes ou parciais.
+**Estado atual:** biblioteca real importada e conferida no Moku Test isolado (453 obras; auditoria do .tachibk confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); biblioteca original intacta. Remoção de filtros de conteúdo concluída. Fase 2 de navegação por fonte implementada, mas validação manual no Windows pendente. Pesquisa global agrupada por fonte; AND/OR, metadados ausentes, filtros combinados, enriquecimento progressivo, shuffle local, histórico global local, atalhos de autor/artista e paginação independente do Popular Right Now implementados. Moku CI #49946010342, #49957914312, #49958501187, #49959077127, #49959720376, #49960705418 e #49961249431 passaram; o último concluiu diagnóstico Svelte/TypeScript, checagem de traduções, testes unitários e build estático. Tsunagu sem alteração funcional nesta rodada; backend/sandbox CI #49922700263 aprovado. As decisões aprovadas em 17/12/2026 estão em implementação incremental: histórico recente independente por fonte concluído; contagem de capítulos e indicador conservador de lacunas integrados à busca global e à busca da migração; fluxo Show entry/Migrate na busca de migração implementado e validado; restauração da busca global por palavra-chave após abrir uma ficha completa implementada e validada; filtros por obra (ordenação, lido/não lido, baixado/não baixado e favoritado/não favoritado, além dos filtros de scanlator já existentes) também implementados e validados em CI; diagnósticos de duplicatas por nomes normalizados/metadados, capas ausentes e fontes originais removidas agora implementados no painel da biblioteca; detector de lacunas na biblioteca segue pendente.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -1726,4 +1726,39 @@ Sempre que o usuário abrir uma obra a partir de qualquer lista de pesquisa e vo
 - A aparência e a persistência continuam precisando de teste manual no Moku Test/Windows; CI não substitui esse teste.
 
 ### Próxima etapa
-- Auditar e implementar os diagnósticos reais da biblioteca: lacunas de capítulos, inventário/capas/fontes ausentes e detector de duplicatas. Não apagar, mesclar ou modificar obras automaticamente.
+- O painel de duplicatas, capas ausentes e fontes removidas foi implementado na seção 32. Próxima etapa: inventário de capítulos e detector de lacunas por obra, reutilizando a análise conservadora já aplicada às buscas. Não apagar, mesclar ou modificar obras automaticamente.
+
+## 32. Painel de diagnósticos da biblioteca: duplicatas, capas e fontes removidas (17/12/2026; CI aprovado)
+
+### Auditoria e reutilização do backend
+- A análise do Tsunagu encontrou que o backend já possuía `duplicateSuggestions(limit)` e `dismissDuplicate(mediaId, otherMediaId)`, com comparação de nomes normalizados/nomes alternativos e correspondências pelo mesmo registro de metadados. Os pares de mesma origem de metadados são marcados como mais confiáveis; falsos positivos dispensados deixam de ser sugeridos.
+- Não houve necessidade de implementar outra heurística de duplicatas no frontend nem alterar o backend Go do Tsunagu. A interface Moku reutiliza o endpoint existente e reconhece servidores antigos que ainda não oferecem essa consulta.
+
+### Implementação no Moku
+- Novo botão de diagnósticos na barra da biblioteca abre o painel **Library diagnostics**.
+- Sugestões relacionadas são agrupadas em conjuntos conectados; cada relação continua exibindo sua própria confiança, distinguindo par ligado ao mesmo registro de metadados de par ligado por nome normalizado. Abrir qualquer título leva à ficha normal daquela obra.
+- A ação **Not duplicates** chama somente `dismissDuplicate` para dispensar aquela relação. Não há ação de mesclar, excluir, substituir ou alterar capítulos. O painel deixa claro que a revisão é manual e não destrutiva.
+- O painel identifica obras sem referência de capa em todas as três origens disponíveis ao Moku: capa da fonte, capa de metadados e sobreposição de capa salva nas preferências daquela obra. A verificação detecta referências ausentes; não tenta buscar imagens nem declarar que uma URL existente está acessível.
+- Também sinaliza itens cujo campo `extensionRemovedAt` indica que a extensão usada como fonte original foi removida do servidor. O aviso não presume que todas as fontes alternativas estejam indisponíveis: direciona o usuário à ficha para inspecionar as fontes anexadas.
+- O indicador `extensionRemovedAt` já vinha na consulta da biblioteca; foi transportado para o modelo frontend de `Manga`. Itens que são apenas downloads fora da biblioteca (`inLibrary=false`) não entram nos totais de problemas da biblioteca.
+- Se o backend for uma versão antiga sem `duplicateSuggestions`, o painel apresenta um aviso de compatibilidade em vez de exibir falsamente uma lista vazia. O restante dos diagnósticos locais continua disponível.
+
+### Arquivos alterados
+- `src/lib/types/manga.ts` e `src/lib/core/manga.ts` — preservam `extensionRemovedAt` no modelo frontend.
+- `src/lib/server-adapters/types.ts` e `src/lib/server-adapters/tsunagu/library.ts` — tipos e consulta compatível de sugestões de pares e uso da mutação já existente para dispensar falso positivo.
+- `src/lib/core/libraryDiagnostics.ts` — agrupamento de pares conectados e checagem de referência de capa.
+- `src/lib/core/libraryDiagnostics.test.ts` — três testes de agrupamento/confiança, pares inválidos/vazios e referências de capa.
+- `src/lib/components/library/Library.svelte`, `LibraryToolbar.svelte` e novo `LibraryDiagnostics.svelte` — abertura do painel, resumo e revisão das seções.
+- `src/lib/i18n/locales/en.json` — textos em inglês do painel.
+
+### Commit e validação
+- Moku: `f23c054de63b14727fcda2a275c91ff944e1a274` — `feat(library): add duplicate and integrity diagnostics`.
+- Moku CI #49978342213: **success**. Diagnóstico Svelte/TypeScript, verificação de traduções, testes unitários e build frontend de produção passaram.
+- Tsunagu: nenhum código funcional alterado nesta etapa; o endpoint e a mutação utilizados já existiam no backend.
+- Validação visual e funcional manual no Moku Test/Windows ainda pendente.
+
+### Limitações e próxima etapa
+- O backend limita a consulta de sugestões ao número solicitado (100 nesta interface). O painel mostra os pares retornados, não afirma que a lista esteja completa se a biblioteca exceder o limite.
+- A checagem de capas só identifica ausência de referência; não faz HEAD/GET das imagens para detectar links quebrados ou arquivos locais ilegíveis.
+- Fontes removidas são sinalizadas a partir de `extensionRemovedAt`; a disponibilidade de outras fontes anexadas é verificada manualmente na ficha, não inferida pelo painel.
+- Próxima etapa: detector de capítulos faltantes por obra, reutilizando `chapterGaps.ts` e inventário existente, com tratamento conservador de especiais, numeração decimal, scanlators e sincronização. Não alterar a biblioteca automaticamente.
