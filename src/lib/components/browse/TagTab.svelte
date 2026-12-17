@@ -175,7 +175,9 @@
               const info = await tsunagu.mangaInfo(src.id, m.sourceEntryId, false);
               if (ctrl.signal.aborted) return;
               const genres = (info.genres ?? []).map((genre) => genre.trim()).filter(Boolean);
-              const status = m.status ?? info.status ?? "UNKNOWN";
+              const status = m.status && m.status !== "UNKNOWN"
+                ? m.status
+                : info.status ?? "UNKNOWN";
               const hydrated: Manga = {
                 ...m,
                 genre: genres.length ? genres : (m.genre ?? []),
@@ -184,8 +186,8 @@
               const tagsUnverified = validateTags && !(hydrated.genre ?? []).length;
               const statusUnverified = statuses.length > 0
                 && !statuses.includes("UNKNOWN")
-                && !m.status
-                && !info.status;
+                && (!m.status || m.status === "UNKNOWN")
+                && (!info.status || info.status === "UNKNOWN");
               if (tagsUnverified || statusUnverified) {
                 unverifiedResults++;
                 return;
