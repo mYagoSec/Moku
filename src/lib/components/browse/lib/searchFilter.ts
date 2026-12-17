@@ -66,7 +66,7 @@ export const MANGA_STATUSES: { value: string; label: MessageKey }[] = [
   { value: "UNKNOWN",   label: "common.unknown"         },
 ];
 
-export { matchesAllTags, matchesTagMode, matchesStatus, needsTagSearchDetails, matchesTagSearchResult } from "./tagSearch.ts";
+export { matchesAllTags, matchesTagMode, matchesStatus, needsTagSearchDetails, matchesTagSearchResult, takeFairSourceTasks } from "./tagSearch.ts";
 
 export function buildGenreFilterInputs(
   nodes: FilterNode[],
