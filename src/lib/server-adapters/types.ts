@@ -506,7 +506,7 @@ export interface AddContentFilterRuleInput {
 	blockLevel: ContentBlockLevel
 }
 
-export type CloudflareSolverState = 'NOT_INSTALLED' | 'DOWNLOADING' | 'INSTALLED' | 'RUNNING' | 'ERROR'
+export type CloudflareSolverState = 'NOT_INSTALLED' | 'DOWNLOADING' | 'STARTING' | 'INSTALLED' | 'RUNNING' | 'ERROR'
 
 export interface CloudflareSolver {
 	mode: 'DISABLED' | 'EXTERNAL' | 'MANAGED'
