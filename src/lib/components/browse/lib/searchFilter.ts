@@ -2,6 +2,7 @@ import type { Manga } from "#lib/types/index.ts";
 import type { SearchResult, Extension, FilterNode, FilterInput } from "#lib/server-adapters/types.ts";
 import type { Source } from "#lib/types/index.ts";
 import { canonicalLang } from "#lib/core/lang.ts";
+import type { TagMode } from "./tagSearch.ts";
 import { t, type MessageKey } from "#lib/i18n/index.svelte.ts";
 
 export const PAGE_SIZE     = 50;
