@@ -114,14 +114,15 @@
       }
       if (ctrl.signal.aborted) return;
       const searchPlans = buildTagSearchPlans(tags, mode);
+      const activePlanIndexes = new Set(searchPlans.map((_, index) => index));
       let sourceHasMore = false;
 
       for (let p = startPage; p < startPage + PAGES_PER_PASS; p++) {
         if (ctrl.signal.aborted) return;
-        let pageHasMore = false;
 
-        for (const plan of searchPlans) {
+        for (const [planIndex, plan] of searchPlans.entries()) {
           if (ctrl.signal.aborted) return;
+          if (!activePlanIndexes.has(planIndex)) continue;
           const built = plan.queryTag && nodes
             ? buildGenreFilterInputs(nodes, [plan.queryTag])
             : { inputs: [], matched: 0 };
@@ -137,10 +138,11 @@
             }
           } catch {
             if (!ctrl.signal.aborted) failedSources.push(src.displayName);
+            activePlanIndexes.delete(planIndex);
             continue;
           }
           if (!result || ctrl.signal.aborted) return;
-          if (result.hasNextPage) pageHasMore = true;
+          if (!result.hasNextPage) activePlanIndexes.delete(planIndex);
 
           const nativeFilterUsed = built.matched > 0;
           const rawCandidates = result.results
@@ -206,8 +208,8 @@
           if (tag_fanOut.length >= SEARCH_LIMIT) break;
         }
 
-        sourceHasMore = pageHasMore;
-        if (!pageHasMore || tag_fanOut.length >= SEARCH_LIMIT) break;
+        sourceHasMore = activePlanIndexes.size > 0;
+        if (!sourceHasMore || tag_fanOut.length >= SEARCH_LIMIT) break;
       }
 
       if (sourceHasMore) anySourceHasMore = true;
