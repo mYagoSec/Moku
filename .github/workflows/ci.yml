@@ -29,6 +29,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Svelte and TypeScript diagnostics
         run: pnpm check
+      - name: Interface translation checks
+        run: pnpm check:i18n
       - name: Unit tests
         run: pnpm test
       - name: Production frontend build
