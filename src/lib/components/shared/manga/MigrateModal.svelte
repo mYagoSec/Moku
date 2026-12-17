@@ -9,7 +9,7 @@
   import { resolvedCover }  from "#lib/core/cover/coverResolver.ts";
   import { libraryState }   from "#lib/state/library.svelte.ts";
   import type { Manga, Chapter } from "#lib/types/index.ts";
-  import type { Extension, PreviewChapter } from "#lib/server-adapters/types.ts";
+  import type { Extension, PreviewChapter, MangaInfo } from "#lib/server-adapters/types.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
   import { GraphQLError } from "#lib/graphql/client.ts";
   import { mapEntryToManga } from "#lib/core/manga.ts";
@@ -36,11 +36,13 @@
     title:         string;
     coverUrl:      string | null;
     similarity:    number;
+    extension:     Extension;
   }
 
   interface Match {
     hit:        SearchHit;
     chapters:   PreviewChapter[];
+    details:    MangaInfo;
     readCount:  number;
     similarity: number;
   }
@@ -80,19 +82,29 @@
     ro.observe(el);
     return () => ro.disconnect();
   });
-  const visibleExtensions = $derived.by(() => {
-    if (selectedLang !== "all") return extensions.filter(e => e.lang === selectedLang);
-    const map = new Map<string, Extension>();
-    for (const e of extensions) {
-      const existing = map.get(e.name);
-      if (!existing || e.lang < existing.lang) map.set(e.name, e);
-    }
-    return Array.from(map.values());
-  });
+  // Keep every installed extension as an independent destination, even when
+  // the extension name is the same in multiple languages.
+  const visibleExtensions = $derived.by(() =>
+    selectedLang === "all" ? extensions : extensions.filter((extension) => extension.lang === selectedLang)
+  );
+
+  const groupedResults = $derived.by(() =>
+    visibleExtensions
+      .map((extension) => ({
+        extension,
+        hits: results.filter((hit) => hit.extension.id === extension.id).sort((a, b) => b.similarity - a.similarity),
+        error: searchErrors.find((entry) => entry.source.id === extension.id)?.message ?? null,
+      }))
+      .filter((group) => group.hits.length > 0 || !!group.error)
+  );
 
   let query          = $state(untrack(() => manga.title));
   let results: SearchHit[] = $state([]);
   let searching      = $state(false);
+  let searchingSourceCount = $state(0);
+  let searchErrors: { source: Extension; message: string }[] = $state([]);
+  let searchAbort: AbortController | null = null;
+  let searchRun = 0;
   let selectedMatch: Match | null = $state<Match | null>(null);
   let loadingMatchId: string | null = $state(null);
   let migrating      = $state(false);
@@ -103,6 +115,7 @@
   const readCount   = $derived(currentChapters.filter(c => c.read).length);
   const totalCount  = $derived(currentChapters.length);
   const chapterDiff = $derived(selectedMatch ? selectedMatch.chapters.length - totalCount : 0);
+  const chapterDiffAbs = $derived(Math.abs(chapterDiff));
 
   function scrollLangStrip(dir: -1 | 1) {
     if (!langStripEl) return;
@@ -137,58 +150,116 @@
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  async function searchSource(ext: Extension, q: string) {
-    if (!ext || !q.trim()) return;
-    searching = true; results = []; error = null;
-    try {
-      const res = await tsunagu.search(ext.packageName ?? ext.id, q.trim());
-      results = res.results
-        .map(r => ({
-          id:            r.id,
-          sourceEntryId: r.externalId,
-          title:         r.title,
-          coverUrl:      r.thumbnailUrl ?? null,
-          similarity:    titleSimilarity(manga.title, r.title),
-        }))
-        .sort((a, b) => b.similarity - a.similarity);
-    } catch (e: any) {
-      error = e.message;
-    } finally {
+  function toSearchHits(ext: Extension, rows: { id: string; externalId: string; title: string; thumbnailUrl: string | null }[]): SearchHit[] {
+    return rows.map((row) => ({
+      id: row.id,
+      sourceEntryId: row.externalId,
+      title: row.title,
+      coverUrl: row.thumbnailUrl ?? null,
+      similarity: titleSimilarity(manga.title, row.title),
+      extension: ext,
+    })).sort((a, b) => b.similarity - a.similarity);
+  }
+
+  async function searchSources(sources: Extension[], q: string) {
+    const searchQuery = q.trim();
+    if (!searchQuery || !sources.length) return;
+    searchAbort?.abort();
+    const ctrl = new AbortController();
+    searchAbort = ctrl;
+    const run = ++searchRun;
+    results = [];
+    searchErrors = [];
+    error = null;
+    searching = true;
+    searchingSourceCount = sources.length;
+    let cursor = 0;
+    const workers = Array.from({ length: Math.min(4, sources.length) }, async () => {
+      while (!ctrl.signal.aborted && run === searchRun) {
+        const index = cursor++;
+        if (index >= sources.length) return;
+        const source = sources[index];
+        try {
+          const response = await tsunagu.search(source.packageName ?? source.id, searchQuery, 1, undefined, ctrl.signal);
+          if (ctrl.signal.aborted || run !== searchRun) return;
+          results = [...results, ...toSearchHits(source, response.results)];
+        } catch (cause: any) {
+          if (ctrl.signal.aborted || run !== searchRun || cause?.name === "AbortError") return;
+          searchErrors = [...searchErrors, { source, message: String(cause?.message ?? cause) }];
+        } finally {
+          if (!ctrl.signal.aborted && run === searchRun) searchingSourceCount = Math.max(0, searchingSourceCount - 1);
+        }
+      }
+    });
+    await Promise.all(workers);
+    if (!ctrl.signal.aborted && run === searchRun) {
       searching = false;
+      searchAbort = null;
+      if (!results.length && !searchErrors.length) error = t("shared.migrate.noResults");
     }
+  }
+
+  async function searchSource(ext: Extension, q: string) {
+    selectedExtension = ext;
+    await searchSources([ext], q);
+  }
+
+  async function searchAllSources() {
+    selectedExtension = null;
+    step = "search";
+    await searchSources(visibleExtensions, query);
   }
 
   function pickSource(ext: Extension) {
     selectedExtension = ext;
     step = "search";
-    searchSource(ext, query);
+    void searchSource(ext, query);
   }
 
   async function selectMatch(hit: SearchHit) {
-    if (!selectedExtension) return;
-    loadingMatchId = hit.sourceEntryId; error = null;
+    selectedExtension = hit.extension;
+    loadingMatchId = hit.extension.id + ":" + hit.sourceEntryId;
+    error = null;
     try {
-      const chapters = await tsunagu.previewChapters(selectedExtension.packageName ?? selectedExtension.id, hit.sourceEntryId);
-      const matchReadCount = chapters.filter((c: PreviewChapter) => {
-        const old = currentChapters.find(o => Math.abs(o.chapterNumber - (c.number ?? 0)) < 0.01);
+      // Resolve metadata and the chapter inventory together, without a second
+      // request for the same title.
+      const details = await tsunagu.mangaInfo(hit.extension.packageName ?? hit.extension.id, hit.sourceEntryId, true);
+      const chapters = (details.chapters ?? []).map((chapter) => ({
+        externalId: chapter.externalId,
+        title: chapter.title,
+        number: chapter.number,
+        sourceOrder: chapter.sourceOrder,
+        uploadedAt: chapter.uploadedAt,
+      }));
+      const matchReadCount = chapters.filter((chapter: PreviewChapter) => {
+        if (chapter.number == null) return false;
+        const old = currentChapters.find((candidate) =>
+          candidate.chapterNumber != null && Math.abs(candidate.chapterNumber - chapter.number!) < 0.01
+        );
         return old?.read;
       }).length;
-      selectedMatch = { hit, chapters, readCount: matchReadCount, similarity: hit.similarity };
+      selectedMatch = { hit, details, chapters, readCount: matchReadCount, similarity: hit.similarity };
       step = "confirm";
-    } catch (e: any) {
-      error = e.message;
+    } catch (cause: any) {
+      error = String(cause?.message ?? cause);
     } finally {
       loadingMatchId = null;
     }
   }
 
+  function retrySourceSearch(source: Extension) {
+    void searchSource(source, query);
+  }
+
   async function migrate() {
-    if (!selectedMatch || !selectedExtension) return;
+    if (!selectedMatch) return;
+    const destination = selectedMatch.hit.extension;
+    selectedExtension = destination;
     const fromMediaId = manga.id;
     migrating = true; error = null;
     if (mode === "add") {
       try {
-        await tsunagu.addMediaSource(fromMediaId, selectedExtension.id, selectedMatch.hit.sourceEntryId, false, forceAdd);
+        await tsunagu.addMediaSource(fromMediaId, destination.id, selectedMatch.hit.sourceEntryId, false, forceAdd);
         onMigrated(manga);
       } catch (e: any) {
         if (e instanceof GraphQLError && e.code === "DIFFERENT_WORKS") {
@@ -204,7 +275,7 @@
     try {
       const { entry } = await migrateMedia(
         fromMediaId,
-        selectedExtension.id,
+        destination.id,
         selectedMatch.hit.sourceEntryId,
       );
       onMigrated(mapEntryToManga(entry));
@@ -276,6 +347,10 @@
             </div>
           {/if}
           <div class="source-list">
+            <button class="search-all-sources" onclick={searchAllSources} disabled={!query.trim() || searching}>
+              {#if searching}<CircleNotch size={13} weight="light" class="anim-spin" />{:else}<MagnifyingGlass size={13} weight="light" />{/if}
+              {t("shared.migrate.searchAllSources", { count: visibleExtensions.length })}
+            </button>
             {#each visibleExtensions as ext}
               <button class="source-row" class:source-row-active={selectedExtension?.id === ext.id} onclick={() => pickSource(ext)}>
                 <div class="source-icon-wrap">
@@ -309,13 +384,13 @@
               <input
                 class="search-input"
                 bind:value={query}
-                onkeydown={(e) => e.key === "Enter" && selectedExtension && searchSource(selectedExtension, query)}
+                onkeydown={(e) => e.key === "Enter" && (selectedExtension ? searchSource(selectedExtension, query) : searchAllSources())}
                 placeholder={t("shared.migrate.searchPlaceholder")}
                 {@attach (el) => el.focus()} />
             </div>
             <button class="search-btn"
-              onclick={() => selectedExtension && searchSource(selectedExtension, query)}
-              disabled={searching || !selectedExtension}>
+              onclick={() => selectedExtension ? searchSource(selectedExtension, query) : searchAllSources()}
+              disabled={searching || !query.trim()}>
               {#if searching}
                 <CircleNotch size={13} weight="light" class="anim-spin" />
               {:else}
@@ -327,7 +402,11 @@
           {#if error}<p class="error"><Warning size={13} weight="light" /> {error}</p>{/if}
 
           <div class="results">
-            {#if searching}
+            {#if searching && results.length === 0}
+              <div class="search-progress">
+                <CircleNotch size={13} weight="light" class="anim-spin" />
+                {t("shared.migrate.searchingSourcesProgress", { remaining: searchingSourceCount })}
+              </div>
               {#each Array(5) as _}
                 <div class="sk-result">
                   <div class="skeleton sk-cover"></div>
@@ -338,32 +417,52 @@
                 </div>
               {/each}
             {:else}
-              {#each results as hit, idx}
-                <button class="result-row" onclick={() => selectMatch(hit)} disabled={loadingMatchId !== null}>
-                  <div class="result-cover-wrap">
-                    <Thumbnail src={hit.coverUrl ?? ""} alt={hit.title} class="result-cover" />
-                  </div>
-                  <div class="result-info">
-                    <span class="result-title">{hit.title}</span>
-                    <div class="result-meta">
-                      {#if idx === 0 && hit.similarity > 0.5}
-                        <span class="best-match">{t("shared.migrate.bestMatch")}</span>
-                      {/if}
-                      <span class="sim-bar"><span class="sim-fill" style="width:{Math.round(hit.similarity * 100)}%"></span></span>
-                      <span class="sim-label">{Math.round(hit.similarity * 100)}%</span>
+              {#each groupedResults as group (group.extension.id)}
+                {#if group.hits.length > 0 || group.error}
+                  <section class="migration-source-group">
+                    <div class="migration-source-heading">
+                      <ExtensionIcon src={group.extension.iconUrl} alt={group.extension.name} size={20} />
+                      <div class="migration-source-heading-info">
+                        <strong>{group.extension.name}</strong>
+                        <small>{group.extension.lang.toUpperCase()} · {group.hits.length}</small>
+                      </div>
+                      {#if group.error}<span class="migration-source-error">{group.error}</span>{/if}
                     </div>
-                  </div>
-                  {#if loadingMatchId === hit.sourceEntryId}
-                    <CircleNotch size={13} weight="light" class="anim-spin" style="color:var(--text-faint);flex-shrink:0" />
-                  {:else}
-                    <ArrowRight size={13} weight="light" style="color:var(--text-faint);flex-shrink:0;opacity:0.4" />
-                  {/if}
-                </button>
+                    {#each group.hits as hit, idx (hit.extension.id + ":" + hit.sourceEntryId)}
+                      <button class="result-row" onclick={() => selectMatch(hit)} disabled={loadingMatchId !== null}>
+                        <div class="result-cover-wrap">
+                          <Thumbnail src={hit.coverUrl ?? ""} alt={hit.title} class="result-cover" />
+                        </div>
+                        <div class="result-info">
+                          <span class="result-title">{hit.title}</span>
+                          <div class="result-meta">
+                            {#if idx === 0 && hit.similarity > 0.5}
+                              <span class="best-match">{t("shared.migrate.bestMatch")}</span>
+                            {/if}
+                            <span class="sim-bar"><span class="sim-fill" style="width:{Math.round(hit.similarity * 100)}%"></span></span>
+                            <span class="sim-label">{Math.round(hit.similarity * 100)}%</span>
+                          </div>
+                        </div>
+                        {#if loadingMatchId === hit.extension.id + ":" + hit.sourceEntryId}
+                          <CircleNotch size={13} weight="light" class="anim-spin" style="color:var(--text-faint);flex-shrink:0" />
+                        {:else}
+                          <ArrowRight size={13} weight="light" style="color:var(--text-faint);flex-shrink:0;opacity:0.4" />
+                        {/if}
+                      </button>
+                    {/each}
+                    {#if group.error}
+                      <button class="retry-source" onclick={() => retrySourceSearch(group.extension)}>{t("shared.migrate.retrySource")}</button>
+                    {/if}
+                  </section>
+                {/if}
               {/each}
-              {#if results.length === 0 && !error && !searching}
+              {#if results.length === 0 && !error && !searching && searchErrors.length === 0}
                 <div class="centered">
                   <span class="hint">{query ? t("shared.migrate.noResults") : t("shared.migrate.enterTitle")}</span>
                 </div>
+              {/if}
+              {#if searchErrors.length > 0}
+                <div class="search-errors-summary">{t("shared.migrate.sourceSearchErrors", { count: searchErrors.length })}</div>
               {/if}
             {/if}
           </div>
@@ -388,10 +487,31 @@
                 <Thumbnail src={selectedMatch.hit.coverUrl ?? ""} alt={selectedMatch.hit.title} class="confirm-cover" />
               </div>
               <p class="confirm-title">{selectedMatch.hit.title}</p>
-              <p class="confirm-source">{selectedExtension?.name ?? t("common.unknown")}</p>
+              <p class="confirm-source">{selectedMatch.hit.extension.name} · {selectedMatch.hit.extension.lang.toUpperCase()}</p>
               <span class="confirm-tag confirm-tag-new">{t("shared.migrate.new")}</span>
             </div>
           </div>
+
+          <section class="migration-details">
+            <div class="migration-detail-heading">{t("shared.migrate.destinationDetails")}</div>
+            {#if selectedMatch.details.description}
+              <p class="migration-description">{selectedMatch.details.description}</p>
+            {/if}
+            <div class="migration-detail-grid">
+              {#if selectedMatch.details.author}<span><b>{t("shared.migrate.author")}:</b> {selectedMatch.details.author}</span>{/if}
+              {#if selectedMatch.details.artist}<span><b>{t("shared.migrate.artist")}:</b> {selectedMatch.details.artist}</span>{/if}
+              {#if selectedMatch.details.status}<span><b>{t("shared.migrate.status")}:</b> {selectedMatch.details.status}</span>{/if}
+              {#if selectedMatch.details.genres.length > 0}<span><b>{t("shared.migrate.genres")}:</b> {selectedMatch.details.genres.join(", ")}</span>{/if}
+              {#if selectedMatch.details.tags.length > 0}<span><b>{t("shared.migrate.tags")}:</b> {selectedMatch.details.tags.join(", ")}</span>{/if}
+            </div>
+            <div class="migration-chapter-sample">
+              <b>{t("shared.migrate.chapterListPreview", { count: selectedMatch.chapters.length })}</b>
+              {#each selectedMatch.chapters.slice(0, 8) as chapter, i (chapter.externalId + "-" + i)}
+                <span>{chapter.number != null ? "#" + chapter.number : t("shared.migrate.specialChapter")} · {chapter.title || t("shared.migrate.untitledChapter")}</span>
+              {/each}
+              {#if selectedMatch.chapters.length > 8}<small>{t("shared.migrate.moreChapters", { count: selectedMatch.chapters.length - 8 })}</small>{/if}
+            </div>
+          </section>
 
           <div class="confirm-stats">
             <div class="stat-row">
@@ -418,10 +538,10 @@
             </div>
           </div>
 
-          {#if chapterDiff < -5}
+          {#if chapterDiffAbs > 5}
             <div class="warn-box">
               <Warning size={13} weight="light" />
-              {t("shared.migrate.fewerChapters", { count: Math.abs(chapterDiff) })}
+              {t("shared.migrate.chapterCountDifference", { current: totalCount, target: selectedMatch.chapters.length })}
             </div>
           {/if}
 
@@ -512,6 +632,25 @@
   .search-btn:hover:not(:disabled) { filter: brightness(1.1); }
   .search-btn:disabled { opacity: 0.4; cursor: default; }
 
+  .search-all-sources { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); width: 100%; margin: var(--sp-2) 0; padding: 9px 12px; border: 1px solid var(--accent-dim); border-radius: var(--radius-md); background: var(--accent-muted); color: var(--accent-fg); font-size: var(--text-xs); cursor: pointer; }
+  .search-all-sources:disabled { opacity: .45; cursor: default; }
+  .migration-source-group { padding: 8px 0; border-bottom: 1px solid var(--border-dim); }
+  .migration-source-heading { display: flex; align-items: center; gap: 8px; padding: 5px 3px 8px; }
+  .migration-source-heading-info { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: 2px; }
+  .migration-source-heading-info strong { color: var(--text-secondary); font-size: var(--text-xs); font-weight: var(--weight-medium); }
+  .migration-source-heading-info small { color: var(--text-faint); font-size: 10px; }
+  .migration-source-error { color: var(--color-error); font-size: 10px; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
+  .retry-source { margin: 4px 0 0 30px; border: 0; background: none; color: var(--accent-fg); font-size: var(--text-xs); cursor: pointer; }
+  .search-progress { display: flex; align-items: center; gap: 8px; padding: 8px 3px; color: var(--text-faint); font-size: var(--text-xs); }
+  .search-errors-summary { padding: 8px 3px; color: var(--text-faint); font-size: 10px; }
+  .migration-details { display: flex; flex-direction: column; gap: 8px; margin: var(--sp-3) 0; padding: var(--sp-3); border: 1px solid var(--border-dim); border-radius: var(--radius-md); background: var(--bg-surface); }
+  .migration-detail-heading { color: var(--text-faint); font-size: var(--text-2xs); letter-spacing: var(--tracking-wider); text-transform: uppercase; }
+  .migration-description { margin: 0; max-height: 100px; overflow: auto; color: var(--text-muted); font-size: var(--text-xs); line-height: 1.5; white-space: pre-wrap; }
+  .migration-detail-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(170px,1fr)); gap: 5px 10px; color: var(--text-muted); font-size: var(--text-xs); }
+  .migration-detail-grid b { color: var(--text-faint); font-weight: var(--weight-medium); }
+  .migration-chapter-sample { display: flex; flex-direction: column; gap: 4px; padding-top: 7px; border-top: 1px solid var(--border-dim); color: var(--text-muted); font-size: var(--text-xs); }
+  .migration-chapter-sample b { color: var(--text-faint); font-weight: var(--weight-medium); }
+  .migration-chapter-sample small { color: var(--text-faint); }
   .results { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; }
   .result-row { display: flex; align-items: center; gap: var(--sp-3); padding: 6px var(--sp-2); border-radius: var(--radius-md); border: none; background: none; text-align: left; width: 100%; cursor: pointer; transition: background var(--t-fast); }
   .result-row:hover:not(:disabled) { background: var(--bg-raised); }
