@@ -133,9 +133,6 @@
               {variantHealth.status === "ok" ? t("extensions.health.operational", { count: variantHealth.resultCount ?? 0 }) : (variantHealth.message ?? t("extensions.health.unknownIssue"))}
             </span>
           {/if}
-          {#if variantHealth?.status === "error" && libraryCount > 0}
-            <span class="health-library-warning">{t("extensions.card.savedWorksCaution", { count: libraryCount })}</span>
-          {/if}
           {#if v.installed}
             <button class="health-check-btn" disabled={checkingHealthIds.has(v.id)}
               onclick={(event) => { event.stopPropagation(); onCheckHealth(v); }}
