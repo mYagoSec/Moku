@@ -2,7 +2,7 @@ import { gql, baseUrl } from './gql'
 import type { ServerSetting, UpdateSettingResult, CloudflareSolver, WebUIStatus } from '#lib/server-adapters/types.ts'
 
 const FIELDS = `key value default type kind scope source editable description`
-const CF_FIELDS = `state downloadProgress error supportedOnPlatform`
+const CF_FIELDS = `mode state downloadProgress version url reachable error supportedOnPlatform`
 const WEBUI_FIELDS = `enabled custom version latestVersion updating lastCheckedAt error`
 
 export const serverSettings = {
@@ -48,12 +48,13 @@ export const serverSettings = {
 	},
 
 	async uninstallCloudflareSolver(): Promise<CloudflareSolver> {
-		const data = await gql<{ uninstallCloudflareSolver: CloudflareSolver }>(
-			`mutation UninstallCloudflareSolver { uninstallCloudflareSolver { ${CF_FIELDS} } }`,
+		const data = await gql<{ uninstallCloudflareSolver: boolean }>(
+			`mutation UninstallCloudflareSolver { uninstallCloudflareSolver }`,
 			undefined,
 			baseUrl(),
 		)
-		return data.uninstallCloudflareSolver
+		if (!data.uninstallCloudflareSolver) throw new Error('Tsunagu could not remove FlareSolverr')
+		return this.cloudflareSolver()
 	},
 
 	async webUI(): Promise<WebUIStatus | null> {
