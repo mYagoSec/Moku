@@ -168,3 +168,24 @@ test("progressive fair batches continue from each source without repeating items
   const all = [...first, ...second].map((item) => item.task);
   assert.equal(new Set(all).size, all.length);
 });
+
+
+test("shuffleItems returns a shuffled copy without mutating the loaded results", () => {
+  const loaded = [1, 2, 3, 4];
+  let calls = 0;
+  const shuffled = shuffleItems(loaded, () => {
+    calls++;
+    return 0;
+  });
+
+  assert.deepEqual(shuffled, [2, 3, 4, 1]);
+  assert.deepEqual(loaded, [1, 2, 3, 4]);
+  assert.notEqual(shuffled, loaded);
+  assert.equal(calls, 3);
+  assert.deepEqual([...shuffled].sort(), loaded);
+});
+
+test("shuffleItems handles empty and single-result lists", () => {
+  assert.deepEqual(shuffleItems([]), []);
+  assert.deepEqual(shuffleItems(["only"]), ["only"]);
+});
