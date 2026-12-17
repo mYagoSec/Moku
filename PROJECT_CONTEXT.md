@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 16/12/2026  
-**Estado atual:** biblioteca real importada e conferida pelo usuário no Moku Test isolado (453 obras; a auditoria do .tachibk confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); a biblioteca original permaneceu intacta. A remoção de filtros de conteúdo está concluída. No Moku, a Fase 2 de navegação por fonte está implementada, mas aguarda validação manual no Windows. A pesquisa global por palavra-chave já está agrupada por fonte; a busca AND/OR, os metadados ausentes, a filtragem remota de múltiplas tags e o rodízio de enriquecimento por fonte passaram no Moku CI #49957914312 (diagnóstico, i18n, testes unitários e build estático). O Moku CI #49946010342 também passou para a página de gênero. O cache inicial de gêneros ainda enriquece somente uma amostra limitada por fonte e permanece como próxima melhoria. Tsunagu não recebeu alteração funcional nesta rodada; CI backend/sandbox #49922700263 aprovado.
+**Estado atual:** biblioteca real importada e conferida no Moku Test isolado (453 obras; auditoria do .tachibk confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); biblioteca original intacta. Remoção de filtros de conteúdo concluída. Fase 2 de navegação por fonte implementada, mas validação manual no Windows pendente. Pesquisa global por palavra-chave agrupada por fonte; AND/OR, metadados ausentes, filtros combinados da página de gênero, rodízio de enriquecimento da busca por tags e cache local progressivo foram implementados. Moku CI #49957914312 passou em diagnóstico, i18n, testes unitários e build estático. CI #49946010342 também passou para a página de gênero. O cache usa lotes de até 80 detalhes, rodízio por fonte e retentativa apenas dos erros. Tsunagu não recebeu mudança funcional nesta etapa; backend/sandbox CI #49922700263 aprovado.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -501,7 +501,7 @@ A prioridade pode ser ajustada por uma decisão explícita do usuário, mas não
 - [x] Controles de fontes/idiomas e priorização configurável já disponíveis na pesquisa por palavra-chave.
 - [ ] Melhorar precisão e comparar amostras com o comportamento do Suwayomi.
 - [x] Corrigir a semântica de seleção de várias tags em AND/OR e filtros nativos parciais.
-- [x] Recuperar gêneros/status ausentes na busca por tags e distribuir as consultas de detalhes em rodízio por fonte, com limite global de 80 por rodada. A cobertura progressiva do cache local ainda está pendente.
+- [x] Recuperar gêneros/status ausentes na busca por tags, distribuir detalhes em rodízio por fonte e oferecer enriquecimento progressivo do cache local em lotes de até 80, com retry e sem repetição de itens já consultados.
 - [ ] Equilibrar Popular Right Now e incluir shuffle.
 - [ ] Adicionar histórico de pesquisa e atalhos por metadados.
 
@@ -713,7 +713,7 @@ A primeira execução do Go CI revelou que o helper de importação passava um `
 - Testes unitários novos cobrem planos AND/OR, tags repetidas/vazias, navegação só por status e autoridade dos filtros nativos.
 - Moku CI #49944689377 passou em diagnóstico, verificação de interface, 36 testes unitários e build estático. O resultado automatizado não substitui teste visual/manual nas fontes reais.
 
-**Próxima tarefa exata:** ampliar o enriquecimento do cache local de gêneros em Search.svelte. Hoje enrichGenres() faz uma amostra inicial de até oito obras por fonte, em rodízio; isso evita monopolização, mas deixa a maior parte do cache sem gêneros para a filtragem local. Projetar uma continuação progressiva e limitada por fonte (sem reconsultar entradas já enriquecidas, sem chamadas repetidas quando a extensão não oferece gêneros e sem bloquear a interface), com testes e indicadores honestos de cobertura. Não aumentar indiscriminadamente o número de chamadas em cada abertura. A correção de fairness em TagTab.svelte já está implementada e validada. Em paralelo, a validação manual da Fase 2 continua pendente e deve usar apenas o Moku Test isolado. O workflow .github/workflows/windows-test-build.yml é manual (workflow_dispatch) e exige um nome de milestone; o artifact #49922305049 é antigo e não deve ser tratado como build atual.
+**Próxima tarefa exata:** revisar e aprimorar Popular Right Now, incluindo um comando de shuffle para reorganizar os resultados já carregados sem refazer as consultas às fontes, sem duplicar obras e sem quebrar o estado da paginação. Primeiro auditar a implementação existente e seus pontos de entrada; depois criar um helper testável para a aleatorização/deduplicação, integrar o controle na interface com tradução em inglês e manter a lista estável enquanto a busca está carregando. Não misturar essa alteração com a biblioteca ou o backend. A validação manual das Fases 2 e 3 continua pendente e deve usar apenas o Moku Test isolado.
 
 Trabalhar numa tarefa delimitada por vez, sem tocar na biblioteca original e sem misturar Moku/Tsunagu com outros forks.
 
@@ -1289,3 +1289,46 @@ Essa regra vale para Moku e Tsunagu e prevalece sobre orientações genéricas d
 - Tsunagu recebeu apenas a atualização documental sincronizada; PR #1 continua aberto em draft, não mesclado e validation-only.
 - Próxima tarefa: ampliar progressivamente o enriquecimento do cache local em Search.svelte, preservando rodízio por fonte e limites de chamadas, sem repetir consultas para metadados já resolvidos.
 - A validação manual da navegação por fonte e da busca por tags ainda deverá ocorrer no Moku Test isolado.
+
+## 22. Continuidade — cache local de gêneros em lotes progressivos (16/12/2026; CI aprovado)
+
+### Comportamento anterior e problema
+- Search.svelte construía um cache de até três páginas populares por extensão, mas enrichGenres() enriquecia somente uma amostra inicial de até oito obras por fonte.
+- Não existia controle para pedir as próximas obras do cache. Quando não havia falhas técnicas, a maioria das obras permanecia sem gêneros e a filtragem local ficava incompleta.
+- O retry antigo podia selecionar novamente as mesmas obras com falha em vez de avançar para as restantes.
+
+### Implementação no Moku
+- Search.svelte mantém uma fila independente por sourceId, com cursor por fonte; a ordem dos itens é estabilizada por título.
+- O primeiro lote é iniciado automaticamente após a construção do cache. Cada lote seleciona até 80 obras por rodízio entre fontes, com a mesma função takeFairSourceTasks já testada na busca por tags.
+- Os cursores avançam ao selecionar as obras, de modo que sucessivos lotes não repetem itens já tentados.
+- Itens com detalhes obtidos com sucesso são marcados genreEnriched mesmo quando a extensão retorna uma lista de gêneros vazia; assim, fontes que não fornecem gêneros não provocam chamadas repetidas.
+- Falhas são mantidas numa fila separada. Ao usar o controle da interface, as falhas são tentadas novamente antes de avançar para o lote seguinte.
+- O progresso contabiliza itens ainda na fila, falhas e consultas em andamento. A interface mostra quantas obras ainda podem ser verificadas e alterna o botão entre “Load more metadata” e “Retry metadata”.
+- A mudança de contentType limpa filas, cursores, falhas e progresso; o AbortController existente preserva o cancelamento das consultas.
+- A concorrência continua limitada por runConcurrent, sem aumentar o máximo de 80 chamadas por lote.
+
+### Arquivos alterados
+- Search.svelte: filas de enriquecimento, cursores por fonte, lote progressivo, retry prioritário e contador de progresso.
+- TagTab.svelte: passa a exibir obras restantes, erros e controle para continuar/repetir o enriquecimento.
+- src/lib/i18n/locales/en.json: novas mensagens browse.tag.metadataPending e browse.tag.loadMoreMetadata.
+- searchFilter.test.ts: teste de lotes sucessivos em rodízio, sem repetir itens selecionados.
+
+### Commits finais
+- Search.svelte lote progressivo: 972069ea265d49cb321694f930a9b5918adf6b72.
+- TagTab progress UI: a7de58a84c50ebc8c432d0753ec8e24922869808.
+- en.json labels: cbed433faef5e603ac8a9b818a55a6a1dd1b82a8.
+- Search.svelte prop binding: ce5c59c262c97ecb29528b247f98ff364893a201.
+- Tracking de tarefas em andamento: 65376c1a658b7c39740a726d585f502a5d71fe81.
+- Teste de lotes sucessivos corrigido: 77977cea972c26e2ab1c005bae641678effc0533.
+
+### CI e resultado
+- Moku Actions #49958501187: **success**. Passaram pnpm check, pnpm check:i18n, pnpm test e pnpm build:static.
+- O CI verificou a nova propriedade Svelte, os textos adicionados e o helper genérico de rodízio.
+- Nenhum código funcional do Tsunagu foi alterado. Nenhum instalador foi gerado nesta tarefa.
+- Nenhum backup, banco, biblioteca original ou cache privado do Suwayomi foi acessado.
+
+### Próxima tarefa
+- Auditar Popular Right Now na Home/browse e verificar se já existe shuffle parcial.
+- Implementar shuffle sobre os resultados já carregados, sem repetir chamadas de rede, sem duplicatas e preservando paginação.
+- Validar com helper puro e testes; manter o estado estável durante carregamento.
+- A validação manual da navegação por fonte e da busca por tags permanece pendente em Moku Test isolado.
