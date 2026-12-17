@@ -470,6 +470,7 @@
       {sourceCacheLoading}
       {sourceCacheEnriching}
       {sourceCacheEnrichErrorCount}
+      {sourceCacheEnrichRemaining}
       {sourceCacheRevision}
       onRetryGenreEnrichment={retryGenreEnrichment}
       onPreview={(m) => { seriesState.previewManga = m }}
