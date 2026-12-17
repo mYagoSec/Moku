@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 16/12/2026  
-**Estado atual:** biblioteca real importada e conferida no Moku Test isolado (453 obras; auditoria do .tachibk confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); biblioteca original intacta. Remoção de filtros de conteúdo concluída. Fase 2 de navegação por fonte implementada, mas validação manual no Windows pendente. Pesquisa global agrupada por fonte; AND/OR, metadados ausentes, filtros combinados, enriquecimento progressivo, shuffle local, histórico local global, atalhos de autor/artista e paginação independente do Popular Right Now implementados. CIs Moku #49946010342, #49957914312, #49958501187, #49959077127, #49959720376 e #49960705418 passaram em diagnóstico, i18n, testes e build estático. Tsunagu sem alteração funcional nesta rodada; backend/sandbox CI #49922700263 aprovado.
+**Estado atual:** biblioteca real importada e conferida no Moku Test isolado (453 obras; auditoria do .tachibk confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); biblioteca original intacta. Remoção de filtros de conteúdo concluída. Fase 2 de navegação por fonte implementada, mas validação manual no Windows pendente. Pesquisa global agrupada por fonte; AND/OR, metadados ausentes, filtros combinados, enriquecimento progressivo, shuffle local, histórico local global, atalhos de autor/artista e paginação independente do Popular Right Now implementados. CIs Moku #49946010342, #49957914312, #49958501187, #49959077127, #49959720376 e #49960705418 passaram em diagnóstico, i18n, testes e build estático. A intercalagem round-robin do Popular e o retry do estado vazio estão implementados, aguardando CI #49961249431. Tsunagu sem alteração funcional nesta rodada; backend/sandbox CI #49922700263 aprovado.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -1419,7 +1419,7 @@ Essa regra vale para Moku e Tsunagu e prevalece sobre orientações genéricas d
 - Criar helper puro e testes para fontes esgotadas, cursores independentes e recomeço da paginação quando o usuário pede mais resultados.
 - A validação manual das Fases 2 e 3 continua pendente no Moku Test isolado.
 
-## 25. Continuidade — paginação independente do Popular Right Now por fonte (16/12/2026; CI aprovado)
+## 25. Continuidade — paginação independente e intercalagem do Popular Right Now por fonte (16/12/2026; CI pendente)
 
 ### Problema anterior
 - Search.svelte calculava uma faixa global de páginas baseada em popular_round e aplicava a mesma faixa a todas as extensões.
@@ -1435,6 +1435,10 @@ Essa regra vale para Moku e Tsunagu e prevalece sobre orientações genéricas d
 - Em caso de erro de rede, o cursor não avança. A próxima ação de carregar mais tenta novamente a mesma página, sem saltar resultados.
 - A condição global de esgotamento depende de não existir nenhuma fonte com página pendente, ou do limite POPULAR_CEILING ter sido alcançado. Uma rodada com apenas duplicatas não é suficiente para declarar que todas as fontes terminaram.
 - Mantidos o teto de 3.000 obras, deduplicação global por ID/título, lotes de fontes e shuffle local já implementado. O contador global de rodada foi removido por não ser mais necessário.
+- Cada rodada de página agora coleta a página atual de todas as fontes do lote e intercala os resultados em round-robin, preservando a ordem interna de cada fonte. Assim uma extensão rápida não preenche sozinha o topo da lista por responder antes das outras.
+- O teto de 3.000 itens é aplicado dentro do popular_push antes de acrescentar resultados, mesmo quando uma rodada agrega várias fontes.
+- Fontes que falham ficam fora das próximas tentativas automáticas da mesma rodada, mantendo o cursor da página para retry explícito numa ação posterior de carregar mais.
+- O estado vazio do Popular agora mostra carregar mais/tentar novamente quando ainda existir uma fonte com página pendente, inclusive quando a primeira rodada não trouxe nenhuma obra.
 
 ### Arquivos
 - src/lib/components/browse/lib/popularPagination.ts
@@ -1454,10 +1458,18 @@ Essa regra vale para Moku e Tsunagu e prevalece sobre orientações genéricas d
 - Testes: 9032044b897df6aa7cea0ba48e874f23a05bf593.
 - Integração em Search.svelte: 8b8186ee9f833b65c58516b9d3a4f8951c8eb510.
 - Remoção do contador global antigo: 573feb195acbed8f6a1c804ca7fcb3e5c16e5b9c.
-- Moku CI #49960705418: **success**. Passaram diagnóstico Svelte/TypeScript, pnpm check:i18n, testes unitários e build frontend estático.
+- Helper de intercalagem round-robin: 8132ba9e5f7570d9f313d6439baa5823145cee7a.
+- Testes de intercalagem: 351bee8d873ec31eb0fd8386d37867e78e13c389.
+- Integração de intercalagem por rodada de página: d70057cffce9d4d339f84d6e89680ef3a6c93f1d e 314b11a2c61a3fdf02fdfd0588e6a884f2cb7d08.
+- Teto de 3.000 aplicado após intercalagem: 530d2ee87ed9f50b6cb3ca653d629b67210c765d.
+- Retry posterior a falha por fonte: a15560858a27e6228395f47fce0b9abba273287b.
+- Retry visível mesmo quando ainda não há resultados: 50d0c8df9842fa0225cfede1d2a244373258ee8a e dbfeb3061f77be7449ae68c0d4b98c66a0f000c2.
+- Teste adicional da disponibilidade de retry: 9e7088e6b2fb0f686df5a05372d94eb484a2864a.
+- Moku CI #49961249431: **pending** na última consulta; o runner ainda não havia sido atribuído. Não marcar a intercalagem/retry como concluídos antes de diagnóstico, i18n, testes e build verdes.
+- Moku CI #49960705418 para a correção de cursor por fonte anterior: **success**. Passaram diagnóstico Svelte/TypeScript, pnpm check:i18n, testes unitários e build frontend estático.
 - Nenhum código funcional de Tsunagu alterado, nenhum instalador gerado e nenhum backup/banco/cache original do Suwayomi acessado.
 
 ### Próxima tarefa
-- Auditar a precisão da busca global e a contribuição de fontes/idiomas ao Popular Right Now, com amostras controladas e sem tocar nos dados privados do Suwayomi.
-- Preservar agrupamento por fonte, cursores independentes, shuffle local e deduplicação global.
+- Depois do CI #49961249431 verde, auditar a precisão da busca global e a contribuição de fontes/idiomas ao Popular Right Now, com amostras controladas e sem tocar nos dados privados do Suwayomi.
+- Preservar agrupamento por fonte, cursores independentes, intercalagem, shuffle local e deduplicação global.
 - A validação manual das Fases 2 e 3 continua pendente no Moku Test isolado.
