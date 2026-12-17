@@ -11,3 +11,28 @@ export function shuffleItems<T>(
   }
   return shuffled;
 }
+
+
+/** Preserve an existing shuffle order while adding newly loaded, unique IDs. */
+export function reconcileShuffledOrder(
+  currentOrder: readonly string[],
+  availableIds: readonly string[],
+  random: () => number = Math.random,
+): string[] {
+  const available = new Set(availableIds);
+  const current: string[] = [];
+  const existing = new Set<string>();
+  for (const id of currentOrder) {
+    if (!available.has(id) || existing.has(id)) continue;
+    existing.add(id);
+    current.push(id);
+  }
+
+  const added: string[] = [];
+  for (const id of availableIds) {
+    if (existing.has(id)) continue;
+    existing.add(id);
+    added.push(id);
+  }
+  return [...current, ...shuffleItems(added, random)];
+}
