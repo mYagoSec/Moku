@@ -121,7 +121,6 @@
   let popular_sourcePool:   Source[] = [];
   let popular_sourceCursor             = 0;
   const popular_nextPageBySource = new Map<string, number>();
-  let popular_roundAdded               = 0;
   let popular_seenIds    = new Set<string>();
   let popular_seenTitles = new Set<string>();
 
@@ -141,7 +140,6 @@
       toAdd.push(m);
     }
     if (!toAdd.length) return;
-    popular_roundAdded += toAdd.length;
     popular_raw = [...popular_raw, ...toAdd];
   }
 
@@ -175,7 +173,6 @@
   }
 
   async function popular_run(signal: AbortSignal) {
-    popular_roundAdded = 0;
     try {
       while (!signal.aborted && popular_sourceCursor < popular_sourcePool.length) {
         await popular_fanOut(signal);
