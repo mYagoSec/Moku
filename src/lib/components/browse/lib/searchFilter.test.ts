@@ -4,7 +4,7 @@ import {
   buildTagSearchPlans,
   isNativeTagFilterAuthoritative,
   matchesTagMode,
-} from "#lib/components/browse/lib/searchFilter.ts";
+} from "#lib/components/browse/lib/tagSearch.ts";
 
 test("AND queries one candidate tag and verifies every selected tag", () => {
   const plans = buildTagSearchPlans(["Action", "Comedy", "Fantasy"], "AND");
