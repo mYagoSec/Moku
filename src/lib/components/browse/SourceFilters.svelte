@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { FilterNode } from "#lib/server-adapters/types.ts";
+  import { t } from "#lib/i18n/index.svelte.ts";
 
   interface Props { nodes: FilterNode[]; onChange: (nodes: FilterNode[]) => void }
   let { nodes, onChange }: Props = $props();
@@ -30,7 +31,7 @@
       <div class="filterSeparator"></div>
     {:else if node.__typename === "GroupFilter"}
       <details class="filterGroup" open>
-        <summary>{node.name || "More filters"}</summary>
+        <summary>{node.name || t("browse.source.moreFilters")}</summary>
         <div class="filterChildren">{@render renderNodes(node.children, path)}</div>
       </details>
     {:else if node.__typename === "SelectFilter"}
@@ -54,7 +55,7 @@
       <label class="filterControl">
         <span class="filterName">{node.name}</span>
         <select value={node.state} onchange={(event) => patch(path, (current) => current.__typename === "TriStateFilter" ? { ...current, state: Number(valueOf(event)) } : current)}>
-          <option value={0}>Ignore</option><option value={1}>Include</option><option value={2}>Exclude</option>
+          <option value={0}>{t("browse.source.filterIgnore")}</option><option value={1}>{t("browse.source.filterInclude")}</option><option value={2}>{t("browse.source.filterExclude")}</option>
         </select>
       </label>
     {:else if node.__typename === "SortFilter"}
@@ -67,11 +68,11 @@
               ? { ...current, hasState: selected >= 0, index: selected >= 0 ? selected : null, ascending: selected >= 0 ? (current.ascending ?? true) : null }
               : current);
           }}>
-            <option value={-1}>Default</option>
+            <option value={-1}>{t("browse.source.defaultSort")}</option>
             {#each node.values as option, optionIndex}<option value={optionIndex}>{option}</option>{/each}
           </select>
           {#if node.hasState}
-            <button type="button" class="sortDirection" onclick={() => patch(path, (current) => current.__typename === "SortFilter" ? { ...current, ascending: !(current.ascending ?? true) } : current)} title="Toggle sort direction">
+            <button type="button" class="sortDirection" onclick={() => patch(path, (current) => current.__typename === "SortFilter" ? { ...current, ascending: !(current.ascending ?? true) } : current)} title={t("browse.source.toggleSortDirection")}>
               {(node.ascending ?? true) ? "↑" : "↓"}
             </button>
           {/if}
