@@ -2071,3 +2071,29 @@ Sempre que o usuário abrir uma obra a partir de qualquer lista de pesquisa e vo
 - O contexto de job é transitório e não sobrevive ao encerramento do aplicativo ou à desmontagem de `ExtensionLibrary`. O backend ainda termina a migração, mas uma retomada após reiniciar completamente o aplicativo exigiria persistência adicional; isso não foi implementado nesta etapa.
 - Até a validação no Windows isolado, a etapa permanece **implementada e aprovada em CI, com validação manual pendente**. Não usar nem modificar a biblioteca original do Suwayomi.
 
+
+## 42. Retomada segura da transferência de bookmarks após fechar o modal (17/12/2026; CI aprovado)
+
+### Lacunas encontradas
+- O acompanhamento do job marcava uma obra como já transferida antes de carryOver() terminar. Se o usuário fechasse o modal durante a consulta da obra de destino, o snapshot podia gravar esse trabalho como concluído; ao reabrir, a transferência era ignorada mesmo sem ter terminado.
+- A consulta migrationJob() retorna o job global do Tsunagu. O Moku reconectava a qualquer job em execução sem confirmar que os IDs das obras pertenciam ao grupo/origem atualmente aberto, podendo mostrar uma migração de outra coleção no modal errado.
+
+### Correções no Moku
+- Foi adicionado createSourceMigrationCarryoverTracker(). Ele bloqueia chamadas concorrentes no mesmo modal, mas inclui carriedMediaIds no snapshot somente depois de a transferência de preferências/bookmarks terminar com sucesso.
+- Tentativas em andamento ou que falharam não são persistidas como concluídas. Ao reabrir o mesmo grupo, elas podem ser repetidas; as transferências já concluídas continuam protegidas contra duplicação. Se a obra de destino não puder ser consultada, ou se ainda houver bookmarks sem snapshot dos capítulos originais, a operação não é marcada como concluída.
+- Foi adicionado isSourceMigrationJobForGroup(). O modal só se reconecta quando o job contém IDs não vazios, sem duplicatas, todos presentes no grupo aberto e vinculados à mesma origem. Jobs de outra coleção são ignorados.
+- Testes unitários cobrem job de outra origem, IDs desconhecidos/duplicados, tentativa em andamento, retomada após fechamento antes da conclusão, conclusão bem-sucedida e nova tentativa após falha.
+
+### Arquivos, commit e validação
+- src/lib/components/extensions/lib/sourceMigrationDraft.ts — tracker de transferências concluídas e validação de identidade do job.
+- src/lib/components/extensions/lib/sourceMigrationDraft.test.ts — novos testes dos dois casos.
+- src/lib/components/extensions/panels/SourceMigrateModal.svelte — snapshot após conclusão real da transferência e reconexão condicionada à coleção atual.
+- Moku: 2fa7209c070c7bb2665b38b27c0074f3c4c2df88 — fix(migration): persist only completed bookmark carryovers.
+- Moku GitHub Actions #49991294874: **success**. Passaram instalação de dependências, diagnóstico Svelte/TypeScript, checagem de traduções, testes unitários e build frontend de produção.
+- Tsunagu: nenhuma alteração funcional nesta etapa; apenas recebe este mesmo registro de contexto.
+- Nenhum instalador foi gerado. Nenhum backup, banco, cache ou biblioteca original do Suwayomi foi acessado ou modificado.
+
+### Limites e próxima etapa
+- A validação manual continua pendente no Moku Test/Windows isolado: fechar o modal durante uma transferência de bookmarks em andamento, reabrir e confirmar que a operação incompleta é retomada; confirmar que as transferências concluídas não se repetem; abrir outro grupo durante um job ativo e confirmar que ele não é associado à coleção errada.
+- Permanecem pendentes os cenários manuais das seções 39, 40 e 41: retomada da busca/revisão, correspondências manuais e exclusões, revalidação de destinos removidos, job ativo/concluído, proteção do fallback legado e validação de bookmarks/preferências.
+- Esta etapa está implementada e aprovada em CI, mas ainda não foi validada visualmente/manual no Windows. Não usar nem modificar a biblioteca original do Suwayomi.
