@@ -618,23 +618,23 @@
         <div class="nativeFilterBar">
           <button class="filterToggle" class:filterToggleActive={src_filterPanelOpen || src_appliedFilters.length > 0}
             onclick={() => src_filterPanelOpen = !src_filterPanelOpen} disabled={src_filterLoading || !hasInteractiveFilters(src_filterNodes)}>
-            <span>Filters</span>
+            <span>{t("browse.source.filters")}</span>
             {#if src_filterLoading}<span class="filterTinySpinner"></span>{:else}<span class="filterCount">{src_filterNodes.length}</span>{/if}
             <span class="filterChevron">{src_filterPanelOpen ? "▴" : "▾"}</span>
           </button>
           {#if src_filterError}
             <span class="filterLoadError">{src_filterError}</span>
-            <button class="filterRetry" onclick={() => src_activeSource && srcLoadFilterOptions(src_activeSource)}>Retry</button>
+            <button class="filterRetry" onclick={() => src_activeSource && srcLoadFilterOptions(src_activeSource)}>{t("common.retry")}</button>
           {:else if !src_filterLoading && src_filterNodes.length === 0}
-            <span class="filterHint">This source has no native filters.</span>
+            <span class="filterHint">{t("browse.source.noNativeFilters")}</span>
           {/if}
         </div>
         {#if src_filterPanelOpen && hasInteractiveFilters(src_filterNodes)}
           <div class="nativeFilterPanel">
             <SourceFilters nodes={src_filterNodes} onChange={(next) => src_filterNodes = next} />
             <div class="nativeFilterActions">
-              <button class="filterReset" onclick={srcResetFilters}>Reset</button>
-              <button class="filterApply" onclick={srcApplyFilters} disabled={!src_browseQuery.trim() && !hasInteractiveFilters(src_filterNodes)}>Apply filters</button>
+              <button class="filterReset" onclick={srcResetFilters}>{t("common.reset")}</button>
+              <button class="filterApply" onclick={srcApplyFilters} disabled={!src_browseQuery.trim() && !hasInteractiveFilters(src_filterNodes)}>{t("browse.source.applyFilters")}</button>
             </div>
           </div>
         {/if}
