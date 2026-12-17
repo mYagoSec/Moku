@@ -1,3 +1,4 @@
+import { rankSearchResultsByTitle } from "#lib/components/browse/lib/searchFilter.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { reconcileShuffledOrder, shuffleItems } from "#lib/components/browse/lib/shuffle.ts";
@@ -215,4 +216,46 @@ test("reconcileShuffledOrder removes missing IDs and supports an empty update", 
     ["b", "c"],
   );
   assert.deepEqual(reconcileShuffledOrder(["a"], []), []);
+});
+
+
+test("keyword ranking prefers exact and normalized titles, then prefixes and contained phrases", () => {
+  const results = [
+    { id: "partial", title: "Boruto: Naruto Next Generations" },
+    { id: "prefix", title: "Naruto Shippuden" },
+    { id: "exact", title: "NARUTO" },
+    { id: "article", title: "The Naruto" },
+    { id: "unrelated", title: "One Piece" },
+  ];
+
+  assert.deepEqual(
+    rankSearchResultsByTitle(results, "naruto").map((item) => item.id),
+    ["exact", "article", "prefix", "partial", "unrelated"],
+  );
+});
+
+test("keyword ranking uses conservative fuzzy matches and keeps extension duplicates", () => {
+  const results = [
+    { id: "fuzzy", title: "Narotu" },
+    { id: "same-a", title: "Naruto", sourceId: "source-a" },
+    { id: "same-b", title: "Naruto", sourceId: "source-b" },
+    { id: "unrelated", title: "Bleach", sourceId: "source-c" },
+  ];
+
+  const ranked = rankSearchResultsByTitle(results, "Naruto");
+  assert.deepEqual(ranked.map((item) => item.id), ["same-a", "same-b", "fuzzy", "unrelated"]);
+  assert.equal(ranked.length, results.length);
+});
+
+test("keyword ranking preserves extension order when titles have no meaningful match", () => {
+  const results = [
+    { id: "first", title: "Bleach" },
+    { id: "second", title: "One Piece" },
+    { id: "third", title: "Dragon Ball" },
+  ];
+
+  assert.deepEqual(
+    rankSearchResultsByTitle(results, "Naruto").map((item) => item.id),
+    ["first", "second", "third"],
+  );
 });

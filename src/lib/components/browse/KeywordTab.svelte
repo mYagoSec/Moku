@@ -9,7 +9,7 @@
   import ChapterCompleteness from "#lib/components/shared/manga/ChapterCompleteness.svelte";
   import ExtensionIcon          from "#lib/components/extensions/ExtensionIcon.svelte";
   import type { Manga, Source } from "#lib/types/index.ts";
-  import { toBrowseManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
+  import { toBrowseManga, coverFirst, rankSearchResultsByTitle } from "#lib/components/browse/lib/searchFilter.ts";
   import { reconcileShuffledOrder, shuffleItems } from "#lib/components/browse/lib/shuffle.ts";
   import { recordSearchHistory } from "#lib/core/searchHistory.ts";
   import { readPopularViewSnapshot, savePopularViewSnapshot, clearPopularViewSnapshot } from "#lib/components/browse/lib/searchTabSessions.ts";
@@ -168,7 +168,10 @@
       try {
         const result = await tsunagu.search(source.id, searchQuery, 1, undefined, ctrl.signal);
         if (ctrl.signal.aborted) return;
-        const mangas = result.results.map((item) => toBrowseManga(item, source.id, source.id, source.contentType));
+        const mangas = rankSearchResultsByTitle(
+          result.results.map((item) => toBrowseManga(item, source.id, source.id, source.contentType)),
+          searchQuery,
+        );
         const currentIndex = kw_results.findIndex((row) => row.source.id === source.id);
         if (currentIndex < 0) return;
         kw_results[currentIndex] = {
@@ -284,8 +287,10 @@
         const pkgName = src.id;
         const result = await tsunagu.search(pkgName, trimmed, 1, undefined, ctrl.signal);
         if (ctrl.signal.aborted) return;
-        const mangas = result.results
-          .map((r) => toBrowseManga(r, pkgName, src.id, src.contentType));
+        const mangas = rankSearchResultsByTitle(
+          result.results.map((r) => toBrowseManga(r, pkgName, src.id, src.contentType)),
+          trimmed,
+        );
         kw_results[idx] = { ...kw_results[idx], mangas, loading: false, page: 1, hasMore: !!result.hasNextPage };
       } catch (e: any) {
         if (ctrl.signal.aborted || e?.name === "AbortError") return;
@@ -325,7 +330,7 @@
         });
         kw_results[i] = {
           ...kw_results[i],
-          mangas: [...kw_results[i].mangas, ...appended],
+          mangas: rankSearchResultsByTitle([...kw_results[i].mangas, ...appended], trimmed),
           page: next,
           hasMore: !!result.hasNextPage,
           error: null,

@@ -1,3 +1,5 @@
+import { canonicalLang, LANG_ALL } from "#lib/core/lang.ts";
+
 export interface SourceParticipationSettings {
   disabledPopularSourceIds: string[];
   disabledSearchSourceIds: string[];
@@ -26,6 +28,32 @@ export function normalizeSourceParticipationSettings(value: unknown): SourcePart
     disabledPopularSourceIds: normalizeSourceIds(settings.disabledPopularSourceIds),
     disabledSearchSourceIds: normalizeSourceIds(settings.disabledSearchSourceIds),
   };
+}
+
+/**
+ * Applies the global preferred extension language to a source pool.
+ * Multi-language sources (ALL) remain eligible for every preference. If no
+ * installed source matches the preference, mirror Keyword search's fallback
+ * to the first available concrete language instead of showing an empty feed.
+ */
+export function filterSourcesByPreferredLanguage<T extends { lang: string }>(
+  sources: readonly T[],
+  preferredLanguage: string | null | undefined,
+): T[] {
+  const preferred = canonicalLang(preferredLanguage);
+  if (preferred === LANG_ALL) return [...sources];
+
+  const concreteLanguages = [...new Set(
+    sources.map((source) => canonicalLang(source.lang)).filter((lang) => lang !== LANG_ALL),
+  )].sort();
+  const effective = concreteLanguages.includes(preferred)
+    ? preferred
+    : concreteLanguages[0] ?? LANG_ALL;
+
+  return sources.filter((source) => {
+    const language = canonicalLang(source.lang);
+    return language === LANG_ALL || effective === LANG_ALL || language === effective;
+  });
 }
 
 export function setSourceEnabled(

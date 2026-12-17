@@ -11,7 +11,7 @@
   import { normalizeTitle }     from "#lib/core/titles.ts";
   import { createPopularPageStates, getPopularNextPage, setPopularPageResult, hasPopularPagesRemaining, interleavePopularResults } from "#lib/components/browse/lib/popularPagination.ts";
   import { readPopularResultsSnapshot, savePopularResultsSnapshot, clearPopularResultsSnapshot } from "#lib/components/browse/lib/searchTabSessions.ts";
-  import { filterEnabledSources } from "#lib/components/browse/lib/sourceParticipation.ts";
+  import { filterEnabledSources, filterSourcesByPreferredLanguage } from "#lib/components/browse/lib/sourceParticipation.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
 
   import KeywordTab from "#lib/components/browse/KeywordTab.svelte";
@@ -78,13 +78,17 @@
   let loadingSources             = $state(false);
 
   const contentTypeFilter = $derived(settingsState.settings.contentTypeFilter ?? "all");
+  const preferredLang = $derived(canonicalLang(settingsState.settings.preferredExtensionLang ?? LANG_ALL));
   const allSources = $derived(
     contentTypeFilter === "all"
       ? allSourcesRaw
       : allSourcesRaw.filter((s) => s.contentType === contentTypeFilter)
   );
   const popularSources = $derived(
-    filterEnabledSources(allSources, settingsState.settings.disabledPopularSourceIds)
+    filterEnabledSources(
+      filterSourcesByPreferredLanguage(allSources, preferredLang),
+      settingsState.settings.disabledPopularSourceIds,
+    )
   );
 
   const restoredPopularSession = urlTab === "keyword" && !urlQuery.trim()
@@ -92,7 +96,6 @@
     : null;
   let popular_restoring = restoredPopularSession !== null;
 
-  const preferredLang    = $derived(canonicalLang(settingsState.settings.preferredExtensionLang ?? LANG_ALL));
   const availableLangs   = $derived(Array.from(new Set<string>(allSources.map((s) => s.lang))).sort());
   const hasMultipleLangs = $derived(availableLangs.length > 1);
 

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   filterEnabledSources,
+  filterSourcesByPreferredLanguage,
   normalizeSourceParticipationSettings,
   setSourceEnabled,
 } from "#lib/components/browse/lib/sourceParticipation.ts";
@@ -65,4 +66,41 @@ test("changing global search participation never mutates Popular exclusions", ()
 test("enabling a source removes only that source from the selected disabled list", () => {
   assert.deepEqual(setSourceEnabled(["a", "b"], "a", true), ["b"]);
   assert.deepEqual(setSourceEnabled(["a"], "a", true), []);
+});
+
+
+test("Popular follows the preferred language and keeps ALL sources available", () => {
+  const sources = [
+    { id: "en", lang: "en" },
+    { id: "pt", lang: "pt-BR" },
+    { id: "all", lang: "ALL" },
+    { id: "ja", lang: "ja" },
+  ];
+
+  assert.deepEqual(
+    filterSourcesByPreferredLanguage(sources, "pt-br").map((source) => source.id),
+    ["pt", "all"],
+  );
+  assert.deepEqual(
+    filterSourcesByPreferredLanguage(sources, "all").map((source) => source.id),
+    ["en", "pt", "all", "ja"],
+  );
+});
+
+test("Popular falls back to the first available language when the preference is unavailable", () => {
+  const sources = [
+    { id: "ja", lang: "ja" },
+    { id: "en", lang: "en" },
+    { id: "all", lang: "all" },
+  ];
+
+  assert.deepEqual(
+    filterSourcesByPreferredLanguage(sources, "pt").map((source) => source.id),
+    ["en", "all"],
+  );
+});
+
+test("Popular keeps ALL-only source pools for any concrete language preference", () => {
+  const sources = [{ id: "all-a", lang: "multi" }, { id: "all-b", lang: "ALL" }];
+  assert.deepEqual(filterSourcesByPreferredLanguage(sources, "pt").map((source) => source.id), ["all-a", "all-b"]);
 });
