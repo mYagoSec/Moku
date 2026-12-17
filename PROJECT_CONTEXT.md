@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 16/12/2026  
-**Estado atual:** biblioteca real importada e conferida pelo usuário no Moku Test isolado (453 obras; a auditoria do `.tachibk` confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); a biblioteca original permaneceu intacta. A remoção de filtros de conteúdo está concluída. No Moku, a Fase 2 de navegação por fonte está implementada, mas aguarda validação manual no Windows. A pesquisa global por palavra-chave já está agrupada por fonte; a lógica AND/OR de múltiplas tags e a recuperação de metadados ausentes de gênero/status foram corrigidas. Moku CI #49945517114 passou em `pnpm check`, `pnpm check:i18n`, `pnpm test` e `pnpm build:static`. Tsunagu continua sem alterações funcionais nesta etapa; o CI backend/sandbox #49922700263 foi aprovado. Moku `work/windows-desktop`: 77 commits à frente e 0 atrás de `main`; Tsunagu: 61 à frente e 0 atrás. Um novo instalador Moku Test para o head atual e a validação manual permanecem pendentes.
+**Estado atual:** biblioteca real importada e conferida pelo usuário no Moku Test isolado (453 obras; a auditoria do `.tachibk` confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); a biblioteca original permaneceu intacta. A remoção de filtros de conteúdo está concluída. No Moku, a Fase 2 de navegação por fonte está implementada, mas aguarda validação manual no Windows. A pesquisa global por palavra-chave já está agrupada por fonte; a lógica AND/OR de múltiplas tags e a recuperação de metadados ausentes de gênero/status passaram no Moku CI #49945517114. A navegação por múltiplas tags na página de gênero foi corrigida no código; o CI #49946010342 está pendente de runner, portanto essa última alteração ainda não está validada. Tsunagu não recebeu alteração funcional nesta etapa; CI backend/sandbox #49922700263 aprovado. Moku `work/windows-desktop`: 82 commits à frente e 0 atrás de `main`; Tsunagu: 62 à frente e 0 atrás.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -713,7 +713,7 @@ A primeira execução do Go CI revelou que o helper de importação passava um `
 - Testes unitários novos cobrem planos AND/OR, tags repetidas/vazias, navegação só por status e autoridade dos filtros nativos.
 - Moku CI #49944689377 passou em diagnóstico, verificação de interface, 36 testes unitários e build estático. O resultado automatizado não substitui teste visual/manual nas fontes reais.
 
-**Próxima tarefa exata de código:** revisar e corrigir `GenreDrillPage.svelte` para garantir que combinações de várias tags sejam aplicadas também aos resultados remotos e às páginas carregadas depois. Hoje a página usa apenas a primeira tag como consulta de fonte, não confere as outras tags nos resultados remotos e a paginação continua consultando somente a primeira. Preservar resultados sem metadados válidos apenas quando puderem ser enriquecidos por `mangaInfo`; não inventar gêneros. Depois completar a cobertura equilibrada de enriquecimento de gêneros entre fontes. Em paralelo, a validação manual da Fase 2 continua pendente e deve usar apenas o Moku Test isolado. O workflow `.github/workflows/windows-test-build.yml` é manual (`workflow_dispatch`) e exige um nome de milestone; o artifact #49922305049 é antigo e não deve ser tratado como build atual.
+**Tarefa de código atual — validação pendente:** confirmar o resultado do Moku CI #49946010342 para o head `46c0129954f852ef5a11a83de1c9cdf896e997ee`, que contém a correção da navegação por múltiplas tags em `GenreDrillPage.svelte`. Essa tarefa só será concluída depois de diagnóstico, testes e build de produção verdes; se falhar, corrigir antes de iniciar outra alteração. Depois, revisar a distribuição equilibrada das consultas `mangaInfo` por fonte. Em paralelo, a validação manual da Fase 2 continua pendente e deve usar apenas o Moku Test isolado. O workflow `.github/workflows/windows-test-build.yml` é manual (`workflow_dispatch`) e exige um nome de milestone; o artifact #49922305049 é antigo e não deve ser tratado como build atual.
 
 Trabalhar numa tarefa delimitada por vez, sem tocar na biblioteca original e sem misturar Moku/Tsunagu com outros forks.
 
@@ -1223,3 +1223,36 @@ Essa regra vale para Moku e Tsunagu e prevalece sobre orientações genéricas d
 - Corrigir a página de navegação por gênero/tag `GenreDrillPage.svelte`: aplicar todas as tags combinadas aos resultados remotos e não apenas à biblioteca; garantir que a paginação use a mesma combinação.
 - Verificar enriquecimento limitado via `mangaInfo` quando a fonte não retornar gêneros, evitando tanto falsos positivos quanto exclusão prematura de obras.
 - Depois revisar a distribuição de solicitações de enriquecimento entre fontes, sem sobrecarregar uma única extensão.
+
+## 20. Continuidade — filtros combinados na página de gênero (16/12/2026; CI pendente)
+
+### Problema encontrado
+- `GenreDrillPage.svelte` aplicava todas as tags aos itens da biblioteca, mas resultados remotos das extensões não eram filtrados por todas as tags.
+- A consulta remota e a paginação utilizavam somente a primeira tag (`primaryTag`), então os resultados carregados depois também podiam exibir obras que não atendiam à combinação inteira.
+- Resultados sem gêneros na resposta resumida não tinham validação confiável.
+
+### Implementação no Moku
+- Extraído `matchesAllTags` para `tagSearch.ts`, preservando a semântica AND exata (sem diferenciar maiúsculas/minúsculas) e permitindo testes puros; `searchFilter.ts` reexporta o helper para os consumidores existentes.
+- Criados testes para combinação completa, comparação sem distinção de caixa, ausência de gêneros e filtro vazio.
+- `GenreDrillPage.svelte` continua consultando a primeira tag para encontrar candidatos, mas agora valida todas as tags nos metadados de cada resultado remoto, tanto na carga inicial quanto em `Mostrar mais`.
+- Quando a resposta de pesquisa não traz gêneros, tenta completar por `mangaInfo` com um limite de 80 chamadas por rodada de carga. Resultados sem gênero confiável não aparecem como correspondências confirmadas.
+- Falhas de detalhe e itens não verificáveis são contabilizados e apresentados em aviso na própria página. Nenhum gênero é inventado.
+- A concorrência de chamadas de detalhe é limitada pelo processamento dentro dos quatro workers de fontes já existentes; não foram criados workers paralelos adicionais.
+
+### Arquivos alterados
+- `src/lib/components/browse/GenreDrillPage.svelte`
+- `src/lib/components/browse/lib/tagSearch.ts`
+- `src/lib/components/browse/lib/searchFilter.ts`
+- `src/lib/components/browse/lib/searchFilter.test.ts`
+
+### Commits e estado de validação
+- Helper e testes: `a9a3b8f2a2a6820bcf1bdda7f90e066fd945fe36`, `732d54096f5d6a0d2bae06b4d9db8b14eec875e4`, `4974f79b7da3d4e35ff85e9093c7251cfc59061f`.
+- Página de gênero: `46c0129954f852ef5a11a83de1c9cdf896e997ee`.
+- Moku CI #49946010342: **pending** na última verificação; o GitHub ainda não havia alocado um runner/job. Não declarar a mudança aprovada até que o workflow conclua com diagnóstico, testes e build estático bem-sucedidos.
+- Nenhuma alteração de código do Tsunagu, nenhum instalador criado e nenhum backup/banco/cache original acessado.
+- O head Moku permanece na branch `work/windows-desktop`; `main` segue como referência limpa. O documento foi espelhado nos dois forks.
+
+### Próximo passo
+- Verificar CI #49946010342 e corrigir qualquer diagnóstico/teste/build que falhe.
+- Depois de verde, revisar o orçamento e a distribuição de enriquecimento `mangaInfo` por fonte, mantendo limites e evitando que uma única extensão consuma todo o orçamento.
+- A validação manual do Windows continua pendente e usa apenas o Moku Test isolado.
