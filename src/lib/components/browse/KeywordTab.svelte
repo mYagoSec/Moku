@@ -12,6 +12,12 @@
   import { toBrowseManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
   import { reconcileShuffledOrder, shuffleItems } from "#lib/components/browse/lib/shuffle.ts";
   import { recordSearchHistory } from "#lib/core/searchHistory.ts";
+  import {
+    readKeywordSearchSnapshot,
+    saveKeywordSearchSnapshot,
+    clearKeywordSearchSnapshot,
+    type KeywordSearchRow,
+  } from "#lib/components/browse/lib/keywordSearchSession.ts";
   import { canonicalLang, langBadge, LANG_ALL } from "#lib/core/lang.ts";
   import { t, tSplit } from "#lib/i18n/index.svelte.ts";
 
@@ -41,15 +47,19 @@
   }: Props = $props();
 
   const preferredLang = $derived(canonicalLang(settingsState.settings.preferredExtensionLang ?? LANG_ALL));
+  const restoredKeywordSearch = readKeywordSearchSnapshot(query);
+  let restoringKeywordSearch = restoredKeywordSearch !== null;
 
-  let kw_results:       SourceResult[] = $state([]);
-  let kw_showAdvanced   = $state(false);
-  let kw_selectedLangs: Set<string> = $state(new Set());
+  let kw_results:       SourceResult[] = $state(restoredKeywordSearch?.results ?? []);
+  let kw_showAdvanced   = $state(restoredKeywordSearch?.showAdvanced ?? false);
+  let kw_selectedLangs: Set<string> = $state(new Set(restoredKeywordSearch?.selectedLangs ?? []));
   let kw_inputEl:       HTMLInputElement | null = $state(null);
   let kw_abortCtrl:     AbortController | null = null;
   let kw_debounceTimer: ReturnType<typeof setTimeout> | null = null;
-  let kw_localQuery     = $state("");
+  let kw_localQuery     = $state(restoredKeywordSearch?.localQuery ?? "");
   let kw_pending        = $state(false);
+  let kw_resultsEl: HTMLDivElement | undefined = $state();
+  let kw_restoreScrollTop = $state<number | null>(restoredKeywordSearch?.scrollTop ?? null);
 
   const kw_recentSearches = $derived(settingsState.settings.searchHistory ?? []);
 
@@ -70,14 +80,7 @@
     updateSettings({ searchHistory: [] });
   }
 
-  interface SourceResult {
-    source:  Source;
-    mangas:  Manga[];
-    loading: boolean;
-    error:   string | null;
-    page:    number;
-    hasMore: boolean;
-  }
+  type SourceResult = KeywordSearchRow;
 
   let kw_loadingMore = $state(false);
   let kw_sentinel: HTMLDivElement | undefined = $state();
@@ -85,7 +88,7 @@
 
   const RENDER_PAGE = 36;
   const GROUP_RENDER_PAGE = 6;
-  let kw_renderCount = $state(RENDER_PAGE);
+  let kw_renderCount = $state(restoredKeywordSearch?.renderCount ?? RENDER_PAGE);
   let kw_renderSentinel: HTMLDivElement | undefined = $state();
   let kw_renderObserver: IntersectionObserver | null = null;
 
@@ -96,7 +99,7 @@
   let pop_shuffledIds = $state<string[]>([]);
 
   $effect(() => {
-    if (!allSources.length) return;
+    if (!allSources.length || restoringKeywordSearch) return;
     const available = new Set(allSources.map((s) => s.lang));
     kw_selectedLangs =
       preferredLang === LANG_ALL
@@ -137,10 +140,81 @@
     }
   });
 
+  async function kwResumePendingSearch(sources: Source[]) {
+    const pending = kw_results.filter((row) => row.loading);
+    if (!pending.length) return;
+
+    kw_abortCtrl?.abort();
+    const ctrl = new AbortController();
+    kw_abortCtrl = ctrl;
+    const currentSources = new Map(sources.map((source) => [source.id, source]));
+    const searchQuery = kw_localQuery.trim();
+
+    await Promise.allSettled(pending.map(async (savedRow) => {
+      const source = currentSources.get(savedRow.source.id);
+      const index = kw_results.findIndex((row) => row.source.id === savedRow.source.id);
+      if (index < 0 || ctrl.signal.aborted) return;
+
+      if (!source) {
+        kw_results[index] = { ...kw_results[index], loading: false, error: t("common.error") };
+        return;
+      }
+
+      try {
+        const result = await tsunagu.search(source.id, searchQuery, 1, undefined, ctrl.signal);
+        if (ctrl.signal.aborted) return;
+        const mangas = result.results.map((item) => toBrowseManga(item, source.id, source.id, source.contentType));
+        const currentIndex = kw_results.findIndex((row) => row.source.id === source.id);
+        if (currentIndex < 0) return;
+        kw_results[currentIndex] = {
+          ...kw_results[currentIndex],
+          source,
+          mangas,
+          loading: false,
+          page: 1,
+          hasMore: !!result.hasNextPage,
+          error: null,
+        };
+      } catch (error: any) {
+        if (ctrl.signal.aborted || error?.name === "AbortError") return;
+        const info = sourceErrorInfo(error);
+        const currentIndex = kw_results.findIndex((row) => row.source.id === savedRow.source.id);
+        if (currentIndex < 0) return;
+        kw_results[currentIndex] = {
+          ...kw_results[currentIndex],
+          loading: false,
+          error: info?.label ?? error?.message ?? t("common.error"),
+        };
+      }
+    }));
+  }
+
   $effect(() => {
-    allSources;
+    const sources = allSources;
+    if (!sources.length) return;
     const q = untrack(() => kw_localQuery);
-    if (q.trim()) untrack(() => kwDoSearch(q));
+    if (!q.trim()) return;
+
+    untrack(() => {
+      if (restoringKeywordSearch) {
+        restoringKeywordSearch = false;
+        void kwResumePendingSearch(sources);
+      } else {
+        void kwDoSearch(q);
+      }
+    });
+  });
+
+  $effect(() => {
+    const element = kw_resultsEl;
+    const target = kw_restoreScrollTop;
+    if (target === null || target <= 0 || loadingSources || kw_anyLoading || !element) return;
+    const frame = requestAnimationFrame(() => {
+      if (kw_resultsEl !== element || kw_restoreScrollTop !== target) return;
+      element.scrollTop = target;
+      kw_restoreScrollTop = null;
+    });
+    return () => cancelAnimationFrame(frame);
   });
 
   function kwHandleInput(value: string) {
@@ -384,6 +458,23 @@
   });
 
   onDestroy(() => {
+    if (
+      !kw_pending &&
+      kw_localQuery.trim() &&
+      kw_localQuery.trim() === query.trim()
+    ) {
+      saveKeywordSearchSnapshot({
+        query,
+        localQuery: kw_localQuery,
+        results: kw_results,
+        showAdvanced: kw_showAdvanced,
+        selectedLangs: [...kw_selectedLangs],
+        renderCount: kw_renderCount,
+        scrollTop: kw_resultsEl?.scrollTop ?? 0,
+      });
+    } else {
+      clearKeywordSearchSnapshot();
+    }
     kw_abortCtrl?.abort();
     kw_observer?.disconnect();
     kw_renderObserver?.disconnect();
@@ -555,7 +646,7 @@
     <div class="searchHeader">
       <span class="searchLabel">{t("browse.keyword.resultsFor", { count: kw_flatResults.length, query: kw_localQuery.trim() })}</span>
     </div>
-    <div class="groupedSearchResults">
+    <div class="groupedSearchResults" bind:this={kw_resultsEl}>
       {#each kw_renderedGroups as group (group.source.id)}
         <section class="sourceResultGroup">
           <button class="sourceGroupHeader" onclick={() => onOpenSource(group.source, kw_localQuery.trim())}>
