@@ -8,6 +8,7 @@ import {
   matchesStatus,
   needsTagSearchDetails,
   matchesTagSearchResult,
+  takeFairSourceTasks,
 } from "#lib/components/browse/lib/tagSearch.ts";
 
 test("AND queries one candidate tag and verifies every selected tag", () => {
@@ -104,4 +105,41 @@ test("combined genre filters reject missing metadata but allow an empty filter",
   assert.equal(matchesAllTags({}, ["Action"]), false);
   assert.equal(matchesAllTags({ genre: [] }, ["Action"]), false);
   assert.equal(matchesAllTags({}, []), true);
+});
+
+
+test("metadata enrichment tasks are selected fairly across sources", () => {
+  const selected = takeFairSourceTasks([
+    { sourceId: "A", tasks: ["a1", "a2", "a3"] },
+    { sourceId: "B", tasks: ["b1", "b2"] },
+    { sourceId: "C", tasks: ["c1"] },
+  ], 5);
+
+  assert.deepEqual(selected, [
+    { sourceId: "A", task: "a1" },
+    { sourceId: "B", task: "b1" },
+    { sourceId: "C", task: "c1" },
+    { sourceId: "A", task: "a2" },
+    { sourceId: "B", task: "b2" },
+  ]);
+});
+
+test("fair source selection preserves each queue and uses remaining budget", () => {
+  const selected = takeFairSourceTasks([
+    { sourceId: "A", tasks: [1, 2] },
+    { sourceId: "B", tasks: [3] },
+  ], 20);
+
+  assert.deepEqual(selected, [
+    { sourceId: "A", task: 1 },
+    { sourceId: "B", task: 3 },
+    { sourceId: "A", task: 2 },
+  ]);
+});
+
+test("fair source selection safely handles an empty or invalid budget", () => {
+  const queues = [{ sourceId: "A", tasks: [1, 2] }];
+  assert.deepEqual(takeFairSourceTasks(queues, 0), []);
+  assert.deepEqual(takeFairSourceTasks(queues, -5), []);
+  assert.deepEqual(takeFairSourceTasks(queues, 1.8), [{ sourceId: "A", task: 1 }]);
 });
