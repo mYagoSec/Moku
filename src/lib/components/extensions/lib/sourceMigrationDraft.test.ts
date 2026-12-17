@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   canCloseSourceMigration,
+  createSourceMigrationCarryoverTracker,
+  isSourceMigrationJobForGroup,
   isSourceMigrationJobResumeFor,
   isSourceMigrationDraftFor,
   revalidateSourceMigrationDraft,
@@ -104,4 +106,41 @@ test("server job resume is bound to the exact source and library group", () => {
   assert.equal(isSourceMigrationJobResumeFor(resume, "original", ["one", "two", "three"]), false);
   assert.equal(isSourceMigrationJobResumeFor({ ...resume, oldChaptersByMediaId: { unrelated: [] } }, "original", ["one", "two"]), false);
   assert.equal(isSourceMigrationJobResumeFor({ ...resume, carriedMediaIds: ["unrelated"] }, "original", ["one", "two"]), false);
+});
+
+
+test("a running job only reconnects to the matching source group", () => {
+  const group = [
+    { id: "one", source: { id: "original" } },
+    { id: "two", source: { id: "original" } },
+    { id: "three", source: { id: "other" } },
+  ];
+  assert.equal(isSourceMigrationJobForGroup(["two", "one"], "original", group.slice(0, 2)), true);
+  assert.equal(isSourceMigrationJobForGroup(["one", "three"], "original", group), false);
+  assert.equal(isSourceMigrationJobForGroup(["unknown"], "original", group), false);
+  assert.equal(isSourceMigrationJobForGroup(["one", "one"], "original", group), false);
+  assert.equal(isSourceMigrationJobForGroup([], "original", group), false);
+  assert.equal(isSourceMigrationJobForGroup(["one"], "original", [...group.slice(0, 2), { id: "missing-source", source: null }]), false);
+});
+
+test("carryover snapshots include only successfully completed work", () => {
+  const tracker = createSourceMigrationCarryoverTracker(["already-done"]);
+  assert.equal(tracker.begin("already-done"), false);
+  assert.equal(tracker.begin("in-flight"), true);
+  assert.equal(tracker.begin("in-flight"), false);
+  tracker.complete("never-started");
+  assert.deepEqual(tracker.snapshot(), ["already-done"]);
+
+  // Closing before the asynchronous transfer resolves must not persist it as complete.
+  const reopened = createSourceMigrationCarryoverTracker(tracker.snapshot());
+  assert.equal(reopened.begin("in-flight"), true);
+  reopened.complete("in-flight");
+  assert.deepEqual(reopened.snapshot(), ["already-done", "in-flight"]);
+  assert.equal(reopened.begin("in-flight"), false);
+
+  // A failed attempt is omitted from the snapshot and can be retried in a new modal.
+  const failedAttempt = createSourceMigrationCarryoverTracker();
+  assert.equal(failedAttempt.begin("retry-me"), true);
+  const retry = createSourceMigrationCarryoverTracker(failedAttempt.snapshot());
+  assert.equal(retry.begin("retry-me"), true);
 });

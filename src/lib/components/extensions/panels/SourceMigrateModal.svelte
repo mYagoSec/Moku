@@ -17,7 +17,7 @@
   import { canonicalLang, langBadge, LANG_ALL } from "#lib/core/lang.ts";
   import { toBrowseManga, toSource } from "#lib/components/browse/lib/searchFilter.ts";
   import type { LibraryManga }          from "#lib/components/extensions/lib/extensionLibrary.ts";
-  import { canCloseSourceMigration, isSourceMigrationDraftFor, revalidateSourceMigrationDraft, sourceMigrationTaskKey, type SourceMigrationDraft, type SourceMigrationChapterSnapshot, type SourceMigrationJobResume } from "#lib/components/extensions/lib/sourceMigrationDraft.ts";
+  import { canCloseSourceMigration, createSourceMigrationCarryoverTracker, isSourceMigrationJobForGroup, isSourceMigrationDraftFor, revalidateSourceMigrationDraft, sourceMigrationTaskKey, type SourceMigrationDraft, type SourceMigrationChapterSnapshot, type SourceMigrationJobResume } from "#lib/components/extensions/lib/sourceMigrationDraft.ts";
 
   interface Props {
     sourceId:      string;
@@ -81,7 +81,7 @@
       sourceId,
       mangaIds: manga.map(item => item.id),
       jobId: serverJobId,
-      carriedMediaIds: [...carried],
+      carriedMediaIds: carryover.snapshot(),
       oldChaptersByMediaId: Object.fromEntries(
         [...oldChapters].map(([mediaId, chapters]) => [mediaId, chapters.map(({ id, number }) => ({ id, number }))]),
       ),
@@ -393,7 +393,7 @@
   }
 
   let serverRun = $state(false);
-  const carried = new Set<string>(initialJobResume?.carriedMediaIds ?? []);
+  const carryover = createSourceMigrationCarryoverTracker(initialJobResume?.carriedMediaIds ?? []);
   let destroyed = false;
   let pollTimer: ReturnType<typeof setTimeout> | null = null;
   $effect(() => () => { destroyed = true; if (pollTimer) clearTimeout(pollTimer); });
@@ -452,9 +452,12 @@
       skipped: job.items.filter(item => item.state === "SKIPPED").length,
     };
     for (const it of job.items) {
-      if (it.state === "MIGRATED" && it.newMediaId && !carried.has(it.mediaId)) {
-        carried.add(it.mediaId);
-        void carryOver(it);
+      if (it.state === "MIGRATED" && it.newMediaId && carryover.begin(it.mediaId)) {
+        void carryOver(it)
+          .then(completed => {
+            if (completed) carryover.complete(it.mediaId);
+          })
+          .catch(error => console.warn("Migration bookmark/preference carryover failed", error));
       }
     }
     if (job.running) {
@@ -477,12 +480,17 @@
     }
   }
 
-  async function carryOver(it: MigrationItem) {
+  async function carryOver(it: MigrationItem): Promise<boolean> {
+    if (!it.newMediaId) return false;
     carryOverPrefs(it.mediaId, it.newMediaId);
+
     const chapters = oldChapters.get(it.mediaId);
-    if (!chapters || !it.newMediaId) return;
+    if (!chapters) return !hasBookmarks(it.mediaId);
+
     const entry = await tsunagu.libraryEntry(it.newMediaId).catch(() => null);
-    if (entry) carryOverBookmarks(it.mediaId, chapters, entry);
+    if (!entry) return false;
+    carryOverBookmarks(it.mediaId, chapters, entry);
+    return true;
   }
 
   async function cancelMigration() {
@@ -535,6 +543,7 @@
     tsunagu.migrationJob().then(job => {
       if (!job || destroyed) return;
       const restoringCompletedJob = !!initialJobResume && job.id === initialJobResume.jobId && !job.running;
+      if (!isSourceMigrationJobForGroup(job.items.map(item => item.mediaId), sourceId, manga)) return;
       if (!job.running && !restoringCompletedJob) return;
       const known = new Map(manga.map(m => [m.id, m]));
       entries = job.items.map(it => ({

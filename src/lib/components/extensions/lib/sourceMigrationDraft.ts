@@ -60,6 +60,55 @@ export function sourceMigrationTaskKey(mediaId: string, sourceId: string): strin
   return JSON.stringify([mediaId, sourceId]);
 }
 
+export function isSourceMigrationJobForGroup(
+  jobMediaIds: readonly string[],
+  sourceId: string,
+  group: readonly { id: string; source: { id: string } | null }[],
+): boolean {
+  if (!sourceId || !jobMediaIds.length || !group.length) return false;
+
+  const groupIds = new Set<string>();
+  for (const item of group) {
+    if (item.source?.id !== sourceId || groupIds.has(item.id)) return false;
+    groupIds.add(item.id);
+  }
+
+  const jobIds = new Set(jobMediaIds);
+  return jobIds.size === jobMediaIds.length && [...jobIds].every(id => groupIds.has(id));
+}
+
+/**
+ * Tracks bookmark/preference carryover separately from the server's migration state.
+ * Only completed operations are persisted; an in-flight or failed attempt is retried
+ * when the modal is reopened.
+ */
+export interface SourceMigrationCarryoverTracker {
+  begin(mediaId: string): boolean;
+  complete(mediaId: string): void;
+  snapshot(): string[];
+}
+
+export function createSourceMigrationCarryoverTracker(
+  completedMediaIds: readonly string[] = [],
+): SourceMigrationCarryoverTracker {
+  const completed = new Set(completedMediaIds);
+  const attempted = new Set(completedMediaIds);
+
+  return {
+    begin(mediaId) {
+      if (!mediaId || attempted.has(mediaId)) return false;
+      attempted.add(mediaId);
+      return true;
+    },
+    complete(mediaId) {
+      if (attempted.has(mediaId)) completed.add(mediaId);
+    },
+    snapshot() {
+      return [...completed];
+    },
+  };
+}
+
 /** A legacy client-side batch cannot be resumed after its modal is unmounted. */
 export function canCloseSourceMigration(
   phase: SourceMigrationDraftPhase | "migrating" | "done",
