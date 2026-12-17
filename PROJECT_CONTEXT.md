@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 17/12/2026  
-**Estado atual:** biblioteca real importada e conferida no Moku Test isolado (453 obras; auditoria do .tachibk confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); biblioteca original intacta. Remoção de filtros de conteúdo concluída. Fase 2 de navegação por fonte implementada, mas validação manual no Windows pendente. Pesquisa global agrupada por fonte; AND/OR, metadados ausentes, filtros combinados, enriquecimento progressivo, shuffle local, histórico global local, atalhos de autor/artista e paginação independente do Popular Right Now implementados. Moku CI #49946010342, #49957914312, #49958501187, #49959077127, #49959720376, #49960705418 e #49961249431 passaram; o último concluiu diagnóstico Svelte/TypeScript, checagem de traduções, testes unitários e build estático. Tsunagu sem alteração funcional nesta rodada; backend/sandbox CI #49922700263 aprovado. As decisões aprovadas em 17/12/2026 foram adicionadas ao escopo, ainda sem implementação funcional.
+**Estado atual:** biblioteca real importada e conferida no Moku Test isolado (453 obras; auditoria do .tachibk confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); biblioteca original intacta. Remoção de filtros de conteúdo concluída. Fase 2 de navegação por fonte implementada, mas validação manual no Windows pendente. Pesquisa global agrupada por fonte; AND/OR, metadados ausentes, filtros combinados, enriquecimento progressivo, shuffle local, histórico global local, atalhos de autor/artista e paginação independente do Popular Right Now implementados. Moku CI #49946010342, #49957914312, #49958501187, #49959077127, #49959720376, #49960705418 e #49961249431 passaram; o último concluiu diagnóstico Svelte/TypeScript, checagem de traduções, testes unitários e build estático. Tsunagu sem alteração funcional nesta rodada; backend/sandbox CI #49922700263 aprovado. As decisões aprovadas em 17/12/2026 estão em implementação incremental: histórico recente independente por fonte concluído; contagem de capítulos e indicador conservador de lacunas integrados à busca global e à busca da migração; preservação de scroll, fluxo Show entry/Migrate, filtros por obra e diagnósticos da biblioteca seguem pendentes ou parciais.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -1553,7 +1553,7 @@ Sempre que o usuário abrir uma obra a partir de qualquer lista de pesquisa e vo
 ### Estado e ordem de implementação
 
 - Pesquisa global, migração, filtros de capítulos, detector de lacunas, detector de duplicatas e histórico global já possuem componentes/requisitos ou implementação parcial no projeto. Auditar o estado real antes de desenvolver, marcar o que já está concluído com evidência e trabalhar apenas nas lacunas.
-- O histórico recente independente por fonte, a apresentação da completude nos cards e a preservação exata do scroll ao abrir/voltar da pesquisa precisam ser verificados especificamente; pesquisas salvas por fonte não contam como histórico recente por fonte.
+- O histórico recente independente por fonte foi implementado e testado na seção 27. A contagem de capítulos e a análise conservadora de lacunas nos cards da busca global e da busca de migração foram implementadas parcialmente na seção 28. A restauração exata do scroll ao abrir/voltar da pesquisa ainda precisa ser implementada e validada.
 - Não tratar nenhuma proposta aprovada como concluída sem código, testes adequados e validação. O usuário continua decidindo a ordem das próximas tarefas.
 
 ## 27. Histórico recente independente por extensão (17/12/2026; CI em execução)
@@ -1586,3 +1586,46 @@ Sempre que o usuário abrir uma obra a partir de qualquer lista de pesquisa e vo
 - Moku CI #49970205921 foi iniciado para esse commit e ainda estava em execução no momento desta atualização. Os testes e o build não devem ser considerados aprovados até o CI terminar.
 - Nenhum código funcional do Tsunagu foi alterado. O documento de continuidade é sincronizado nos dois forks e deve continuar byte a byte idêntico.
 - A validação manual no Moku Test/Windows continua pendente.
+
+## 28. Contagem de capítulos e lacunas nos resultados de busca e migração (17/12/2026; CI aprovado)
+
+### Auditoria técnica
+- O campo `chapterCount` retornado pela busca pode ser zero antes que a lista da extensão seja sincronizada; portanto, não é uma fonte confiável para comparar um resultado recém-descoberto.
+- O caminho existente `mangaInfo(extensionId, externalId, true)` chama `resolveMedia(..., syncChapters: true)` no Tsunagu, sincroniza a lista e devolve `chapterCount` junto com os capítulos e seus números/scanlators. O Tsunagu não precisou de alteração funcional nesta etapa.
+- A contagem do backend considera um mesmo número de capítulo uma única vez, mesmo se publicado por scanlators diferentes; capítulos sem número continuam sendo contados individualmente.
+
+### Implementação no Moku
+- Novo `src/lib/components/shared/manga/ChapterCompleteness.svelte` mostra a contagem e, apenas quando positiva e confiável, o texto de capítulos ausentes. Se a consulta falhar, informa que a contagem está indisponível; não converte falha em zero.
+- A busca global por palavra-chave e a pesquisa de destinos na janela de migração usam o mesmo componente. Os resultados próximos da área visível iniciam o carregamento sob demanda via IntersectionObserver; resultados fora da área não provocam sincronização antecipada.
+- Novo `src/lib/core/chapterInventory.ts` compartilha a consulta entre o card e a confirmação da migração, limita a três sincronizações simultâneas e mantém o inventário em cache por 15 minutos (até 160 entradas resolvidas). Falhas não ficam em cache.
+- A confirmação da migração agora reutiliza o inventário carregado pelo resultado e compara a contagem de capítulos distintos, em vez de contar lançamentos repetidos de scanlators. Capítulos sem número continuam entrando no total individualmente.
+- Os textos de resultado são: contagem total de capítulos e, se houver lacunas confirmadas, “N missing chapters”. Se o analisador retornar zero ou não puder determinar a sequência, a indicação de ausências não aparece.
+
+### Regra conservadora de detecção
+- Novo `src/lib/core/chapterGaps.ts` combina os números publicados por todos os scanlators daquela fonte e deduplica números iguais.
+- Ignora capítulos sem número, valores não finitos, zero/negativos e numeração decimal (capítulos especiais como 10.5). Usa precisão de duas casas decimais, alinhada ao Tsunagu.
+- Conta inteiros ausentes apenas entre o menor e o maior número observado. Exige evidência de pelo menos um passo consecutivo de +1 para confirmar que aquela série usa numeração inteira unitária.
+- Sequências demasiado esparsas/irregulares retornam “indeterminado”; não se inventa um contador. Uma sequência confirmada sem lacunas retorna zero, que é omitido na interface.
+- A análise não consegue inferir lacunas antes do primeiro número ou depois do último número publicado; trata-se de lacunas internas observáveis.
+
+### Arquivos e testes
+- `src/lib/core/chapterGaps.ts`
+- `src/lib/core/chapterGaps.test.ts` — sete testes cobrem sequência contínua, contagem de lacunas, duplicatas/complementaridade entre scanlators, lacunas omitidas por todos, especiais decimais, sequência irregular e entradas inválidas.
+- `src/lib/core/chapterInventory.ts`
+- `src/lib/components/shared/manga/ChapterCompleteness.svelte`
+- `src/lib/components/browse/KeywordTab.svelte`
+- `src/lib/components/shared/manga/MigrateModal.svelte`
+- `src/lib/i18n/locales/en.json`; o arquivo de idioma legado zh-CN não foi alterado.
+
+### Commits e validação
+- Implementação principal: `562511057ab041b892c2aedae05da78559926811`.
+- Ajustes de comparação de contagens únicas e textos: `fd1a22c4c85ef205ac9b60051041ac792fb27a3a` e `ad59bcb8766b8dffd4b795c6b69b03dbd74da87b`.
+- Moku CI #49971097879: **success** para a implementação principal.
+- Moku CI #49971338103: **success** no commit final `ad59bcb`; passaram diagnóstico Svelte/TypeScript, checagem de traduções, testes unitários e build frontend de produção.
+- Nenhum código funcional do Tsunagu foi alterado; nenhum instalador foi gerado; nenhum banco, backup ou cache original do Suwayomi foi acessado.
+- A validação manual no Moku Test/Windows continua pendente, em especial conferir resultados de extensões reais com numeração normal, especiais e scanlators diferentes.
+
+### Próxima etapa
+- Continuar o fluxo de migração com ações distintas `Show entry` e `Migrate`, permitindo abrir a ficha completa da obra e voltar para a lista.
+- Implementar restauração exata do scroll/estado de pesquisa ao voltar de uma obra; verificar também se a prévia atual já preserva a lista sem remontagem.
+- Continuar depois com o detector de lacunas/diagnósticos da biblioteca, filtros avançados salvos por obra e detector de duplicatas, sem repetir o que já existe.
