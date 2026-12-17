@@ -88,6 +88,10 @@
     manga?.sourceName || manga?.source?.displayName || manga?.source?.name || null
   )
 
+  const creatorNames = $derived(
+    [...new Set([manga?.author, manga?.artist].filter((value): value is string => !!value?.trim()))]
+  )
+
   const hasCoverOverride = $derived(
     !!(manga && seriesState.prefsFor(manga.id).coverUrl)
   )
@@ -132,10 +136,9 @@
     <div class="meta">
       <button class="title" onclick={() => { if (manga) seriesState.previewManga = manga }} disabled={!manga}>{manga?.title}</button>
 
-      {@const creators = [...new Set([manga?.author, manga?.artist].filter((value): value is string => !!value?.trim()))]}
-      {#if creators.length > 0}
+      {#if creatorNames.length > 0}
         <div class="byline">
-          {#each creators as creator, index (creator)}
+          {#each creatorNames as creator, index (creator)}
             {#if index > 0}<span class="byline-separator">·</span>{/if}
             <button class="byline-link" type="button" title={t('series.header.searchByCreator', { name: creator })} onclick={() => onMetadataSearch(creator)}>{creator}</button>
           {/each}
