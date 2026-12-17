@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 17/12/2026  
-**Estado atual:** biblioteca real importada e conferida no Moku Test isolado (453 obras; auditoria do .tachibk confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); biblioteca original intacta. Remoção de filtros de conteúdo concluída. Fase 2 de navegação por fonte implementada, mas validação manual no Windows pendente. Pesquisa global agrupada por fonte; AND/OR, metadados ausentes, filtros combinados, enriquecimento progressivo, shuffle local, histórico global local, atalhos de autor/artista e paginação independente do Popular Right Now implementados. Moku CI #49946010342, #49957914312, #49958501187, #49959077127, #49959720376, #49960705418 e #49961249431 passaram; o último concluiu diagnóstico Svelte/TypeScript, checagem de traduções, testes unitários e build estático. Tsunagu sem alteração funcional nesta rodada; backend/sandbox CI #49922700263 aprovado. As decisões aprovadas em 17/12/2026 estão em implementação incremental: histórico recente independente por fonte concluído; contagem de capítulos e indicador conservador de lacunas integrados à busca global e à busca da migração; fluxo Show entry/Migrate na busca de migração implementado e validado; restauração da busca global por palavra-chave após abrir uma ficha completa implementada e validada; filtros por obra (ordenação, lido/não lido, baixado/não baixado e favoritado/não favoritado, além dos filtros de scanlator já existentes) também implementados e validados em CI; diagnósticos de duplicatas por nomes normalizados/metadados, capas ausentes e fontes originais removidas agora implementados no painel da biblioteca; detector de lacunas na biblioteca implementado no painel e aprovado em CI; validação manual no Moku Test/Windows segue pendente.
+**Estado atual:** biblioteca real importada e conferida no Moku Test isolado (453 obras; auditoria do .tachibk confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); biblioteca original intacta. Remoção de filtros de conteúdo concluída. Fase 2 de navegação por fonte implementada, mas validação manual no Windows pendente. Pesquisa global agrupada por fonte; AND/OR, metadados ausentes, filtros combinados, enriquecimento progressivo, shuffle local, histórico global local, atalhos de autor/artista e paginação independente do Popular Right Now implementados. Moku CI #49946010342, #49957914312, #49958501187, #49959077127, #49959720376, #49960705418 e #49961249431 passaram; o último concluiu diagnóstico Svelte/TypeScript, checagem de traduções, testes unitários e build estático. Tsunagu sem alteração funcional nesta rodada; backend/sandbox CI #49922700263 aprovado. As decisões aprovadas em 17/12/2026 estão em implementação incremental: histórico recente independente por fonte concluído; contagem de capítulos e indicador conservador de lacunas integrados à busca global e à busca da migração; fluxo Show entry/Migrate na busca de migração implementado e validado; restauração da busca global por palavra-chave após abrir uma ficha completa implementada e validada; filtros por obra (ordenação, lido/não lido, baixado/não baixado e favoritado/não favoritado, além dos filtros de scanlator já existentes) também implementados e validados em CI; diagnósticos de duplicatas por nomes normalizados/metadados, capas ausentes e fontes originais removidas agora implementados no painel da biblioteca; detector de lacunas na biblioteca implementado no painel, com fallback para fontes alternativas anexadas quando a origem falha; CI aprovado e validação manual no Moku Test/Windows pendente.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -1762,7 +1762,7 @@ Sempre que o usuário abrir uma obra a partir de qualquer lista de pesquisa e vo
 - A checagem de capas só identifica ausência de referência; não faz HEAD/GET das imagens para detectar links quebrados ou arquivos locais ilegíveis.
 - Fontes removidas são sinalizadas a partir de `extensionRemovedAt`; a disponibilidade de outras fontes anexadas é verificada manualmente na ficha, não inferida pelo painel.
 - O detector conservador de lacunas por obra foi implementado e aprovado em CI na seção 33. Não há exclusão, mesclagem nem alteração automática da biblioteca.
-- Continuar com validação manual no Moku Test/Windows e, depois, auditar os limites restantes: inventários de fontes alternativas anexadas quando a original foi removida e restauração de estado nas abas Tag/Source/Popular.
+- A verificação de fontes alternativas foi implementada na seção 34. Continuar com melhorias da migração em lote (busca em múltiplas fontes e seleção manual de correspondências) e restauração de estado nas abas Tag/Source/Popular.
 
 ## 33. Detector conservador de capítulos ausentes na biblioteca (17/12/2026; CI aprovado)
 
@@ -1792,6 +1792,42 @@ Sempre que o usuário abrir uma obra a partir de qualquer lista de pesquisa e vo
 - Nenhum instalador foi gerado nem dados originais do Suwayomi foram acessados ou modificados.
 
 ### Limites e validação pendente
-- A seleção atual verifica somente a fonte original ainda disponível indicada no registro da obra. Não percorre automaticamente fontes alternativas anexadas quando a extensão original foi removida.
+- No commit original desta etapa, a seleção verificava somente a fonte original; a extensão para fontes alternativas anexadas foi adicionada na seção 34.
 - O detector identifica apenas lacunas internas em sequências inteiras confiáveis; especiais e decimais não são contados como lacunas.
-- A validação visual e funcional manual ainda precisa conferir uma fonte real com sequência contínua, outra com lacunas confirmadas, uma numeração especial/decimal e um título com fonte removida.
+- A validação visual e funcional manual ainda precisa conferir uma fonte real com sequência contínua, outra com lacunas confirmadas, uma numeração especial/decimal e um título cuja fonte original esteja removida, mas tenha uma fonte alternativa instalada.
+
+## 34. Fallback para fontes alternativas no detector de lacunas da biblioteca (17/12/2026; CI aprovado)
+
+### Auditoria e escolha técnica
+- O backend Tsunagu já expõe `media.sources` via schema `sources.graphqls`, incluindo `kind`, `packageName`, `externalId`, `priority`, `available`, `active` e `extensionRemovedAt`. Não foi necessário alterar código Go nem adicionar endpoint.
+- A consulta paginada normal da biblioteca não inclui essas fontes, então o Moku agora faz uma consulta seletiva `media { sources { ... } }` apenas quando a fonte primária não pôde ser usada. Isso evita carregar todos os capítulos e o histórico completo da obra só para descobrir as fontes anexadas.
+- A consulta tem compatibilidade própria por servidor: se `media.sources` não existir na versão conectada do Tsunagu, o painel contabiliza a limitação e não assume que a obra não possui alternativas.
+
+### Fluxo implementado no Moku
+- O scanner continua priorizando a fonte original. Se não houver um identificador primário utilizável, se a origem estiver marcada como removida ou se a resolução falhar, ele consulta as fontes anexadas àquela obra.
+- Somente fontes `kind=extension` com `available=true` e `packageName`/`externalId` válidos são elegíveis. A ordem usa a prioridade configurada pelo Tsunagu. Fontes locais, extensões não instaladas e fontes já indisponíveis não são consultadas.
+- Se a tentativa primária falhar, a fonte ativa que acabou de falhar é excluída da lista de fallback; os demais destinos instalados são tentados em ordem, usando `packageName` como identificador estável aceito pelo resolver `resolveMedia`.
+- Cada inventário alternativo precisa resolver de volta ao mesmo ID interno da obra da biblioteca. Se o ID for diferente, a consulta é tratada como falha e nenhuma lacuna é atribuída ao título errado.
+- O resultado identifica quando a contagem veio de uma fonte alternativa e mostra o nome dessa fonte. Se mais de uma alternativa estiver instalada, cada inventário pode produzir seu próprio resultado, distinguido por chave estável de fonte.
+- Progresso continua contado por título da biblioteca; os totais também informam quantos inventários alternativos foram consultados, quantas fontes não puderam ser avaliadas, quantas falharam e quantos títulos não tinham uma fonte elegível.
+- O limite global de três consultas simultâneas continua compartilhado pelo inventário em cache. Cancelamento e fechamento impedem que novas obras/fontes sejam despachadas; requisições já iniciadas podem terminar.
+- O campo `available` é a autoridade para disponibilidade. Uma data antiga em `extensionRemovedAt` não bloqueia uma fonte que o próprio Tsunagu já sinaliza como instalada/disponível novamente.
+
+### Arquivos e testes
+- `src/lib/server-adapters/tsunagu/library.ts` — novo `mediaSources(mediaId)`, consulta enxuta e compatibilidade específica por servidor.
+- `src/lib/core/libraryDiagnostics.ts` — criação e ordenação de destinos alternativos, deduplicação por pacote/ID externo e distinção entre resultado primário e alternativo.
+- `src/lib/core/libraryDiagnostics.test.ts` — testes de prioridade, fontes locais/indisponíveis, fontes reinstaladas, exclusão da origem ativa que falhou e deduplicação.
+- `src/lib/components/library/LibraryDiagnostics.svelte` — fallback por título, validação de identidade da obra, progresso e mensagens de compatibilidade.
+- `src/lib/i18n/locales/en.json` — textos de fontes alternativas e de servidores Tsunagu antigos. O locale legado `zh-CN` não foi alterado.
+- Tsunagu não recebeu alteração funcional; o Moku usa a API GraphQL existente em `sources.graphqls`.
+
+### Commits e validação
+- Moku: `fcb07158e95debf0a588f4588b8803126e0fa47b` — implementação inicial do fallback.
+- Moku: `a7f14405e810a0530a0f7d15677387cbe0ee4008` — correção dos testes e separação da compatibilidade da consulta seletiva de fontes.
+- Moku CI #49982529666: **success**. Diagnóstico Svelte/TypeScript, checagem de traduções, todos os 90 testes unitários e build frontend de produção passaram.
+- Nenhum instalador foi gerado, nenhuma base ou backup original do Suwayomi foi acessado e nenhuma obra foi mesclada ou modificada pelo scanner.
+
+### Limites e próxima etapa
+- A verificação de fallback só acontece quando a origem primária não pode ser consultada. Se a origem primária responde normalmente, o scanner não consulta todos os demais catálogos em paralelo; isso evita multiplicar a carga e apresentar resultados duplicados de cada fonte para toda a biblioteca.
+- A validação manual ainda precisa cobrir uma obra com origem original removida e duas fontes alternativas instaladas, confirmando prioridade, identidade e resultados separados.
+- Próxima prioridade aprovada: melhorar a migração em lote para pesquisar em múltiplas fontes e permitir escolha manual de correspondências alternativas por obra. A auditoria inicial está registrada na continuação do trabalho; não presumir que o `setEntryMatch` existente já é uma interface utilizável.
