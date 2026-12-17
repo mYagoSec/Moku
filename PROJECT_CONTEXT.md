@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 17/12/2026  
-**Estado atual:** biblioteca real importada e conferida no Moku Test isolado (453 obras; auditoria do .tachibk confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); biblioteca original intacta. Remoção de filtros de conteúdo concluída. Fase 2 de navegação por fonte implementada, mas validação manual no Windows pendente. Pesquisa global agrupada por fonte; AND/OR, metadados ausentes, filtros combinados, enriquecimento progressivo, shuffle local, histórico global local, atalhos de autor/artista e paginação independente do Popular Right Now implementados. Moku CI #49946010342, #49957914312, #49958501187, #49959077127, #49959720376, #49960705418 e #49961249431 passaram; o último concluiu diagnóstico Svelte/TypeScript, checagem de traduções, testes unitários e build estático. Tsunagu sem alteração funcional nesta rodada; backend/sandbox CI #49922700263 aprovado. As decisões aprovadas em 17/12/2026 estão em implementação incremental: histórico recente independente por fonte concluído; contagem de capítulos e indicador conservador de lacunas integrados à busca global e à busca da migração; fluxo Show entry/Migrate na busca de migração implementado e validado em CI, com retorno preservando consulta, resultados, filtros e scroll; restauração da busca global, filtros por obra e diagnósticos da biblioteca seguem pendentes ou parciais.
+**Estado atual:** biblioteca real importada e conferida no Moku Test isolado (453 obras; auditoria do .tachibk confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); biblioteca original intacta. Remoção de filtros de conteúdo concluída. Fase 2 de navegação por fonte implementada, mas validação manual no Windows pendente. Pesquisa global agrupada por fonte; AND/OR, metadados ausentes, filtros combinados, enriquecimento progressivo, shuffle local, histórico global local, atalhos de autor/artista e paginação independente do Popular Right Now implementados. Moku CI #49946010342, #49957914312, #49958501187, #49959077127, #49959720376, #49960705418 e #49961249431 passaram; o último concluiu diagnóstico Svelte/TypeScript, checagem de traduções, testes unitários e build estático. Tsunagu sem alteração funcional nesta rodada; backend/sandbox CI #49922700263 aprovado. As decisões aprovadas em 17/12/2026 estão em implementação incremental: histórico recente independente por fonte concluído; contagem de capítulos e indicador conservador de lacunas integrados à busca global e à busca da migração; fluxo Show entry/Migrate na busca de migração implementado e validado; restauração da busca global por palavra-chave após abrir uma ficha completa também implementada e validada em CI, preservando resultados/páginas, filtros e scroll; filtros por obra e diagnósticos da biblioteca seguem pendentes ou parciais.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -1627,7 +1627,7 @@ Sempre que o usuário abrir uma obra a partir de qualquer lista de pesquisa e vo
 
 ### Próxima etapa
 - Ações distintas `Show entry` e `Migrate` e o retorno com preservação de estado na pesquisa de migração foram implementados e validados na seção 29.
-- Permanece pendente a restauração equivalente da consulta, filtros, páginas carregadas e posição da pesquisa global/normal ao abrir uma obra e voltar.
+- A restauração da pesquisa global por palavra-chave foi implementada na seção 30; pesquisa Popular, abas Tag/Source e busca individual dentro da página de uma fonte não foram incluídas nesta etapa.
 - Continuar depois com filtros avançados salvos por obra e diagnósticos da biblioteca (lacunas, capas/fontes ausentes e duplicatas), sem repetir o que já existe.
 
 ## 29. Inspeção da obra de destino e retorno à busca de migração (17/12/2026; CI aprovado)
@@ -1658,3 +1658,35 @@ Sempre que o usuário abrir uma obra a partir de qualquer lista de pesquisa e vo
 - A restauração da pesquisa global/normal após abrir uma obra continua separada e ainda não foi implementada nesta etapa.
 - A busca de migração atual consulta a primeira página de cada fonte; esta mudança preserva os resultados que já foram carregados, não introduz paginação ou novas páginas.
 - A validação manual deve confirmar o comportamento de navegação, retorno pelo leitor, restauração do scroll e aparência dos dois botões em larguras menores.
+
+## 30. Restauração da pesquisa global por palavra-chave após abrir uma ficha completa (17/12/2026; CI aprovado)
+
+### Auditoria
+- Abrir apenas a prévia rápida de uma obra mantém `Search.svelte` e `KeywordTab.svelte` montados, portanto não apagava a busca.
+- Porém, ao abrir a ficha completa ou o leitor a partir da prévia, a navegação trocava a rota e desmontava `KeywordTab.svelte`. Ao voltar, o componente era criado novamente e refazia a pesquisa, perdendo as páginas já carregadas, o filtro de idiomas, a quantidade de cards expostos e o offset de scroll.
+- Os filtros de fontes desativadas e a prioridade de idiomas já são configurações persistentes e não precisaram de outro mecanismo.
+
+### Implementação no Moku
+- Novo helper `src/lib/components/browse/lib/keywordSearchSession.ts` mantém um único snapshot transitório em memória, identificado pela consulta normalizada. Não grava estado de navegação em disco, configurações ou histórico.
+- Antes de a aba ser desmontada, guarda os resultados separados por fonte, cada página carregada, estado de continuação (`hasMore`), erros, idiomas selecionados, estado aberto/fechado do painel avançado, limite progressivo de cards renderizados e offset de scroll.
+- Ao voltar à mesma consulta, o componente reutiliza esses resultados em vez de refazer todas as pesquisas. Apenas as fontes cuja consulta de primeira página ainda estava em andamento são retomadas; resultados completos e páginas já carregadas não são descartados.
+- O scroll só é restaurado depois que a lista voltou a ter altura suficiente e as pesquisas interrompidas terminaram, evitando que o navegador limite a posição por falta temporária de conteúdo.
+- Snapshots de consulta vazia, consulta diferente e texto que ainda estava no debounce são descartados. Uma consulta nova não herda resultados de outra.
+- A lógica se limita à aba global Keyword. Popular, Tag, Source e a pesquisa individual dentro da página de uma extensão não foram incluídas nesta alteração.
+
+### Arquivos e testes
+- `src/lib/components/browse/lib/keywordSearchSession.ts` — modelo, snapshot defensivo, validação da consulta e limpeza.
+- `src/lib/components/browse/lib/keywordSearchSession.test.ts` — quatro testes para restauração de páginas/filtros/scroll, cópia defensiva, consulta divergente e consulta vazia/parcial.
+- `src/lib/components/browse/KeywordTab.svelte` — captura no desmonte, retomada apenas das fontes incompletas e restauração da lista.
+
+### Commit e validação
+- Moku: `6d521740d5a6cd70631524dfea9ed6962e7c7ac2` — `feat(search): restore global keyword results after entry navigation`.
+- Moku CI #49976027784: **success**. Passaram diagnóstico Svelte/TypeScript, verificação de traduções, testes unitários e build frontend de produção.
+- Nenhum código funcional do Tsunagu foi alterado nesta etapa. Os documentos de contexto foram sincronizados nos dois forks e devem permanecer byte a byte idênticos.
+- A validação manual da navegação e do scroll no Moku Test/Windows continua pendente.
+
+### Limitações e próxima etapa
+- O snapshot é intencionalmente temporário e em memória; não sobrevive ao fechamento completo do aplicativo.
+- Se o usuário sair durante o debounce de uma consulta recém-digitada, o snapshot anterior é descartado em vez de restaurar uma consulta que ainda não foi enviada.
+- Pesquisa Popular, Tag, Source e busca individual da página de uma fonte precisam de auditoria própria antes de receber restauração equivalente.
+- Próximas prioridades aprovadas: filtros avançados salvos por obra; detector e diagnósticos de lacunas/inventário da biblioteca; detector de obras duplicadas. Auditar as estruturas existentes antes de adicionar novos componentes.
