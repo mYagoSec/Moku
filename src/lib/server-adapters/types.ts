@@ -80,6 +80,24 @@ export interface DuplicateTitle {
 	score: number
 }
 
+export interface DuplicateMediaSummary {
+	id: string
+	title: string
+	contentType: ContentType
+	extensionId: string | null
+	externalId: string
+	extensionName: string
+	sourceName: string | null
+	thumbnailUrl: string | null
+	names: TitleName[]
+}
+
+export interface DuplicatePair {
+	a: DuplicateMediaSummary
+	b: DuplicateMediaSummary
+	certain: boolean
+}
+
 export interface MediaSource {
 	id: string
 	kind: 'extension' | 'local'

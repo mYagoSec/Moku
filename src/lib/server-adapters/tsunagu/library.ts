@@ -1,6 +1,6 @@
 import { gql, baseUrl, allLibraryPages } from './gql'
 import { GraphQLError } from '#lib/graphql/client.ts'
-import type { ContentType, LibraryEntry, Chapter, MediaMetadata, MetadataCandidate, DuplicateTitle } from '#lib/server-adapters/types.ts'
+import type { ContentType, LibraryEntry, Chapter, MediaMetadata, MetadataCandidate, DuplicateTitle, DuplicatePair } from '#lib/server-adapters/types.ts'
 
 const SOURCE_FIELDS = `id kind extensionId extensionName packageName externalId title coverUrl active priority chapterCount available extensionRemovedAt chaptersSyncedAt addedAt`
 
@@ -275,6 +275,27 @@ export const library = {
 			baseUrl(),
 		)
 		return data.duplicateTitles.map(d => ({ mediaId: d.media.id, title: d.media.title, certain: d.certain, score: d.score }))
+	},
+
+	async duplicateSuggestions(limit = 100): Promise<DuplicatePair[] | null> {
+		try {
+			const data = await gql<{ duplicateSuggestions: DuplicatePair[] }>(
+				`query DuplicateSuggestions($limit: Int) {
+					duplicateSuggestions(limit: $limit) {
+						a { id title contentType extensionId externalId extensionName sourceName thumbnailUrl names { name origin kind } }
+						b { id title contentType extensionId externalId extensionName sourceName thumbnailUrl names { name origin kind } }
+						certain
+					}
+				}`,
+				{ limit },
+				baseUrl(),
+			)
+			return data.duplicateSuggestions
+		} catch (e) {
+			// Older Tsunagu builds don't expose duplicate suggestions yet.
+			if (isValidationError(e)) return null
+			throw e
+		}
 	},
 
 	async dismissDuplicate(mediaId: string, otherMediaId: string): Promise<void> {

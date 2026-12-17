@@ -1,7 +1,7 @@
 <script lang="ts">
   import {
     MagnifyingGlass, Books, DownloadSimple, Folder, ArrowsClockwise,
-    SortAscending, CaretUp, CaretDown, Star, X, CheckSquare, SquaresFour, Rows, Broadcast,
+    SortAscending, CaretUp, CaretDown, Star, X, CheckSquare, SquaresFour, Rows, Broadcast, Stethoscope,
   } from "phosphor-svelte";
   import LibraryFilters from "./LibraryFilters.svelte";
   import { t, type MessageKey } from "#lib/i18n/index.svelte.ts";
@@ -45,6 +45,7 @@
     onRefreshLibrary:    () => void;
     onTabPointerDown:    (e: PointerEvent, id: string, idx: number) => void;
     onTabContextMenu:    (e: MouseEvent, id: string) => void;
+    onDiagnosticsOpen:   () => void;
   }
 
   let {
@@ -56,7 +57,7 @@
     onSearchChange, onTabChange, onSortChange, onSortDirToggle, onStatusChange,
     onTrackerStatusChange, onFilterToggle, onFiltersClear, onSortPanelToggle, onFilterPanelToggle,
     onViewModeChange, refreshingLibrary, onRefreshLibrary,
-    onTabPointerDown, onTabContextMenu,
+    onTabPointerDown, onTabContextMenu, onDiagnosticsOpen,
   }: Props = $props();
 
   let wheelTimer: ReturnType<typeof setTimeout> | null = null
@@ -161,6 +162,10 @@
       onclick={onRefreshLibrary}
     >
       <ArrowsClockwise size={15} weight="bold" class={refreshingLibrary ? "anim-spin" : undefined} />
+    </button>
+
+    <button class="icon-btn" title={t("library.diagnostics.open")} onclick={onDiagnosticsOpen}>
+      <Stethoscope size={15} weight="bold" />
     </button>
 
     <button

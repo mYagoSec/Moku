@@ -25,6 +25,7 @@ export function mapEntryToManga(entry: LibraryEntry): Manga {
     extensionId:        entry.extensionId ?? entry.source?.id,
     sourceEntryId:      entry.externalId,
     sourceName:         entry.sourceName ?? entry.extensionName ?? null,
+    extensionRemovedAt: entry.extensionRemovedAt,
     source:             entry.source
       ? { id: entry.source.id, name: entry.source.name, displayName: entry.source.displayName, isNsfw: entry.source.isNsfw, iconUrl: entry.source.iconUrl }
       : null,
