@@ -142,7 +142,7 @@
 
   const POPULAR_CEILING = 3000;
 
-  const popular_results = $derived(coverFirst(popular_raw).map((m, i) => ({ ...m, _priority: Math.max(0, 50 - i) })));
+  const popular_results = $derived(popular_raw.map((m, i) => ({ ...m, _priority: Math.max(0, 50 - i) })));
 
   function popular_push(incoming: Manga[]) {
     const remaining = POPULAR_CEILING - popular_raw.length;
@@ -200,7 +200,7 @@
       if (signal.aborted) return;
       popular_push(interleavePopularResults(batch.map((source) => ({
         sourceId: source.id,
-        items: resultsBySource.get(source.id) ?? [],
+        items: coverFirst(resultsBySource.get(source.id) ?? []),
       }))));
     }
     popular_sourceCursor += batch.length;

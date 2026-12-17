@@ -9,7 +9,8 @@
   import ChapterCompleteness from "#lib/components/shared/manga/ChapterCompleteness.svelte";
   import ExtensionIcon          from "#lib/components/extensions/ExtensionIcon.svelte";
   import type { Manga, Source } from "#lib/types/index.ts";
-  import { toBrowseManga, coverFirst, rankSearchResultsByTitle } from "#lib/components/browse/lib/searchFilter.ts";
+  import { toBrowseManga } from "#lib/components/browse/lib/searchFilter.ts";
+  import { rankSearchResultsByTitle } from "#lib/components/browse/lib/keywordRanking.ts";
   import { reconcileShuffledOrder, shuffleItems } from "#lib/components/browse/lib/shuffle.ts";
   import { recordSearchHistory } from "#lib/core/searchHistory.ts";
   import { readPopularViewSnapshot, savePopularViewSnapshot, clearPopularViewSnapshot } from "#lib/components/browse/lib/searchTabSessions.ts";
@@ -395,7 +396,7 @@
     kw_results
       .map((row) => ({
         ...row,
-        rendered: coverFirst(row.mangas.slice(0, kw_renderCount)).map((m, index) => ({
+        rendered: row.mangas.slice(0, kw_renderCount).map((m, index) => ({
           ...m,
           _priority: index < 12 ? 12 - index : 0,
         })),
