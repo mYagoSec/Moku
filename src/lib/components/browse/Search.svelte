@@ -5,7 +5,7 @@
   import { tsunagu }            from "#lib/server-adapters/tsunagu/index.ts";
   import { settingsState }      from "#lib/state/settings.svelte.ts";
   import { seriesState }    from "#lib/state/series.svelte.ts";
-  import { toCachedManga, toBrowseManga, toSource, runConcurrent, type CachedManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
+  import { toCachedManga, toBrowseManga, toSource, runConcurrent, takeFairSourceTasks, type CachedManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
   import type { Manga, Source } from "#lib/types/index.ts";
   import { canonicalLang, LANG_ALL } from "#lib/core/lang.ts";
   import { normalizeTitle }     from "#lib/core/titles.ts";
@@ -210,8 +210,14 @@
   let sourceCacheLoading   = $state(false);
   let sourceCacheEnriching = $state(false);
   let sourceCacheEnrichErrorCount = $state(0);
+  let sourceCacheEnrichRemaining = $state(0);
   let sourceCacheRevision = $state(0);
   let sourceCacheAbort: AbortController | null = null;
+
+  const SOURCE_CACHE_ENRICH_BATCH_LIMIT = 80;
+  const sourceCacheEnrichQueues = new Map<string, CachedManga[]>();
+  const sourceCacheEnrichCursors = new Map<string, number>();
+  const sourceCacheEnrichFailed = new Map<string, CachedManga>();
 
   async function buildSourceCache(sources: Source[], signal: AbortSignal) {
     const tasks: { src: Source; page: number }[] = [];
@@ -233,63 +239,110 @@
     }, signal);
   }
 
-  async function enrichGenres(signal: AbortSignal) {
+  function updateSourceCacheEnrichProgress() {
+    let remaining = sourceCacheEnrichFailed.size;
+    for (const [sourceId, queue] of sourceCacheEnrichQueues) {
+      remaining += Math.max(0, queue.length - (sourceCacheEnrichCursors.get(sourceId) ?? 0));
+    }
+    sourceCacheEnrichErrorCount = sourceCacheEnrichFailed.size;
+    sourceCacheEnrichRemaining = remaining;
+  }
+
+  function prepareSourceCacheEnrichment() {
+    sourceCacheEnrichQueues.clear();
+    sourceCacheEnrichCursors.clear();
+    sourceCacheEnrichFailed.clear();
+
+    for (const item of sourceCache.values()) {
+      if (item.genreEnriched || !item.sourceEntryId) continue;
+      const queue = sourceCacheEnrichQueues.get(item.sourceId) ?? [];
+      queue.push(item);
+      sourceCacheEnrichQueues.set(item.sourceId, queue);
+    }
+
+    for (const [sourceId, queue] of sourceCacheEnrichQueues) {
+      queue.sort((a, b) => a.title.localeCompare(b.title));
+      sourceCacheEnrichCursors.set(sourceId, 0);
+    }
+    updateSourceCacheEnrichProgress();
+  }
+
+  async function enrichGenres(signal: AbortSignal, retryFailures = false) {
+    if (signal.aborted || sourceCacheEnriching) return;
     sourceCacheEnriching = true;
-    sourceCacheEnrichErrorCount = 0;
-    let failures = 0;
     try {
-      const buckets = new Map<string, CachedManga[]>();
-      for (const item of sourceCache.values()) {
-        if (item.genreEnriched || !item.sourceEntryId) continue;
-        const bucket = buckets.get(item.sourceId) ?? [];
-        bucket.push(item);
-        buckets.set(item.sourceId, bucket);
+      let queues: Array<{ sourceId: string; tasks: CachedManga[] }>;
+
+      if (retryFailures && sourceCacheEnrichFailed.size > 0) {
+        const failedBySource = new Map<string, CachedManga[]>();
+        for (const item of sourceCacheEnrichFailed.values()) {
+          const queue = failedBySource.get(item.sourceId) ?? [];
+          queue.push(item);
+          failedBySource.set(item.sourceId, queue);
+        }
+        queues = [...failedBySource].map(([sourceId, tasks]) => ({ sourceId, tasks }));
+      } else {
+        queues = [...sourceCacheEnrichQueues].map(([sourceId, items]) => ({
+          sourceId,
+          tasks: items.slice(sourceCacheEnrichCursors.get(sourceId) ?? 0),
+        }));
       }
 
-      // Enrich a small, even sample from every extension first. This avoids
-      // letting one large source monopolize all metadata requests.
-      const tasks: CachedManga[] = [];
-      const sourceIds = [...buckets.keys()];
-      for (let round = 0; round < 8; round++) {
-        for (const sourceId of sourceIds) {
-          const item = buckets.get(sourceId)?.[round];
-          if (item) tasks.push(item);
+      const tasks = takeFairSourceTasks(queues, SOURCE_CACHE_ENRICH_BATCH_LIMIT);
+      if (retryFailures) {
+        for (const { sourceId, task } of tasks) {
+          sourceCacheEnrichFailed.delete(`${sourceId}:${task.id}`);
+        }
+      } else {
+        const selectedPerSource = new Map<string, number>();
+        for (const { sourceId } of tasks) {
+          selectedPerSource.set(sourceId, (selectedPerSource.get(sourceId) ?? 0) + 1);
+        }
+        for (const [sourceId, count] of selectedPerSource) {
+          sourceCacheEnrichCursors.set(sourceId, (sourceCacheEnrichCursors.get(sourceId) ?? 0) + count);
         }
       }
 
-      await runConcurrent(tasks, async (item) => {
-        if (signal.aborted) return;
+      updateSourceCacheEnrichProgress();
+      await runConcurrent(tasks, async ({ sourceId, task }) => {
+        if (signal.aborted) {
+          sourceCacheEnrichFailed.set(`${sourceId}:${task.id}`, task);
+          return;
+        }
         try {
-          const info = await tsunagu.mangaInfo(item.sourceId, item.sourceEntryId, false);
+          const info = await tsunagu.mangaInfo(sourceId, task.sourceEntryId, false);
           if (signal.aborted) return;
-          const current = sourceCache.get(item.id);
+          const current = sourceCache.get(task.id);
           if (!current) return;
           const genres = (info.genres ?? []).map((genre) => genre.trim()).filter(Boolean);
-          sourceCache.set(item.id, {
+          sourceCache.set(task.id, {
             ...current,
             status: info.status ?? current.status,
             genre: genres,
             lowerGenres: genres.map((genre) => genre.toLocaleLowerCase()),
             genreEnriched: true,
           });
+          sourceCacheEnrichFailed.delete(`${sourceId}:${task.id}`);
         } catch (error: any) {
-          if (!signal.aborted && error?.name !== "AbortError") failures++;
+          if (!signal.aborted && error?.name !== "AbortError") {
+            sourceCacheEnrichFailed.set(`${sourceId}:${task.id}`, task);
+          }
         }
       }, signal);
 
-      if (!signal.aborted) {
-        sourceCacheEnrichErrorCount = failures;
-        sourceCacheRevision++;
-      }
+      if (!signal.aborted) sourceCacheRevision++;
     } finally {
-      if (sourceCacheAbort?.signal === signal) sourceCacheEnriching = false;
+      if (sourceCacheAbort?.signal === signal) {
+        sourceCacheEnriching = false;
+        updateSourceCacheEnrichProgress();
+      }
     }
   }
 
   function retryGenreEnrichment() {
     const signal = sourceCacheAbort?.signal;
     if (!sourceCacheReady || sourceCacheEnriching || !signal || signal.aborted) return;
-    void enrichGenres(signal);
+    void enrichGenres(signal, sourceCacheEnrichFailed.size > 0);
   }
 
   function startSourceCacheBuild() {
@@ -299,12 +352,18 @@
     sourceCacheAbort  = ctrl;
     sourceCacheLoading = true;
     sourceCache.clear();
+    sourceCacheEnrichQueues.clear();
+    sourceCacheEnrichCursors.clear();
+    sourceCacheEnrichFailed.clear();
+    sourceCacheEnrichRemaining = 0;
+    sourceCacheEnrichErrorCount = 0;
     buildSourceCache(allSources, ctrl.signal)
       .then(() => {
         if (ctrl.signal.aborted) return;
         sourceCacheReady   = true;
         sourceCacheLoading = false;
         sourceCacheRevision++;
+        prepareSourceCacheEnrichment();
         void enrichGenres(ctrl.signal);
       })
       .catch((e) => {
@@ -330,6 +389,10 @@
       sourceCacheLoading = false;
       sourceCacheEnriching = false;
       sourceCacheEnrichErrorCount = 0;
+      sourceCacheEnrichRemaining = 0;
+      sourceCacheEnrichQueues.clear();
+      sourceCacheEnrichCursors.clear();
+      sourceCacheEnrichFailed.clear();
       sourceCacheRevision++;
     });
   });
