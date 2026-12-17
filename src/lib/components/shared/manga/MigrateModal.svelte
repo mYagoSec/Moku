@@ -1,7 +1,7 @@
 <script lang="ts">
   import { titleSimilarity } from "#lib/core/titles.ts";
   import { X, MagnifyingGlass, CircleNotch, ArrowRight, Check, Warning } from "phosphor-svelte";
-  import { untrack }        from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import { tsunagu }        from "#lib/server-adapters/tsunagu/index.ts";
   import { migrateMedia }   from "#lib/components/shared/manga/lib/migrateMedia.ts";
   import Thumbnail          from "#lib/components/shared/manga/Thumbnail.svelte";
@@ -247,12 +247,36 @@
     }
   }
 
-  function retrySourceSearch(source: Extension) {
-    void searchSource(source, query);
+  async function retrySourceSearch(source: Extension) {
+    const searchQuery = query.trim();
+    if (!searchQuery) return;
+    const run = searchRun;
+    const ctrl = searchAbort;
+    if (!ctrl || ctrl.signal.aborted) return;
+    searchErrors = searchErrors.filter((entry) => entry.source.id !== source.id);
+    searching = true;
+    searchingSourceCount++;
+    try {
+      const response = await tsunagu.search(source.packageName ?? source.id, searchQuery, 1, undefined, ctrl.signal);
+      if (ctrl.signal.aborted || run !== searchRun) return;
+      const nextHits = toSearchHits(source, response.results);
+      results = [...results.filter((hit) => hit.extension.id !== source.id), ...nextHits];
+    } catch (cause: any) {
+      if (!ctrl.signal.aborted && run === searchRun && cause?.name !== "AbortError") {
+        searchErrors = [...searchErrors, { source, message: String(cause?.message ?? cause) }];
+      }
+    } finally {
+      if (!ctrl.signal.aborted && run === searchRun) {
+        searchingSourceCount = Math.max(0, searchingSourceCount - 1);
+        if (searchingSourceCount === 0) searching = false;
+      }
+    }
   }
 
+  onDestroy(() => searchAbort?.abort());
+
   async function migrate() {
-    if (!selectedMatch) return;
+    if (!selectedMatch || migrating) return;
     const destination = selectedMatch.hit.extension;
     selectedExtension = destination;
     const fromMediaId = manga.id;
@@ -374,7 +398,12 @@
                 <ExtensionIcon src={selectedExtension.iconUrl} alt={selectedExtension.name} class="search-context-icon" size={20} />
               </div>
               <span class="search-context-name">{selectedExtension.name}</span>
-              <button class="search-context-change" onclick={() => { step = "source"; results = []; }}>{t("shared.migrate.change")}</button>
+              <button class="search-context-change" onclick={() => { searchAbort?.abort(); selectedExtension = null; step = "source"; }}>{t("shared.migrate.change")}</button>
+            </div>
+          {:else}
+            <div class="search-context">
+              <span class="search-context-name">{t("shared.migrate.searchingAllSources")}</span>
+              <button class="search-context-change" onclick={() => { searchAbort?.abort(); step = "source"; }}>{t("shared.migrate.change")}</button>
             </div>
           {/if}
 
@@ -456,6 +485,12 @@
                   </section>
                 {/if}
               {/each}
+              {#if searching && results.length > 0}
+                <div class="search-progress">
+                  <CircleNotch size={13} weight="light" class="anim-spin" />
+                  {t("shared.migrate.searchingSourcesProgress", { remaining: searchingSourceCount })}
+                </div>
+              {/if}
               {#if results.length === 0 && !error && !searching && searchErrors.length === 0}
                 <div class="centered">
                   <span class="hint">{query ? t("shared.migrate.noResults") : t("shared.migrate.enterTitle")}</span>
