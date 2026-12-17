@@ -9,7 +9,7 @@ import {
 function nestedGroups(groupCount: number, children: unknown[] = []): unknown[] {
   let nodes = children;
   for (let i = 0; i < groupCount; i++) {
-    nodes = [{ __typename: "GroupFilter", name: \`Group \${i}\`, children: nodes }];
+    nodes = [{ __typename: "GroupFilter", name: "Group " + i, children: nodes }];
   }
   return nodes;
 }
@@ -36,7 +36,7 @@ test("filter query includes the fields for every supported filter variant", () =
     "SortFilter",
     "GroupFilter",
   ]) {
-    assert.ok(selection.includes(\`... on \${type} {\`), \`missing selection for \${type}\`);
+    assert.ok(selection.includes("... on " + type + " {"), "missing selection for " + type);
   }
 
   assert.ok(selection.includes("values state"));

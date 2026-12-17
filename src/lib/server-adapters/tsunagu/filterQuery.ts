@@ -10,7 +10,7 @@ export const FILTER_NODE_MAX_GROUP_DEPTH = 8;
 
 export function buildFilterNodeSelectionSet(remainingDepth = FILTER_NODE_MAX_GROUP_DEPTH): string {
   const groupChildren = remainingDepth > 0
-    ? \`children { \${buildFilterNodeSelectionSet(remainingDepth - 1)} }\`
+    ? "children { " + buildFilterNodeSelectionSet(remainingDepth - 1) + " }"
     : "children { __typename }";
 
   return [
@@ -22,7 +22,7 @@ export function buildFilterNodeSelectionSet(remainingDepth = FILTER_NODE_MAX_GRO
     "... on CheckBoxFilter { name state }",
     "... on TriStateFilter { name state }",
     "... on SortFilter { name values hasState index ascending }",
-    \`... on GroupFilter { name \${groupChildren} }\`,
+    "... on GroupFilter { name " + groupChildren + " }",
   ].join("\n");
 }
 
