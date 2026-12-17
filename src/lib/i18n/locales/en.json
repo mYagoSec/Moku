@@ -1867,8 +1867,8 @@
       "clearSearchHistory": "Clear history",
       "chapterCount_one": "{{count}} chapter",
       "chapterCount_other": "{{count}} chapters",
-      "missingChapterCount_one": "{{count}} missing",
-      "missingChapterCount_other": "{{count}} missing",
+      "missingChapterCount_one": "{{count}} missing chapter",
+      "missingChapterCount_other": "{{count}} missing chapters",
       "chapterCountLoading": "Checking chapters…",
       "chapterCountUnavailable": "Chapter count unavailable"
     },

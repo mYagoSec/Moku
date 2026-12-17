@@ -42,11 +42,12 @@
   }
 
   interface Match {
-    hit:        SearchHit;
-    chapters:   PreviewChapter[];
-    details:    MangaInfo;
-    readCount:  number;
-    similarity: number;
+    hit:          SearchHit;
+    chapters:     PreviewChapter[];
+    chapterCount: number;
+    details:      MangaInfo;
+    readCount:    number;
+    similarity:   number;
   }
 
 
@@ -114,8 +115,17 @@
   // The picked entry belongs to a title matched to a different work; adding it again merges anyway.
   let forceAdd = $state(false);
 
-  const readCount   = $derived(currentChapters.filter(c => c.read).length);
-  const totalCount  = $derived(currentChapters.length);
+  const readCount = $derived(currentChapters.filter(c => c.read).length);
+  const totalCount = $derived.by(() => {
+    const numbered = new Set<number>();
+    let unnumbered = 0;
+    for (const chapter of currentChapters) {
+      const number = chapter.chapterNumber;
+      if (Number.isFinite(number) && number > 0) numbered.add(Math.round(number * 100) / 100);
+      else unnumbered++;
+    }
+    return numbered.size + unnumbered;
+  });
   const chapterDiff = $derived(selectedMatch ? selectedMatch.chapters.length - totalCount : 0);
   const chapterDiffAbs = $derived(Math.abs(chapterDiff));
 
@@ -251,7 +261,10 @@
         );
         return old?.read;
       }).length;
-      selectedMatch = { hit, details, chapters, readCount: matchReadCount, similarity: hit.similarity };
+      const chapterCount = Number.isFinite(details.chapterCount)
+        ? Math.max(0, Math.trunc(details.chapterCount))
+        : chapters.length;
+      selectedMatch = { hit, details, chapters, chapterCount, readCount: matchReadCount, similarity: hit.similarity };
       step = "confirm";
     } catch (cause: any) {
       error = String(cause?.message ?? cause);
@@ -556,7 +569,7 @@
               {#if selectedMatch.details.tags.length > 0}<span><b>{t("shared.migrate.tags")}:</b> {selectedMatch.details.tags.join(", ")}</span>{/if}
             </div>
             <div class="migration-chapter-sample">
-              <b>{t("shared.migrate.chapterListPreview", { count: selectedMatch.chapters.length })}</b>
+              <b>{t("shared.migrate.chapterListPreview", { count: selectedMatch.chapterCount })}</b>
               {#each selectedMatch.chapters.slice(0, 8) as chapter, i (chapter.externalId + "-" + i)}
                 <span>{chapter.number != null ? "#" + chapter.number : t("shared.migrate.specialChapter")} · {chapter.title || t("shared.migrate.untitledChapter")}</span>
               {/each}
@@ -577,7 +590,7 @@
             <div class="stat-row">
               <span class="stat-label">{t("shared.migrate.chaptersOnNew")}</span>
               <span class="stat-val" class:stat-warn={chapterDiff < -5}>
-                {selectedMatch.chapters.length}
+                {selectedMatch.chapterCount}
                 {#if chapterDiff !== 0}
                   <span class="chapter-diff">{t("shared.migrate.diffVsCurrent", { diff: chapterDiff > 0 ? `+${chapterDiff}` : chapterDiff })}</span>
                 {/if}
@@ -592,7 +605,7 @@
           {#if chapterDiffAbs > 5}
             <div class="warn-box">
               <Warning size={13} weight="light" />
-              {t("shared.migrate.chapterCountDifference", { current: totalCount, target: selectedMatch.chapters.length })}
+              {t("shared.migrate.chapterCountDifference", { current: totalCount, target: selectedMatch.chapterCount })}
             </div>
           {/if}
 
