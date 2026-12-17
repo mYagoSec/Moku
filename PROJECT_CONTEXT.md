@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 16/12/2026  
-**Estado atual:** biblioteca real importada e conferida pelo usuário no Moku Test isolado (453 obras; a auditoria do `.tachibk` confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); a biblioteca original permaneceu intacta. A remoção de filtros de conteúdo está concluída. No Moku, a Fase 2 de navegação por fonte está implementada, mas aguarda validação manual no Windows. A pesquisa global por palavra-chave já estava agrupada por extensão/fonte, com paginação e controles independentes; nesta etapa foi corrigida a semântica de busca com múltiplas tags AND/OR. Moku CI #49944689377 passou em `pnpm check`, `pnpm check:i18n`, `pnpm test` e `pnpm build:static`. Tsunagu continua sem alterações funcionais nesta etapa; o CI backend/sandbox #49922700263 foi aprovado. Moku `work/windows-desktop`: 67 commits à frente e 0 atrás de `main`; Tsunagu: 60 à frente e 0 atrás. Um novo instalador Moku Test para o head atual e a validação manual permanecem pendentes.
+**Estado atual:** biblioteca real importada e conferida pelo usuário no Moku Test isolado (453 obras; a auditoria do `.tachibk` confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); a biblioteca original permaneceu intacta. A remoção de filtros de conteúdo está concluída. No Moku, a Fase 2 de navegação por fonte está implementada, mas aguarda validação manual no Windows. A pesquisa global por palavra-chave já está agrupada por fonte; a lógica AND/OR de múltiplas tags e a recuperação de metadados ausentes de gênero/status foram corrigidas. Moku CI #49945517114 passou em `pnpm check`, `pnpm check:i18n`, `pnpm test` e `pnpm build:static`. Tsunagu continua sem alterações funcionais nesta etapa; o CI backend/sandbox #49922700263 foi aprovado. Moku `work/windows-desktop`: 77 commits à frente e 0 atrás de `main`; Tsunagu: 61 à frente e 0 atrás. Um novo instalador Moku Test para o head atual e a validação manual permanecem pendentes.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -713,7 +713,7 @@ A primeira execução do Go CI revelou que o helper de importação passava um `
 - Testes unitários novos cobrem planos AND/OR, tags repetidas/vazias, navegação só por status e autoridade dos filtros nativos.
 - Moku CI #49944689377 passou em diagnóstico, verificação de interface, 36 testes unitários e build estático. O resultado automatizado não substitui teste visual/manual nas fontes reais.
 
-**Próxima tarefa exata de código:** revisar o tratamento de metadados incompletos em `TagTab.svelte`. Hoje a filtragem por status descarta itens com `SearchResult.status` vazio antes de tentar consultar `mangaInfo`; verificar se status ausente pode ser enriquecido em vez de excluir resultados válidos. Depois revisar a rota `GenreDrillPage.svelte` para confirmar que combinações de várias tags são aplicadas também aos resultados remotos e à paginação. Em paralelo, a validação manual da Fase 2 continua pendente e deve usar apenas o Moku Test isolado. O workflow `.github/workflows/windows-test-build.yml` é manual (`workflow_dispatch`) e exige um nome de milestone; o artifact #49922305049 é antigo e não deve ser tratado como build atual.
+**Próxima tarefa exata de código:** revisar e corrigir `GenreDrillPage.svelte` para garantir que combinações de várias tags sejam aplicadas também aos resultados remotos e às páginas carregadas depois. Hoje a página usa apenas a primeira tag como consulta de fonte, não confere as outras tags nos resultados remotos e a paginação continua consultando somente a primeira. Preservar resultados sem metadados válidos apenas quando puderem ser enriquecidos por `mangaInfo`; não inventar gêneros. Depois completar a cobertura equilibrada de enriquecimento de gêneros entre fontes. Em paralelo, a validação manual da Fase 2 continua pendente e deve usar apenas o Moku Test isolado. O workflow `.github/workflows/windows-test-build.yml` é manual (`workflow_dispatch`) e exige um nome de milestone; o artifact #49922305049 é antigo e não deve ser tratado como build atual.
 
 Trabalhar numa tarefa delimitada por vez, sem tocar na biblioteca original e sem misturar Moku/Tsunagu com outros forks.
 
@@ -1196,3 +1196,30 @@ Essa regra vale para Moku e Tsunagu e prevalece sobre orientações genéricas d
 - Tratar status ausente na resposta de pesquisa sem descartar obras antes de tentar obter metadados de detalhe.
 - Revisar `GenreDrillPage.svelte` para verificar que filtros de várias tags se aplicam a resultados remotos e a páginas carregadas depois.
 - Continuar depois o aprimoramento da cobertura de enriquecimento de gêneros, mantendo chamadas limitadas e equilibradas por fonte.
+
+## 19. Continuidade — enriquecimento de status/gêneros em busca por tags (16/12/2026)
+
+### Correção no Moku
+- Problema: `TagTab.svelte` descartava resultados cujo status vinha vazio antes de tentar obter `mangaInfo`. Isso escondia obras válidas quando o campo de busca não trazia status, mesmo que o endpoint de detalhes pudesse retornar essa informação.
+- A mesma regra passou a reconhecer o texto `UNKNOWN` como informação ainda insuficiente quando o usuário seleciona um status específico. Nesses casos, busca os detalhes e prefere um status detalhado válido. Se o endpoint também não informa status, o item não é classificado incorretamente como ONGOING/COMPLETED/etc.; a limitação é contabilizada como não verificada.
+- O status ausente é interpretado como `UNKNOWN` quando o próprio usuário seleciona o filtro UNKNOWN.
+- A busca por tags combina essa validação de status com a validação de gêneros. O enriquecimento continua limitado a um orçamento de até 80 detalhes por rodada de busca e usa a concorrência já controlada.
+- `filterSourceCache` agora usa o mesmo helper `matchesStatus`, para que o cache local e os resultados remotos tratem status ausente da mesma forma.
+
+### Arquivos e testes
+- `src/lib/components/browse/TagTab.svelte`: hidrata status ausente/UNKNOWN via `mangaInfo` e só inclui o resultado quando a informação final satisfaz os filtros.
+- `src/lib/components/browse/lib/tagSearch.ts`: helpers puros para correspondência de status, necessidade de detalhes e validação final.
+- `src/lib/components/browse/lib/searchFilter.ts`: importa/reexporta os helpers e padroniza a filtragem do cache.
+- `src/lib/components/browse/lib/searchFilter.test.ts`: casos para status ausente, status UNKNOWN que deve ser enriquecido, status específico que não precisa de detalhes, UNKNOWN como filtro e correspondência simultânea entre gênero/status.
+
+### CI
+- Moku Actions #49945517114: **success** para o head `8e839eac64403bee32128459c352565a71a3380e`.
+- Passaram `pnpm check`, `pnpm check:i18n`, `pnpm test` e `pnpm build:static`.
+- As tentativas anteriores interrompidas ou com falha foram intermediárias; a execução acima validou o conjunto final de alterações desta tarefa.
+- Nenhum código funcional do Tsunagu foi necessário nesta correção. Não houve acesso ou alteração ao backup, banco de dados ou cache original do Suwayomi.
+- Nenhum instalador foi gerado: a mudança ainda faz parte da etapa de implementação da busca por tags, não de um marco para distribuição.
+
+### Próxima tarefa
+- Corrigir a página de navegação por gênero/tag `GenreDrillPage.svelte`: aplicar todas as tags combinadas aos resultados remotos e não apenas à biblioteca; garantir que a paginação use a mesma combinação.
+- Verificar enriquecimento limitado via `mangaInfo` quando a fonte não retornar gêneros, evitando tanto falsos positivos quanto exclusão prematura de obras.
+- Depois revisar a distribuição de solicitações de enriquecimento entre fontes, sem sobrecarregar uma única extensão.
