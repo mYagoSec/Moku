@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { shuffleItems } from "#lib/components/browse/lib/shuffle.ts";
 import {
   buildTagSearchPlans,
   isNativeTagFilterAuthoritative,
