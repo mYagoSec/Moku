@@ -2139,3 +2139,32 @@ Sempre que o usuário abrir uma obra a partir de qualquer lista de pesquisa e vo
 - Na primeira build corrigida, levar primeiro a biblioteca atual para ela usando o .mokubackup v1/.tachibk que já existe (e importar separadamente o antigo ZIP de configurações, caso seja necessário). Confirmar que o banco preservou ou restaurar os repositórios e extensões instaladas/estado enabled. Então gerar uma única exportação “backup completo” nessa build corrigida.
 - Depois disso, guardar esse .mokubackup v2 e importar o mesmo arquivo nas próximas builds. Só gerar outro quando biblioteca, repositórios, extensões ou configurações mudarem.
 - O arquivo é um backup portátil de dados de aplicativo, não uma cópia bruta do banco nem um clone de servidor: capítulos baixados/offline, cache e dados internos específicos de cada extensão não são incluídos. Nenhum instalador foi gerado; nenhuma biblioteca original do Suwayomi foi acessada ou modificada.
+
+
+## 44. Instalador isolado Moku Test para validação manual no Windows (17/12/2026)
+
+### Build entregue
+- Foi ajustado o gatilho de `.github/workflows/windows-test-build.yml` para disparar uma build quando o próprio workflow mudar, mantendo execução manual para alterações comuns de código. Isso evita uma instalação automática a cada commit de desenvolvimento.
+- Moku: commit de workflow `59858726f41efb2f05f47d51b3ae3b8b554b72d5`; código funcional incluído a partir do commit `70c3576a137d74404704c685adeabb0d333a90fe`.
+- Tsunagu: branch `work/windows-desktop`, commit `f5b9ed7a34b5c01a76e5042d44bb59cdf8134463`, incluindo a correção de substituição do binário de extensão em `e2a5455d017529d53f9e6083275a2ca1c06420b1`.
+- Moku CI #50008297785: **success**. Tsunagu CI #50006974940: **success**, incluindo backend build/vet/test, compilação cruzada e sandbox gradle test.
+- Windows Test Installer #50008297969: **success**. Gerado artefato `Moku-Test-Windows-x64`, ID `17094693732`, 126.730.783 bytes; instalador interno `Moku Test_0.16.0_x64-setup.exe` (126.994.253 bytes). SHA-256 do EXE: `3988e18bad142920c8f57a164f37e01c7e4db5d48baa0a751e6b92d5beadefa6`. SHA-256 do ZIP: `59714b7033471471225576b54807945cc9cc336e650ac05a08446f80b949e935`. O ZIP do Actions expira em 31/12/2026.
+- O build foi compilado em Windows com o backend Tsunagu compilado diretamente do fork; o sandbox.jar/runtime baixado foi validado por SHA-256 antes do empacotamento. O instalador é NSIS x64 e não foi publicado como release.
+- O bundle usa nome/identificador distintos de Moku normal: `Moku Test` / `io.github.MokuProject.Moku.Test`. Com `MOKU_TEST_BUILD=1`, o diretório de dados do Tsunagu passa a ser o diretório de configuração específico desse app, separado do `%APPDATA%\\Tsunagu` usado pelo Moku normal. Ainda assim, o perfil existente de Moku Test é compartilhado com instalações anteriores de Moku Test; fazer backup antes de atualizar.
+- Os hooks de instalação encerram processos chamados `Moku.exe` e `tsunagu.exe`; fechar tanto o Moku normal quanto qualquer Moku Test antes de rodar o instalador.
+
+### Roteiro de validação manual
+1. Antes de atualizar o Moku Test atual, criar uma cópia de segurança da biblioteca em `.tachibk` e exportar as configurações pelo fluxo antigo; também criar snapshot SQLite se disponível. Guardar os arquivos fora da pasta de dados do app.
+2. Instalar `Moku Test_0.16.0_x64-setup.exe` como atualização de Moku Test, sem desinstalar/remover dados manualmente. Não instalar sobre Moku normal. Após iniciar, confirmar que as 453 obras previamente auditadas, fontes/repositórios, extensões e progresso continuam presentes.
+3. Em Configurações > Armazenamento > Backup, confirmar a presença de “Export complete Moku backup”. Exportar um `.mokubackup` v2 para uma pasta externa; registrar tamanho, contagens da biblioteca e avisos exibidos.
+4. Não importar esse arquivo sobre a biblioteca de produção/teste atual nesta etapa: a rodada de importação completa deve ocorrer num perfil isolado separado, que será preparado depois da exportação v2. Não apagar nem substituir o backup antigo.
+5. Validar busca global: agrupamento por fonte, AND/OR, filtros combinados e resultados com metadados ausentes; alternar/shuffle local; conferir histórico global e histórico por fonte; abrir um criador/autor e retornar à busca.
+6. Validar navegação: abrir uma obra a partir das abas Tag/Source e Popular e retornar; confirmar que a aba/modo e a consulta são restaurados.
+7. Validar biblioteca: filtros/ordenação salvos por obra; painel de diagnósticos (duplicatas, capas, fontes removidas); detector conservador de capítulos faltantes e fallback em fontes alternativas. Confirmar que diagnósticos não removem dados automaticamente.
+8. Validar migração em lote num grupo pequeno: escolher mais de uma extensão de destino, filtrar idioma, inspecionar candidatos, escolher manualmente um candidato, excluir uma obra e usar “Show entry/Migrate”. Fechar/reabrir o modal durante a revisão para verificar o rascunho, escolhas manuais e exclusões.
+9. Com job do backend iniciado, fechar/reabrir o modal e conferir reconexão/progresso; deixar um job terminar com modal fechado e reabrir para conferir tela final. Verificar que bookmarks/preferências são transferidos uma vez. O teste do fallback legado requer Tsunagu antigo e não faz parte desta build.
+
+### Limites
+- CI e empacotamento Windows passaram, mas nenhuma instalação, execução ou teste visual foi realizado neste ambiente; isso depende da máquina Windows do usuário.
+- Não realizar importação v2 sobre a mesma biblioteca de 453 obras. Primeiro exportar e preservar o arquivo; depois fornecer/preparar um segundo perfil isolado para o teste de restauração.
+- Não abrir, apontar, importar nem modificar a biblioteca, banco ou pastas da instalação original do Suwayomi. O Moku Test usa seu próprio perfil.
