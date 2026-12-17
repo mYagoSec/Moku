@@ -6,6 +6,7 @@
   import { sourceErrorInfo } from "#lib/core/sourceErrors.ts";
   import { resolvedCover } from "#lib/core/cover/coverResolver.ts";
   import Thumbnail              from "#lib/components/shared/manga/Thumbnail.svelte";
+  import ChapterCompleteness from "#lib/components/shared/manga/ChapterCompleteness.svelte";
   import ExtensionIcon          from "#lib/components/extensions/ExtensionIcon.svelte";
   import type { Manga, Source } from "#lib/types/index.ts";
   import { toBrowseManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
@@ -573,7 +574,12 @@
                     <Thumbnail src={resolvedCover(m.id, m.thumbnailUrl)} fallbackSrc={m.metadata?.coverUrl} alt={m.title} class="cover" priority={m._priority} id={m.id} contentType={m.contentType} />
                     <div class="srchGradient"></div>
                     {#if isInLibrary(m)}<span class="inLibBadge">{t("browse.common.saved")}</span>{/if}
-                    <div class="srchFooter"><p class="srchTitle">{m.title}</p></div>
+                    <div class="srchFooter">
+                      <p class="srchTitle">{m.title}</p>
+                      {#if m.extensionId && m.sourceEntryId}
+                        <ChapterCompleteness extensionId={m.extensionId} sourceEntryId={m.sourceEntryId} variant="overlay" />
+                      {/if}
+                    </div>
                   </div>
                 </button>
               {/each}

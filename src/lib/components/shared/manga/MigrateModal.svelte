@@ -5,6 +5,8 @@
   import { tsunagu }        from "#lib/server-adapters/tsunagu/index.ts";
   import { migrateMedia }   from "#lib/components/shared/manga/lib/migrateMedia.ts";
   import Thumbnail          from "#lib/components/shared/manga/Thumbnail.svelte";
+  import ChapterCompleteness from "#lib/components/shared/manga/ChapterCompleteness.svelte";
+  import { loadChapterInventory } from "#lib/core/chapterInventory.ts";
   import ExtensionIcon      from "#lib/components/extensions/ExtensionIcon.svelte";
   import { resolvedCover }  from "#lib/core/cover/coverResolver.ts";
   import { libraryState }   from "#lib/state/library.svelte.ts";
@@ -228,7 +230,13 @@
     try {
       // Resolve metadata and the chapter inventory together, without a second
       // request for the same title.
-      const details = await tsunagu.mangaInfo(hit.extension.packageName ?? hit.extension.id, hit.sourceEntryId, true);
+      const extensionId = hit.extension.packageName ?? hit.extension.id;
+      const inventory = await loadChapterInventory(
+        extensionId,
+        hit.sourceEntryId,
+        () => tsunagu.mangaInfo(extensionId, hit.sourceEntryId, true),
+      );
+      const details = inventory.details;
       const chapters = (details.chapters ?? []).map((chapter) => ({
         externalId: chapter.externalId,
         title: chapter.title,
@@ -471,6 +479,7 @@
                         </div>
                         <div class="result-info">
                           <span class="result-title">{hit.title}</span>
+                          <ChapterCompleteness extensionId={hit.extension.packageName ?? hit.extension.id} sourceEntryId={hit.sourceEntryId} />
                           <div class="result-meta">
                             {#if idx === 0 && hit.similarity > 0.5}
                               <span class="best-match">{t("shared.migrate.bestMatch")}</span>

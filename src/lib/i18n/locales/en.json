@@ -1864,7 +1864,13 @@
       "noResultsHint": "Try a different spelling or fewer words",
       "shuffle": "Shuffle",
       "recentSearches": "Recent searches",
-      "clearSearchHistory": "Clear history"
+      "clearSearchHistory": "Clear history",
+      "chapterCount_one": "{{count}} chapter",
+      "chapterCount_other": "{{count}} chapters",
+      "missingChapterCount_one": "{{count}} missing",
+      "missingChapterCount_other": "{{count}} missing",
+      "chapterCountLoading": "Checking chapters…",
+      "chapterCountUnavailable": "Chapter count unavailable"
     },
     "tag": {
       "filterPlaceholder": "Filter genres…",
