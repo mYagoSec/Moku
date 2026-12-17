@@ -7,7 +7,7 @@
   import Thumbnail     from "#lib/components/shared/manga/Thumbnail.svelte";
   import ExtensionIcon from "#lib/components/extensions/ExtensionIcon.svelte";
   import { resolvedCover } from "#lib/core/cover/coverResolver.ts";
-  import { mergeSourceMigrationCandidates, preferredSourceMigrationCandidate, type SourceMigrationCandidate } from "#lib/components/extensions/lib/sourceMigrationCandidates.ts";
+  import { mergeSourceMigrationCandidates, preferredSourceMigrationCandidate, shouldFetchNextSourceMigrationPage, type SourceMigrationCandidate } from "#lib/components/extensions/lib/sourceMigrationCandidates.ts";
 
   import { addToast }        from "#lib/state/notifications.svelte.ts";
   import { t }               from "#lib/i18n/index.svelte.ts";
@@ -176,36 +176,45 @@
         const task = tasks[cursor++];
         if (!task) return;
         try {
-          const response = await tsunagu.search(task.source.id, task.entry.title, 1, undefined, ctrl.signal);
-          if (ctrl.signal.aborted || run !== searchRun) return;
-          const candidates = response.results
-            .map((result) => {
-              const destination = toBrowseManga(result, task.source.id, task.source.id, task.source.contentType);
-              destination.sourceName = task.source.displayName;
-              destination.source = {
-                id: task.source.id,
-                name: task.source.name,
-                displayName: task.source.displayName,
-                isNsfw: task.source.isNsfw,
-                iconUrl: task.source.iconUrl,
-              };
-              return {
-                manga: destination,
-                similarity: titleSimilarity(task.entry.title, result.title),
-                source: task.source,
-              };
-            })
-            .sort((a, b) => b.similarity - a.similarity)
-            .slice(0, 8);
+          let page = 1;
+          while (!ctrl.signal.aborted && run === searchRun) {
+            const response = await tsunagu.search(task.source.id, task.entry.title, page, undefined, ctrl.signal);
+            if (ctrl.signal.aborted || run !== searchRun) return;
 
-          optionsByEntry[task.entryIndex] = mergeSourceMigrationCandidates(
-            optionsByEntry[task.entryIndex],
-            candidates,
-          );
-          entries[task.entryIndex] = {
-            ...entries[task.entryIndex],
-            options: optionsByEntry[task.entryIndex],
-          };
+            const candidates = response.results
+              .map((result) => {
+                const destination = toBrowseManga(result, task.source.id, task.source.id, task.source.contentType);
+                destination.sourceName = task.source.displayName;
+                destination.source = {
+                  id: task.source.id,
+                  name: task.source.name,
+                  displayName: task.source.displayName,
+                  isNsfw: task.source.isNsfw,
+                  iconUrl: task.source.iconUrl,
+                };
+                return {
+                  manga: destination,
+                  similarity: titleSimilarity(task.entry.title, result.title),
+                  source: task.source,
+                };
+              })
+              .sort((a, b) => b.similarity - a.similarity)
+              .slice(0, 8);
+
+            // Keep the best alternatives across all fetched pages, not only the
+            // best entries from the first page.
+            optionsByEntry[task.entryIndex] = mergeSourceMigrationCandidates(
+              optionsByEntry[task.entryIndex],
+              candidates,
+            );
+            entries[task.entryIndex] = {
+              ...entries[task.entryIndex],
+              options: optionsByEntry[task.entryIndex],
+            };
+
+            if (!shouldFetchNextSourceMigrationPage(page, response.hasNextPage)) break;
+            page++;
+          }
         } catch (cause: any) {
           if (ctrl.signal.aborted || cause?.name === "AbortError" || run !== searchRun) return;
           errorsByEntry[task.entryIndex].push(

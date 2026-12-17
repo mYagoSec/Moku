@@ -1,5 +1,17 @@
 import type { Manga, Source } from "#lib/types/index.ts";
 
+export const MAX_SOURCE_MIGRATION_SEARCH_PAGES = 3;
+
+export function shouldFetchNextSourceMigrationPage(
+  currentPage: number,
+  hasNextPage: boolean,
+  maxPages = MAX_SOURCE_MIGRATION_SEARCH_PAGES,
+): boolean {
+  if (!hasNextPage || !Number.isInteger(currentPage) || currentPage < 1) return false;
+  const pageLimit = Number.isFinite(maxPages) ? Math.max(1, Math.floor(maxPages)) : MAX_SOURCE_MIGRATION_SEARCH_PAGES;
+  return currentPage < pageLimit;
+}
+
 export interface SourceMigrationCandidate {
   manga: Manga;
   similarity: number;

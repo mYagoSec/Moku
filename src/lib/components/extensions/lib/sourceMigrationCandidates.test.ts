@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mergeSourceMigrationCandidates, preferredSourceMigrationCandidate } from "#lib/components/extensions/lib/sourceMigrationCandidates.ts";
+import { mergeSourceMigrationCandidates, preferredSourceMigrationCandidate, shouldFetchNextSourceMigrationPage, MAX_SOURCE_MIGRATION_SEARCH_PAGES } from "#lib/components/extensions/lib/sourceMigrationCandidates.ts";
 import type { Manga, Source } from "#lib/types/index.ts";
 
 function source(id: string, displayName = id): Source {
@@ -56,4 +56,21 @@ test("automatic selection keeps the existing conservative threshold", () => {
   assert.equal(preferredSourceMigrationCandidate(options)?.manga.sourceEntryId, "/high");
   assert.equal(preferredSourceMigrationCandidate([options[0]]), null);
   assert.equal(preferredSourceMigrationCandidate([]), null);
+});
+
+
+test("continues source searches across available pages but respects the page cap", () => {
+  assert.equal(MAX_SOURCE_MIGRATION_SEARCH_PAGES, 3);
+  assert.equal(shouldFetchNextSourceMigrationPage(1, true), true);
+  assert.equal(shouldFetchNextSourceMigrationPage(2, true), true);
+  assert.equal(shouldFetchNextSourceMigrationPage(3, true), false);
+  assert.equal(shouldFetchNextSourceMigrationPage(1, false), false);
+});
+
+test("source search pagination rejects invalid page values and honors explicit limits", () => {
+  assert.equal(shouldFetchNextSourceMigrationPage(0, true), false);
+  assert.equal(shouldFetchNextSourceMigrationPage(1.5, true), false);
+  assert.equal(shouldFetchNextSourceMigrationPage(1, true, 1), false);
+  assert.equal(shouldFetchNextSourceMigrationPage(2, true, 4), true);
+  assert.equal(shouldFetchNextSourceMigrationPage(4, true, 4), false);
 });
