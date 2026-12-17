@@ -94,11 +94,12 @@
             <Thumbnail src={s.coverUrl} alt={s.title || title} class="source-cover" />
             <div class="source-info">
               <span class="source-name">
-                <ExtensionIcon src={icons[s.packageName] ?? null} alt="" class="source-icon" size={14} />
+                <ExtensionIcon src={s.extensionIconUrl ?? icons[s.packageName] ?? null} alt="" class="source-icon" size={14} />
                 <span class="source-name-text">{s.kind === "local" ? t("series.sources.localLibrary") : s.extensionName}</span>
               </span>
               <span class="source-meta">
                 <span class:status-active={s.active}>{s.active ? t("series.sources.active") : t("series.sources.fallback", { n: i })}</span>
+                {#if s.extensionLang} · {s.extensionLang.toUpperCase()}{/if}
                 · {t("series.sources.chapters", { count: s.chapterCount })}
                 {#if s.title && s.title !== title} · {s.title}{/if}
               </span>

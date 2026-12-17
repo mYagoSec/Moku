@@ -15,6 +15,7 @@
   import type { Snippet }      from "svelte";
   import type { ReaderSettings } from "#lib/types/settings.ts";
   import ChapterPicker         from "#lib/components/media/shared/ChapterPicker.svelte";
+  import ExtensionIcon         from "#lib/components/extensions/ExtensionIcon.svelte";
   import BookmarkList          from "#lib/components/shared/manga/BookmarkList.svelte";
   import { seriesState }       from "#lib/state/series.svelte.ts";
   import { t }                 from "#lib/i18n/index.svelte.ts";
@@ -54,6 +55,27 @@
     onClampZoom, onApplySettings, onSettingsOpen, onOpenPreview, onJumpToPage,
     perMangaEnabled,
   }: Props = $props();
+
+  const readerSource = $derived.by(() =>
+    readerState.activeManga?.sources?.find(s => s.active) ??
+    readerState.activeManga?.sources?.[0] ?? null
+  );
+  const readerSourceName = $derived(
+    readerSource?.kind === "local"
+      ? t("series.sources.localLibrary")
+      : readerSource?.extensionName ||
+        readerState.activeManga?.source?.displayName ||
+        readerState.activeManga?.source?.name ||
+        readerState.activeManga?.sourceName ||
+        ""
+  );
+  const readerSourceIcon = $derived(
+    readerSource?.extensionIconUrl ?? readerState.activeManga?.source?.iconUrl ?? null
+  );
+  const readerSourceLang = $derived(readerSource?.extensionLang ?? "");
+  const readerSourceMissing = $derived(
+    readerSource?.kind === "extension" && !readerSource.available
+  );
 
   const queueable = $derived(adjacent.remaining.filter(c => !c.downloaded));
 
@@ -266,6 +288,14 @@
         <button class="ch-title-btn" title={t("media.chrome.seriesDetails")} onclick={onOpenPreview}>
           {readerState.activeManga?.title}
         </button>
+        {#if readerSourceName && readerSource?.kind !== "local"}
+          <span class="reader-source" title={readerSourceName}>
+            <ExtensionIcon src={readerSourceIcon} alt="" class="reader-source-icon" size={14} />
+            <span class="reader-source-name">{readerSourceName}</span>
+            {#if readerSourceLang}<span class="reader-source-lang">{readerSourceLang.toUpperCase()}</span>{/if}
+            {#if readerSourceMissing}<span class="reader-source-missing" title={t("series.sources.notInstalled")}>!</span>{/if}
+          </span>
+        {/if}
         <span class="ch-sep">/</span>
         <div class="ch-pick-wrap">
           <button
@@ -526,6 +556,23 @@
   .bar-top .bar-start { overflow: visible; min-width: 0; flex-shrink: 1; }
   .bar-left .bar-start,  .bar-left .bar-end,
   .bar-right .bar-start, .bar-right .bar-end { flex-direction: column; }
+
+  .reader-source {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 190px;
+    min-width: 0;
+    color: var(--text-faint);
+    font-size: var(--text-2xs);
+    white-space: nowrap;
+    overflow: hidden;
+    flex-shrink: 1;
+  }
+  :where(.reader-source) :global(.reader-source-icon) { flex-shrink: 0; border-radius: 3px; }
+  .reader-source-name { overflow: hidden; text-overflow: ellipsis; }
+  .reader-source-lang { color: var(--text-faint); font-size: 9px; letter-spacing: .04em; }
+  .reader-source-missing { color: var(--color-warning, #d97706); font-weight: var(--weight-semibold); }
 
   .bar-middle {
     flex: 1;

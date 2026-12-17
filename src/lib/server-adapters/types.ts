@@ -102,7 +102,10 @@ export interface MediaSource {
 	id: string
 	kind: 'extension' | 'local'
 	extensionId: string | null
+	sourceId: string | null
 	extensionName: string
+	extensionIconUrl: string | null
+	extensionLang: string | null
 	packageName: string
 	externalId: string
 	title: string

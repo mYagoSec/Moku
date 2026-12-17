@@ -2,7 +2,7 @@ import { gql, baseUrl, allLibraryPages } from './gql'
 import { GraphQLError } from '#lib/graphql/client.ts'
 import type { ContentType, LibraryEntry, Chapter, MediaSource, MediaMetadata, MetadataCandidate, DuplicateTitle, DuplicatePair } from '#lib/server-adapters/types.ts'
 
-const SOURCE_FIELDS = `id kind extensionId extensionName packageName externalId title coverUrl active priority chapterCount available extensionRemovedAt chaptersSyncedAt addedAt`
+const SOURCE_FIELDS = `id kind extensionId sourceId extensionName extensionIconUrl extensionLang packageName externalId title coverUrl active priority chapterCount available extensionRemovedAt chaptersSyncedAt addedAt`
 
 // Servers before title sources reject the sources fields.
 const sourcesSupport = new Map<string, boolean>()

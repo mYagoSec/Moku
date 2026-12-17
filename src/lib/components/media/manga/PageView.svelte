@@ -24,6 +24,8 @@
   import { resolveWithRetry, PAGE_RETRY_DELAYS } from "#lib/components/media/manga/lib/pageRetry.ts";
   import { getPrevPrefetchUrls, getNextPrefetchUrls } from "#lib/components/media/manga/lib/chapterLoader.ts";
   import { t }              from "#lib/i18n/index.svelte.ts";
+  import { goto }           from "$app/navigation";
+  import ExtensionIcon      from "#lib/components/extensions/ExtensionIcon.svelte";
 
   export interface StripChapter {
     chapterId:   string;
@@ -78,6 +80,27 @@
     onRetry?:         () => void;
     onPageMenu:       (x: number, y: number, page: PageTarget) => void;
   }
+
+  const readerSource = $derived.by(() =>
+    readerState.activeManga?.sources?.find(s => s.active) ??
+    readerState.activeManga?.sources?.[0] ?? null
+  );
+  const readerSourceName = $derived(
+    readerSource?.kind === "local"
+      ? t("series.sources.localLibrary")
+      : readerSource?.extensionName ||
+        readerState.activeManga?.source?.displayName ||
+        readerState.activeManga?.source?.name ||
+        readerState.activeManga?.sourceName ||
+        ""
+  );
+  const readerSourceIcon = $derived(
+    readerSource?.extensionIconUrl ?? readerState.activeManga?.source?.iconUrl ?? null
+  );
+  const readerSourceLang = $derived(readerSource?.extensionLang ?? "");
+  const readerSourceMissing = $derived(
+    readerSource?.kind === "extension" && !readerSource.available
+  );
 
   const {
     style, imgCls, effectiveWidth, effectiveHeight, fitMode, zoom, pageGap, offsetDoubleSpreads, loading, error, pageReady,
@@ -872,6 +895,25 @@
   {#if error}
     <div class="center-overlay error-overlay">
       <p class="error-msg">{error}</p>
+      {#if readerSourceName}
+        <div class="reader-error-source">
+          {#if readerSource?.kind !== "local"}
+            <ExtensionIcon src={readerSourceIcon} alt="" class="reader-error-source-icon" size={22} />
+          {/if}
+          <div class="reader-error-source-info">
+            <strong>{readerSourceName}</strong>
+            {#if readerSourceLang}<span>{readerSourceLang.toUpperCase()}</span>{/if}
+            {#if readerSourceMissing}
+              <span class="reader-error-source-missing">
+                {readerSource.extensionRemovedAt ? t("series.sources.removed") : t("series.sources.notInstalled")}
+              </span>
+            {/if}
+          </div>
+        </div>
+      {/if}
+      {#if readerSourceMissing}
+        <button class="retry-btn" onclick={() => void goto("/extensions")}>{t("nav.extensions")}</button>
+      {/if}
       {#if onRetry}<button class="retry-btn" onclick={onRetry}>{t("common.retry")}</button>{/if}
     </div>
   {/if}
@@ -978,6 +1020,22 @@
   .center-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
   .error-msg      { color: var(--color-error); font-size: var(--text-base); }
   .error-overlay  { flex-direction: column; gap: var(--sp-3, 12px); padding: 0 16px; text-align: center; z-index: 2; }
+  .reader-error-source {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: min(420px, 90%);
+    padding: 9px 12px;
+    border: 1px solid var(--border-dim);
+    border-radius: var(--radius-md, 6px);
+    background: var(--bg-raised);
+    text-align: left;
+  }
+  :where(.reader-error-source) :global(.reader-error-source-icon) { border-radius: 4px; flex-shrink: 0; }
+  .reader-error-source-info { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+  .reader-error-source-info strong { color: var(--text-primary); font-size: var(--text-sm); overflow-wrap: anywhere; }
+  .reader-error-source-info span { color: var(--text-faint); font-size: var(--text-2xs); }
+  .reader-error-source-info .reader-error-source-missing { color: var(--color-warning, #d97706); }
   .retry-btn      { padding: 6px 16px; border-radius: var(--radius-md, 6px); border: 1px solid var(--border-strong, currentColor); background: var(--bg-raised, transparent); color: var(--text-primary); font-size: var(--text-sm); cursor: pointer; }
   .retry-btn:hover { background: var(--bg-overlay, rgba(127,127,127,.15)); }
 </style>
