@@ -2109,6 +2109,7 @@ Sempre que o usuário abrir uma obra a partir de qualquer lista de pesquisa e vo
 - A exportação é acionada na tela Configurações > Armazenamento por “Exportar backup completo”. O Moku grava configurações pendentes, envia-as para /api/backups/export-file e salva o arquivo retornado como .mokubackup.
 - A importação pede confirmação explícita antes de carregar conteúdo de extensões (código executável), adiciona repositórios sem apagar repositórios extras preexistentes, restaura extensões antes da biblioteca para permitir o vínculo das source IDs e aplica as configurações ao final, reiniciando o Moku.
 - Extensões desativadas são preservadas como instaladas/desativadas sem serem carregadas. Extensões ativas usam o binário incluído ou o fallback do repositório.
+- Antes de restaurar um package name, o serviço remove a cópia anterior do sandbox para impedir que a verificação por tamanho reutilize um APK/JAR antigo com tamanho coincidente; a cópia do arquivo portátil passa a ser a versão instalada.
 - Os caminhos do arquivo, nomes de pacotes, quantidade/tamanho dos componentes e SHA-256 são validados no Tsunagu. O importador continua aceitando v1 e .tachibk; a exportação nova é v2.
 
 ### Arquivos e commits
@@ -2124,11 +2125,12 @@ Sempre que o usuário abrir uma obra a partir de qualquer lista de pesquisa e vo
   - backend/internal/backup/mokuarchive_v2_test.go — round-trip v2, validação de configurações e rejeição de package name inseguro.
   - backend/internal/api/rest/portable_backup.go — exportação/importação de repositórios, extensões e capas.
   - backend/internal/api/rest/backup.go e backend/internal/server/server.go — integração das rotas /api/backups/export-file e /api/backups/import-file.
-  - Commits: 0e8d1196a3e8a0480df57840de32fa17a747d197, 34e5206824cf67bdcfd8f04ca1448b945fe928b2, 77a7e9f8191cb46d46c5b0ecbbab3593fdd9c665 e cd131b59cea0954fe73b8845a25b5e25bc1b9b09.
+  - Commits: 0e8d1196a3e8a0480df57840de32fa17a747d197, 34e5206824cf67bdcfd8f04ca1448b945fe928b2, 77a7e9f8191cb46d46c5b0ecbbab3593fdd9c665, cd131b59cea0954fe73b8845a25b5e25bc1b9b09 e e2a5455d017529d53f9e6083275a2ca1c06420b1.
 
 ### CI e validação pendente
 - Moku CI #50005880267 (commit 5b3b8fb394ab2936f5961c8669b90cd9440fe36b): **success** — instalação, diagnósticos Svelte/TypeScript, verificações de tradução, testes unitários e build de produção.
-- Tsunagu CI #50005455196 (commit cd131b59cea0954fe73b8845a25b5e25bc1b9b09): backend `build / vet / test` e `cross-compile` concluídos com **success**; `gradle test` do sandbox também **success**. A execução ainda estava finalizando apenas as etapas pós-job de cache do GitHub; todas as verificações de código terminaram verdes.
+- Tsunagu CI #50005463292 (commit cd131b59cea0954fe73b8845a25b5e25bc1b9b09): **success** — backend `build / vet / test`, `cross-compile` e sandbox `gradle test`.
+- A correção final para substituir binários antigos está no commit e2a5455d017529d53f9e6083275a2ca1c06420b1; CI #50006834400 (push) e #50006842320 (pull request) estavam em execução neste registro.
 - O primeiro CI do Tsunagu apontou uma variável local não usada no fallback por repositório; a referência foi removida no commit cd131b5 e a nova execução passou por build/vet/test. Não considerar a execução anterior como aprovação final.
 - Validação manual no Moku Test/Windows continua pendente. Conferir uma exportação v2 real com a biblioteca atual, capas, repositórios, extensões ativas/desativadas e configurações; depois importar o mesmo arquivo em uma instalação/build isolada nova e conferir quantidades, progresso, bookmarks, links de tracking, estado das fontes, capas, configurações e ausência de duplicações. Testar também a leitura de .tachibk e .mokubackup v1.
 
