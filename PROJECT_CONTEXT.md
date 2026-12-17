@@ -2180,3 +2180,37 @@ Sempre que o usuário abrir uma obra a partir de qualquer lista de pesquisa e vo
 - Extensões LANG_ALL precisam usar filtros/preferências reais por idioma quando disponíveis. Não duplicar resultados nem rotular a mesma resposta como PT-BR e inglês sem evidência.
 - O usuário aprovou a pesquisa global agrupada e o shuffle do Popular; preservar ambos.
 - Estado desta revisão: somente análise e documentação; nenhuma correção funcional aplicada. Próxima etapa sugerida: P0.1, filtros GraphQL Source/Tag com testes; depois independência de controles e idioma multi-fonte.
+ 
+## 46. Leitura correta de variantes multi-idioma e recuperação de fontes importadas (17/12/2026)
+
+### Sintoma e causa
+- Obras salvas de uma extensão multi-idioma podiam falhar ao abrir capítulos com “no installed source has this chapter”, mesmo quando o APK/JAR estava instalado.
+- O carregador Kotlin só conservava a variante preferida (normalmente inglês) de SourceFactory/AnimeSourceFactory; as demais fontes criadas pelo mesmo pacote eram descartadas.
+- O banco mantinha um único extensions.source_id por pacote, enquanto cada idioma pode ter seu próprio Source ID. A importação Mihon podia guardar uma fonte indisponível com o ID original, mas sem package_name, o que impedia uma reconexão posterior baseada só no pacote.
+- A busca/criação de títulos também precisava tratar duas variantes do mesmo pacote/URL como fontes diferentes de uma única obra, não como duas obras duplicadas.
+
+### Correções no Tsunagu
+- sandbox/src/main/kotlin/tsunagu/loader/ExtensionLoader.kt: LoadedExtension conserva todas as fontes criadas pela factory, mantendo inglês como variante preferida compatível.
+- sandbox/src/main/kotlin/tsunagu/registry/ExtensionRegistry.kt: RPCs com packageName@sourceId selecionam a implementação linguística exata.
+- sandbox/src/main/kotlin/tsunagu/grpc/ExtensionServiceImpl.kt: loadExtensions e listLoadedExtensions publicam todas as variantes.
+- Migrações 0034_extension_source_variants.sql a 0036_relink_imported_language_sources.sql: catálogo persistente por pacote/Source ID, idioma, ícone e metadados; reconexão tanto de variantes já conhecidas quanto de imports antigos com package_name vazio.
+- backend/internal/sync/sync.go: persiste o catálogo completo; sincroniza capítulos com o Source ID específico; resolve metadados e detalhes pela variante correta.
+- backend/internal/db/queries/chapters.sql: o contexto de capítulo encaminha packageName@sourceId e continua legível quando a extensão não está instalada.
+- backend/internal/titles/titles.go: variantes do mesmo pacote/URL reutilizam uma única linha de obra e criam linhas de media_sources separadas, com listas de capítulos independentes.
+- backend/internal/db/queries/media_sources.sql e backend/internal/api/graph/sources.graphqls: expõem nome, Source ID, idioma e ícone da variante, além de indicar corretamente disponibilidade.
+- Importação de backup: quando a fonte volta a ser reconhecida, a busca agora encontra o registro por Source ID original e URL, completa extensão/pacote e reutiliza a mesma obra em vez de criar duplicata.
+
+### Correções no Moku
+- src/lib/components/media/manga/MangaReader.svelte, PageView.svelte e ReaderControls.svelte: mostram a fonte/idioma da obra; o erro de fonte ausente apresenta nome, ícone e atalho para a área de extensões.
+- src/lib/server-adapters/tsunagu/library.ts e src/lib/server-adapters/types.ts: consultam e tipam sourceId, extensionIconUrl e extensionLang, carregando também media.sources ao abrir a obra.
+- SourcesPanel.svelte: lista as fontes com seus ícones e idiomas, mesmo quando uma delas não está disponível.
+
+### Testes e estado
+- Testes adicionados/atualizados:
+  - backend/internal/titles/titles_test.go: duas variantes do mesmo pacote/URL compartilham a mesma obra, mas mantêm fontes e rotas de capítulo distintas; também valida a reconexão de uma fonte importada sem pacote.
+  - backend/internal/db/extension_source_variants_test.go: testa reconexão no primeiro cadastro de variante e na atualização de uma variante de catálogo já existente, conferindo disponibilidade, idioma PT-BR e ícone.
+- Moku: branch work/windows-desktop, HEAD f8c0ebd17ba7a4c5203e3c55fe93b40d244639c3; CI #50087818334 concluído com sucesso.
+- Tsunagu: branch work/windows-desktop, HEAD 994790b2168cbf1f682c4e53f14e30a4dd5bdd31; CI #50097424176 e #50097405947 ainda estavam em execução quando esta atualização foi registrada. Não considerar o CI do Tsunagu aprovado até verificar backend build/vet/test, cross-compile e sandbox gradle test.
+- Os commits funcionais mais recentes do Tsunagu incluem d6fd0ded06ebd4b01703cdc093566f61dac78277, 6763d701d74f606d6143350a807b536772fee555, b87677d030c7be2e5fb71739f8d099d9a0d67bc2, 6dea758ed263c763d5649a874716d422d24259b8, 6863ec4053c67ccfd95487c329ee8ba2a59439e4, c2111e6af9726bb1d2ab2005f01854de3e3acaad, 2a37f93447c42af8c7a6fc1dddedd27909c54121 e 994790b2168cbf1f682c4e53f14e30a4dd5bdd31.
+- Validação manual no Windows continua pendente: instalar uma build com estes commits, abrir uma obra salva da variante portuguesa e outra de variante inglesa/ALL; confirmar sincronização de capítulos, carregamento de páginas, nome/ícone/idioma e comportamento quando a extensão é removida e reinstalada.
+- Nenhum banco de dados da instalação original do Suwayomi foi acessado ou alterado. As migrações serão aplicadas apenas quando uma build nova do Tsunagu for iniciada no ambiente correspondente.
