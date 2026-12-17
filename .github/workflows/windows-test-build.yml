@@ -1,6 +1,12 @@
 name: Windows Test Installer
 
 on:
+  # A mudança do próprio workflow dispara uma build de validação.
+  # Alterações comuns de código continuam exigindo execução manual.
+  push:
+    branches: [work/windows-desktop]
+    paths:
+      - '.github/workflows/windows-test-build.yml'
   workflow_dispatch:
     inputs:
       milestone:
