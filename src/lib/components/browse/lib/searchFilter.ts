@@ -20,11 +20,6 @@ export function tagsLabel(tags: string[]): string {
   return t("browse.genre.tagList", { list: tags.slice(0, -1).join(", "), last: tags[tags.length - 1] });
 }
 
-export function matchesAllTags(m: { genre?: string[] }, tags: string[]): boolean {
-  const g = (m.genre ?? []).map((x) => x.toLowerCase());
-  return tags.every((tag) => g.includes(tag.toLowerCase()));
-}
-
 export async function runConcurrent<T>(
   items:  T[],
   fn:     (item: T) => Promise<void>,
@@ -71,7 +66,7 @@ export const MANGA_STATUSES: { value: string; label: MessageKey }[] = [
   { value: "UNKNOWN",   label: "common.unknown"         },
 ];
 
-export { matchesTagMode, matchesStatus, needsTagSearchDetails, matchesTagSearchResult } from "./tagSearch.ts";
+export { matchesAllTags, matchesTagMode, matchesStatus, needsTagSearchDetails, matchesTagSearchResult } from "./tagSearch.ts";
 
 export function buildGenreFilterInputs(
   nodes: FilterNode[],
