@@ -11,9 +11,15 @@ export interface TagSearchPlan {
  * A null query represents a status-only browse.
  */
 export function buildTagSearchPlans(tags: string[], mode: TagMode): TagSearchPlan[] {
-  const uniqueTags = [...new Map(
-    tags.map((tag) => tag.trim()).filter(Boolean).map((tag) => [tag.toLowerCase(), tag])
-  ).values()];
+  const uniqueTags: string[] = [];
+  const seenTags = new Set<string>();
+  for (const rawTag of tags) {
+    const tag = rawTag.trim();
+    const key = tag.toLowerCase();
+    if (!key || seenTags.has(key)) continue;
+    seenTags.add(key);
+    uniqueTags.push(tag);
+  }
 
   if (uniqueTags.length === 0) return [{ queryTag: null, validationTags: [] }];
 
