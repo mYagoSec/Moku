@@ -1130,6 +1130,7 @@ O commit `a679a3483a3a6e6422d07e7025d11c465d18df1a` preserva também os nós est
 - Moku Actions #49941576085: **concluído com sucesso**; passaram diagnósticos Svelte/TypeScript (`pnpm check`), verificação de traduções (`pnpm check:i18n`), testes unitários (`pnpm test`) e build frontend de produção (`pnpm build:static`).
 - Tsunagu não recebeu alteração de código nesta tarefa. A execução #49922700263 foi conferida: os jobs `backend` e `sandbox` terminaram com sucesso.
 - Tsunagu PR #1 continua aberto, em draft, com base `main` e head `work/windows-desktop`; **não mesclar**.
+- O registro desta etapa foi espelhado nos dois forks em commits somente documentais: Moku `948f1215ca9cd630dcd62233c787d1237d663949` e Tsunagu `7e7ad2bf46cea688a84b61c4f39af53de4962734`; os dois alteram apenas `PROJECT_CONTEXT.md`.
 - O artifact do instalador Moku Test #49922305049 terminou com sucesso, mas pertence ao commit anterior `a679a348`, não ao head atual `69bd731`. Não usá-lo como validação da interface mais recente.
 
 ### Resultado e pendências
