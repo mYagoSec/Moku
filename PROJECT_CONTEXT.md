@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 16/12/2026  
-**Estado atual:** biblioteca real importada e conferida no Moku Test isolado (453 obras; auditoria do .tachibk confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); biblioteca original intacta. Remoção de filtros de conteúdo concluída. Fase 2 de navegação por fonte implementada, mas validação manual no Windows pendente. Pesquisa global por palavra-chave agrupada por fonte; AND/OR, metadados ausentes, filtros combinados da página de gênero, rodízio de enriquecimento da busca por tags e cache local progressivo foram implementados. Moku CI #49957914312 passou em diagnóstico, i18n, testes unitários e build estático. CI #49946010342 também passou para a página de gênero. O cache usa lotes de até 80 detalhes, rodízio por fonte e retentativa apenas dos erros. Tsunagu não recebeu mudança funcional nesta etapa; backend/sandbox CI #49922700263 aprovado.
+**Estado atual:** biblioteca real importada e conferida no Moku Test isolado (453 obras; auditoria do .tachibk confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); biblioteca original intacta. Remoção de filtros de conteúdo concluída. Fase 2 de navegação por fonte implementada, mas validação manual no Windows pendente. Pesquisa global por palavra-chave agrupada por fonte; AND/OR, metadados ausentes, filtros combinados da página de gênero e enriquecimento progressivo com rodízio por fonte passaram nos CIs #49946010342, #49957914312 e #49958501187. O Popular Right Now agora tem shuffle local sobre resultados carregados, sem novas consultas de rede; Moku CI #49959077127 passou em diagnóstico, i18n, testes e build estático. Tsunagu permanece sem alteração funcional nesta rodada; CI backend/sandbox #49922700263 aprovado.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -502,7 +502,8 @@ A prioridade pode ser ajustada por uma decisão explícita do usuário, mas não
 - [ ] Melhorar precisão e comparar amostras com o comportamento do Suwayomi.
 - [x] Corrigir a semântica de seleção de várias tags em AND/OR e filtros nativos parciais.
 - [x] Recuperar gêneros/status ausentes na busca por tags, distribuir detalhes em rodízio por fonte e oferecer enriquecimento progressivo do cache local em lotes de até 80, com retry e sem repetição de itens já consultados.
-- [ ] Equilibrar Popular Right Now e incluir shuffle.
+- [x] Adicionar shuffle local ao Popular Right Now, preservando itens já carregados, paginação de renderização e resultados que chegam depois sem refazer chamadas de rede.
+- [ ] Continuar equilibrando a cobertura e a qualidade dos resultados do Popular Right Now entre fontes.
 - [ ] Adicionar histórico de pesquisa e atalhos por metadados.
 
 ### Fase 4 — Migração
@@ -713,7 +714,7 @@ A primeira execução do Go CI revelou que o helper de importação passava um `
 - Testes unitários novos cobrem planos AND/OR, tags repetidas/vazias, navegação só por status e autoridade dos filtros nativos.
 - Moku CI #49944689377 passou em diagnóstico, verificação de interface, 36 testes unitários e build estático. O resultado automatizado não substitui teste visual/manual nas fontes reais.
 
-**Próxima tarefa exata:** revisar e aprimorar Popular Right Now, incluindo um comando de shuffle para reorganizar os resultados já carregados sem refazer as consultas às fontes, sem duplicar obras e sem quebrar o estado da paginação. Primeiro auditar a implementação existente e seus pontos de entrada; depois criar um helper testável para a aleatorização/deduplicação, integrar o controle na interface com tradução em inglês e manter a lista estável enquanto a busca está carregando. Não misturar essa alteração com a biblioteca ou o backend. A validação manual das Fases 2 e 3 continua pendente e deve usar apenas o Moku Test isolado.
+**Próxima tarefa exata:** auditar histórico de pesquisa e atalhos por metadados. Primeiro verificar se o app já possui armazenamento/reutilização de consultas ou uma estrutura de comandos; não duplicar recursos que já existam. O escopo candidato é salvar um histórico local e limitado das pesquisas globais do usuário (consulta, data e, quando útil, fontes/idiomas), permitir reutilizar uma consulta e oferecer atalhos relevantes na tela de pesquisa/detalhes sem alterar a pesquisa por extensão nem adicionar chamadas de rede automáticas. Definir critérios de privacidade, limite e limpeza com base nas preferências existentes antes de implementar. A validação manual das Fases 2 e 3 continua pendente e deve usar apenas o Moku Test isolado.
 
 Trabalhar numa tarefa delimitada por vez, sem tocar na biblioteca original e sem misturar Moku/Tsunagu com outros forks.
 
@@ -1332,3 +1333,43 @@ Essa regra vale para Moku e Tsunagu e prevalece sobre orientações genéricas d
 - Implementar shuffle sobre os resultados já carregados, sem repetir chamadas de rede, sem duplicatas e preservando paginação.
 - Validar com helper puro e testes; manter o estado estável durante carregamento.
 - A validação manual da navegação por fonte e da busca por tags permanece pendente em Moku Test isolado.
+
+## 23. Continuidade — shuffle local do Popular Right Now (16/12/2026; CI aprovado)
+
+### Auditoria anterior
+- O Popular Right Now é exibido na aba de pesquisa por palavra-chave de KeywordTab.svelte, com dados fornecidos pelo estado popular_results em Search.svelte.
+- Não havia ação de shuffle; a lista seguia a ordem de inserção dos resultados provenientes das fontes.
+- A paginação de rede e a paginação de renderização são independentes: onPopularLoadMore busca novas páginas por fonte, enquanto pop_renderCount/pop_renderObserver só expõem mais itens já carregados.
+
+### Implementação no Moku
+- Criado o helper puro shuffleItems em src/lib/components/browse/lib/shuffle.ts, baseado em Fisher–Yates, que retorna uma cópia e recebe fonte aleatória injetável para testes determinísticos.
+- Criado reconcileShuffledOrder para preservar a ordem aleatória que o usuário já escolheu, remover IDs que deixaram de existir e embaralhar apenas IDs novos que chegam depois.
+- KeywordTab.svelte adiciona um botão Shuffle ao cabeçalho de Popular Right Now quando há pelo menos dois resultados.
+- O shuffle altera somente a ordem local de exibição. Não altera popular_raw, não reseta cursors das fontes, não chama onPopularLoadMore e não reinicia a consulta.
+- Quando uma nova página de resultados chega, as obras já exibidas mantêm sua posição; apenas os novos IDs são embaralhados e anexados, preservando a paginação incremental.
+- Ao esvaziar/trocar o conjunto de resultados, o estado de shuffle é limpo e a próxima lista volta à ordenação normal.
+- O cabeçalho usa a chave browse.keyword.shuffle em en.json. Nenhum arquivo de idioma legado foi modificado.
+
+### Arquivos e cobertura de testes
+- src/lib/components/browse/lib/shuffle.ts: shuffleItems e reconcileShuffledOrder.
+- src/lib/components/browse/KeywordTab.svelte: botão, ordem local estável e reconciliação com páginas novas.
+- src/lib/components/browse/lib/searchFilter.test.ts: testes de cópia sem mutação, permutação, lista vazia/unitária, limite superior de random, preservação da ordem anterior, deduplicação e append de novos IDs.
+- src/lib/i18n/locales/en.json: browse.keyword.shuffle = "Shuffle".
+
+### Commits e CI
+- Helper de shuffle inicial: 89ac6ba900753cfb110292fe91179449f695f88f.
+- Integração visual inicial: 2548ca751658bd29c1537586d66a2af506a0e63d.
+- Chave de interface: 79795ba655ae3cb19bfcd8d662259a9ad8f1530c.
+- Importação dos testes: 6b53c90c2e8c718a46c7c7949345d43ae8b4bc66.
+- Limite superior do índice: bb1e78b28ab359cb297d4b1c68124367d406b321.
+- Reconciliação de IDs/ordem: 3da7ca4ea9f2f15aeceac70f7ef52ffcf1a31ae2.
+- Testes de reconciliação: b01cd312f2f724abacc3555bfc732b0cbf9726be.
+- Integração que preserva a ordem ao receber novas páginas: e51db9b501a6f75f16054f72f55a7c855af6924c.
+- CI Moku #49959077127: **success**. Passaram diagnóstico Svelte/TypeScript, pnpm check:i18n, testes unitários e build frontend estático.
+- Nenhum código funcional do Tsunagu alterado. Nenhum instalador produzido nesta tarefa. Nenhum banco/backup/cache original do Suwayomi acessado.
+
+### Próxima tarefa
+- Auditar se já existe histórico/reutilização de pesquisa e atalhos por metadados no Moku; não duplicar funções.
+- Caso não exista, desenhar primeiro um histórico local limitado, reutilizável e apagável, sem consultas automáticas ou envio de pesquisas para fora do dispositivo.
+- Revisar atalhos a partir da tela de pesquisa/detalhes com foco em uso real e sem inventar novos acessos à rede.
+- A validação manual das Fases 2 e 3 continua pendente no Moku Test isolado.
