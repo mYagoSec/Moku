@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  canCloseSourceMigration,
   isSourceMigrationDraftFor,
   revalidateSourceMigrationDraft,
   sourceMigrationTaskKey,
@@ -76,4 +77,12 @@ test("removing a manually selected extension clears only that manual choice", ()
 
 test("task keys cannot collide when IDs contain punctuation", () => {
   assert.notEqual(sourceMigrationTaskKey("a:b", "c"), sourceMigrationTaskKey("a", "b:c"));
+});
+
+test("a legacy client-driven batch cannot be closed before it finishes", () => {
+  assert.equal(canCloseSourceMigration("migrating", false), false);
+  assert.equal(canCloseSourceMigration("migrating", true), true);
+  assert.equal(canCloseSourceMigration("pick-target", false), true);
+  assert.equal(canCloseSourceMigration("review", false), true);
+  assert.equal(canCloseSourceMigration("done", false), true);
 });

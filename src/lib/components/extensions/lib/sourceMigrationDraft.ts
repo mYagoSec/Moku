@@ -27,6 +27,14 @@ export function sourceMigrationTaskKey(mediaId: string, sourceId: string): strin
   return JSON.stringify([mediaId, sourceId]);
 }
 
+/** A legacy client-side batch cannot be resumed after its modal is unmounted. */
+export function canCloseSourceMigration(
+  phase: SourceMigrationDraftPhase | "migrating" | "done",
+  serverRun: boolean,
+): boolean {
+  return phase !== "migrating" || serverRun;
+}
+
 export function isSourceMigrationDraftFor(
   draft: SourceMigrationDraft | null | undefined,
   sourceId: string,

@@ -17,7 +17,7 @@
   import { canonicalLang, langBadge, LANG_ALL } from "#lib/core/lang.ts";
   import { toBrowseManga, toSource } from "#lib/components/browse/lib/searchFilter.ts";
   import type { LibraryManga }          from "#lib/components/extensions/lib/extensionLibrary.ts";
-  import { isSourceMigrationDraftFor, revalidateSourceMigrationDraft, sourceMigrationTaskKey, type SourceMigrationDraft } from "#lib/components/extensions/lib/sourceMigrationDraft.ts";
+  import { canCloseSourceMigration, isSourceMigrationDraftFor, revalidateSourceMigrationDraft, sourceMigrationTaskKey, type SourceMigrationDraft } from "#lib/components/extensions/lib/sourceMigrationDraft.ts";
 
   interface Props {
     sourceId:      string;
@@ -74,6 +74,9 @@
   }
 
   function close(): void {
+    // A backend job survives unmounting and can be reattached on reopen. The legacy
+    // client-driven fallback cannot, so keep its modal mounted until it completes.
+    if (!canCloseSourceMigration(phase, serverRun)) return;
     searchAbort?.abort();
     onClose(buildDraft());
   }
@@ -535,7 +538,12 @@
           <span class="modal-sub">{t("extensions.migrate.titlesInLibrary", { count: manga.length })}</span>
         </div>
       </div>
-      <button class="close-btn" onclick={close}><X size={14} weight="light" /></button>
+      <button
+        class="close-btn"
+        onclick={close}
+        disabled={!canCloseSourceMigration(phase, serverRun)}
+        title={!canCloseSourceMigration(phase, serverRun) ? t("extensions.migrate.migrating") : undefined}
+      ><X size={14} weight="light" /></button>
     </div>
 
     <div class="body">
@@ -776,7 +784,8 @@
   .modal-title { font-size: var(--text-base); font-weight: var(--weight-medium); color: var(--text-primary); letter-spacing: var(--tracking-tight); }
   .modal-sub { font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); letter-spacing: var(--tracking-wide); }
   .close-btn { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: var(--radius-md); color: var(--text-faint); background: none; border: none; cursor: pointer; transition: color var(--t-base), background var(--t-base); flex-shrink: 0; margin-top: 2px; }
-  .close-btn:hover { color: var(--text-muted); background: var(--bg-raised); }
+  .close-btn:hover:not(:disabled) { color: var(--text-muted); background: var(--bg-raised); }
+  .close-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 
   .body { flex: 1; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 
