@@ -4,6 +4,9 @@ import {
   buildTagSearchPlans,
   isNativeTagFilterAuthoritative,
   matchesTagMode,
+  matchesStatus,
+  needsTagSearchDetails,
+  matchesTagSearchResult,
 } from "#lib/components/browse/lib/tagSearch.ts";
 
 test("AND queries one candidate tag and verifies every selected tag", () => {
@@ -58,4 +61,31 @@ test("local tag matching keeps AND and OR semantics", () => {
   assert.equal(matchesTagMode(manga, ["Action", "Comedy"], "AND"), false);
   assert.equal(matchesTagMode(manga, ["Action", "Comedy"], "OR"), true);
   assert.equal(matchesTagMode(manga, ["Romance", "Comedy"], "OR"), false);
+});
+
+test("missing status metadata is treated as UNKNOWN", () => {
+  assert.equal(matchesStatus({ status: null }, ["UNKNOWN"]), true);
+  assert.equal(matchesStatus({}, ["UNKNOWN"]), true);
+  assert.equal(matchesStatus({ status: null }, ["COMPLETED"]), false);
+  assert.equal(matchesStatus({ status: "COMPLETED" }, ["COMPLETED"]), true);
+});
+
+test("missing specific status asks for details before excluding the result", () => {
+  assert.equal(needsTagSearchDetails({}, [], "AND", false, ["COMPLETED"]), true);
+  assert.equal(needsTagSearchDetails({ status: "ONGOING" }, [], "AND", false, ["COMPLETED"]), false);
+  assert.equal(needsTagSearchDetails({}, [], "AND", false, ["UNKNOWN"]), false);
+});
+
+test("missing genres ask for details only when tag verification is required", () => {
+  assert.equal(needsTagSearchDetails({}, ["Action"], "AND", true, []), true);
+  assert.equal(needsTagSearchDetails({ genre: ["Action"] }, ["Action"], "AND", true, []), false);
+  assert.equal(needsTagSearchDetails({ genre: ["Romance"] }, ["Action"], "AND", true, []), false);
+  assert.equal(needsTagSearchDetails({}, ["Action"], "AND", false, []), false);
+});
+
+test("a hydrated result must satisfy both status and tag constraints", () => {
+  const manga = { genre: ["Action", "Fantasy"], status: "COMPLETED" };
+  assert.equal(matchesTagSearchResult(manga, ["Action", "Fantasy"], "AND", true, ["COMPLETED"]), true);
+  assert.equal(matchesTagSearchResult(manga, ["Action", "Comedy"], "AND", true, ["COMPLETED"]), false);
+  assert.equal(matchesTagSearchResult(manga, ["Action"], "OR", true, ["ONGOING"]), false);
 });
