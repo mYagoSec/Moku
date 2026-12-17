@@ -94,3 +94,10 @@ export function matchesTagSearchResult(
   return (manga.genre ?? []).length > 0
     && matchesTagMode(manga, validationTags, mode);
 }
+
+
+/** Every selected genre must be present in the manga's genre metadata. */
+export function matchesAllTags(manga: { genre?: string[] }, tags: string[]): boolean {
+  const genres = new Set((manga.genre ?? []).map((genre) => genre.trim().toLowerCase()));
+  return tags.every((tag) => genres.has(tag.trim().toLowerCase()));
+}
