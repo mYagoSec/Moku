@@ -114,15 +114,24 @@
   let triggerSolverMode = $state<HTMLButtonElement>(null!)
   $effect(() => { if (triggerSolverMode) registerTrigger('cf-solver-mode', triggerSolverMode) })
 
-  let cf     = $state<CloudflareSolver | null>(null)
-  let cfBusy = $state(false)
+  let cf       = $state<CloudflareSolver | null>(null)
+  let cfBusy   = $state(false)
+  let cfLoading = false
 
   const modeOptions = $derived(
     cf && !cf.supportedOnPlatform ? SOLVER_MODES.filter(([v]) => v !== 'managed') : SOLVER_MODES,
   )
 
   async function loadCf() {
-    try { cf = await tsunagu.cloudflareSolver() } catch { cf = null }
+    if (cfLoading || cfBusy) return
+    cfLoading = true
+    try {
+      cf = await tsunagu.cloudflareSolver()
+    } catch {
+      cf = null
+    } finally {
+      cfLoading = false
+    }
   }
 
   // Keep the embedded/external service status current while its mode is enabled.
