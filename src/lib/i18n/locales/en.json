@@ -1922,7 +1922,16 @@
       "noResultsHint": "Try a different search term.",
       "pin": "Pin source",
       "unpin": "Unpin source",
-      "browse": "Browse source"
+      "browse": "Browse source",
+      "filters": "Filters",
+      "noNativeFilters": "This source has no native filters.",
+      "applyFilters": "Apply filters",
+      "moreFilters": "More filters",
+      "filterIgnore": "Ignore",
+      "filterInclude": "Include",
+      "filterExclude": "Exclude",
+      "defaultSort": "Default",
+      "toggleSortDirection": "Toggle sort direction"
     }
   },
   "chrome": {
