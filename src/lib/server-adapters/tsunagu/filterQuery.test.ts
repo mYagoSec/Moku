@@ -9,7 +9,7 @@ import {
 function nestedGroups(groupCount: number, children: unknown[] = []): unknown[] {
   let nodes = children;
   for (let i = 0; i < groupCount; i++) {
-    nodes = [{ __typename: "GroupFilter", name: `Group ${i}`, children: nodes }];
+    nodes = [{ __typename: "GroupFilter", name: \`Group \${i}\`, children: nodes }];
   }
   return nodes;
 }
@@ -17,9 +17,10 @@ function nestedGroups(groupCount: number, children: unknown[] = []): unknown[] {
 test("filter query uses inline fragments instead of a recursive fragment spread", () => {
   const selection = buildFilterNodeSelectionSet();
 
-  assert.doesNotMatch(selection, /fragment\\s+FilterNodeFields|\\.\\.\\.FilterNodeFields/);
-  assert.match(selection, /\\.\\.\\. on GroupFilter/);
-  assert.equal((selection.match(/children\\s*\\{/g) ?? []).length, FILTER_NODE_MAX_GROUP_DEPTH + 1);
+  assert.equal(selection.includes("fragment FilterNodeFields"), false);
+  assert.equal(selection.includes("...FilterNodeFields"), false);
+  assert.equal(selection.includes("... on GroupFilter"), true);
+  assert.equal(selection.split("children {").length - 1, FILTER_NODE_MAX_GROUP_DEPTH + 1);
 });
 
 test("filter query includes the fields for every supported filter variant", () => {
@@ -35,7 +36,7 @@ test("filter query includes the fields for every supported filter variant", () =
     "SortFilter",
     "GroupFilter",
   ]) {
-    assert.ok(selection.includes(`... on ${type} {`), `missing selection for ${type}`);
+    assert.ok(selection.includes(\`... on \${type} {\`), \`missing selection for \${type}\`);
   }
 
   assert.ok(selection.includes("values state"));
