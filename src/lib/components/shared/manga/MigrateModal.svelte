@@ -126,7 +126,7 @@
     }
     return numbered.size + unnumbered;
   });
-  const chapterDiff = $derived(selectedMatch ? selectedMatch.chapters.length - totalCount : 0);
+  const chapterDiff = $derived(selectedMatch ? selectedMatch.chapterCount - totalCount : 0);
   const chapterDiffAbs = $derived(Math.abs(chapterDiff));
 
   function scrollLangStrip(dir: -1 | 1) {
