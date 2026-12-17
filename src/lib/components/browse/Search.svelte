@@ -153,33 +153,34 @@
       return;
     }
 
-    const resultsBySource = new Map<string, Manga[]>();
-    await runConcurrent(batch, async (src) => {
-      const sourceResults: Manga[] = [];
-      for (let request = 0; request < SEARCH_PAGES; request++) {
-        if (signal.aborted || popular_raw.length >= POPULAR_CEILING) break;
+    for (let request = 0; request < SEARCH_PAGES; request++) {
+      if (signal.aborted || popular_raw.length >= POPULAR_CEILING) break;
+      const resultsBySource = new Map<string, Manga[]>();
+
+      await runConcurrent(batch, async (src) => {
+        if (signal.aborted || popular_raw.length >= POPULAR_CEILING) return;
         const page = getPopularNextPage(popular_nextPageBySource, src.id);
-        if (!page) break;
+        if (!page) return;
 
         try {
           const result = await tsunagu.popularManga(src.id, page, signal);
           if (signal.aborted) return;
           setPopularPageResult(popular_nextPageBySource, src.id, page, result.hasNextPage);
-          sourceResults.push(...result.results.map((r) => toBrowseManga(r, src.id, undefined, src.contentType)));
-          if (!result.hasNextPage) break;
+          resultsBySource.set(
+            src.id,
+            result.results.map((r) => toBrowseManga(r, src.id, undefined, src.contentType)),
+          );
         } catch {
           // Keep this page as the next attempt so a later load-more can retry it.
-          break;
         }
-      }
-      if (!signal.aborted) resultsBySource.set(src.id, sourceResults);
-    }, signal);
+      }, signal);
 
-    if (signal.aborted) return;
-    popular_push(interleavePopularResults(batch.map((source) => ({
-      sourceId: source.id,
-      items: resultsBySource.get(source.id) ?? [],
-    }))));
+      if (signal.aborted) return;
+      popular_push(interleavePopularResults(batch.map((source) => ({
+        sourceId: source.id,
+        items: resultsBySource.get(source.id) ?? [],
+      }))));
+    }
     popular_sourceCursor += batch.length;
   }
 
