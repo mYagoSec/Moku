@@ -2,8 +2,8 @@
 
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
-**Última revisão:** 16/12/2026  
-**Estado atual:** biblioteca real importada e conferida no Moku Test isolado (453 obras; auditoria do .tachibk confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); biblioteca original intacta. Remoção de filtros de conteúdo concluída. Fase 2 de navegação por fonte implementada, mas validação manual no Windows pendente. Pesquisa global agrupada por fonte; AND/OR, metadados ausentes, filtros combinados, enriquecimento progressivo, shuffle local, histórico local global, atalhos de autor/artista e paginação independente do Popular Right Now implementados. CIs Moku #49946010342, #49957914312, #49958501187, #49959077127, #49959720376 e #49960705418 passaram em diagnóstico, i18n, testes e build estático. A intercalagem round-robin do Popular e o retry do estado vazio estão implementados, aguardando CI #49961249431. Tsunagu sem alteração funcional nesta rodada; backend/sandbox CI #49922700263 aprovado.
+**Última revisão:** 17/12/2026  
+**Estado atual:** biblioteca real importada e conferida no Moku Test isolado (453 obras; auditoria do .tachibk confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); biblioteca original intacta. Remoção de filtros de conteúdo concluída. Fase 2 de navegação por fonte implementada, mas validação manual no Windows pendente. Pesquisa global agrupada por fonte; AND/OR, metadados ausentes, filtros combinados, enriquecimento progressivo, shuffle local, histórico global local, atalhos de autor/artista e paginação independente do Popular Right Now implementados. Moku CI #49946010342, #49957914312, #49958501187, #49959077127, #49959720376, #49960705418 e #49961249431 passaram; o último concluiu diagnóstico Svelte/TypeScript, checagem de traduções, testes unitários e build estático. Tsunagu sem alteração funcional nesta rodada; backend/sandbox CI #49922700263 aprovado. As decisões aprovadas em 17/12/2026 foram adicionadas ao escopo, ainda sem implementação funcional.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -199,6 +199,19 @@ Requisitos:
 
 A pesquisa deve apresentar resultados úteis, sem permitir que uma fonte com muito mais títulos domine completamente a experiência.
 
+Aprimoramentos aprovados para a apresentação da pesquisa global:
+
+- Cada fonte deve ter sua própria seção/linha horizontal de resultados, com rolagem horizontal ou carrossel independente, mantendo visíveis nome, ícone, idioma e quantidade de resultados da extensão. Não voltar a achatar tudo numa grade única.
+- Respeitar uma ordem de fontes configurável/priorizada e, quando houver, fontes fixadas pelo usuário; não depender da ordem em que as respostas de rede chegam.
+- Manter fontes sem resultados fora da lista principal, sem apagar ou esconder resultados de outras fontes.
+- Melhorar a relevância dentro de cada fonte: correspondência exata, título normalizado, títulos alternativos/aliases e correspondências aproximadas devem ser avaliados de forma previsível. Não fundir resultados de fontes diferentes.
+- Em cada resultado, mostrar a quantidade total de capítulos da obra naquela fonte, para que o usuário compare versões e escolha a mais completa sem abrir uma por uma.
+- Quando a análise confiável identificar lacunas, exibir junto da contagem o número de capítulos ausentes, por exemplo: “Naruto — 700 capítulos (12 capítulos ausentes)”. Quando não houver capítulos ausentes, mostrar somente “Naruto — 700 capítulos”, sem rótulo ou contador de ausências.
+- Se a fonte não fornecer dados suficientes para contar capítulos, não inventar zero nem uma contagem; mostrar que a contagem está indisponível ou ainda sendo carregada. Não afirmar ausência quando a análise for inconclusiva.
+- A contagem e as lacunas devem aparecer tanto na pesquisa global normal quanto na pesquisa de destino durante a migração. Também devem ser reutilizadas na pesquisa individual por fonte quando o resultado for apresentado no mesmo formato.
+- Obter/enriquecer contagens e lacunas em lotes limitados, com cache e cancelamento de consultas obsoletas. Não disparar uma consulta de detalhes para todos os resultados simultaneamente nem deixar a pesquisa inutilizável enquanto os metadados chegam.
+- Ao abrir uma obra a partir da pesquisa normal e retornar, restaurar a consulta, filtros, fontes selecionadas, páginas já carregadas e a posição exata do scroll. Não reiniciar a lista no topo nem perder resultados já carregados.
+
 ### 6.3. Navegação e pesquisa dentro de uma fonte — prioridade alta (P1)
 
 Esta exigência foi explicitamente acrescentada pelo usuário.
@@ -266,11 +279,17 @@ O usuário quer um processo semelhante ao Suwayomi, porém com uma tela de inspe
 6. Ao voltar, retornar exatamente à tela de migração da mesma obra, preservando consulta, filtros, resultados, posição de rolagem, seleção e estado de carregamento.
 7. Exigir confirmação explícita antes de executar a migração.
 8. Mostrar a quantidade de capítulos no resultado e comparar com a origem.
+9. Em cada resultado, oferecer ações separadas equivalentes a “Show entry” e “Migrate”. “Show entry” abre a página completa daquela obra naquela fonte; “Migrate” inicia o fluxo de migração para aquela correspondência, sem executar a migração imediatamente.
+10. A página “Show entry” deve permitir inspecionar capa, título, descrição, autores/artistas, status, gêneros/tags, quantidade e lista de capítulos, informações da fonte e abrir/ler capítulos quando disponíveis. Deve ser possível voltar à mesma lista e então escolher “Migrate”.
+11. A lista da pesquisa de migração também deve exibir total de capítulos e, quando a análise for confiável, o número de capítulos ausentes; quando não houver lacunas, omitir completamente o rótulo “capítulos ausentes”.
+12. Na migração em lote, manter estado e resultado por obra, com concorrência controlada, filas independentes por fonte, cancelamento individual, retry, possibilidade de escolher manualmente uma correspondência alternativa e retomada após interrupção. Distinguir pelo menos aguardando, pesquisando, encontrada, sem correspondência, desatualizada, falhou, pronta, migrando, concluída e cancelada; não aceitar silenciosamente o melhor resultado sem revisão quando houver dúvida.
 9. Identificar possíveis lacunas numéricas com cautela.
 
 A comparação de capítulos não deve acusar ausência quando houver especiais, capítulos extras, numeração decimal, duplicatas de scanlator ou convenções diferentes. Exibir como “possíveis lacunas numéricas” e fornecer detalhes, não como certeza absoluta.
 
 O fluxo deve buscar detalhes e capítulos de forma progressiva/lazy quando possível, evitando rajadas excessivas de requisições.
+
+Ao entrar em “Show entry” a partir da pesquisa de migração, guardar o estado completo da tela de origem. Ao voltar, restaurar consulta, filtros, fontes, resultados já carregados, página/cursor, seleção, estado de carregamento e posição exata do scroll. O mesmo princípio vale para a pesquisa normal: abrir e fechar detalhes não pode levar o usuário de volta ao topo.
 
 A migração não deve excluir automaticamente a origem nem alterar a biblioteca até a confirmação do usuário. Relatar claramente o que será preservado (progresso, favoritos, categorias, histórico) e o que depende da fonte de destino.
 
@@ -331,6 +350,9 @@ A biblioteca precisa permanecer integralmente visível e navegável. O usuário 
 Melhorias aprovadas para investigação:
 
 - Ferramentas para identificar obras duplicadas, capas ausentes e fontes indisponíveis.
+- O detector de duplicatas deve agrupar candidatos por título normalizado e títulos alternativos/aliases, considerar diferenças de caixa, espaços, pontuação e variações comuns sem declarar duplicidade apenas por semelhança fraca.
+- Exibir os grupos para revisão manual, permitindo abrir e comparar cada obra e sua fonte. Usar processamento em segundo plano/lotes para não bloquear a interface.
+- Nunca mesclar, remover ou substituir obras automaticamente. A decisão final e qualquer operação de limpeza pertencem ao usuário.
 - Opções para filtrar/ordenar por status, não lidas, recentemente lidas, atualizadas e categorias/pastas, mantendo as funcionalidades atuais.
 - Ações em lote para operações seguras em múltiplos títulos/capítulos.
 - Não alterar ou apagar dados automaticamente durante uma limpeza.
@@ -346,12 +368,19 @@ Investigar e, quando faltar, melhorar:
 - Preservar progresso, posição, histórico e bookmarks durante backup, sincronização e migração.
 - Não tratar releases de scanlators diferentes como capítulos ausentes sem comparação adequada.
 - Não criar páginas/capítulos falsos nem mudar o progresso sem autorização.
+- Ampliar os filtros da lista de capítulos: lidos/não lidos, baixados/não baixados, favoritos/bookmarks, scanlator e demais estados realmente fornecidos; permitir ordenação por ordem da fonte, número do capítulo e data de envio/publicação quando disponível.
+- Permitir salvar preferências de filtros/ordenação por obra, sem alterar a configuração de outras obras.
+- Criar um detector de capítulos ausentes que encontre lacunas numéricas entre capítulos existentes e apresente a quantidade e os números envolvidos para revisão.
+- O detector deve lidar com capítulos especiais, numeração decimal, sequências irregulares, nomes sem número e releases duplicadas de scanlators diferentes. Só contar uma lacuna quando houver evidência suficiente; não confundir diferença de scanlator, especial ou convenção de numeração com capítulo realmente ausente.
+- A contagem total e as lacunas devem ser calculadas por fonte/obra, não misturadas entre versões de fontes diferentes. Se a verificação não for confiável, omitir a contagem de ausências em vez de inventar um número.
 
 ### 6.11. Histórico de pesquisa e atalhos de descoberta
 
 Ideias adicionais aprovadas para entrar no escopo de investigação:
 
 - Histórico de pesquisas recentes global e por fonte, com opção de repetir e limpar.
+- Manter um histórico recente independente para cada extensão, separado do histórico global e separado das pesquisas salvas com filtros. Permitir reutilizar uma consulta individual, remover uma entrada e limpar o histórico daquela fonte; manter também as opções equivalentes do histórico global.
+- Estado atual: o histórico global recente já foi implementado; pesquisas salvas por extensão já existiam/foram implementadas, mas não substituem o histórico recente independente por fonte. A parte recente por extensão permanece pendente.
 - Atalhos na página da obra para pesquisar por autor, artista, gênero ou tag clicável.
 - Permitir decidir se a pesquisa relacionada acontece na fonte atual ou em todas as fontes.
 - Pesquisas salvas devem preservar filtros nativos e idioma/escopo quando isso fizer sentido.
@@ -500,6 +529,10 @@ A prioridade pode ser ajustada por uma decisão explícita do usuário, mas não
 - [x] Manter resultados agrupados por fonte, sem fazer uma fonte desaparecer por deduplicação de outra.
 - [x] Controles de fontes/idiomas e priorização configurável já disponíveis na pesquisa por palavra-chave.
 - [ ] Melhorar precisão e comparar amostras com o comportamento do Suwayomi.
+- [ ] Exibir resultados em seções/linhas horizontais por fonte e oferecer ordem/prioridade configurável e relevância por título/alias.
+- [ ] Mostrar contagem total de capítulos nos cards da pesquisa normal e, apenas quando confiável, a contagem de capítulos ausentes.
+- [ ] Preservar integralmente pesquisa, filtros, fontes selecionadas, páginas carregadas e scroll ao abrir uma obra e voltar.
+- [ ] Adicionar histórico recente independente por extensão, sem substituir o histórico global nem as pesquisas salvas da fonte.
 - [x] Corrigir a semântica de seleção de várias tags em AND/OR e filtros nativos parciais.
 - [x] Recuperar gêneros/status ausentes na busca por tags, distribuir detalhes em rodízio por fonte e oferecer enriquecimento progressivo do cache local em lotes de até 80, com retry e sem repetição de itens já consultados.
 - [x] Adicionar shuffle local ao Popular Right Now, preservando itens já carregados, paginação de renderização e resultados que chegam depois sem refazer chamadas de rede.
@@ -514,9 +547,20 @@ A prioridade pode ser ajustada por uma decisão explícita do usuário, mas não
 - [ ] Página de detalhes de inspeção antes da migração.
 - [ ] Amostra de capítulo.
 - [ ] Preservação de estado da tela de migração ao voltar.
-- [ ] Contagem e comparação cuidadosa de capítulos.
+- [ ] Contagem e comparação cuidadosa de capítulos, incluindo lacunas numéricas confiáveis no resultado da pesquisa de migração.
+- [ ] Ações separadas “Show entry” e “Migrate” para cada correspondência.
+- [ ] Ficha “Show entry” completa, com detalhes, tags, lista de capítulos e possibilidade de abrir/ler uma amostra.
+- [ ] Retornar da ficha à pesquisa preservando exatamente scroll, páginas, filtros, fontes e estado.
+- [ ] Migração em lote com estado por obra, concorrência controlada, cancelamento individual, retry, escolha manual de alternativa e retomada.
 - [ ] Confirmação explícita e resumo das alterações antes de executar.
 - [ ] Testes com títulos iguais, traduções, especiais e scanlators diferentes.
+
+### Fase 4A — Filtros e completude de capítulos
+
+- [ ] Filtros de lidos/não lidos, baixados, favoritos e scanlator, com ordenação por fonte/número/data quando disponível.
+- [ ] Salvar filtros e ordenação separadamente por obra.
+- [ ] Detectar lacunas numéricas com tratamento de especiais, decimais, numeração irregular e releases de scanlators diferentes.
+- [ ] Reutilizar a análise segura de capítulos na pesquisa normal e na pesquisa de migração.
 
 ### Fase 5 — Diagnóstico de extensões e manutenção
 
@@ -524,6 +568,7 @@ A prioridade pode ser ajustada por uma decisão explícita do usuário, mas não
 - [ ] Última verificação e detalhes do erro.
 - [ ] Recomendações contextuais baseadas no número de obras salvas.
 - [ ] Ferramentas de duplicatas, capas ausentes e fontes órfãs.
+- [ ] Agrupar duplicatas candidatas por título normalizado/aliases e exigir revisão explícita; nunca mesclar ou remover automaticamente.
 - [ ] Nenhuma desinstalação/desativação automática.
 
 ### Fase 6 — Layout, zoom e acabamento
@@ -1465,7 +1510,7 @@ Essa regra vale para Moku e Tsunagu e prevalece sobre orientações genéricas d
 - Retry posterior a falha por fonte: a15560858a27e6228395f47fce0b9abba273287b.
 - Retry visível mesmo quando ainda não há resultados: 50d0c8df9842fa0225cfede1d2a244373258ee8a e dbfeb3061f77be7449ae68c0d4b98c66a0f000c2.
 - Teste adicional da disponibilidade de retry: 9e7088e6b2fb0f686df5a05372d94eb484a2864a.
-- Moku CI #49961249431: **pending** na última consulta; o runner ainda não havia sido atribuído. Não marcar a intercalagem/retry como concluídos antes de diagnóstico, i18n, testes e build verdes.
+- Moku CI #49961249431: **success** em 17/12/2026. Passaram diagnóstico Svelte/TypeScript, checagem de traduções, testes unitários e build frontend estático. A intercalagem/retry dessa etapa está aprovada pelo CI.
 - Moku CI #49960705418 para a correção de cursor por fonte anterior: **success**. Passaram diagnóstico Svelte/TypeScript, pnpm check:i18n, testes unitários e build frontend estático.
 - Nenhum código funcional de Tsunagu alterado, nenhum instalador gerado e nenhum backup/banco/cache original do Suwayomi acessado.
 
@@ -1473,3 +1518,40 @@ Essa regra vale para Moku e Tsunagu e prevalece sobre orientações genéricas d
 - Depois do CI #49961249431 verde, auditar a precisão da busca global e a contribuição de fontes/idiomas ao Popular Right Now, com amostras controladas e sem tocar nos dados privados do Suwayomi.
 - Preservar agrupamento por fonte, cursores independentes, intercalagem, shuffle local e deduplicação global.
 - A validação manual das Fases 2 e 3 continua pendente no Moku Test isolado.
+
+
+## 26. Decisões aprovadas pelo usuário — escopo adicional (17/12/2026)
+
+O usuário revisou as oito propostas de funcionalidades inspiradas no Suwayomi e aprovou as propostas **1, 2, 3, 4, 5 e 7**. A aprovação significa que entram no escopo/roadmap; não significa que estejam implementadas. As funcionalidades que já existem parcialmente devem ser ampliadas sem duplicar ou regredir o que funciona.
+
+### Aprovadas
+
+1. **Aprimorar a pesquisa global por fonte:** resultados organizados em seções/linhas horizontais por extensão, identidade visual da fonte e idioma, ordem/prioridade configurável, relevância de título/aliases e preservação das ocorrências em fontes diferentes.
+2. **Migração avançada:** pesquisa ampla entre fontes, estado por obra, concorrência controlada, filas independentes, cancelamento individual, alternativas manuais, retry e retomada; manter inspeção completa antes da confirmação.
+3. **Filtros avançados de capítulos:** filtros por leitura, download, favoritos e scanlator, ordenação útil e preferências salvas por obra.
+4. **Detector de capítulos ausentes:** identificar lacunas numéricas sem falsos positivos por especiais, decimais, numeração irregular ou scanlators diferentes.
+5. **Detector de obras duplicadas:** encontrar e agrupar candidatas na biblioteca para revisão manual, sem mesclar ou excluir automaticamente.
+7. **Histórico recente por extensão:** cada fonte tem seu histórico próprio, separado do histórico global e das pesquisas salvas; permitir reutilizar/remover entradas e limpar o histórico.
+
+### Exigência específica de completude nos resultados de pesquisa
+
+Ao pesquisar uma obra como “Naruto”, podem aparecer várias versões em diferentes fontes. Cada resultado deve mostrar o total de capítulos daquela versão, permitindo comparar a completude sem abrir individualmente cada obra. Quando houver lacunas numéricas confiáveis, acrescentar “(N capítulos ausentes)”. Quando não houver lacunas, mostrar somente o total de capítulos, sem qualquer rótulo de capítulos ausentes. Nunca converter falta de dados em zero, nem apresentar suspeita inconclusiva como certeza.
+
+Essa apresentação é obrigatória tanto na pesquisa normal quanto na pesquisa realizada durante a migração. A contagem é por obra e por fonte. Deve ser obtida com enriquecimento controlado/cacheado para não sobrecarregar as extensões.
+
+### Fluxo aprovado para inspeção e migração
+
+Na pesquisa de migração, cada correspondência deve oferecer duas ações distintas: **“Show entry”** e **“Migrate”**. “Show entry” abre a ficha completa da obra naquela fonte, permitindo conferir descrição, tags, metadados, capítulos e, quando possível, abrir/ler um capítulo de amostra. O usuário pode voltar à pesquisa e então escolher “Migrate”. Nenhuma migração ocorre apenas por abrir ou selecionar um resultado; a confirmação final continua obrigatória.
+
+Sempre que o usuário abrir uma obra a partir de qualquer lista de pesquisa e voltar, o Moku deve restaurar a posição exata onde estava: consulta, filtros, fontes, páginas/resultados já carregados e offset de scroll. Não voltar para o topo nem descartar páginas previamente carregadas. Isso vale para a pesquisa normal e para a pesquisa de migração.
+
+### Não aprovadas — fora do escopo
+
+- **Filtros de imagem no leitor:** não adicionar os novos controles de brilho, contraste, escala de cinza, matiz, inversão, saturação, sépia ou RGBA sugeridos naquela proposta. Manter os recursos atuais do leitor sem ampliar esse conjunto por causa dessa sugestão.
+- **Anotações privadas por obra:** não implementar notas Markdown privadas, edição/exclusão ou armazenamento local específico dessa proposta.
+
+### Estado e ordem de implementação
+
+- Pesquisa global, migração, filtros de capítulos, detector de lacunas, detector de duplicatas e histórico global já possuem componentes/requisitos ou implementação parcial no projeto. Auditar o estado real antes de desenvolver, marcar o que já está concluído com evidência e trabalhar apenas nas lacunas.
+- O histórico recente independente por fonte, a apresentação da completude nos cards e a preservação exata do scroll ao abrir/voltar da pesquisa precisam ser verificados especificamente; pesquisas salvas por fonte não contam como histórico recente por fonte.
+- Não tratar nenhuma proposta aprovada como concluída sem código, testes adequados e validação. O usuário continua decidindo a ordem das próximas tarefas.
