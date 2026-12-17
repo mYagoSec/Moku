@@ -218,7 +218,7 @@
   }
 
   export function popularLoadMore() {
-    if (popular_loading || popular_exhausted || !popular_raw.length) return;
+    if (popular_loading || popular_exhausted) return;
     const ctrl = popular_abortCtrl;
     if (!ctrl || ctrl.signal.aborted) return;
     popular_sourceCursor = 0;
