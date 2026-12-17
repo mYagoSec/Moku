@@ -46,3 +46,57 @@ export function recordSearchHistory(
   const previous = normalizeSearchHistory(current).filter((entry) => searchKey(entry.query) !== key);
   return [{ query: trimmed, createdAt: timestamp }, ...previous].slice(0, SEARCH_HISTORY_LIMIT);
 }
+
+
+export function normalizeSourceSearchHistory(value: unknown): Record<string, SearchHistoryEntry[]> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+
+  const normalized: Record<string, SearchHistoryEntry[]> = {};
+  for (const [rawSourceId, entries] of Object.entries(value)) {
+    const sourceId = rawSourceId.trim();
+    if (!sourceId || sourceId === "__proto__" || sourceId === "constructor" || sourceId === "prototype") continue;
+    const history = normalizeSearchHistory(entries);
+    if (history.length > 0) normalized[sourceId] = history;
+  }
+  return normalized;
+}
+
+export function recordSourceSearchHistory(
+  current: unknown,
+  sourceId: string,
+  query: string,
+  createdAt = Date.now(),
+): Record<string, SearchHistoryEntry[]> {
+  const key = sourceId.trim();
+  if (!key || key === "__proto__" || key === "constructor" || key === "prototype") {
+    return normalizeSourceSearchHistory(current);
+  }
+  const normalized = normalizeSourceSearchHistory(current);
+  const nextHistory = recordSearchHistory(normalized[key] ?? [], query, createdAt);
+  if (nextHistory.length > 0) normalized[key] = nextHistory;
+  return normalized;
+}
+
+export function removeSourceSearchHistoryEntry(
+  current: unknown,
+  sourceId: string,
+  query: string,
+): Record<string, SearchHistoryEntry[]> {
+  const normalized = normalizeSourceSearchHistory(current);
+  const key = sourceId.trim();
+  if (!key || !normalized[key]) return normalized;
+  const target = searchKey(query);
+  normalized[key] = normalized[key].filter((entry) => searchKey(entry.query) !== target);
+  if (normalized[key].length === 0) delete normalized[key];
+  return normalized;
+}
+
+export function clearSourceSearchHistory(
+  current: unknown,
+  sourceId: string,
+): Record<string, SearchHistoryEntry[]> {
+  const normalized = normalizeSourceSearchHistory(current);
+  const key = sourceId.trim();
+  if (key) delete normalized[key];
+  return normalized;
+}

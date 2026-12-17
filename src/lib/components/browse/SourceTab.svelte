@@ -15,6 +15,7 @@
   import type { Manga, Source } from "#lib/types/index.ts";
   import type { FilterInput, FilterNode } from "#lib/server-adapters/types.ts";
   import type { SavedSourceSearch } from "#lib/types/settings.ts";
+  import { clearSourceSearchHistory, recordSourceSearchHistory, removeSourceSearchHistoryEntry } from "#lib/core/searchHistory.ts";
   import SourceFilters from "#lib/components/browse/SourceFilters.svelte";
   import { canonicalLang, langBadge, LANG_ALL } from "#lib/core/lang.ts";
   import { longPress } from "#lib/core/ui/touchscreen.ts";
@@ -65,6 +66,9 @@
   const pinnedIds     = $derived(settingsState.settings.pinnedSourceIds ?? []);
   const src_savedSearches = $derived(
     settingsState.settings.savedSourceSearches?.[src_activeSourceId] ?? []
+  );
+  const src_recentSearches = $derived(
+    settingsState.settings.sourceSearchHistory?.[src_activeSourceId] ?? []
   );
   const src_hideSavedResults = $derived(settingsState.settings.hideSavedSourceResults ?? false);
   const src_visibleResults = $derived(
@@ -323,6 +327,15 @@
 
   async function srcFetchBrowse(src: Source, type: "POPULAR" | "LATEST" | "SEARCH", q?: string, page = 1, filters: FilterInput[] = []) {
     const query = type === "SEARCH" ? (q ?? "").trim() : "";
+    if (page === 1 && query) {
+      updateSettings({
+        sourceSearchHistory: recordSourceSearchHistory(
+          settingsState.settings.sourceSearchHistory,
+          src.id,
+          query,
+        ),
+      });
+    }
     if (page > 1) {
       if (src_loadingBrowse || src_loadingMore || !src_hasNextPage || src_activeSource?.id !== src.id || src_submitted !== query) return;
       src_loadingMore = true;
@@ -439,6 +452,33 @@
     src_submitted = query;
     src_browseType = "SEARCH";
     void srcFetchBrowse(src_activeSource, "SEARCH", query, 1, filters);
+  }
+
+  function srcUseRecentSearch(query: string) {
+    if (!src_activeSource || !query.trim()) return;
+    src_browseQuery = query;
+    srcHandleSearch();
+  }
+
+  function srcRemoveRecentSearch(query: string) {
+    if (!src_activeSource) return;
+    updateSettings({
+      sourceSearchHistory: removeSourceSearchHistoryEntry(
+        settingsState.settings.sourceSearchHistory,
+        src_activeSource.id,
+        query,
+      ),
+    });
+  }
+
+  function srcClearRecentSearches() {
+    if (!src_activeSource) return;
+    updateSettings({
+      sourceSearchHistory: clearSourceSearchHistory(
+        settingsState.settings.sourceSearchHistory,
+        src_activeSource.id,
+      ),
+    });
   }
 
   function srcClearSearch() {
@@ -597,6 +637,33 @@
         </div>
         <button class="searchBtn" onclick={srcHandleSearch} disabled={(!src_browseQuery.trim() && !hasInteractiveFilters(src_filterNodes)) || src_loadingBrowse}>{t("common.search")}</button>
       </div>
+
+      {#if src_activeSource.id !== localSource?.id && !src_browseQuery.trim() && src_recentSearches.length > 0}
+        <div class="recentSourceSearches">
+          <div class="recentSourceSearchesHeader">
+            <span class="recentSourceSearchesTitle">{t("browse.source.recentSearches")}</span>
+            <button class="recentSourceSearchesClear" type="button" onclick={srcClearRecentSearches}>
+              {t("browse.source.clearRecentSearches")}
+            </button>
+          </div>
+          <div class="recentSourceSearchesList">
+            {#each src_recentSearches as entry (entry.query)}
+              <div class="recentSourceSearchItem">
+                <button class="recentSourceSearchApply" type="button" title={entry.query} onclick={() => srcUseRecentSearch(entry.query)}>
+                  {entry.query}
+                </button>
+                <button
+                  class="recentSourceSearchRemove"
+                  type="button"
+                  title={t("browse.source.removeRecentSearch")}
+                  aria-label={t("browse.source.removeRecentSearch")}
+                  onclick={() => srcRemoveRecentSearch(entry.query)}
+                >×</button>
+              </div>
+            {/each}
+          </div>
+        </div>
+      {/if}
 
       <div class="sourceModeBar">
         <div class="sourceModeTabs">
@@ -827,6 +894,16 @@
   .filterReset { border: 1px solid var(--border-dim); background: none; color: var(--text-muted); }
   .filterApply { border: 1px solid var(--accent-dim); background: var(--accent-muted); color: var(--accent-fg); }
   .filterApply:disabled { opacity: .4; cursor: default; }
+  .recentSourceSearches { flex-shrink: 0; padding: 0 var(--sp-4) var(--sp-2); }
+  .recentSourceSearchesHeader { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+  .recentSourceSearchesTitle { color: var(--text-faint); font-family: var(--font-ui); font-size: var(--text-2xs); letter-spacing: var(--tracking-wider); text-transform: uppercase; }
+  .recentSourceSearchesClear { border: 0; background: none; color: var(--text-faint); font-size: var(--text-2xs); cursor: pointer; }
+  .recentSourceSearchesClear:hover { color: var(--text-secondary); }
+  .recentSourceSearchesList { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .recentSourceSearchItem { display: flex; align-items: center; min-width: 0; max-width: 220px; border: 1px solid var(--border-dim); border-radius: var(--radius-md); background: var(--bg-raised); }
+  .recentSourceSearchApply { min-width: 0; overflow: hidden; padding: 5px 8px; border: 0; background: none; color: var(--text-secondary); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+  .recentSourceSearchRemove { flex-shrink: 0; padding: 3px 6px; border: 0; border-left: 1px solid var(--border-dim); border-radius: 0 var(--radius-md) var(--radius-md) 0; background: none; color: var(--text-faint); font-size: 13px; cursor: pointer; }
+  .recentSourceSearchRemove:hover { color: var(--color-error); background: var(--bg-overlay); }
   .sourceModeBar       { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: 0 var(--sp-4) var(--sp-2); flex-shrink: 0; }
   .sourceModeTabs      { display: flex; align-items: center; gap: 3px; }
   .sourceModeTab       { padding: 5px 10px; border: 1px solid var(--border-dim); border-radius: var(--radius-md); background: none; color: var(--text-muted); font-family: var(--font-ui); font-size: var(--text-xs); cursor: pointer; }

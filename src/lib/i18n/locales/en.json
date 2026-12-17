@@ -1937,7 +1937,10 @@
       "filterInclude": "Include",
       "filterExclude": "Exclude",
       "defaultSort": "Default",
-      "toggleSortDirection": "Toggle sort direction"
+      "toggleSortDirection": "Toggle sort direction",
+      "recentSearches": "Recent searches",
+      "clearRecentSearches": "Clear history",
+      "removeRecentSearch": "Remove recent search"
     }
   },
   "chrome": {

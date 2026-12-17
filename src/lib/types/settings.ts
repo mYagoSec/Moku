@@ -218,6 +218,7 @@ export interface Settings {
 	pinnedSourceIds: string[]
 	savedSourceSearches?: Record<string, SavedSourceSearch[]>
 	searchHistory?: SearchHistoryEntry[]
+	sourceSearchHistory?: Record<string, SearchHistoryEntry[]>
 	hideSavedSourceResults?: boolean
 	disabledSearchSourceIds?: string[]
 	searchLanguageOrder?: string[]
@@ -326,6 +327,7 @@ export const DEFAULT_SETTINGS: Settings = {
 	pinnedSourceIds: [],
 	savedSourceSearches: {},
 	searchHistory: [],
+	sourceSearchHistory: {},
 	hideSavedSourceResults: false,
 	disabledSearchSourceIds: [],
 	searchLanguageOrder: [],
