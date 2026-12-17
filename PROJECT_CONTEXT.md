@@ -2005,3 +2005,31 @@ Sempre que o usuário abrir uma obra a partir de qualquer lista de pesquisa e vo
 - Excluir uma obra, fechar/reabrir e confirmar que ela continua excluída.
 - Remover uma extensão que estava selecionada e confirmar que os candidatos daquela extensão são descartados sem perder os demais.
 - Confirmar que fechar o aplicativo ou sair da página da biblioteca descarta o snapshot, conforme o escopo desta implementação.
+
+## 40. Proteção do fallback legado durante a migração em lote (17/12/2026; CI aprovado)
+
+### Problema encontrado
+- Na migração em lote, versões do Tsunagu que oferecem o job persistente permitem fechar/reabrir o modal: o servidor continua sendo a fonte de verdade e a interface pode se reconectar por `migrationJob()`.
+- Em servidores antigos, sem suporte ao job em lote, o Moku usa o fallback `migrateHere()`, que migra títulos sequencialmente no frontend. O fechamento do modal desmontava esse fluxo, embora o progresso local não fosse retomável; `buildDraft()` também não salva um estado de migração em execução porque esse caso deveria pertencer ao backend.
+- Assim, fechar por X, Escape ou clique no fundo podia deixar a migração legada sem acompanhamento visual.
+
+### Correção implementada no Moku
+- Foi criado o helper puro `canCloseSourceMigration(phase, serverRun)` em `sourceMigrationDraft.ts`.
+- Durante `phase === "migrating"`, o modal só pode ser fechado quando `serverRun === true`, isto é, quando existe um job do backend que continua fora do componente e pode ser retomado.
+- No fallback legado, o botão X fica desabilitado e o próprio handler `close()` bloqueia fechamento por X, Escape e clique no fundo até a execução terminar. Nas fases de seleção/revisão e após a conclusão, o fechamento continua disponível.
+- Um teste unitário cobre o fallback legado, o job persistente do servidor e as fases em que o fechamento deve continuar permitido.
+- Arquivos: `src/lib/components/extensions/lib/sourceMigrationDraft.ts`, `src/lib/components/extensions/lib/sourceMigrationDraft.test.ts` e `src/lib/components/extensions/panels/SourceMigrateModal.svelte`.
+
+### Commits e validação
+- Moku: `605fb537bf7cef4303cf182e2053f8eb3f4d11c0` — `fix(migration): keep legacy batch modal alive while running`.
+- Moku GitHub Actions #49989034154: **success**. Passaram instalação de dependências, diagnóstico Svelte/TypeScript, checagem de traduções, testes unitários e build frontend de produção.
+- A validação de referência imediatamente anterior, Moku #49988110899, também estava **success** para o commit que preservou o rascunho da revisão.
+- Tsunagu: nenhum arquivo de código funcional foi alterado nesta etapa. Os jobs backend (`build / vet / test`, `cross-compile`) e sandbox (`gradle test`) de #49984230075 e #49984236807 permanecem **success** para o último commit funcional do Tsunagu (`864e18f38a1bf163c9519adf57f4ee372ea71ee6`).
+- Nenhum instalador foi gerado. Nenhum backup, banco, cache ou biblioteca original do Suwayomi foi acessado ou modificado.
+
+### Validação manual pendente e próxima tarefa
+- No Moku Test/Windows, testar o fluxo com um Tsunagu atual: iniciar uma migração em lote com job no backend, fechar/reabrir o modal e verificar que o progresso continua e é reconectado.
+- Testar também o fallback legado: durante a migração sequencial, X, Escape e clique no fundo não devem dispensar o modal; após concluir, o fechamento deve voltar a funcionar.
+- Concluir os testes manuais da seção 39: fechar/reabrir durante a pesquisa, preservar correspondências manuais e obras excluídas, remover uma extensão de destino selecionada e verificar que só os candidatos/checkpoints dessa extensão são invalidados, e confirmar que sair da página/app descarta o rascunho transitório.
+- Até esses testes serem realizados no ambiente Windows isolado, a validação visual/manual permanece **pendente**. A próxima tarefa prioritária é essa validação; não alterar nem testar a biblioteca original do Suwayomi.
+
