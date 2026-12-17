@@ -164,7 +164,7 @@ test("progressive fair batches continue from each source without repeating items
   );
 
   assert.deepEqual(first.map((item) => item.task), ["a1", "b1", "c1", "a2"]);
-  assert.deepEqual(second.map((item) => item.task), ["a2", "b2", "c2", "a3"]);
+  assert.deepEqual(second.map((item) => item.task), ["a3", "b2", "c2", "b3"]);
   const all = [...first, ...second].map((item) => item.task);
   assert.equal(new Set(all).size, all.length);
 });
