@@ -143,6 +143,14 @@ export interface SavedSourceSearch {
 	createdAt: number
 }
 
+export interface ExtensionHealthRecord {
+	checkedAt: number
+	status: 'ok' | 'error'
+	resultCount?: number
+	errorCode?: string
+	message?: string
+}
+
 export interface Settings {
 	pageStyle: PageStyle
 	doublePage: boolean
@@ -207,6 +215,7 @@ export interface Settings {
 	hideSavedSourceResults?: boolean
 	disabledSearchSourceIds?: string[]
 	searchLanguageOrder?: string[]
+	extensionHealth?: Record<string, ExtensionHealthRecord>
 	readerPresets: ReaderPreset[]
 	mangaReaderSettings: Record<string, ReaderSettings>
 	barPosition?: 'top' | 'left' | 'right'
@@ -313,6 +322,7 @@ export const DEFAULT_SETTINGS: Settings = {
 	hideSavedSourceResults: false,
 	disabledSearchSourceIds: [],
 	searchLanguageOrder: [],
+	extensionHealth: {},
 	readerPresets: [],
 	mangaReaderSettings: {},
 	trackerSyncBack: false,

@@ -1681,7 +1681,18 @@
     },
     "card": {
       "languages_one": "{{count}} language",
-      "languages_other": "{{count}} languages"
+      "languages_other": "{{count}} languages",
+      "savedWorksCaution": "{{count}} saved works are linked to this source. Migrate them before removing it."
+    },
+    "health": {
+      "check": "Check source health",
+      "operational": "Responding · {{count}} results",
+      "lastCheck": "Last checked {{time}}",
+      "unknownIssue": "Unclassified source error",
+      "uninstallTitle": "This extension has saved works",
+      "uninstallBody": "{{count}} works are linked to {{name}}. Removing the extension does not migrate them. Review its library and migrate first, or explicitly uninstall anyway.",
+      "reviewLibrary": "Review library and migrate",
+      "uninstallAnyway": "Uninstall anyway"
     },
     "toast": {
       "refreshed": "Extensions refreshed",

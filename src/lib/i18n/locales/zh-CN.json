@@ -283,7 +283,18 @@
 	"extensions": {
 		"card": {
 			"languages_one": "{{count}} 种语言",
-			"languages_other": "{{count}} 种语言"
+			"languages_other": "{{count}} 种语言",
+			"savedWorksCaution": "此来源关联了 {{count}} 部已收藏作品。移除扩展前请先迁移作品。"
+		},
+		"health": {
+			"check": "检查来源状态",
+			"operational": "响应正常 · {{count}} 个结果",
+			"lastCheck": "上次检查 {{time}}",
+			"unknownIssue": "未分类的来源错误",
+			"uninstallTitle": "此扩展仍有关联作品",
+			"uninstallBody": "{{name}} 关联了 {{count}} 部作品。移除扩展不会自动迁移作品。请先检查库并迁移，或明确选择仍要卸载。",
+			"reviewLibrary": "查看库并迁移",
+			"uninstallAnyway": "仍然卸载"
 		},
 		"filters": {
 			"available": "可安装",

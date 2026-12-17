@@ -2,6 +2,7 @@
   import { CircleNotch, CaretRight, CaretDown, Books, ImageSquare, BookOpenText, FilmSlate } from "phosphor-svelte";
   import ExtensionIcon from "#lib/components/extensions/ExtensionIcon.svelte";
   import type { Extension } from "#lib/server-adapters/types.ts";
+  import type { ExtensionHealthRecord } from "#lib/types/settings.ts";
   import { langBadge } from "#lib/core/lang.ts";
   import { pressOnKey } from "#lib/core/ui/pressable.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
@@ -23,18 +24,23 @@
     anims:        boolean;
     sources:      SourceEntry[];
     libraryCount: number;
+    healthRecords: Record<string, ExtensionHealthRecord>;
+    checkingHealthIds: Set<string>;
+    onCheckHealth: (extension: Extension) => void;
     onToggle:     (base: string) => void;
     onMutate:     (pkgName: string, op: "install" | "update" | "uninstall") => void;
     onLibrary:    (pkgName: string, extensionName: string, iconUrl: string) => void;
   }
 
-  let { base, primary, variants, expanded, working, anims, sources, libraryCount, onToggle, onMutate, onLibrary }: Props = $props();
+  let { base, primary, variants, expanded, working, anims, sources, libraryCount, healthRecords, checkingHealthIds, onCheckHealth, onToggle, onMutate, onLibrary }: Props = $props();
 
   const clickable = $derived(primary.installed);
 
   const hasVariants = $derived(variants.length > 0);
 
   const CtIcon = $derived(contentTypeIcon(primary.contentType));
+  const primaryHealth = $derived(healthRecords[primary.id] ?? null);
+  const healthTime = (record: ExtensionHealthRecord) => new Date(record.checkedAt).toLocaleString();
 </script>
 
 <div class="group">
@@ -55,9 +61,33 @@
           </span>
         {/if}
         v{primary.version}
+        {#if primaryHealth}
+          <span class="health-pill" class:health-pill-error={primaryHealth.status === "error"}
+            title={t("extensions.health.lastCheck", { time: healthTime(primaryHealth) })}>
+            {#if primaryHealth.status === "ok"}
+              {t("extensions.health.operational", { count: primaryHealth.resultCount ?? 0 })}
+            {:else}
+              {primaryHealth.message ?? t("extensions.health.unknownIssue")}
+            {/if}
+          </span>
+        {/if}
+        {#if primaryHealth?.status === "error" && libraryCount > 0}
+          <span class="health-library-warning">{t("extensions.card.savedWorksCaution", { count: libraryCount })}</span>
+        {/if}
       </span>
     </div>
 
+    {#if primary.installed}
+      <button class="health-check-btn" disabled={checkingHealthIds.has(primary.id)}
+        onclick={(event) => { event.stopPropagation(); onCheckHealth(primary); }}
+        title={t("extensions.health.check")}>
+        {#if checkingHealthIds.has(primary.id)}
+          <CircleNotch size={13} weight="light" class="anim-spin" />
+        {:else}
+          ↻
+        {/if}
+      </button>
+    {/if}
     {#if working.has(primary.packageName)}
       <CircleNotch size={14} weight="light" class="anim-spin" style="color:var(--text-faint)" />
     {:else if primary.needsUpdate}
@@ -92,10 +122,27 @@
   {#if expanded && hasVariants}
     <div class="variants" class:variants-anim={anims}>
       {#each variants as v}
+        {@const variantHealth = healthRecords[v.id] ?? null}
         <div class="variant-row">
           <span class="lang-tag">{langBadge(v.lang)}</span>
           <span class="variant-name">{v.name}</span>
           <span class="variant-version">v{v.version}</span>
+          {#if variantHealth}
+            <span class="health-pill" class:health-pill-error={variantHealth.status === "error"}
+              title={t("extensions.health.lastCheck", { time: healthTime(variantHealth) })}>
+              {variantHealth.status === "ok" ? t("extensions.health.operational", { count: variantHealth.resultCount ?? 0 }) : (variantHealth.message ?? t("extensions.health.unknownIssue"))}
+            </span>
+          {/if}
+          {#if variantHealth?.status === "error" && libraryCount > 0}
+            <span class="health-library-warning">{t("extensions.card.savedWorksCaution", { count: libraryCount })}</span>
+          {/if}
+          {#if v.installed}
+            <button class="health-check-btn" disabled={checkingHealthIds.has(v.id)}
+              onclick={(event) => { event.stopPropagation(); onCheckHealth(v); }}
+              title={t("extensions.health.check")}>
+              {#if checkingHealthIds.has(v.id)}<CircleNotch size={12} weight="light" class="anim-spin" />{:else}↻{/if}
+            </button>
+          {/if}
           {#if v.needsUpdate}<span class="update-badge-small">↑</span>{/if}
           <div class="variant-actions">
             {#if working.has(v.packageName)}
@@ -116,6 +163,12 @@
 
 <style>
   .group { display: flex; flex-direction: column; }
+  .health-pill { display: inline-flex; align-items: center; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 6px; border: 1px solid var(--border-dim); border-radius: var(--radius-sm); color: var(--text-faint); background: var(--bg-overlay); font-size: 9px; letter-spacing: 0; }
+  .health-pill-error { color: var(--color-error); border-color: color-mix(in srgb, var(--color-error) 35%, var(--border-dim)); }
+  .health-library-warning { color: var(--text-muted); font-size: 9px; }
+  .health-check-btn { flex: 0 0 25px; width: 25px; height: 25px; border: 1px solid var(--border-dim); border-radius: var(--radius-sm); background: var(--bg-raised); color: var(--text-muted); font-size: 17px; line-height: 1; cursor: pointer; }
+  .health-check-btn:disabled { opacity: .4; cursor: wait; }
+  .health-check-btn:hover:not(:disabled) { color: var(--accent-fg); border-color: var(--accent-dim); }
   .row { display: flex; align-items: center; gap: var(--sp-3); padding: 8px var(--sp-3); border-radius: var(--radius-md); border: 1px solid transparent; transition: background var(--t-fast), border-color var(--t-fast); width: 100%; text-align: left; background: none; }
   .row:hover { background: var(--bg-raised); border-color: var(--border-dim); }
   .row-clickable { cursor: pointer; }

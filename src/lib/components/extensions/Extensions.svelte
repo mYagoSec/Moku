@@ -4,11 +4,13 @@
   import { tsunagu } from "#lib/server-adapters/tsunagu/index.ts";
   import { platformService } from "#lib/platform-service/index.ts";
   import { addToast }      from "#lib/state/notifications.svelte.ts";
-  import { settingsState } from "#lib/state/settings.svelte.ts";
+  import { settingsState, updateSettings } from "#lib/state/settings.svelte.ts";
   import type { Extension } from "#lib/server-adapters/types.ts";
   import { matchesFilter, groupExtensions, validateUrl, type Filter, type Panel } from "#lib/components/extensions/lib/extensionHelpers.ts";
   import { libraryCountByPkg, type LibraryManga } from "#lib/components/extensions/lib/extensionLibrary.ts";
   import { LANG_ALL } from "#lib/core/lang.ts";
+  import { sourceErrorInfo } from "#lib/core/sourceErrors.ts";
+  import type { ExtensionHealthRecord } from "#lib/types/settings.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
   import ExtensionFilters       from "#lib/components/extensions/ExtensionFilters.svelte";
   import ExtensionCard          from "#lib/components/extensions/ExtensionCard.svelte";
@@ -68,6 +70,9 @@
   let libraryTarget  = $state<LibraryTarget | null>(null);
   let sourcesByPkg   = $state<Record<string, SourceEntry[]>>({});
   let libCountByPkg  = $state<Record<string, number>>({});
+  let checkingHealthIds = $state(new Set<string>());
+  const healthRecords = $derived(settingsState.settings.extensionHealth ?? {});
+  let pendingUninstall: { pkgName: string; extensionName: string; iconUrl: string; count: number } | null = $state(null);
 
   $effect(() => { filter; extensions; if (anims) requestAnimationFrame(() => requestAnimationFrame(updateIndicator)); });
 
@@ -247,6 +252,23 @@
   }
 
   async function mutate(pkgName: string, op: "install" | "update" | "uninstall", reload = true): Promise<boolean> {
+    if (op === "uninstall") {
+      const count = libCountByPkg[pkgName] ?? 0;
+      if (count > 0) {
+        const ext = installedExts.find((item) => item.packageName === pkgName);
+        pendingUninstall = {
+          pkgName,
+          extensionName: ext?.name ?? pkgName,
+          iconUrl: ext?.iconUrl ?? "",
+          count,
+        };
+        return false;
+      }
+    }
+    return performMutate(pkgName, op, reload);
+  }
+
+  async function performMutate(pkgName: string, op: "install" | "update" | "uninstall", reload = true): Promise<boolean> {
     working = new Set(working).add(pkgName);
     const label = extensions.find((e) => e.packageName === pkgName)?.name
       ?? browse.find((e) => e.packageName === pkgName)?.name ?? pkgName;
@@ -268,6 +290,48 @@
     } finally {
       working.delete(pkgName); working = new Set(working);
     }
+  }
+
+  async function checkExtensionHealth(ext: Extension) {
+    if (!ext.installed || checkingHealthIds.has(ext.id)) return;
+    checkingHealthIds = new Set(checkingHealthIds).add(ext.id);
+    let record: ExtensionHealthRecord;
+    try {
+      const response = ext.supportsLatest
+        ? await tsunagu.latestUpdates(ext.id, 1)
+        : await tsunagu.popularManga(ext.id, 1);
+      record = { checkedAt: Date.now(), status: "ok", resultCount: response.results.length };
+    } catch (cause: unknown) {
+      const info = sourceErrorInfo(cause);
+      record = {
+        checkedAt: Date.now(),
+        status: "error",
+        errorCode: info?.code ?? "INTERNAL",
+        message: info?.label ?? (cause instanceof Error ? cause.message : String(cause)),
+      };
+    } finally {
+      const next = new Set(checkingHealthIds);
+      next.delete(ext.id);
+      checkingHealthIds = next;
+    }
+    updateSettings({ extensionHealth: { ...healthRecords, [ext.id]: record } });
+  }
+
+  function reviewBeforeUninstall() {
+    if (!pendingUninstall) return;
+    libraryTarget = {
+      pkgName: pendingUninstall.pkgName,
+      extensionName: pendingUninstall.extensionName,
+      iconUrl: pendingUninstall.iconUrl,
+    };
+    pendingUninstall = null;
+  }
+
+  async function confirmUninstallAnyway() {
+    const pending = pendingUninstall;
+    if (!pending) return;
+    pendingUninstall = null;
+    await performMutate(pending.pkgName, "uninstall");
   }
 
   async function updateAll() {
@@ -518,6 +582,9 @@
             {base} {primary} {variants} {working} {anims}
             sources={sourcesByPkg[primary.packageName] ?? []}
             libraryCount={libCountByPkg[primary.packageName] ?? 0}
+            {healthRecords}
+            {checkingHealthIds}
+            onCheckHealth={checkExtensionHealth}
             expanded={expanded.has(base)}
             onToggle={toggleExpand}
             onMutate={mutate}
@@ -537,6 +604,20 @@
   </div>
 {/if}
 
+{#if pendingUninstall}
+  <div class="uninstall-safety-backdrop" role="presentation" onclick={(event) => event.target === event.currentTarget && (pendingUninstall = null)}>
+    <section class="uninstall-safety-dialog" role="dialog" aria-modal="true" aria-labelledby="uninstall-safety-title">
+      <h2 id="uninstall-safety-title">{t("extensions.health.uninstallTitle")}</h2>
+      <p>{t("extensions.health.uninstallBody", { count: pendingUninstall.count, name: pendingUninstall.extensionName })}</p>
+      <div class="uninstall-safety-actions">
+        <button onclick={() => pendingUninstall = null}>{t("common.cancel")}</button>
+        <button class="uninstall-safety-review" onclick={reviewBeforeUninstall}>{t("extensions.health.reviewLibrary")}</button>
+        <button class="uninstall-safety-confirm" onclick={confirmUninstallAnyway}>{t("extensions.health.uninstallAnyway")}</button>
+      </div>
+    </section>
+  </div>
+{/if}
+
 {#if settingsTarget}
   <ExtensionSettingsPanel
     extensionName={settingsTarget.extensionName}
@@ -547,6 +628,14 @@
 {/if}
 
 <style>
+  .uninstall-safety-backdrop { position: fixed; inset: 0; z-index: 120; display: flex; align-items: center; justify-content: center; padding: 24px; background: #0009; backdrop-filter: blur(5px); }
+  .uninstall-safety-dialog { width: min(480px, 100%); padding: 20px; border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--bg-surface); box-shadow: 0 20px 70px #0008; }
+  .uninstall-safety-dialog h2 { margin: 0 0 9px; color: var(--text-primary); font-family: var(--font-ui); font-size: var(--text-base); font-weight: var(--weight-medium); }
+  .uninstall-safety-dialog p { margin: 0; color: var(--text-muted); font-size: var(--text-sm); line-height: 1.55; }
+  .uninstall-safety-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; margin-top: 18px; }
+  .uninstall-safety-actions button { padding: 7px 10px; border: 1px solid var(--border-dim); border-radius: var(--radius-md); background: var(--bg-raised); color: var(--text-muted); font-size: var(--text-xs); cursor: pointer; }
+  .uninstall-safety-review { color: var(--accent-fg) !important; border-color: var(--accent-dim) !important; background: var(--accent-muted) !important; }
+  .uninstall-safety-confirm { color: var(--color-error) !important; }
   .root { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
   .list { flex: 1; overflow-y: auto; padding: 0 var(--sp-4) var(--sp-4); display: flex; flex-direction: column; gap: 1px; }
   .empty { display: flex; align-items: center; justify-content: center; flex: 1; color: var(--text-faint); font-family: var(--font-ui); font-size: var(--text-xs); letter-spacing: var(--tracking-wide); }
