@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 16/12/2026  
-**Estado atual:** biblioteca real importada e conferida pelo usuário no Moku Test isolado (453 obras; a auditoria do `.tachibk` confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); a biblioteca original permaneceu intacta. A remoção de filtros de conteúdo está concluída. No Moku, a Fase 2 de navegação por fonte está implementada, mas aguarda validação manual no Windows. A pesquisa global por palavra-chave já está agrupada por fonte; a lógica AND/OR de múltiplas tags e a recuperação de metadados ausentes de gênero/status passaram no Moku CI #49945517114. A navegação por múltiplas tags na página de gênero foi corrigida no código; o CI #49946010342 está pendente de runner, portanto essa última alteração ainda não está validada. Tsunagu não recebeu alteração funcional nesta etapa; CI backend/sandbox #49922700263 aprovado. Moku `work/windows-desktop`: 82 commits à frente e 0 atrás de `main`; Tsunagu: 62 à frente e 0 atrás.
+**Estado atual:** biblioteca real importada e conferida pelo usuário no Moku Test isolado (453 obras; a auditoria do .tachibk confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); a biblioteca original permaneceu intacta. A remoção de filtros de conteúdo está concluída. No Moku, a Fase 2 de navegação por fonte está implementada, mas aguarda validação manual no Windows. A pesquisa global por palavra-chave já está agrupada por fonte; a busca AND/OR, os metadados ausentes, a filtragem remota de múltiplas tags e o rodízio de enriquecimento por fonte passaram no Moku CI #49957914312 (diagnóstico, i18n, testes unitários e build estático). O Moku CI #49946010342 também passou para a página de gênero. O cache inicial de gêneros ainda enriquece somente uma amostra limitada por fonte e permanece como próxima melhoria. Tsunagu não recebeu alteração funcional nesta rodada; CI backend/sandbox #49922700263 aprovado.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -501,7 +501,7 @@ A prioridade pode ser ajustada por uma decisão explícita do usuário, mas não
 - [x] Controles de fontes/idiomas e priorização configurável já disponíveis na pesquisa por palavra-chave.
 - [ ] Melhorar precisão e comparar amostras com o comportamento do Suwayomi.
 - [x] Corrigir a semântica de seleção de várias tags em AND/OR e filtros nativos parciais.
-- [ ] Completar a cobertura de enriquecimento de gêneros e status, inclusive metadados ausentes na resposta de pesquisa.
+- [x] Recuperar gêneros/status ausentes na busca por tags e distribuir as consultas de detalhes em rodízio por fonte, com limite global de 80 por rodada. A cobertura progressiva do cache local ainda está pendente.
 - [ ] Equilibrar Popular Right Now e incluir shuffle.
 - [ ] Adicionar histórico de pesquisa e atalhos por metadados.
 
@@ -713,7 +713,7 @@ A primeira execução do Go CI revelou que o helper de importação passava um `
 - Testes unitários novos cobrem planos AND/OR, tags repetidas/vazias, navegação só por status e autoridade dos filtros nativos.
 - Moku CI #49944689377 passou em diagnóstico, verificação de interface, 36 testes unitários e build estático. O resultado automatizado não substitui teste visual/manual nas fontes reais.
 
-**Tarefa de código atual — validação pendente:** confirmar o resultado do Moku CI #49946010342 para o head `46c0129954f852ef5a11a83de1c9cdf896e997ee`, que contém a correção da navegação por múltiplas tags em `GenreDrillPage.svelte`. Essa tarefa só será concluída depois de diagnóstico, testes e build de produção verdes; se falhar, corrigir antes de iniciar outra alteração. Depois, revisar a distribuição equilibrada das consultas `mangaInfo` por fonte. Em paralelo, a validação manual da Fase 2 continua pendente e deve usar apenas o Moku Test isolado. O workflow `.github/workflows/windows-test-build.yml` é manual (`workflow_dispatch`) e exige um nome de milestone; o artifact #49922305049 é antigo e não deve ser tratado como build atual.
+**Próxima tarefa exata:** ampliar o enriquecimento do cache local de gêneros em Search.svelte. Hoje enrichGenres() faz uma amostra inicial de até oito obras por fonte, em rodízio; isso evita monopolização, mas deixa a maior parte do cache sem gêneros para a filtragem local. Projetar uma continuação progressiva e limitada por fonte (sem reconsultar entradas já enriquecidas, sem chamadas repetidas quando a extensão não oferece gêneros e sem bloquear a interface), com testes e indicadores honestos de cobertura. Não aumentar indiscriminadamente o número de chamadas em cada abertura. A correção de fairness em TagTab.svelte já está implementada e validada. Em paralelo, a validação manual da Fase 2 continua pendente e deve usar apenas o Moku Test isolado. O workflow .github/workflows/windows-test-build.yml é manual (workflow_dispatch) e exige um nome de milestone; o artifact #49922305049 é antigo e não deve ser tratado como build atual.
 
 Trabalhar numa tarefa delimitada por vez, sem tocar na biblioteca original e sem misturar Moku/Tsunagu com outros forks.
 
@@ -1224,7 +1224,7 @@ Essa regra vale para Moku e Tsunagu e prevalece sobre orientações genéricas d
 - Verificar enriquecimento limitado via `mangaInfo` quando a fonte não retornar gêneros, evitando tanto falsos positivos quanto exclusão prematura de obras.
 - Depois revisar a distribuição de solicitações de enriquecimento entre fontes, sem sobrecarregar uma única extensão.
 
-## 20. Continuidade — filtros combinados na página de gênero (16/12/2026; CI pendente)
+## 20. Continuidade — filtros combinados na página de gênero (16/12/2026; CI aprovado)
 
 ### Problema encontrado
 - `GenreDrillPage.svelte` aplicava todas as tags aos itens da biblioteca, mas resultados remotos das extensões não eram filtrados por todas as tags.
@@ -1248,11 +1248,44 @@ Essa regra vale para Moku e Tsunagu e prevalece sobre orientações genéricas d
 ### Commits e estado de validação
 - Helper e testes: `a9a3b8f2a2a6820bcf1bdda7f90e066fd945fe36`, `732d54096f5d6a0d2bae06b4d9db8b14eec875e4`, `4974f79b7da3d4e35ff85e9093c7251cfc59061f`.
 - Página de gênero: `46c0129954f852ef5a11a83de1c9cdf896e997ee`.
-- Moku CI #49946010342: **pending** na última verificação; o GitHub ainda não havia alocado um runner/job. Não declarar a mudança aprovada até que o workflow conclua com diagnóstico, testes e build estático bem-sucedidos.
+- Moku CI #49946010342: **success**. Passaram pnpm check, pnpm check:i18n, pnpm test e pnpm build:static.
 - Nenhuma alteração de código do Tsunagu, nenhum instalador criado e nenhum backup/banco/cache original acessado.
 - O head Moku permanece na branch `work/windows-desktop`; `main` segue como referência limpa. O documento foi espelhado nos dois forks.
 
 ### Próximo passo
-- Verificar CI #49946010342 e corrigir qualquer diagnóstico/teste/build que falhe.
-- Depois de verde, revisar o orçamento e a distribuição de enriquecimento `mangaInfo` por fonte, mantendo limites e evitando que uma única extensão consuma todo o orçamento.
+- O resultado do CI #49946010342 está verde e a navegação combinada na página de gênero foi validada automaticamente.
+- A distribuição das consultas mangaInfo de TagTab.svelte foi corrigida em rodízio por fonte e validada no CI #49957914312; ver seção 21.
 - A validação manual do Windows continua pendente e usa apenas o Moku Test isolado.
+
+## 21. Continuidade — rodízio justo do enriquecimento por fonte (16/12/2026; CI aprovado)
+
+### Correção do orçamento na busca por tags
+- Problema encontrado em TagTab.svelte: as fontes pesquisavam concorrentemente e cada worker consumia o mesmo orçamento global de até 80 chamadas mangaInfo. As primeiras fontes a responder podiam usar a maior parte do orçamento, deixando fontes mais lentas com menos oportunidade.
+- Agora cada worker recolhe uma fila de candidatos que precisam de detalhes, agrupada por obra e fonte. No modo OR, a mesma obra encontrada por várias tags tem seus requisitos de validação combinados e recebe uma única consulta de detalhes.
+- Depois de concluir as consultas de busca, takeFairSourceTasks seleciona os detalhes por rodízio entre as fontes: primeira obra de cada fonte, depois segunda obra de cada fonte, até alcançar o limite global de 80.
+- As chamadas de detalhes continuam limitadas por runConcurrent e pela concorrência existente. Não há aumento do limite global nem novas filas de workers paralelas.
+- Obras não verificáveis continuam contabilizadas. Erros de detalhe continuam distintos dos casos que excederam o orçamento; nenhum status/gênero é inventado.
+- O cache inicial de Search.svelte já usa amostragem em rodízio com até oito itens por fonte, mas continua sendo uma amostra inicial limitada. Não marcar a cobertura completa do cache como concluída.
+
+### Helper e cobertura de testes
+- tagSearch.ts: função genérica takeFairSourceTasks, que preserva a ordem interna de cada fonte e escolhe em rodízio até um limite.
+- searchFilter.ts: reexporta a função para os componentes.
+- searchFilter.test.ts: adicionados testes de rodízio entre três fontes, filas com tamanhos diferentes, preservação da ordem e limites vazios/negativos/fracionários.
+- TagTab.svelte: coleta, deduplica e processa as filas de detalhes depois da busca das fontes; o limite de 80 é aplicado à seleção justa, em vez de ser consumido dentro dos workers.
+
+### Commits e validação
+- Helper justo: ce447a372386ae8143ca0aebfa2008ee13b0b994.
+- Testes do rodízio: 2962c43a30ac2c4e9711d04461d9a6b94b636253.
+- Implementação em TagTab: d4545218c51fc2686254c4899c286867864e1ab1.
+- Exportação do helper: f00cbf3da078c3f26916f4374d6f52a6ff245291.
+- Narrowing explícito de sourceEntryId: 822ae187a22d60dc8099493ae0e521064eaaf4fe.
+- Moku CI #49957914312: **success**. Passaram diagnóstico Svelte/TypeScript, pnpm check:i18n, testes unitários e build frontend estático.
+- A primeira execução #49957816314 encontrou uma falha de tipagem porque sourceEntryId é opcional no tipo Manga; foi adicionada a checagem explícita antes da chamada, e a execução final #49957914312 passou.
+- Moku CI #49946010342 para a correção anterior de GenreDrillPage.svelte: **success**.
+- Nenhum código funcional de Tsunagu alterado, nenhum instalador gerado e nenhum banco/backup/cache original do Suwayomi acessado.
+
+### Estado dos forks e próximos passos
+- As alterações de código ficam em mYagoSec/Moku, branch work/windows-desktop; a branch main permanece referência limpa.
+- Tsunagu recebeu apenas a atualização documental sincronizada; PR #1 continua aberto em draft, não mesclado e validation-only.
+- Próxima tarefa: ampliar progressivamente o enriquecimento do cache local em Search.svelte, preservando rodízio por fonte e limites de chamadas, sem repetir consultas para metadados já resolvidos.
+- A validação manual da navegação por fonte e da busca por tags ainda deverá ocorrer no Moku Test isolado.
