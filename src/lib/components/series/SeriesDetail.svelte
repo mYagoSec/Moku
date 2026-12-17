@@ -409,6 +409,7 @@
     onLinkPickerOpen={() => linkPickerOpen = true}
     onCoverPickerOpen={() => coverPickerOpen = true}
     onGenreClick={(genre) => goto(`/browse?genre=${encodeURIComponent(genre)}`)}
+    onMetadataSearch={(value) => goto(`/browse?tab=keyword&q=${encodeURIComponent(value)}`)}
   />
 
   <div class="list-wrap" bind:this={chapterListEl}>
