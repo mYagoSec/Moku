@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 17/12/2026  
-**Estado atual:** biblioteca real importada e conferida no Moku Test isolado (453 obras; auditoria do .tachibk confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); biblioteca original intacta. Remoção de filtros de conteúdo concluída. Fase 2 de navegação por fonte implementada, mas validação manual no Windows pendente. Pesquisa global agrupada por fonte; AND/OR, metadados ausentes, filtros combinados, enriquecimento progressivo, shuffle local, histórico global local, atalhos de autor/artista e paginação independente do Popular Right Now implementados. Moku CI #49946010342, #49957914312, #49958501187, #49959077127, #49959720376, #49960705418 e #49961249431 passaram; o último concluiu diagnóstico Svelte/TypeScript, checagem de traduções, testes unitários e build estático. Tsunagu sem alteração funcional nesta rodada; backend/sandbox CI #49922700263 aprovado. As decisões aprovadas em 17/12/2026 estão em implementação incremental: histórico recente independente por fonte concluído; contagem de capítulos e indicador conservador de lacunas integrados à busca global e à busca da migração; fluxo Show entry/Migrate na busca de migração implementado e validado; restauração da busca global por palavra-chave após abrir uma ficha completa implementada e validada; filtros por obra (ordenação, lido/não lido, baixado/não baixado e favoritado/não favoritado, além dos filtros de scanlator já existentes) também implementados e validados em CI; diagnósticos de duplicatas por nomes normalizados/metadados, capas ausentes e fontes originais removidas agora implementados no painel da biblioteca; detector de lacunas na biblioteca implementado no painel, com fallback para fontes alternativas anexadas quando a origem falha; CI aprovado. Migração em lote agora pesquisa várias fontes e permite correspondência manual por obra; validação manual no Moku Test/Windows segue pendente.
+**Estado atual:** biblioteca real importada e conferida no Moku Test isolado (453 obras; auditoria do .tachibk confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); biblioteca original intacta. Remoção de filtros de conteúdo concluída. Fase 2 de navegação por fonte implementada, mas validação manual no Windows pendente. Pesquisa global agrupada por fonte; AND/OR, metadados ausentes, filtros combinados, enriquecimento progressivo, shuffle local, histórico global local, atalhos de autor/artista e paginação independente do Popular Right Now implementados. Moku CI #49946010342, #49957914312, #49958501187, #49959077127, #49959720376, #49960705418 e #49961249431 passaram; o último concluiu diagnóstico Svelte/TypeScript, checagem de traduções, testes unitários e build estático. Tsunagu sem alteração funcional nesta rodada; backend/sandbox CI #49922700263 aprovado. As decisões aprovadas em 17/12/2026 estão em implementação incremental: histórico recente independente por fonte concluído; contagem de capítulos e indicador conservador de lacunas integrados à busca global e à busca da migração; fluxo Show entry/Migrate na busca de migração implementado e validado; restauração da busca global por palavra-chave após abrir uma ficha completa implementada e validada; filtros por obra (ordenação, lido/não lido, baixado/não baixado e favoritado/não favoritado, além dos filtros de scanlator já existentes) também implementados e validados em CI; diagnósticos de duplicatas por nomes normalizados/metadados, capas ausentes e fontes originais removidas agora implementados no painel da biblioteca; detector de lacunas na biblioteca implementado no painel, com fallback para fontes alternativas anexadas quando a origem falha; CI aprovado. Migração em lote agora pesquisa até três páginas por fonte e permite correspondência manual por obra; cancelamento individual por título foi implementado no Moku e no Tsunagu; validação manual no Moku Test/Windows segue pendente.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -1841,31 +1841,60 @@ Sempre que o usuário abrir uma obra a partir de qualquer lista de pesquisa e vo
 
 ### Implementação no Moku
 - O seletor inicial agora permite escolher uma ou várias extensões de destino. A lista mostra cada extensão separadamente, inclusive extensões que têm nome igual mas IDs/idiomas diferentes. O filtro de idioma continua disponível e a ação de selecionar/limpar as fontes visíveis respeita o filtro atual.
-- O usuário inicia a pesquisa depois de selecionar os destinos. O Moku pesquisa cada obra em cada fonte selecionada, com até quatro consultas de busca simultâneas. Requisições são canceladas ao sair/trocar o contexto, e respostas atrasadas de uma execução anterior não alteram a interface.
-- Resultados da mesma extensão e mesmo ID externo são deduplicados, mas uma mesma obra encontrada em fontes diferentes continua sendo uma alternativa separada. Por fonte, são retidos até seis candidatos, com limite combinado de 24 alternativas por obra para manter a revisão utilizável.
+- O usuário inicia a pesquisa depois de selecionar os destinos. O Moku pesquisa cada obra em cada fonte selecionada, com até quatro tarefas simultâneas. Cada combinação obra/fonte consulta até três páginas sequenciais, encerrando antes quando `hasNextPage=false`; o limite evita buscas sem fim e mantém uma concorrência global previsível. Requisições são canceladas ao sair/trocar o contexto, e respostas atrasadas de uma execução anterior não alteram a interface.
+- Resultados de todas as páginas são mesclados por obra. Resultados da mesma extensão e mesmo ID externo são deduplicados, mas uma mesma obra encontrada em fontes diferentes continua sendo uma alternativa separada. Por fonte, são retidos até seis candidatos, com limite combinado de 24 alternativas por obra para manter a revisão utilizável.
 - A melhor correspondência continua sendo pré-selecionada somente quando supera a similaridade conservadora de 30%. A função agora determina a maior similaridade independentemente da ordem original dos candidatos.
 - Cada obra mostra sua correspondência atual, a fonte de destino e sua similaridade. O usuário pode abrir **Choose match / Change match** para ver as alternativas retidas e selecionar manualmente outra fonte/obra. Opções abaixo do limite também podem ser escolhidas manualmente. O botão de exclusão permanece disponível.
 - Ao iniciar, cada item envia seu próprio `toExtensionId` e `toExternalId`. Isso permite que títulos diferentes do mesmo lote sejam migrados para extensões diferentes. A migração sequencial de compatibilidade também respeita o destino individual.
-- A reabertura de um trabalho ativo reconstrói a lista de fontes de destino a partir de `MigrationItem.toExtensionId`; o polling, o cancelamento agregado no servidor e a retomada já existentes foram preservados.
+- A reabertura de um trabalho ativo reconstrói a lista de fontes de destino a partir de `MigrationItem.toExtensionId`; o polling e a retomada foram preservados. A interface também oferece cancelamento de um único título durante o lote: itens pendentes são marcados como `SKIPPED`, e o contexto individual de um item em execução é cancelado sem cancelar os demais. O botão de cancelamento global continua disponível para interromper o lote inteiro.
 - O helper `sourceMigrationCandidates.ts` isolou a mesclagem, deduplicação, limite de alternativas e seleção automática para testes puros.
 
 ### Arquivos e testes
 - `src/lib/components/extensions/panels/SourceMigrateModal.svelte` — seletor de várias fontes, busca com concorrência limitada, progresso total, candidatos separados por obra, seleção manual e destino individual por item.
 - `src/lib/components/extensions/lib/sourceMigrationCandidates.ts` — mesclagem/deduplicação de alternativas e seleção da melhor similaridade acima do limite.
-- `src/lib/components/extensions/lib/sourceMigrationCandidates.test.ts` — quatro testes para mesma ID externa em fontes diferentes, duplicação dentro da mesma fonte, diversidade/limites de candidatos e limite automático.
+- `src/lib/components/extensions/lib/sourceMigrationCandidates.test.ts` — seis testes para IDs externos iguais em fontes diferentes, duplicação dentro da mesma fonte, diversidade/limites, seleção automática e limites de paginação.
 - `src/lib/i18n/locales/en.json` — rótulos e mensagens para seleção múltipla, busca cruzada e seleção manual. `zh-CN` legado não foi alterado.
-- Nenhum código funcional do Tsunagu foi alterado; o backend já suportava destinos diferentes por item.
+- A pesquisa multi-fonte e a escolha por título foram implementadas no Moku sobre a API de migração já existente. O cancelamento individual precisou de uma extensão funcional no Tsunagu, registrada abaixo.
 
 ### Commits e validação
 - Moku: `5290fcacb98dab26b485a2a855b5c7e1568cdc3c` — implementação da busca multi-fonte e alternativas manuais.
 - Moku: `6d40791b0f08857361d942e890b94422e4ffa691` — seleção automática corrigida para buscar a maior similaridade mesmo quando a entrada não está ordenada.
-- Moku CI #49983449368: **success**. Diagnóstico Svelte/TypeScript, checagem de traduções, 94 testes unitários e build frontend de produção passaram.
+- Moku CI #49983449368: **success**. Diagnóstico Svelte/TypeScript, checagem de traduções, 94 testes unitários e build frontend de produção passaram para a busca multi-fonte e a seleção manual.
+- Moku: `d8ab7f667a70d780ca79ed0d7b6ecdc266a31c67` — `feat(migration): expose per-title cancellation in batch progress`.
+- Tsunagu: `864e18f38a1bf163c9519adf57f4ee372ea71ee6` — `feat(migration): allow cancelling individual batch items`; a mutação GraphQL aceita `mediaID` opcional e o backend cancela somente o contexto do título solicitado.
+- Tsunagu CI #49984230075: **success**. Os jobs sandbox e backend passaram; no backend passaram build/vet/test e cross-compile, incluindo os dois novos testes de cancelamento individual.
 - O primeiro CI #49983172427 falhou em um teste novo porque a função de escolha automática pressupunha uma lista já ordenada. O helper foi corrigido no commit seguinte; o CI final passou completamente.
 - Nenhum instalador foi gerado, e nenhum dado original do Suwayomi foi acessado ou alterado.
 
 ### Limites que permanecem
-- A pesquisa por extensão ainda consulta somente a primeira página de resultados. Mais páginas por fonte não são carregadas nesta etapa.
-- O cancelamento continua sendo do lote inteiro no backend; não há cancelamento individual de uma obra enquanto outras continuam.
+- A pesquisa foi ampliada para até três páginas por fonte na seção 36. Não é uma busca exaustiva por todas as páginas da extensão.
 - O trabalho do servidor já pode ser retomado, mas o estado visual de seleção manual/candidatos não é persistido depois que o trabalho foi iniciado ou que o modal é fechado; durante a execução a interface mostra progresso e estados por obra.
 - A validação manual no Moku Test/Windows ainda precisa conferir o seletor multi-fonte, a escolha manual e um lote real com destinos diferentes por obra.
-- Próxima prioridade: pesquisar páginas adicionais por fonte sem perder concorrência justa e acrescentar cancelamento independente por obra, preservando retomada e status por item. A restauração de estado das abas Tag/Source/Popular continua separada.
+- A pesquisa paginada e o cancelamento individual foram implementados nas seções 36 e neste histórico. Próxima prioridade: preservar/reconstruir candidatos e escolhas manuais se a janela for fechada durante a revisão e, em seguida, auditar restauração de estado das abas Tag/Source/Popular.
+
+## 36. Paginação limitada na pesquisa de migração em lote (17/12/2026; CI aprovado)
+
+### Implementação
+- A busca em lote deixou de consultar somente a primeira página. Cada tarefa de obra/fonte agora percorre até três páginas sequenciais da API de busca; encerra antes se a fonte responder `hasNextPage=false`.
+- O limite é deliberado: não varre catálogos inteiros nem deixa uma fonte lenta monopolizar a interface. Continuam existindo no máximo quatro tarefas obra/fonte simultâneas; dentro de cada tarefa, as páginas são buscadas sequencialmente.
+- Candidatos da página seguinte são mesclados com os anteriores, deduplicados pela identidade fonte + ID externo e novamente limitados a seis por fonte e 24 por obra. Um candidato com similaridade maior encontrado em uma página posterior pode substituir a seleção automática anterior.
+- O progresso continua sendo contado por combinação obra/fonte, não pelo número variável de páginas. Erros em uma página posterior não descartam as alternativas já obtidas em páginas anteriores daquela tarefa.
+- O helper `shouldFetchNextSourceMigrationPage` centraliza o limite e os critérios de continuação; a pesquisa respeita o cancelamento da execução e ignora respostas atrasadas.
+
+### Arquivos e testes
+- `src/lib/components/extensions/lib/sourceMigrationCandidates.ts` — limite padrão de três páginas e decisão de continuar a paginação.
+- `src/lib/components/extensions/lib/sourceMigrationCandidates.test.ts` — dois testes adicionais cobrem a interrupção no limite, ausência de página seguinte, valores inválidos e limites explícitos.
+- `src/lib/components/extensions/panels/SourceMigrateModal.svelte` — busca sequencial de até três páginas por tarefa, mesclagem das alternativas e cancelamento do contexto de busca.
+- Nenhum código funcional adicional do Tsunagu foi necessário para a paginação; o endpoint já aceita o parâmetro `page` e devolve `hasNextPage`.
+
+### Commit e validação
+- Moku: `4f059c6d892a98fd73c0de52c447928346ef4446` — `feat(migration): search additional pages per destination source`.
+- Moku CI #49984804350: **success**. Passaram diagnóstico Svelte/TypeScript, checagem de traduções, testes unitários e build frontend de produção.
+- Tsunagu: nenhuma alteração funcional nesta etapa de paginação. A alteração do cancelamento individual em `864e18f38a1bf163c9519adf57f4ee372ea71ee6` foi validada separadamente pelo CI #49984230075.
+- Nenhum instalador foi gerado e nenhum dado original do Suwayomi foi tocado.
+
+### Limites e próxima etapa
+- A busca para em três páginas por fonte. Uma obra que só apareça mais adiante ainda pode não surgir nas alternativas; esse limite protege tempo e carga das extensões.
+- O progresso visual mostra tarefas obra/fonte concluídas; não expõe um contador de páginas individual por tarefa.
+- A escolha manual e a lista de candidatos ainda não são persistidas quando a revisão é fechada ou o aplicativo é encerrado. A próxima melhoria é preservar esse rascunho de revisão, inclusive fontes selecionadas e opções por obra, sem restaurar seleções inválidas de extensões removidas.
+- Depois, continuar a restauração de estado das abas Tag/Source/Popular, separada da busca Keyword que já tem snapshot.
