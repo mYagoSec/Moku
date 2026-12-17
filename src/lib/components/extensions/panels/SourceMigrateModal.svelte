@@ -246,6 +246,7 @@
         .map(source => ({ entry, entryIndex, source })),
     );
     const totalTasks = manga.length * uniqueTargets.length;
+    let cursor = 0;
     let done = completedTasks.size;
     searchProgress = { done, total: totalTasks };
     const worker = async () => {
