@@ -2168,3 +2168,15 @@ Sempre que o usuário abrir uma obra a partir de qualquer lista de pesquisa e vo
 - CI e empacotamento Windows passaram, mas nenhuma instalação, execução ou teste visual foi realizado neste ambiente; isso depende da máquina Windows do usuário.
 - Não realizar importação v2 sobre a mesma biblioteca de 453 obras. Primeiro exportar e preservar o arquivo; depois fornecer/preparar um segundo perfil isolado para o teste de restauração.
 - Não abrir, apontar, importar nem modificar a biblioteca, banco ou pastas da instalação original do Suwayomi. O Moku Test usa seu próprio perfil.
+
+
+## 45. Feedback manual do Moku Test 0.16.0 — especificação de correções (17/12/2026)
+
+- O usuário testou o instalador Windows isolado e relatou problemas em filtros GraphQL, independência entre Popular e pesquisa global, renderização/largura/idiomas da busca, desempenho, lacunas de capítulos, migração individual, Quick Add/pastas, diagnósticos, Home e indicação de credenciais.
+- A análise detalhada e os critérios de aceite estão em USER_FEEDBACK_AND_REMEDIATION_PLAN.md na raiz dos dois forks. O documento organiza observações, causas confirmadas/prováveis, prioridades P0/P1/P2 e matriz de testes.
+- Causas confirmadas por inspeção: fragmento FilterNodeFields recursivo em src/lib/server-adapters/tsunagu/discovery.ts; limite GROUP_RENDER_PAGE=6 em KeywordTab.svelte; disabledSearchSourceIds removendo fontes da pesquisa global; filtro estrito que exclui fontes LANG_ALL de Source; concorrência de inventários limitada a três; possível sincronização mangaInfo(..., true) antes dos metadados básicos; tela Extensions aguarda installedExtensions e depois tsunagu.library.
+- O HTTP 404 do Quick Add é uma hipótese de identidade incompatível a confirmar: o cartão passa o ID do resultado ao setInLibrary(mediaId). O plano exige resolver extensionId + sourceEntryId para a identidade interna antes de salvar e pedir escolha explícita da pasta.
+- A migração individual existe parcialmente, mas o botão está escondido em Manage e o modal começa na seleção da fonte. O requisito novo é um botão explícito Migrar na obra, busca global pelo título, Show entry com retorno ao mesmo estado e Migrate distinto de Merge titles.
+- Extensões LANG_ALL precisam usar filtros/preferências reais por idioma quando disponíveis. Não duplicar resultados nem rotular a mesma resposta como PT-BR e inglês sem evidência.
+- O usuário aprovou a pesquisa global agrupada e o shuffle do Popular; preservar ambos.
+- Estado desta revisão: somente análise e documentação; nenhuma correção funcional aplicada. Próxima etapa sugerida: P0.1, filtros GraphQL Source/Tag com testes; depois independência de controles e idioma multi-fonte.

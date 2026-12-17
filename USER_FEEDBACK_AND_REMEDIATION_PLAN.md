@@ -1,0 +1,416 @@
+# Feedback do usuário e plano de correção — Moku Test 0.16.0
+
+**Data:** 17/12/2026  
+**Origem:** teste manual feito pelo usuário no instalador Windows x64 Moku Test 0.16.0.  
+**Status:** diagnóstico e especificação para orientar implementação. **Nenhuma correção funcional desta lista foi aplicada nesta etapa.**
+
+Este documento complementa PROJECT_CONTEXT.md. Registra o que o usuário observou, os pontos de código já inspecionados, as causas confirmadas ou prováveis, decisões de produto e critérios objetivos de aceite. O plano se aplica genericamente às extensões; os nomes MangaDex, X Comic e Nyad são exemplos de regressão, não exceções especiais.
+
+## 1. Resumo do teste
+
+O usuário gostou da experiência geral e, em particular, da pesquisa global agrupada por fonte e do shuffle do Popular. A pesquisa global atual deve ser preservada como base e não pode perder fontes ou resultados por causa de um controle de Popular.
+
+### Problemas observados pelo usuário
+
+1. Ao abrir os filtros de uma fonte aparece: “Cannot spread fragment FilterNodeFields within itself. Retry”. A fonte abre e os resultados aparecem; o problema está no carregamento dos filtros.
+2. Os controles para desligar fontes do Popular também as retiram da pesquisa global. O usuário quer controlar essas duas listas separadamente.
+3. A pesquisa global mostra inicialmente apenas seis obras por fonte, mesmo quando a fonte devolveu mais resultados. Ele quer ver imediatamente todos os resultados que já chegaram na primeira página.
+4. As capas, as contagens de capítulos, os detalhes, a tela de extensões e as ações de pasta demoram muito. Foram relatados tempos acima de 10, 20 e 30 segundos e, numa ação de pasta, perto de um minuto.
+5. Não foi possível encontrar como migrar uma obra individual. O usuário quer uma ação clara “Migrar” na própria página da obra, com busca geral pelo título, Show entry para inspecionar e retorno ao mesmo ponto, e Migrate para efetivar a troca. Não quer confundir isso com Merge titles.
+6. Os cartões mostram um total de capítulos ausentes, como 30, mas a lista de capítulos não mostra esse total nem o intervalo entre os capítulos que delimitam a lacuna.
+7. Extensões com idioma All não aparecem ao filtrar PT-BR/inglês ou aparecem como uma única fonte rotulada “All”. O usuário quer separar os resultados por idioma sempre que a extensão oferecer uma forma real de identificar/filtrar o idioma, genericamente para qualquer extensão.
+8. O botão rápido Add to Library de um resultado de fonte falhou com HTTP 404 num exemplo, embora a obra pudesse ser aberta e salva pela página de detalhes.
+9. O usuário não quer Add to Library colocando obras automaticamente na lista geral sem organização. Quer escolher a pasta antes de salvar; Saved/All pode existir como uma opção explícita.
+10. O menu Add to Folder no modal de detalhes fica recortado pelo próprio modal quando a lista de pastas é grande. Também falta uma confirmação clara do nome da pasta de destino.
+11. O painel de diagnósticos já existe, mas o usuário não conseguiu encontrá-lo.
+12. A Home ainda apresenta movimento/rolagem vertical indesejada. Precisa ajustar-se ao espaço real da janela e ao zoom, sem virar uma página web aninhada quando maximizada.
+13. O usuário quer aviso quando uma extensão exigir e-mail, usuário, senha, token, cookie ou outra credencial.
+
+### O que foi aprovado pelo usuário
+
+- A pesquisa global agrupada por fonte foi considerada boa e deve ser mantida.
+- O shuffle no Popular foi confirmado funcionando.
+- A navegação da fonte abre e mostra as obras; o erro reportado nessa área é o filtro.
+- A contagem de lacunas já aparece nos cartões de pesquisa, mas precisa ser explicada também no detalhe.
+- O modal de migração em lote pareceu interessante, mas o usuário não conseguiu descobrir como iniciar a migração individual.
+- O painel Diagnósticos não foi avaliado funcionalmente porque não foi encontrado.
+
+## 2. Causas técnicas confirmadas e hipóteses
+
+### 2.1. Filtros — fragmento GraphQL recursivo (P0, causa confirmada)
+
+**Arquivo:** src/lib/server-adapters/tsunagu/discovery.ts  
+**Símbolo:** FILTER_NODE_FRAGMENT / filterOptions.
+
+O fragmento GraphQL FilterNodeFields inclui GroupFilter e tenta reutilizar a si próprio em children. GraphQL rejeita ciclos de fragmentos. Isso corresponde diretamente ao texto do erro observado, não é apenas uma hipótese.
+
+O TagTab também consulta filterOptions para construir filtros nativos. Portanto, a falha pode afetar filtros de Source e a parte da busca por tags que dependa desses filtros.
+
+**Correção proposta:**
+- Remover o ciclo de fragmentos.
+- Para árvores aninhadas, usar uma consulta GraphQL finita e não recursiva com profundidade máxima explícita, ou criar uma rota/serialização de backend que devolva a árvore como JSON. Não manter um fragmento cíclico.
+- Validar profundidade/estrutura de entrada e preservar a conversão recursiva de FilterNode para FilterInput.
+- Distinguir “a fonte não oferece filtros” de erro de rede/Cloudflare.
+- Preservar fallback de Tag para extensões sem filtros nativos, sem inventar filtros que a extensão não oferece.
+
+**Aceite:** consultas sem ciclos; testes para filtros simples, grupos aninhados, Select, Text, CheckBox, TriState e Sort; Source aplica filtros; Tag continua funcionando tanto em extensões com quanto sem filtros nativos.
+
+### 2.2. Pesquisa global limitada a seis cartões (P0, causa confirmada)
+
+**Arquivo:** src/lib/components/browse/KeywordTab.svelte.
+
+O código usa GROUP_RENDER_PAGE = 6, reinicia kw_renderCount em seis quando a busca começa e renderiza apenas row.mangas.slice(0, kw_renderCount), aumentando o limite mais tarde por observador de rolagem. Isso explica por que uma fonte que informou 25 resultados mostra somente seis no começo.
+
+O campo de pesquisa também usa debounce próximo de dois segundos, contribuindo para a espera antes de iniciar a consulta.
+
+**Correção proposta:**
+- Remover o limite inicial arbitrário de seis.
+- Mostrar imediatamente todos os itens que chegaram na primeira página daquela fonte; a paginação adicional da API pode continuar progressiva.
+- Reduzir o debounce para aproximadamente 200–300 ms e cancelar buscas antigas.
+- Nunca deixar respostas de consultas anteriores substituírem a consulta mais recente.
+- Não remover a paginação do backend nem carregar o catálogo inteiro de uma vez.
+
+**Aceite:** se uma fonte devolver 25 resultados na primeira página, os 25 ficam visíveis imediatamente; digitação rápida não mistura resultados; páginas adicionais continuam carregando sem duplicação.
+
+### 2.3. Fontes desligadas removem resultados da pesquisa global (P0, causa confirmada)
+
+**Arquivo:** src/lib/components/browse/KeywordTab.svelte.  
+**Configuração atual:** disabledSearchSourceIds.
+
+kw_visibleSources filtra a lista usando disabledSearchSourceIds, e o controle do painel avançado grava essa preferência. Assim, desligar uma fonte nesse controle a remove da pesquisa global.
+
+**Decisão do usuário:** visibilidade no Popular e participação na pesquisa global são duas opções independentes.
+
+**Correção proposta:**
+- Criar preferências distintas, por exemplo disabledPopularSourceIds e disabledSearchSourceIds, ou equivalentes positivos.
+- A lista de extensões instaladas é a base; Popular e pesquisa global derivam subconjuntos independentes.
+- Alterar o Popular não pode alterar a busca global, e vice-versa.
+- Migrar as configurações antigas sem fazer fontes desaparecerem silenciosamente.
+- Deixar claro na interface qual controle afeta Popular e qual afeta pesquisa global.
+
+**Aceite:** desligar uma fonte do Popular não a remove da busca global; ligar/desligar a fonte apenas na busca global não altera Popular; ambos os estados persistem.
+
+### 2.4. Fontes sem resultados: opção de ocultar (P1)
+
+O cabeçalho já mostra “Results for …”, mas falta o controle estilo Suwayomi solicitado pelo usuário.
+
+**Correção proposta:**
+- Adicionar ao lado de Results for um toggle “Mostrar somente fontes com resultados”.
+- Ligado: mostrar apenas fontes cuja consulta terminou com pelo menos um resultado.
+- Desligado: mostrar também fontes vazias e erros, de modo que o usuário entenda que elas foram consultadas.
+- Uma fonte ainda carregando não deve ser confundida com uma fonte vazia.
+- Erro/Cloudflare não é resultado; no modo ligado, a fonte sai da lista principal depois de concluir a falha, mas a falha pode aparecer num resumo de diagnósticos.
+- O toggle controla apresentação, não a participação da fonte na pesquisa.
+
+**Aceite:** alternar o toggle não dispara novas consultas nem altera quais fontes são pesquisadas.
+
+## 3. Pesquisa global: largura, idiomas e prioridade
+
+### 3.1. Trilhos horizontais full-width por fonte (P1)
+
+O agrupamento atual por fonte deve ser mantido. O usuário usa monitor ultrawide e não quer um limite fixo de largura.
+
+**Correção proposta:**
+- Cada fonte recebe uma linha horizontal própria de cartões.
+- O trilho usa toda a largura efetivamente disponível: width 100%, min-width 0 e dimensões do contêiner/janela; sem max-width fixo em pixels.
+- Arrastar com o mouse permite percorrer resultados à esquerda/direita, no estilo Suwayomi. Trackpad, barra de rolagem e teclado também devem funcionar.
+- A rolagem horizontal de um grupo não move outros grupos nem a rolagem vertical da página.
+- Arraste não deve abrir cartão por acidente; clique comum continua abrindo detalhes.
+- O último cartão deve poder alcançar a extremidade direita do espaço útil da janela.
+
+**Aceite:** funciona em 1920×1080, 2560×1080 e janela redimensionada; cada grupo rola independentemente; nenhum cartão fica inacessível por limite arbitrário.
+
+### 3.2. Extensões com idioma All (P0)
+
+Arquivos já inspecionados:
+- src/lib/components/browse/Search.svelte
+- src/lib/components/browse/KeywordTab.svelte
+- src/lib/components/browse/SourceTab.svelte
+- src/lib/components/extensions/Extensions.svelte
+- src/lib/components/extensions/ExtensionFilters.svelte
+- src/lib/server-adapters/tsunagu/extensions.ts
+- src/lib/server-adapters/types.ts.
+
+Hoje, KeywordTab aceita uma fonte LANG_ALL quando o usuário seleciona idiomas concretos, mas ainda a rotula como All. SourceTab, ao contrário, filtra com igualdade estrita e exclui a fonte All quando PT-BR ou inglês são selecionados. Isso corresponde aos problemas relatados.
+
+**Correção proposta, genérica para todas as extensões:**
+1. Modelar um destino de consulta por extensão + idioma solicitado, sem inventar uma nova identidade de extensão.
+2. Inspecionar filtros e preferências nativas de cada extensão para descobrir se ela realmente aceita uma língua de catálogo/conteúdo.
+3. Quando houver filtro de idioma, consultar separadamente cada idioma escolhido e apresentar resultados agrupados como extensão (PT-BR), extensão (EN) etc.
+4. Quando não houver filtro, só separar resultados quando houver metadados confiáveis que identifiquem o idioma. Não duplicar a mesma resposta para rotulá-la artificialmente como português e inglês.
+5. Se o idioma não puder ser determinado, mostrar “idioma não identificado” ou estado equivalente; não usar All como se fosse idioma de leitura.
+6. Disponibilizar seleção de idiomas por extensão. A preferência inicial pedida é português PT-BR e inglês; usuário pode habilitar/desabilitar outros idiomas.
+7. Aplicar a semântica na busca global, Source, Tag/Popular quando aplicável e escolha de destinos de migração.
+8. Variantes de uma mesma extensão em diferentes idiomas devem continuar distintas.
+
+A prioridade de idioma já existe parcialmente via searchLanguageOrder e setas dentro de Advanced. Deve ficar mais fácil de descobrir, operar sobre consultas reais por idioma e persistir. Não reordenar silenciosamente.
+
+**Aceite:** qualquer extensão que ofereça filtro real consegue devolver variantes separadas; selecionar PT-BR/inglês funciona; nenhum resultado é falsamente duplicado ou rotulado; testes cobrem capacidades genéricas, usando MangaDex, X Comic e Nyad apenas como exemplos de regressão.
+
+## 4. Capítulos ausentes e desempenho da checagem
+
+### 4.1. Exibir intervalos na lista de capítulos (P0)
+
+Arquivos:
+- src/lib/core/chapterGaps.ts
+- src/lib/core/chapterInventory.ts
+- src/lib/components/shared/manga/ChapterCompleteness.svelte
+- src/lib/components/series/ChapterList.svelte
+- src/lib/components/series/SeriesDetail.svelte.
+
+A implementação atual conta lacunas inteiras, ignora especiais/decimais e duplicações por scanlator. ChapterCompleteness mostra somente total agregado nos cartões. ChapterList recebe a lista de capítulos, mas não recebe intervalos de lacunas; por isso o detalhe não mostra separadores entre capítulos.
+
+**Correção proposta:**
+- Criar helper que devolve cada intervalo, por exemplo: after=3, before=34, missingCount=30, firstMissing=4, lastMissing=33.
+- Derivar o total da soma desses intervalos, sem duplicar a lógica.
+- Mostrar resumo total no topo da lista/detalhe e um marcador entre os dois capítulos que delimitam cada intervalo.
+- Na grade, oferecer indicador equivalente ou resumo acessível.
+- Só afirmar lacuna quando a sequência for confiável; especiais/decimais, duplicatas de scanlator e numeração irregular não podem gerar falsos positivos.
+- Deixar claro quando o dado é indisponível ou a checagem é inconclusiva.
+- Reutilizar o mesmo inventário no cartão global, detalhe e migração.
+
+**Aceite:** sequência 1,2,3,7,8 mostra quatro ausentes entre 3 e 7; sequência 3,34,35,36,37,38 mostra 30 entre 3 e 34 se a regra de numeração confirmar a continuidade; total no topo igual à soma de intervalos; números especiais não geram lacunas falsas.
+
+### 4.2. Resultado e capa primeiro, capítulos em segundo plano (P0)
+
+ChapterCompleteness solicita mangaInfo(..., true) quando o componente entra na viewport. chapterInventory.ts limita concorrência a três inventários e armazena cache temporário. A pesquisa não deve esperar a checagem completa.
+
+**Correção proposta:**
+- Mostrar título e capa imediatamente.
+- Usar chapterCount já retornado pela busca quando confiável.
+- Só pedir inventário completo quando necessário para determinar lacunas ou quando o usuário abrir detalhes.
+- Priorizar os cartões visíveis e reutilizar inventários/cache.
+- Não sincronizar todos os capítulos de todos os resultados apenas para exibir a primeira tela.
+- Limitar concorrência respeitando rate limits/Cloudflare; não aumentar sem medir.
+- Mostrar “checando lacunas” enquanto contagem agregada já está visível.
+
+**Aceite:** resultados e capas aparecem antes de chamadas lentas; abrir a mesma obra reutiliza cache; falha de uma fonte não congela a busca.
+
+## 5. Migração individual e migração em lote
+
+### 5.1. Migração individual — fluxo desejado (P0)
+
+Arquivos:
+- src/lib/components/series/SeriesHeader.svelte
+- src/lib/components/series/SeriesDetail.svelte
+- src/lib/components/shared/manga/MigrateModal.svelte
+- src/lib/state/series.svelte.ts.
+
+A ação de troca de fonte existe, mas está na seção recolhível Manage e pode aparecer como Switch source. Quando a obra tem várias fontes, a área Sources fica separada; Merge titles está em outra ação. O modal começa por uma etapa de seleção de fonte quando não existe sessão salva. Isso torna o fluxo difícil de encontrar.
+
+O modal já possui resultados agrupados, Show entry e Migrate, e a sessão de retorno parcial já existe. A correção precisa preservar essa base, mas mudar o ponto de entrada e o começo do fluxo.
+
+**Fluxo obrigatório:**
+1. Abrir uma obra e encontrar uma ação claramente visível chamada Migrar na página de detalhes, sem procurar dentro de menus profundos.
+2. Ao clicar, usar o título atual como consulta e pesquisar globalmente em todas as fontes elegíveis, sem exigir escolha inicial de extensão.
+3. Mostrar resultados agrupados por extensão e idioma, incluindo capa, título, idioma, contagem/lacunas de capítulos e identidade da fonte.
+4. Cada resultado possui Show entry e Migrate.
+5. Show entry abre a obra candidata normalmente; ao voltar, a consulta, resultados, filtros, seleção e posição são restaurados.
+6. Migrate seleciona e efetiva a troca depois de comparação/confirm.
+7. Preservar progresso, bookmarks e preferências suportados; transferir uma única vez; avisar sobre o que não pôde ser mapeado.
+8. Após a conclusão, abrir a obra de destino e atualizar a biblioteca sem duplicações ou exclusões silenciosas.
+
+**Separar conceitos:**
+- Migrar = trocar a fonte ativa da obra.
+- Show entry = inspecionar obra candidata e voltar.
+- Merge titles = combinar fichas distintas; não substitui migração.
+- Adicionar fonte = anexar uma origem sem substituir a ativa.
+- Migração em lote = ação complementar para obras de uma extensão, mantida no painel da extensão.
+
+**Aceite:** botão individual visível “Migrar”; busca global automática pelo título; retorno de Show entry preserva estado; Migrate efetiva; Merge titles e Adicionar fonte continuam distintos; bookmarks/progresso transferidos uma vez.
+
+### 5.2. Migração em lote
+
+Manter o fluxo que já permite selecionar extensões de destino, idioma, candidatos manuais, excluir obras e retomar a revisão ao fechar/reabrir modal. Tornar mais fácil encontrar o botão e explicar que ele atua em lote sobre obras daquela extensão. Não substituir a migração individual por esse fluxo.
+
+## 6. Biblioteca, Quick Add e pastas
+
+### 6.1. Quick Add deve resolver a identidade e pedir a pasta (P0)
+
+Arquivos:
+- src/lib/components/browse/SourceTab.svelte
+- src/lib/components/browse/lib/searchFilter.ts (toBrowseManga)
+- src/lib/server-adapters/tsunagu/library.ts
+- src/lib/state/library.svelte.ts.
+
+O botão rápido pega m.id do resultado convertido e chama setInLibrary(id, true). A mutação setInLibrary recebe um mediaId interno. A página de detalhes resolve/carrega a obra antes de operar. A incompatibilidade entre ID da busca e ID interno é causa provável do 404 relatado; precisa ser confirmada no teste da fonte específica.
+
+**Correção proposta:**
+- Criar uma operação backend que receba extensionId + sourceEntryId, resolva/crie a mídia e a salve na pasta escolhida; ou resolver primeiro a identidade interna com a API atual.
+- Não presumir que o ID de SearchResult seja sempre mediaId interno.
+- Clique em Add to Library abre seletor de pasta antes de salvar.
+- Oferecer pastas reais e Saved/All como escolha explícita. Cancelar não adiciona.
+- Depois do sucesso, atualizar estado e exibir toast com título da obra e nome exato da pasta.
+- Em erro, não marcar como salvo.
+- Alinhar Plus e Check verticalmente e manter os desenhos do mesmo tamanho relativo.
+
+**Aceite:** obra que abre também pode ser salva pelo Quick Add; sem 404 com identidade válida; pasta escolhida respeitada; Saved/All só se escolhido; toast confirma destino.
+
+### 6.2. Menu de pastas não pode ficar preso dentro do modal (P1)
+
+**Arquivo:** src/lib/components/shared/manga/MediaPreview.svelte.  
+O menu folder-menu está dentro do modal e pode ser cortado por overflow. toggleFolder só mostra toast em caso de erro; em sucesso o usuário espera pela atualização do estado para perceber o destino.
+
+**Correção proposta:**
+- Renderizar menu em portal/top layer/popover flutuante fora do contêiner que corta o modal.
+- Posicionar em relação ao botão, escolher abrir para cima/lado quando necessário e usar altura máxima com rolagem interna.
+- Fechar com clique externo/Escape e preservar teclado.
+- Atualização otimista da pasta e rollback se falhar.
+- Toast em sucesso com nome da obra e pasta, mantendo o check selecionado visível.
+
+**Aceite:** lista longa acessível em qualquer posição; feedback imediato; erro reverte seleção; notificação confirma o destino.
+
+### 6.3. Diagnósticos mais fáceis de localizar (P1)
+
+LibraryDiagnostics.svelte já existe, mas a entrada não foi encontrada pelo usuário.
+
+**Correção proposta:** botão visível Diagnósticos na toolbar da Biblioteca, com ícone e contagem opcional; explicar duplicatas, capas ausentes, fontes removidas e capítulos faltantes; abrir obras afetadas. O painel deve ser somente leitura por padrão. Nada pode ser apagado/mesclado automaticamente.
+
+**Aceite:** usuário encontra pela Biblioteca sem procurar Configurações; painel abre os itens; diagnóstico não altera dados sozinho.
+
+## 7. Performance de detalhes, extensões e ações
+
+### 7.1. Detalhes básicos não podem esperar sincronização completa de capítulos (P0)
+
+MediaPreview.loadDetail chama loadSeries(focal). Em series.svelte.ts, loadSeries pode executar mangaInfo(extensionId, sourceEntryId, true) antes da leitura de libraryEntry quando a obra não está na biblioteca. O modo true sincroniza inventário completo e pode bloquear a ficha.
+
+**Correção proposta:**
+- Separar metadados básicos de sincronização de capítulos.
+- Carregar metadados rápidos/cache primeiro e mostrar título, capa, autor, status e descrição.
+- Carregar capítulos/contagens em segundo plano.
+- Reutilizar dados do cartão e cache, cancelar requisições obsoletas.
+- Não bloquear fechar/abrir outra obra.
+
+### 7.2. Lista de extensões deve aparecer antes das contagens da biblioteca (P1)
+
+Extensions.svelte carrega installedExts, reconstrói fontes e só depois chama tsunagu.library para contar obras por pacote. A tela fica em loading até terminar esse processo sequencial.
+
+**Correção proposta:**
+- Renderizar lista instalada assim que loadInstalled terminar.
+- Buscar contagens em segundo plano e preencher depois.
+- Paralelizar apenas chamadas sem dependência real.
+- Compartilhar cache de extensões entre Search/Source/Extensions.
+- Evitar testes de saúde automáticos para todas as fontes ao entrar.
+- Atualizar o cartão afetado após instalação/atualização antes de recalcular estatísticas globais.
+
+### 7.3. Metas de desempenho e medição (P1)
+
+Medir separadamente: tempo até texto/primeiro resultado, primeira capa, primeira página completa de resultados, detalhes básicos, extensões instaladas, inventário de capítulos e operação de pasta. Registrar número de requisições por tela/obra. Medir cache frio e quente. Testar fonte rápida, lenta e Cloudflare. Não aumentar concorrência externa sem limites, nem substituir espera real por skeleton que desaparece cedo.
+
+**Aceite:** telas interativas antes de operações secundárias; nenhuma fonte lenta congela as outras; abrir de novo reaproveita cache; ações de pasta atualizam visualmente logo após sucesso local/servidor.
+
+## 8. Configuração de extensões que exigem credenciais (P1)
+
+**Arquivos:** src/lib/components/extensions/panels/ExtensionSettingsPanel.svelte, src/lib/server-adapters/tsunagu/discovery.ts, src/lib/server-adapters/types.ts.
+
+SourcePreference tem key, title, summary, type, entries, entryValues, currentValue e defaultValue, mas o contrato atual não marca explicitamente quais campos são sensíveis ou obrigatórios.
+
+**Correção proposta:**
+- Investigar metadata que o sandbox consegue obter das preferências.
+- Quando possível, expor flags required/sensitive sem expor o segredo.
+- Para extensões antigas, usar heurística conservadora por nome/título/resumo (username, email, password, token, API key, cookie/login e equivalentes).
+- Mostrar indicador “Configuração necessária” no cartão/lista da extensão e atalho para configuração.
+- Marcar campos sensíveis e mascarar valores em logs/diagnósticos.
+- Distinguir “provavelmente requer conta” de autenticação efetivamente confirmada.
+- Evitar falsos positivos de campos opcionais.
+
+**Aceite:** extensão com credenciais obrigatórias é sinalizada e leva às configurações; valores não aparecem em texto aberto/log; extensões que não exigem conta não recebem aviso.
+
+## 9. Home responsiva com zoom e maximização (P1)
+
+**Arquivos:** src/lib/components/home/Home.svelte e src/lib/components/home/HeroStage.svelte.
+
+A hero stage usa altura fixa (374 px) e a coluna de capa largura fixa (256 px), em conjunto com uma grade dividida entre atividade e estatísticas.
+
+**Requisito:**
+- Maximizado: Home deve encaixar-se no espaço útil, sem scroll geral inesperado ou scroll aninhado que pareça uma página web quando zoom >100%.
+- Janela restaurada/menor: conteúdo pode reduzir proporcionalmente, mantendo texto legível e hierarquia.
+- Usar largura/altura real do contêiner, sem limite fixo que prejudique ultrawide.
+- Preservar apenas áreas de rolagem intencionais.
+
+**Correção proposta:** rever alturas fixas com clamp(), minmax(0,...), min-height:0 e container queries; definir regiões fixas e roláveis; testar 100%, 125%, 150%, maximizado/restaurado, 1920×1080, 2560×1080 e janela pequena.
+
+**Aceite:** Home não salta verticalmente em zoom maior; janelas menores compactam com equilíbrio; ultrawide usa a largura disponível.
+
+## 10. Prioridades de implementação
+
+### P0 — primeiro
+1. Corrigir fragmento GraphQL e recuperar filtros Source/Tag.
+2. Separar fontes do Popular e fontes da pesquisa global.
+3. Corrigir idioma All com consultas por idioma real.
+4. Corrigir total e intervalos de capítulos ausentes.
+5. Corrigir Quick Add: resolver identidade e pedir pasta.
+6. Tornar Migrar individual visível e iniciar pesquisa global pelo título.
+7. Remover limite de seis resultados iniciais e reduzir debounce.
+
+### P1 — depois
+8. Toggle para mostrar somente fontes com resultados.
+9. Trilhos por fonte horizontais, arrastáveis, full-width.
+10. Carregamento de detalhes e capítulos em segundo plano.
+11. Extensões instaladas renderizadas antes de estatísticas.
+12. Menus de pasta fora do recorte, atualização otimista e toast.
+13. Painel Diagnósticos acessível.
+14. Indicadores de credenciais.
+15. Home responsiva ao zoom/tamanho da janela.
+
+### P2 — refinamento
+16. Ajustar alinhamento e tamanho dos ícones Plus/Check.
+17. Melhorar feedback de carregamento/erros parciais.
+18. Instrumentar requests e tempos para medir antes/depois.
+19. Polir acessibilidade de arraste, menus flutuantes e toggles.
+
+## 11. Matriz mínima de testes e aceite
+
+### Pesquisa
+- Busca com muitos resultados; todos os itens da primeira página devem surgir imediatamente por fonte.
+- Digitação rápida/cancelamento de consultas antigas.
+- Popular off/on sem alterar busca global; busca global off/on sem alterar Popular.
+- Toggle “somente fontes com resultados” ligado/desligado com fonte vazia, erro, Cloudflare e carregamento.
+- Arrastar cada trilho horizontal independentemente até o último cartão em ultrawide.
+- PT-BR, inglês e ambos em fontes multi-idioma; alterar prioridade e reiniciar.
+- Uma extensão sem filtro nativo deve ser identificada honestamente, sem idioma inventado.
+
+### Source e Tag
+- Filtros nativos simples e aninhados; seleção/checkbox/texto/ordenação.
+- Fonte sem filtro, fonte com erro e Cloudflare.
+- Tag em fontes com filtros nativos e sem filtros nativos.
+- Selecionar PT-BR/inglês em extensão LANG_ALL.
+
+### Capítulos
+- Sequência contínua, lacuna simples, várias lacunas, decimal/especial, duplicata de scanlator, numeração irregular.
+- Total no topo igual à soma de separadores.
+- Título/capa aparecem antes do inventário.
+- Cache evita requests duplicados.
+
+### Migração
+- Botão Migrar visível na obra.
+- Pesquisa global automática pelo título.
+- Show entry abre detalhe normal; voltar restaura busca/posição.
+- Migrate efetiva a troca; Merge titles continua distinto.
+- Progresso/bookmarks/preferências transferidos uma vez.
+- Migração em lote mantém seleção manual, exclusões, retomada e estado.
+
+### Biblioteca/pastas/extensões
+- Quick Add em fonte que anteriormente devolveu 404.
+- Selecionar pasta, cancelar, selecionar Saved/All explicitamente.
+- Menu longo de pastas próximo às bordas do modal.
+- Toast informa título e pasta; estado atualiza imediatamente.
+- Extensions mostra instaladas sem aguardar contagens.
+- Extensão com senha/login/token e extensão sem credencial.
+- Diagnósticos é localizado e só lê dados.
+
+### Home
+- Maximizado/restaurado; zoom 100%, 125%, 150%; resolução normal, ultrawide e janela pequena.
+- Scroll da página e das áreas internas sem saltos.
+
+## 12. Estado atual e orientação para próximas conversas
+
+- O teste relatado é da build Moku Test 0.16.0 no Windows do usuário.
+- Causas confirmadas por inspeção: fragmento GraphQL recursivo; limite GROUP_RENDER_PAGE=6; disabledSearchSourceIds filtrando a busca global; LANG_ALL tratado de forma inconsistente entre KeywordTab e SourceTab; fila MAX_CONCURRENT_INVENTORIES=3; possível sincronização mangaInfo(..., true) antes de metadados básicos; carga sequencial de installedExtensions e tsunagu.library na tela Extensions.
+- O HTTP 404 no Quick Add é uma hipótese de incompatibilidade de ID a confirmar; não declarar causa definitiva antes de rastrear um resultado real do endpoint até a mutação setInLibrary.
+- A migração individual existe parcialmente, mas o ponto de entrada está escondido e o modal começa na escolha de fonte; implementar o fluxo do usuário acima preservando Show entry e retorno.
+- O tratamento de idioma precisa se basear nos filtros/preferências reais de cada fonte. Não escrever exceções específicas para MangaDex/X Comic/Nyad nem duplicar resultados sem evidência.
+- LibraryDiagnostics já existe, mas o ponto de entrada não foi encontrado pelo usuário.
+- Nenhuma correção funcional foi feita neste turno; este arquivo é a especificação, não um relatório de implementação.
+- Próxima etapa recomendada: P0.1, filtros GraphQL Source/Tag com testes; em seguida independência Popular/pesquisa global e modelo multi-idioma. Depois Quick Add, Migração individual, intervalos de capítulos e apresentação da busca.
+- Trabalhar somente nos forks e na branch work/windows-desktop. Não alterar main/upstream, Moku normal, dados originais do Suwayomi ou biblioteca de produção.
