@@ -2128,7 +2128,7 @@ Sempre que o usuário abrir uma obra a partir de qualquer lista de pesquisa e vo
 
 ### CI e validação pendente
 - Moku CI #50005880267 (commit 5b3b8fb394ab2936f5961c8669b90cd9440fe36b): **success** — instalação, diagnósticos Svelte/TypeScript, verificações de tradução, testes unitários e build de produção.
-- Tsunagu CI #50005463292 (commit cd131b59cea0954fe73b8845a25b5e25bc1b9b09): backend build/vet/test e sandbox gradle test concluídos com sucesso; cross-compile ainda estava em execução no momento deste registro.
+- Tsunagu CI #50005455196 (commit cd131b59cea0954fe73b8845a25b5e25bc1b9b09): backend `build / vet / test` e `cross-compile` concluídos com **success**; `gradle test` do sandbox também **success**. A execução ainda estava finalizando apenas as etapas pós-job de cache do GitHub; todas as verificações de código terminaram verdes.
 - O primeiro CI do Tsunagu apontou uma variável local não usada no fallback por repositório; a referência foi removida no commit cd131b5 e a nova execução passou por build/vet/test. Não considerar a execução anterior como aprovação final.
 - Validação manual no Moku Test/Windows continua pendente. Conferir uma exportação v2 real com a biblioteca atual, capas, repositórios, extensões ativas/desativadas e configurações; depois importar o mesmo arquivo em uma instalação/build isolada nova e conferir quantidades, progresso, bookmarks, links de tracking, estado das fontes, capas, configurações e ausência de duplicações. Testar também a leitura de .tachibk e .mokubackup v1.
 
