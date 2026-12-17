@@ -143,3 +143,28 @@ test("fair source selection safely handles an empty or invalid budget", () => {
   assert.deepEqual(takeFairSourceTasks(queues, -5), []);
   assert.deepEqual(takeFairSourceTasks(queues, 1.8), [{ sourceId: "A", task: 1 }]);
 });
+
+
+test("progressive fair batches continue from each source without repeating items", () => {
+  const queues = [
+    { sourceId: "A", tasks: ["a1", "a2", "a3"] },
+    { sourceId: "B", tasks: ["b1", "b2", "b3"] },
+    { sourceId: "C", tasks: ["c1", "c2"] },
+  ];
+  const first = takeFairSourceTasks(queues, 4);
+  const cursors = new Map<string, number>();
+  for (const { sourceId } of first) cursors.set(sourceId, (cursors.get(sourceId) ?? 0) + 1);
+
+  const second = takeFairSourceTasks(
+    queues.map((queue) => ({
+      sourceId: queue.sourceId,
+      tasks: queue.tasks.slice(cursors.get(queue.sourceId) ?? 0),
+    })),
+    4,
+  );
+
+  assert.deepEqual(first.map((item) => item.task), ["a1", "b1", "c1", "a2"]);
+  assert.deepEqual(second.map((item) => item.task), ["a2", "b2", "c2", "a3"]);
+  const all = [...first, ...second].map((item) => item.task);
+  assert.equal(new Set(all).size, all.length);
+});
