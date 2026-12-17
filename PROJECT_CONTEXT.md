@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 16/12/2026  
-**Estado atual:** biblioteca real importada e conferida pelo usuário no Moku Test (453 obras, capas aparentes em todas e categorias 188/95/3/167). A filtragem de conteúdo foi removida. Infinite scroll e filtros nativos passaram no CI Moku, incluindo diagnóstico Svelte/TypeScript, testes unitários e build de produção (#49920648885 e #49922304877). Tsunagu CI #49919743768 passou integralmente, incluindo cross-compile e sandbox. O instalador isolado Windows #49922305049 está em execução.  
+**Estado atual:** biblioteca real importada e conferida pelo usuário no Moku Test (453 obras e capas aparentes em todas; a auditoria do `.tachibk` mais recente confirmou 453 obras, 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais). A filtragem de conteúdo foi removida. No Moku, a Fase 2 de navegação por fonte está implementada no código: infinite scroll, filtros nativos recursivos, buscas salvas, ocultação de obras já salvas, ações rápidas na biblioteca e modos Popular/Recentes/Pesquisa. Moku CI #49941576085 passou com `pnpm check`, `pnpm check:i18n`, `pnpm test` e `pnpm build:static`. Tsunagu CI #49922700263 passou em backend e sandbox. A validação manual de filtros em fontes reais e um novo instalador Windows para o head atual ainda estão pendentes.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -485,14 +485,14 @@ A prioridade pode ser ajustada por uma decisão explícita do usuário, mas não
 
 ### Fase 2 — Navegação por fonte (P1)
 
-- [ ] Implementar filtros nativos em todos os tipos suportados pela API.
-- [ ] Conectar estado de filtro à pesquisa real no backend.
-- [ ] Substituir Load more por infinite scroll com paginação incremental.
-- [ ] Adicionar pesquisas salvas por extensão.
-- [ ] Adicionar opção de ocultar obras já presentes na biblioteca.
-- [ ] Adicionar ação rápida segura de adicionar/remover.
-- [ ] Adicionar Popular/Recentes/Pesquisa.
-- [ ] Tratar erros, cancelamento, duplicação de páginas e estado vazio.
+- [x] Implementar filtros nativos em todos os tipos suportados pela API (código implementado; validação manual pendente).
+- [x] Conectar estado de filtro à pesquisa real no backend (código implementado e CI aprovado).
+- [x] Substituir Load more por infinite scroll com paginação incremental (código implementado e CI aprovado).
+- [x] Adicionar pesquisas salvas por extensão, com salvar, aplicar, renomear e excluir (validação manual pendente).
+- [x] Adicionar opção de ocultar obras já presentes na biblioteca (validação manual pendente).
+- [x] Adicionar ação rápida segura de adicionar/remover obras à biblioteca (validação manual pendente).
+- [x] Adicionar os modos Popular, Recentes (quando suportado pela fonte) e Pesquisa.
+- [x] Tratar erros, cancelamento, duplicação de páginas e estado vazio.
 
 ### Fase 3 — Pesquisa global, tags e populares
 
@@ -692,13 +692,19 @@ A primeira execução do Go CI revelou que o helper de importação passava um `
 - PR Tsunagu #1 continua aberto em draft; não fazer merge.
 
 **Fase 2 — navegação por fonte:**
-- Infinite scroll implementado em `SourceTab.svelte`, commits `ded2a6182646f03504893a5cf317060342391da8`, `682f0feb48230dbe67174bebec0d18a348a77f79` e `571b57e81c6d80446282d4ae03ff4967e6c6b59c`. CI #49920648885 passou integralmente.
-- Filtros nativos da fonte implementados no Moku commits `ae77a6d3e4193940553821d08a9ab3a98086faf1` e `a679a3483a3a6e6422d07e7025d11c465d18df1a`: carregar `filterOptions()`, renderização recursiva de Header/Separator/Select/Text/Checkbox/TriState/Sort/Group e envio dos `FilterInput[]` à busca. A busca pode ser feita só com filtros, sem exigir texto, e a paginação seguinte reutiliza os mesmos filtros. Cabeçalhos, separadores e grupos vazios são preservados na árvore enviada para manter a correspondência por nome/posição usada pelo backend; uma árvore sem controles interativos não habilita busca vazia.
-- Moku CI #49922304877 passou integralmente: diagnósticos Svelte/TypeScript, testes unitários e build de produção. O instalador isolado Moku Test #49922305049 está em execução com essa revisão.
-- O instalador anterior #49921776675 foi cancelado por concorrência quando entrou a correção estrutural; não usar esse run.
-- Não disponibilizar instalador atualizado antes de confirmar CI, build Windows e upload do artifact.
+- Infinite scroll implementado em `SourceTab.svelte`, commits `ded2a6182646f03504893a5cf317060342391da8`, `682f0feb48230dbe67174bebec0d18a348a77f79` e `571b57e81c6d80446282d4ae03ff4967e6c6b59c`. CI #49920648885 passou.
+- Filtros nativos implementados no Moku nos commits `ae77a6d3e4193940553821d08a9ab3a98086faf1` e `a679a3483a3a6e6422d07e7025d11c465d18df1a`: Header/Separator/Select/Text/Checkbox/TriState/Sort/Group recursivo, envio de `FilterInput[]`, busca apenas por filtros e paginação com os mesmos filtros. O CI #49922304877 passou.
+- Pesquisas salvas por extensão implementadas em `SourceTab.svelte`: salvar consulta/filtros, aplicar, renomear e excluir; limite de 50 por extensão.
+- Controle para ocultar resultados já presentes na biblioteca implementado.
+- Ação rápida de adicionar/remover nos cards implementada; remoção verifica pastas e solicita confirmação antes de alterar a biblioteca.
+- Modos Popular, Recentes (quando a extensão anuncia suporte) e Pesquisa já conectados.
+- Infinite scroll mantém carregamento incremental, bloqueio de chamadas simultâneas, cancelamento e proteção contra respostas obsoletas, deduplicação e retry de falha na página seguinte.
+- Textos dos controles de filtro foram integrados ao i18n, com traduções em inglês e chinês. Os commits da correção são `6dd894e53ae91a2a64c6e50cb6b0d25f1bdb6da9`, `b1d2f15b184eb9316fd285ac5f3ab609fb67532a`, `9e88a3a806236b9f04a15a32ecc4b71c53f8d3e0`, `22e87a522e9f43ff64deafb16074d153d33af146` e `69bd731c88af3f9702ef95c18d5bcc662c82441c`.
+- O workflow Moku agora inclui `pnpm check:i18n`, como exigido por `CONTRIBUTING.md`. Moku CI #49941576085 passou integralmente: `pnpm check`, `pnpm check:i18n`, `pnpm test` e `pnpm build:static`.
+- O instalador isolado #49922305049 terminou com sucesso e gerou artifact, mas foi compilado no commit `a679a348`; não contém os commits mais recentes desta etapa. Ainda não foi gerado instalador para o head atual.
+- **Validação manual pendente:** testar em Windows Desktop, com várias fontes reais, filtros simples/tri-state/sort/grupos, busca sem texto usando somente filtros, paginação, salvar/renomear/excluir pesquisa, ocultar salvos, adicionar/remover à biblioteca e Popular/Recentes. Usar exclusivamente o Moku Test isolado; não testar contra nem modificar a biblioteca original do Suwayomi.
 
-**Próxima tarefa exata:** validar o CI dos filtros e testar o comportamento real em várias extensões (filtros simples, tri-state, sort, grupos, busca só com filtros e paginação). Depois, avançar para pesquisas salvas por fonte e controles de biblioteca nos cards (ocultar itens já salvos/adicionar/remover com segurança), seguidos de Popular/Recentes conforme o suporte de cada extensão.
+**Próxima tarefa exata:** executar a validação manual da navegação por fonte no Windows com um instalador Moku Test construído a partir do head atual. O workflow `.github/workflows/windows-test-build.yml` é manual (`workflow_dispatch`) e exige um nome de milestone; o artifact #49922305049 é anterior e não deve ser tratado como build atual. Depois da validação, seguir para a próxima fase do roadmap, começando pela revisão/teste da pesquisa global agrupada por fonte e do enriquecimento de tags/gêneros.
 
 Trabalhar numa tarefa delimitada por vez, sem tocar na biblioteca original e sem misturar Moku/Tsunagu com outros forks.
 
@@ -1102,3 +1108,34 @@ O adaptador `discovery.ts` e o resolver GraphQL do Tsunagu já suportavam `filte
 ### Complemento da revisão dos filtros — 16/12/2026
 
 O commit `a679a3483a3a6e6422d07e7025d11c465d18df1a` preserva também os nós estruturais (Header/Separator) e grupos vazios quando converte `FilterNode` em `FilterInput`. Isso mantém a mesma posição e identidade dos filtros originais na aplicação dos estados pelo backend. Uma busca sem texto só é aceita quando há ao menos um controle interativo. CI #49922304877 passou em diagnóstico, testes e build final. O instalador #49922305049 está em execução.
+
+
+## 17. Continuidade — i18n dos filtros nativos e CI obrigatório (16/12/2026)
+
+### Repositórios, branches e estado verificados
+- Moku: `mYagoSec/Moku`, branch `work/windows-desktop`, head `69bd731c88af3f9702ef95c18d5bcc662c82441c`, 56 commits à frente e 0 atrás de `main`.
+- Tsunagu: `mYagoSec/Tsunagu`, branch `work/windows-desktop`, head `2983abb8d3041804c7dc25d8305eea161633c7e9`, 57 commits à frente e 0 atrás de `main`.
+- A branch `main` não foi alterada. Os dois forks continuam separados.
+- As cópias de `PROJECT_CONTEXT.md` em Moku e Tsunagu estavam idênticas antes desta atualização (blob SHA `677c623fd29d895a904f9703f8e961a135cb3bc9`).
+
+### Correção implementada no Moku
+- `SourceTab.svelte`: os rótulos de filtros, retry, mensagem de ausência de filtros, reset e aplicar agora usam `t()`.
+- `SourceFilters.svelte`: fallback de grupos, estados Ignore/Include/Exclude, opção Default e tooltip de ordenação agora usam `t()`.
+- `src/lib/i18n/locales/en.json` e `zh-CN.json`: adicionadas as chaves correspondentes para os textos acima.
+- `.github/workflows/ci.yml`: adicionado o passo `pnpm check:i18n` após `pnpm check`, seguindo `CONTRIBUTING.md`.
+- Uma varredura estática dos dois componentes alterados não encontrou texto visível remanescente fora do sistema de tradução.
+
+### Commits e validação
+- Commits Moku desta correção: `6dd894e53ae91a2a64c6e50cb6b0d25f1bdb6da9` (SourceTab), `b1d2f15b184eb9316fd285ac5f3ab609fb67532a` (SourceFilters), `9e88a3a806236b9f04a15a32ecc4b71c53f8d3e0` (en.json), `22e87a522e9f43ff64deafb16074d153d33af146` (zh-CN.json) e `69bd731c88af3f9702ef95c18d5bcc662c82441c` (workflow de CI).
+- Moku Actions #49941576085: **concluído com sucesso**; passaram diagnósticos Svelte/TypeScript (`pnpm check`), verificação de traduções (`pnpm check:i18n`), testes unitários (`pnpm test`) e build frontend de produção (`pnpm build:static`).
+- Tsunagu não recebeu alteração de código nesta tarefa. A execução #49922700263 foi conferida: os jobs `backend` e `sandbox` terminaram com sucesso.
+- Tsunagu PR #1 continua aberto, em draft, com base `main` e head `work/windows-desktop`; **não mesclar**.
+- O artifact do instalador Moku Test #49922305049 terminou com sucesso, mas pertence ao commit anterior `a679a348`, não ao head atual `69bd731`. Não usá-lo como validação da interface mais recente.
+
+### Resultado e pendências
+- Os textos novos dos filtros agora são localizáveis e o CI protege contra regressões de strings sem tradução.
+- O código frontend, os testes e o build estático estão validados no head atual.
+- A experiência real no aplicativo Windows ainda depende de um novo Moku Test construído a partir do head atual e de teste manual com várias fontes. O workflow de instalador é executado manualmente e não foi disparado nesta etapa.
+- Nenhum backup, banco de dados, cache ou conteúdo privado do Suwayomi foi acessado ou alterado.
+- Próximo foco, depois da validação manual da navegação por fonte: pesquisa global agrupada, tags/gêneros e comparação de resultados entre fontes.
+
