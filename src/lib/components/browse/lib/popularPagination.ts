@@ -31,3 +31,21 @@ export function hasPopularPagesRemaining(states: ReadonlyMap<string, number>): b
   }
   return false;
 }
+
+
+export interface PopularResultQueue<T> {
+  sourceId: string;
+  items: readonly T[];
+}
+
+/** Interleave source results round-robin while preserving each source's order. */
+export function interleavePopularResults<T>(queues: readonly PopularResultQueue<T>[]): T[] {
+  const merged: T[] = [];
+  const maxLength = queues.reduce((max, queue) => Math.max(max, queue.items.length), 0);
+  for (let index = 0; index < maxLength; index++) {
+    for (const queue of queues) {
+      if (index < queue.items.length) merged.push(queue.items[index]);
+    }
+  }
+  return merged;
+}
