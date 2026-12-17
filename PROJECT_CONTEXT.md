@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 17/12/2026  
-**Estado atual:** biblioteca real importada e conferida no Moku Test isolado (453 obras; auditoria do .tachibk confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); biblioteca original intacta. Remoção de filtros de conteúdo concluída. Fase 2 de navegação por fonte implementada, mas validação manual no Windows pendente. Pesquisa global agrupada por fonte; AND/OR, metadados ausentes, filtros combinados, enriquecimento progressivo, shuffle local, histórico global local, atalhos de autor/artista e paginação independente do Popular Right Now implementados. Moku CI #49946010342, #49957914312, #49958501187, #49959077127, #49959720376, #49960705418 e #49961249431 passaram; o último concluiu diagnóstico Svelte/TypeScript, checagem de traduções, testes unitários e build estático. Tsunagu sem alteração funcional nesta rodada; backend/sandbox CI #49922700263 aprovado. As decisões aprovadas em 17/12/2026 estão em implementação incremental: histórico recente independente por fonte concluído; contagem de capítulos e indicador conservador de lacunas integrados à busca global e à busca da migração; preservação de scroll, fluxo Show entry/Migrate, filtros por obra e diagnósticos da biblioteca seguem pendentes ou parciais.
+**Estado atual:** biblioteca real importada e conferida no Moku Test isolado (453 obras; auditoria do .tachibk confirmou 67.185 capítulos, 820 históricos e 423 imagens em cache, com 30 sem bytes locais); biblioteca original intacta. Remoção de filtros de conteúdo concluída. Fase 2 de navegação por fonte implementada, mas validação manual no Windows pendente. Pesquisa global agrupada por fonte; AND/OR, metadados ausentes, filtros combinados, enriquecimento progressivo, shuffle local, histórico global local, atalhos de autor/artista e paginação independente do Popular Right Now implementados. Moku CI #49946010342, #49957914312, #49958501187, #49959077127, #49959720376, #49960705418 e #49961249431 passaram; o último concluiu diagnóstico Svelte/TypeScript, checagem de traduções, testes unitários e build estático. Tsunagu sem alteração funcional nesta rodada; backend/sandbox CI #49922700263 aprovado. As decisões aprovadas em 17/12/2026 estão em implementação incremental: histórico recente independente por fonte concluído; contagem de capítulos e indicador conservador de lacunas integrados à busca global e à busca da migração; fluxo Show entry/Migrate na busca de migração implementado e validado em CI, com retorno preservando consulta, resultados, filtros e scroll; restauração da busca global, filtros por obra e diagnósticos da biblioteca seguem pendentes ou parciais.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -1556,7 +1556,7 @@ Sempre que o usuário abrir uma obra a partir de qualquer lista de pesquisa e vo
 - O histórico recente independente por fonte foi implementado e testado na seção 27. A contagem de capítulos e a análise conservadora de lacunas nos cards da busca global e da busca de migração foram implementadas parcialmente na seção 28. A restauração exata do scroll ao abrir/voltar da pesquisa ainda precisa ser implementada e validada.
 - Não tratar nenhuma proposta aprovada como concluída sem código, testes adequados e validação. O usuário continua decidindo a ordem das próximas tarefas.
 
-## 27. Histórico recente independente por extensão (17/12/2026; CI em execução)
+## 27. Histórico recente independente por extensão (17/12/2026; validação posterior concluída)
 
 ### Auditoria
 - O Moku já possuía histórico global recente em `searchHistory`, armazenado nas configurações locais.
@@ -1583,7 +1583,7 @@ Sempre que o usuário abrir uma obra a partir de qualquer lista de pesquisa e vo
 
 ### Commit e validação
 - Moku: `f2cd61f934e2fceaec5653ab050c3de6f086f410` — `feat(browse): add per-source recent search history`.
-- Moku CI #49970205921 foi iniciado para esse commit e ainda estava em execução no momento desta atualização. Os testes e o build não devem ser considerados aprovados até o CI terminar.
+- Moku CI #49970205921 foi cancelado. A implementação foi validada em execução posterior, #49971338103 (success), que executou diagnóstico Svelte/TypeScript, checagem de traduções, testes unitários e build frontend de produção no estado que já continha este commit.
 - Nenhum código funcional do Tsunagu foi alterado. O documento de continuidade é sincronizado nos dois forks e deve continuar byte a byte idêntico.
 - A validação manual no Moku Test/Windows continua pendente.
 
@@ -1626,6 +1626,35 @@ Sempre que o usuário abrir uma obra a partir de qualquer lista de pesquisa e vo
 - A validação manual no Moku Test/Windows continua pendente, em especial conferir resultados de extensões reais com numeração normal, especiais e scanlators diferentes.
 
 ### Próxima etapa
-- Continuar o fluxo de migração com ações distintas `Show entry` e `Migrate`, permitindo abrir a ficha completa da obra e voltar para a lista.
-- Implementar restauração exata do scroll/estado de pesquisa ao voltar de uma obra; verificar também se a prévia atual já preserva a lista sem remontagem.
-- Continuar depois com o detector de lacunas/diagnósticos da biblioteca, filtros avançados salvos por obra e detector de duplicatas, sem repetir o que já existe.
+- Ações distintas `Show entry` e `Migrate` e o retorno com preservação de estado na pesquisa de migração foram implementados e validados na seção 29.
+- Permanece pendente a restauração equivalente da consulta, filtros, páginas carregadas e posição da pesquisa global/normal ao abrir uma obra e voltar.
+- Continuar depois com filtros avançados salvos por obra e diagnósticos da biblioteca (lacunas, capas/fontes ausentes e duplicatas), sem repetir o que já existe.
+
+## 29. Inspeção da obra de destino e retorno à busca de migração (17/12/2026; CI aprovado)
+
+### Fluxo implementado no Moku
+- Os resultados da busca de migração agora apresentam duas ações independentes: **Show entry** e **Migrate**. A inspeção não seleciona a correspondência para migração nem inicia qualquer alteração na biblioteca.
+- **Show entry** abre a rota normal de detalhes do destino, usando o ID interno e a fonte/ID externo do resultado. A página carrega os metadados e a lista de capítulos da fonte; o usuário pode abrir um capítulo pelo leitor existente.
+- Na ficha do destino aparece um aviso com a ação **Back to migration search**. Se o usuário abrir o leitor, o retorno normal do leitor leva primeiro de volta à ficha; de lá, o aviso retorna à busca original.
+- Antes da navegação, o Moku mantém uma sessão transitória em `seriesState.migrationSession`, com a obra de origem/destino, modo (troca ou adição de fonte), consulta, resultados já carregados, erros por fonte, filtro de idioma, extensão selecionada e offset vertical da lista.
+- Ao voltar à rota original, o modal é reaberto somente depois que a obra de origem terminou de carregar. A consulta, os resultados e a posição de scroll são restaurados. O usuário pode então clicar em **Migrate**, que continua exigindo a etapa de confirmação existente.
+- A mesma navegação e restauração atende tanto a migração/troca de fonte quanto ao modo de adicionar uma fonte. Fechar o modal, iniciar uma nova ação ou concluir a migração limpa a sessão transitória.
+- Os botões das ações permanecem desativados enquanto a busca entre fontes ainda está em andamento, para não interromper buscas pendentes e perder resultados que ainda não chegaram.
+- A interface recebeu textos em inglês em `src/lib/i18n/locales/en.json`. Não houve alteração no Tsunagu nem nos dados locais.
+
+### Arquivos alterados
+- `src/lib/state/series.svelte.ts` — tipo e armazenamento temporário da sessão de retorno; limpeza no reset do estado.
+- `src/lib/components/shared/manga/MigrateModal.svelte` — ações separadas, navegação para a ficha e captura/restauração do estado de pesquisa.
+- `src/lib/components/series/SeriesDetail.svelte` — aviso de retorno, fechamento do modal durante a navegação e reabertura ao voltar.
+- `src/lib/i18n/locales/en.json` — rótulos para inspeção e retorno.
+
+### Commit e validação
+- Moku: `c771d7064dc5087f2f491d342b69dae251d4f35e` — `feat(migration): separate entry inspection from migration`.
+- Moku CI #49975195602: **success**. Passaram diagnóstico Svelte/TypeScript, checagem de traduções, testes unitários e build frontend de produção.
+- Nenhuma alteração funcional foi feita no Tsunagu; o documento de contexto foi atualizado nos dois forks e permanece byte a byte idêntico.
+- Não foi gerado instalador nem feita validação manual no Windows nesta etapa. O retorno visual e a leitura de um capítulo ainda precisam de teste no Moku Test/Windows.
+
+### Limites que continuam pendentes
+- A restauração da pesquisa global/normal após abrir uma obra continua separada e ainda não foi implementada nesta etapa.
+- A busca de migração atual consulta a primeira página de cada fonte; esta mudança preserva os resultados que já foram carregados, não introduz paginação ou novas páginas.
+- A validação manual deve confirmar o comportamento de navegação, retorno pelo leitor, restauração do scroll e aparência dos dois botões em larguras menores.
