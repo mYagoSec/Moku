@@ -10,6 +10,7 @@
   import ContextMenu             from "#lib/components/shared/ui/ContextMenu.svelte";
   import { ArrowLeftIcon, BookmarkSimpleIcon, CircleNotchIcon } from "phosphor-svelte";
   import type { Manga, Source }  from "#lib/types/index.ts";
+  import type { SearchResult } from "#lib/server-adapters/types.ts";
   import { toBrowseManga, toSource, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
   import {
@@ -50,6 +51,58 @@
   let sources: Source[]                  = $state([]);
   let abortCtrl: AbortController | null = null;
 
+  const GENRE_DETAIL_BUDGET = 80;
+  let remainingGenreDetailBudget = 0;
+  let genreDetailFailures = $state(0);
+  let genreUnverifiedResults = $state(0);
+
+  /**
+   * Search with the first selected tag, then verify every selected tag against
+   * source metadata. When search summaries omit genres, fetch details within a
+   * bounded budget instead of displaying unverified matches.
+   */
+  async function filterRemoteResults(
+    results: SearchResult[],
+    source: Source,
+    selectedTags: string[],
+    signal: AbortSignal,
+  ): Promise<Manga[]> {
+    const accepted: Manga[] = [];
+    const mapped = results.map((result) =>
+      toBrowseManga(result, source.id, undefined, source.contentType)
+    );
+
+    for (const manga of mapped) {
+      if (signal.aborted) return accepted;
+      if (matchesAllTags(manga, selectedTags)) {
+        accepted.push(manga);
+        continue;
+      }
+      if ((manga.genre ?? []).length > 0) continue;
+      if (!manga.sourceEntryId || remainingGenreDetailBudget <= 0) {
+        genreUnverifiedResults++;
+        continue;
+      }
+
+      remainingGenreDetailBudget--;
+      try {
+        const info = await tsunagu.mangaInfo(source.id, manga.sourceEntryId, false);
+        if (signal.aborted) return accepted;
+        const genres = (info.genres ?? []).map((value) => value.trim()).filter(Boolean);
+        if (genres.length === 0) {
+          genreUnverifiedResults++;
+          continue;
+        }
+        const enriched: Manga = { ...manga, genre: genres };
+        if (matchesAllTags(enriched, selectedTags)) accepted.push(enriched);
+      } catch (error: any) {
+        if (!signal.aborted && error?.name !== "AbortError") genreDetailFailures++;
+      }
+    }
+
+    return accepted;
+  }
+
   const filtered = $derived.by(() => {
     const libMatches = libraryManga.filter((m) => matchesAllTags(m, tags));
     const libIds     = new Set(libMatches.map((m) => m.id));
@@ -72,6 +125,9 @@
     libraryManga   = [];
     visibleCount   = PAGE_SIZE;
     nextPageMap.clear();
+    remainingGenreDetailBudget = GENRE_DETAIL_BUDGET;
+    genreDetailFailures = 0;
+    genreUnverifiedResults = 0;
 
     const tagList = parseTags(filter);
     const pt      = tagList[0] ?? "";
@@ -107,7 +163,7 @@
             result = await tsunagu.search(src.id, pt, page, undefined, ctrl.signal);
           } catch { break; }
           if (!result || ctrl.signal.aborted) break;
-          const mapped = result.results.map((r) => toBrowseManga(r, src.id, undefined, src.contentType));
+          const mapped = await filterRemoteResults(result.results, src, tagList, ctrl.signal);
           pageItems.push(...mapped);
           if (!result.hasNextPage) { nextPageMap.set(src.id, -1); break; }
           else if (page === INITIAL_PAGES) nextPageMap.set(src.id, INITIAL_PAGES + 1);
@@ -131,6 +187,7 @@
     abortCtrl?.abort();
     const ctrl = new AbortController();
     abortCtrl  = ctrl;
+    remainingGenreDetailBudget = GENRE_DETAIL_BUDGET;
     try {
       await runConcurrent(srcs, async (src) => {
         const page = nextPageMap.get(src.id)!;
@@ -141,7 +198,7 @@
         } catch { nextPageMap.set(src.id, -1); return; }
         if (!result || ctrl.signal.aborted) return;
         nextPageMap.set(src.id, result.hasNextPage ? page + 1 : -1);
-        const mapped = result.results.map((r) => toBrowseManga(r, src.id, undefined, src.contentType));
+        const mapped = await filterRemoteResults(result.results, src, tags, ctrl.signal);
         if (mapped.length > 0) sourceManga = dedupeMangaById([...sourceManga, ...mapped]);
       }, ctrl.signal);
     } finally {
@@ -181,6 +238,17 @@
       <span class="loading-hint">{t("browse.genre.moreLoading")}</span>
     {/if}
   </div>
+
+  {#if genreDetailFailures > 0 || genreUnverifiedResults > 0}
+    <div class="metadata-warning">
+      {#if genreDetailFailures > 0}
+        <span>{t("browse.tag.detailErrors", { count: genreDetailFailures })}</span>
+      {/if}
+      {#if genreUnverifiedResults > 0}
+        <span>{t("browse.tag.unverified", { count: genreUnverifiedResults })}</span>
+      {/if}
+    </div>
+  {/if}
 
   {#if loadingInitial && filtered.length === 0}
     <div class="grid">
@@ -226,6 +294,7 @@
   .back:hover { color: var(--text-secondary); }
   .title { font-size: var(--text-base); font-weight: var(--weight-medium); color: var(--text-secondary); letter-spacing: var(--tracking-tight); }
   .result-count, .loading-hint { margin-left: auto; font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); letter-spacing: var(--tracking-wide); }
+  .metadata-warning { display: flex; flex-wrap: wrap; gap: var(--sp-3); padding: var(--sp-2) var(--sp-6); border-bottom: 1px solid var(--border-dim); color: var(--text-faint); font-family: var(--font-ui); font-size: var(--text-2xs); }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(100px,13vw,140px),1fr)); gap: var(--sp-4); padding: var(--sp-5) var(--sp-6) var(--sp-6); overflow-y: auto; flex: 1; align-content: start; contain: layout style; }
   .card { background: none; border: none; padding: 0; cursor: pointer; text-align: left; }
   .card:hover :global(.cover) { filter: brightness(1.06); }
