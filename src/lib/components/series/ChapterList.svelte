@@ -8,6 +8,7 @@
 
   interface Props {
     sortedChapters:  Chapter[]
+    filtersActive?:  boolean
     viewMode:        'list' | 'grid'
     loadingChapters: boolean
     selectedIds:     Set<string>
@@ -21,7 +22,7 @@
   }
 
   let {
-    sortedChapters, viewMode, loadingChapters,
+    sortedChapters, filtersActive = false, viewMode, loadingChapters,
     selectedIds, enqueueing, isLocal = false,
     onOpen, onToggleSelect, onEnqueue, onDeleteDownload,
     buildCtxItems,
@@ -142,6 +143,8 @@
       {/each}
     {/if}
 
+  {:else if filtersActive && sortedChapters.length === 0}
+    <div class="ch-empty">{t('series.chapterList.noMatchingChapters')}</div>
   {:else}
     <div style="height:{padTop}px" aria-hidden="true"></div>
 
@@ -230,6 +233,7 @@
 {/if}
 
 <style>
+  .ch-empty { display: flex; align-items: center; justify-content: center; min-height: 120px; padding: var(--sp-5); color: var(--text-faint); font-size: var(--text-sm); text-align: center; }
   .ch-scroll { flex: 1; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
   .ch-scroll-grid { padding-top: var(--sp-3); }
   .ch-scroll::-webkit-scrollbar { width: 6px; height: 6px; }

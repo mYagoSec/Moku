@@ -13,6 +13,9 @@ export type ReadingDirection = 'ltr' | 'rtl'
 export type TapZoneLayout = 'default' | 'kindle' | 'disabled'
 export type ChapterSortDir = 'desc' | 'asc'
 export type ChapterSortMode = 'source' | 'chapterNumber' | 'uploadDate'
+export type ChapterReadFilter = 'all' | 'read' | 'unread'
+export type ChapterDownloadFilter = 'all' | 'downloaded' | 'notDownloaded'
+export type ChapterBookmarkFilter = 'all' | 'bookmarked' | 'notBookmarked'
 export type ContentTypeFilter = 'all' | 'MANGA' | 'NOVEL' | 'ANIME'
 
 
@@ -95,6 +98,11 @@ export interface MangaPrefs {
 	scanlatorBlacklist: string[]
 	scanlatorForce: boolean
 	autoDownloadScanlators: string[]
+	chapterSortMode?: ChapterSortMode
+	chapterSortDir?: ChapterSortDir
+	chapterReadFilter?: ChapterReadFilter
+	chapterDownloadFilter?: ChapterDownloadFilter
+	chapterBookmarkFilter?: ChapterBookmarkFilter
 	coverUrl?: string
 	preferredVideoSource?: string
 }

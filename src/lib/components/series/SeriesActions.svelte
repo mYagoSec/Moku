@@ -10,6 +10,7 @@
   import type { Chapter } from '#lib/types/index.ts'
   import type { Folder } from '#lib/server-adapters/types.ts'
   import type { ChapterSortMode, ChapterSortDir } from '#lib/core/chapterList.ts'
+  import type { ChapterReadFilter, ChapterDownloadFilter, ChapterBookmarkFilter } from '#lib/types/settings.ts'
   import { t, type MessageKey } from '#lib/i18n/index.svelte.ts'
 
   const SORT_BUTTON_LABELS: Record<ChapterSortMode, MessageKey> = {
@@ -35,6 +36,9 @@
     sortedChapters:          Chapter[]
     sortMode:                ChapterSortMode
     sortDir:                 ChapterSortDir
+    readFilter:              ChapterReadFilter
+    downloadFilter:          ChapterDownloadFilter
+    bookmarkFilter:          ChapterBookmarkFilter
     viewMode:                'list' | 'grid'
     downloadedCount:         number
     totalCount:              number
@@ -67,6 +71,9 @@
     onOpenFolder:            () => void
     onSortModeChange:        (v: ChapterSortMode) => void
     onSortDirChange:         (v: ChapterSortDir) => void
+    onSetReadFilter:         (v: ChapterReadFilter) => void
+    onSetDownloadFilter:     (v: ChapterDownloadFilter) => void
+    onSetBookmarkFilter:     (v: ChapterBookmarkFilter) => void
     onJumpToChapter:         (id: string) => void
     mediaId:                 string
     onOpenBookmark:          (chapter: Chapter, page: number) => void
@@ -74,7 +81,7 @@
   }
 
   let {
-    chapters, sortedChapters, sortMode, sortDir, viewMode,
+    chapters, sortedChapters, sortMode, sortDir, readFilter, downloadFilter, bookmarkFilter, viewMode,
     downloadedCount, totalCount, deletingAll,
     hasSelection, selectedCount, continueChapter,
     availableScanlators, scanlatorFilter, scanlatorBlacklist, scanlatorForce,
@@ -83,7 +90,8 @@
     onMarkSelectedRead, onClearSelection, onEnqueueNext, onEnqueueMultiple,
     onDeleteAll, onRefresh, onToggleFolder, onCreateFolder,
     onSetScanlatorFilter, onSetScanlatorBlacklist, onSetScanlatorForce,
-    onOpenFolder, onSortModeChange, onSortDirChange, onJumpToChapter, mediaId, onOpenBookmark, isLocal = false,
+    onOpenFolder, onSortModeChange, onSortDirChange, onSetReadFilter, onSetDownloadFilter, onSetBookmarkFilter,
+    onJumpToChapter, mediaId, onOpenBookmark, isLocal = false,
   }: Props = $props()
 
   let sortMenuOpen:    boolean = $state(false)
@@ -91,6 +99,7 @@
   let bmOpen:          boolean = $state(false)
   let jumpInput:       string  = $state('')
   let scanFilterOpen:  boolean = $state(false)
+  let chapterFilterOpen: boolean = $state(false)
   let scanTab: 'prefer' | 'block' = $state('prefer')
   let dlOpen:          boolean = $state(false)
   let showRange:       boolean = $state(false)
@@ -104,6 +113,7 @@
 
   const hasFolders = $derived(mangaFolders.length > 0)
   const hasBookmarks = $derived(seriesState.bookmarks.some(b => b.mangaId === mediaId))
+  const hasActiveChapterFilters = $derived(readFilter !== 'all' || downloadFilter !== 'all' || bookmarkFilter !== 'all')
 
   $effect(() => {
     if (!bmOpen) return
@@ -153,6 +163,15 @@
   $effect(() => {
     if (folderPickerOpen) { setTimeout(() => document.addEventListener('mousedown', handleFolderOutside, true), 0) }
     else document.removeEventListener('mousedown', handleFolderOutside, true)
+  })
+
+  $effect(() => {
+    if (!chapterFilterOpen) return
+    function onOutside(e: MouseEvent) {
+      if (!(e.target as HTMLElement).closest('.chapter-filter-wrap')) chapterFilterOpen = false
+    }
+    setTimeout(() => document.addEventListener('mousedown', onOutside, true), 0)
+    return () => document.removeEventListener('mousedown', onOutside, true)
   })
 
   $effect(() => {
@@ -226,6 +245,51 @@
         {/if}
       </div>
     {/if}
+
+    <div class="chapter-filter-wrap">
+      <button class="icon-btn" class:active={chapterFilterOpen || hasActiveChapterFilters} onclick={() => chapterFilterOpen = !chapterFilterOpen} title={t('series.actions.chapterFilters')}>
+        <Funnel size={14} weight={hasActiveChapterFilters ? 'fill' : 'light'} />
+      </button>
+      {#if chapterFilterOpen}
+        <div class="chapter-filter-panel" role="menu">
+          <div class="chapter-filter-header">
+            <span>{t('series.actions.chapterFilters')}</span>
+            {#if hasActiveChapterFilters}
+              <button class="scan-filter-clear" type="button" onclick={() => {
+                onSetReadFilter('all')
+                onSetDownloadFilter('all')
+                onSetBookmarkFilter('all')
+              }}>{t('common.clear')}</button>
+            {/if}
+          </div>
+          <div class="chapter-filter-divider"></div>
+          <label class="chapter-filter-row">
+            <span>{t('series.actions.readStatus')}</span>
+            <select value={readFilter} onchange={(event) => onSetReadFilter((event.currentTarget as HTMLSelectElement).value as ChapterReadFilter)}>
+              <option value="all">{t('common.all')}</option>
+              <option value="read">{t('series.actions.readOnly')}</option>
+              <option value="unread">{t('series.actions.unreadOnly')}</option>
+            </select>
+          </label>
+          <label class="chapter-filter-row">
+            <span>{t('series.actions.downloadStatus')}</span>
+            <select value={downloadFilter} onchange={(event) => onSetDownloadFilter((event.currentTarget as HTMLSelectElement).value as ChapterDownloadFilter)}>
+              <option value="all">{t('common.all')}</option>
+              <option value="downloaded">{t('series.actions.downloadedOnly')}</option>
+              <option value="notDownloaded">{t('series.actions.notDownloadedOnly')}</option>
+            </select>
+          </label>
+          <label class="chapter-filter-row">
+            <span>{t('series.actions.bookmarkStatus')}</span>
+            <select value={bookmarkFilter} onchange={(event) => onSetBookmarkFilter((event.currentTarget as HTMLSelectElement).value as ChapterBookmarkFilter)}>
+              <option value="all">{t('common.all')}</option>
+              <option value="bookmarked">{t('series.actions.bookmarkedOnly')}</option>
+              <option value="notBookmarked">{t('series.actions.notBookmarkedOnly')}</option>
+            </select>
+          </label>
+        </div>
+      {/if}
+    </div>
 
     <div class="jump-wrap">
       <button class="icon-btn" class:active={jumpOpen} onclick={() => { jumpOpen = !jumpOpen; jumpInput = '' }} title={t('series.actions.jumpToChapter')}>
@@ -633,6 +697,17 @@
   .sel-action-danger:hover { background: var(--color-error-bg) !important; border-color: var(--color-error) !important; }
 
   .scan-filter-wrap { position: relative; }
+  .chapter-filter-wrap { position: relative; }
+  .chapter-filter-panel {
+    position: absolute; top: calc(100% + 6px); right: 0; z-index: var(--z-dropdown); min-width: 238px;
+    background: var(--bg-raised); border: 1px solid var(--border-base); border-radius: var(--radius-lg); padding: var(--sp-2);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5); animation: scaleIn 0.1s ease both; transform-origin: top right;
+  }
+  .chapter-filter-header { display: flex; align-items: center; justify-content: space-between; padding: 3px 5px 7px; color: var(--text-primary); font-family: var(--font-ui); font-size: var(--text-xs); letter-spacing: var(--tracking-wide); }
+  .chapter-filter-divider { height: 1px; background: var(--border-dim); margin: 0 2px 5px; }
+  .chapter-filter-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: 6px 4px; color: var(--text-muted); font-size: var(--text-xs); }
+  .chapter-filter-row select { min-width: 126px; max-width: 140px; padding: 5px 7px; border: 1px solid var(--border-base); border-radius: var(--radius-sm); background: var(--bg-surface); color: var(--text-primary); font: inherit; }
+  .chapter-filter-row select:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
   .scan-filter-panel {
     position: absolute; top: calc(100% + 6px); right: 0; z-index: var(--z-dropdown); min-width: 200px;
     background: var(--bg-raised); border: 1px solid var(--border-base);

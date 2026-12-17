@@ -107,7 +107,17 @@ class SeriesStore {
     const id = this.activeManga?.id
     if (id == null) return []
     const globals = settingsState.settings
-    return buildChapterList(this.chaptersFor(id), { ...scanlatorPrefs(this.prefsFor(id)), sortMode: globals.chapterSortMode, sortDir: globals.chapterSortDir })
+    const prefs = this.prefsFor(id)
+    const bookmarkedIds = new Set(this.bookmarks.filter((bookmark) => bookmark.mangaId === id).map((bookmark) => bookmark.chapterId))
+    const chapters = this.chaptersFor(id).map((chapter) => ({
+      ...chapter,
+      bookmarked: bookmarkedIds.has(chapter.id),
+    }))
+    return buildChapterList(chapters, {
+      ...scanlatorPrefs(prefs),
+      sortMode: prefs.chapterSortMode ?? globals.chapterSortMode,
+      sortDir: prefs.chapterSortDir ?? globals.chapterSortDir,
+    })
   })
 
   readonly readerChapterList = $derived.by(() => {

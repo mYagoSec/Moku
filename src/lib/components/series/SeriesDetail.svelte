@@ -23,7 +23,8 @@
   import { markChaptersRead }          from '#lib/state/reading.ts'
   import { linksOf }                   from '#lib/state/links.ts'
   import { cache, CACHE_KEYS }         from '#lib/core/cache/queryCache.ts'
-  import type { MangaPrefs }           from '#lib/types/settings.ts'
+  import type { MangaPrefs, ChapterSortMode, ChapterSortDir, ChapterReadFilter, ChapterDownloadFilter, ChapterBookmarkFilter } from '#lib/types/settings.ts'
+  import { filterChaptersByStatus, hasActiveChapterStatusFilters } from '#lib/core/chapterFilters.ts'
   import { addToast }                  from '#lib/state/notifications.svelte.ts'
   import { hasOverrides, loadMediaAutomation } from '#lib/state/automation.svelte.ts'
   import { errorMessage }              from '#lib/core/runBulk.ts'
@@ -102,6 +103,14 @@
   const loadingChapters = $derived(mediaId ? seriesState.isLoadingChapters(mediaId) : false)
 
   const sortedChapters  = $derived(seriesState.activeChapterList)
+  const chapterSortMode = $derived((get('chapterSortMode') ?? settingsState.settings.chapterSortMode) as ChapterSortMode)
+  const chapterSortDir = $derived((get('chapterSortDir') ?? settingsState.settings.chapterSortDir) as ChapterSortDir)
+  const chapterReadFilter = $derived((get('chapterReadFilter') ?? 'all') as ChapterReadFilter)
+  const chapterDownloadFilter = $derived((get('chapterDownloadFilter') ?? 'all') as ChapterDownloadFilter)
+  const chapterBookmarkFilter = $derived((get('chapterBookmarkFilter') ?? 'all') as ChapterBookmarkFilter)
+  const statusFilters = $derived({ read: chapterReadFilter, downloaded: chapterDownloadFilter, bookmarked: chapterBookmarkFilter })
+  const hasActiveStatusFilters = $derived(hasActiveChapterStatusFilters(statusFilters))
+  const visibleChapters = $derived(filterChaptersByStatus(sortedChapters, statusFilters))
   const hasSelection    = $derived(selectedIds.size > 0)
 
   const availableScanlators = $derived(
@@ -446,8 +455,11 @@
       {isLocal}
       {chapters}
       {sortedChapters}
-      sortMode={settingsState.settings.chapterSortMode}
-      sortDir={settingsState.settings.chapterSortDir}
+      sortMode={chapterSortMode}
+      sortDir={chapterSortDir}
+      readFilter={chapterReadFilter}
+      downloadFilter={chapterDownloadFilter}
+      bookmarkFilter={chapterBookmarkFilter}
       {viewMode}
       {downloadedCount}
       {totalCount}
@@ -477,8 +489,11 @@
       onSetScanlatorFilter={(v) => set('scanlatorFilter', v)}
       onSetScanlatorBlacklist={(v) => set('scanlatorBlacklist', v)}
       onSetScanlatorForce={(v) => set('scanlatorForce', v)}
-      onSortModeChange={(v) => updateSettings({ chapterSortMode: v })}
-      onSortDirChange={(v) => updateSettings({ chapterSortDir: v })}
+      onSortModeChange={(v) => { set('chapterSortMode', v); clearSelection() }}
+      onSortDirChange={(v) => { set('chapterSortDir', v); clearSelection() }}
+      onSetReadFilter={(v) => { set('chapterReadFilter', v); clearSelection() }}
+      onSetDownloadFilter={(v) => { set('chapterDownloadFilter', v); clearSelection() }}
+      onSetBookmarkFilter={(v) => { set('chapterBookmarkFilter', v); clearSelection() }}
       onOpenFolder={openFolderFresh}
       onJumpToChapter={(id) => chapterListRef?.scrollToChapter(id)}
       mediaId={mediaId ?? ""}
@@ -487,9 +502,10 @@
 
     <ChapterList
       bind:this={chapterListRef}
-      {sortedChapters}
+      sortedChapters={visibleChapters}
       {viewMode}
       {loadingChapters}
+      filtersActive={hasActiveStatusFilters}
       {selectedIds}
       {enqueueing}
       {isLocal}

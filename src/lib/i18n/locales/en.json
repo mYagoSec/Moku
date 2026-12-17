@@ -1340,7 +1340,17 @@
       "notDownloadedCount": "{{count}} not downloaded",
       "deleting": "Deleting…",
       "deleteAllDownloads": "Delete all downloads",
-      "downloadedCount": "{{count}} downloaded"
+      "downloadedCount": "{{count}} downloaded",
+      "chapterFilters": "Chapter filters",
+      "readStatus": "Reading status",
+      "readOnly": "Read only",
+      "unreadOnly": "Unread only",
+      "downloadStatus": "Download status",
+      "downloadedOnly": "Downloaded only",
+      "notDownloadedOnly": "Not downloaded",
+      "bookmarkStatus": "Bookmark status",
+      "bookmarkedOnly": "Bookmarked only",
+      "notBookmarkedOnly": "Not bookmarked"
     },
     "automation": {
       "delayNow": "Now",
@@ -1373,7 +1383,8 @@
     },
     "chapterList": {
       "downloaded": "Downloaded",
-      "pageShort": "p.{{page}}"
+      "pageShort": "p.{{page}}",
+      "noMatchingChapters": "No chapters match these filters."
     },
     "coverPicker": {
       "setFailed": "Couldn't set cover",
