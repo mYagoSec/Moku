@@ -217,6 +217,11 @@
   }
 
   async function selectMatch(hit: SearchHit) {
+    searchAbort?.abort();
+    searchAbort = null;
+    searchRun++;
+    searching = false;
+    searchingSourceCount = 0;
     selectedExtension = hit.extension;
     loadingMatchId = hit.extension.id + ":" + hit.sourceEntryId;
     error = null;
@@ -249,13 +254,14 @@
 
   async function retrySourceSearch(source: Extension) {
     const searchQuery = query.trim();
-    if (!searchQuery) return;
-    const run = searchRun;
-    const ctrl = searchAbort;
-    if (!ctrl || ctrl.signal.aborted) return;
+    if (!searchQuery || searching) return;
+    searchAbort?.abort();
+    const ctrl = new AbortController();
+    searchAbort = ctrl;
+    const run = ++searchRun;
     searchErrors = searchErrors.filter((entry) => entry.source.id !== source.id);
     searching = true;
-    searchingSourceCount++;
+    searchingSourceCount = 1;
     try {
       const response = await tsunagu.search(source.packageName ?? source.id, searchQuery, 1, undefined, ctrl.signal);
       if (ctrl.signal.aborted || run !== searchRun) return;
@@ -267,8 +273,9 @@
       }
     } finally {
       if (!ctrl.signal.aborted && run === searchRun) {
-        searchingSourceCount = Math.max(0, searchingSourceCount - 1);
-        if (searchingSourceCount === 0) searching = false;
+        searchingSourceCount = 0;
+        searching = false;
+        searchAbort = null;
       }
     }
   }
