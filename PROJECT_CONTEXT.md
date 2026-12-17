@@ -2097,3 +2097,43 @@ Sempre que o usuário abrir uma obra a partir de qualquer lista de pesquisa e vo
 - A validação manual continua pendente no Moku Test/Windows isolado: fechar o modal durante uma transferência de bookmarks em andamento, reabrir e confirmar que a operação incompleta é retomada; confirmar que as transferências concluídas não se repetem; abrir outro grupo durante um job ativo e confirmar que ele não é associado à coleção errada.
 - Permanecem pendentes os cenários manuais das seções 39, 40 e 41: retomada da busca/revisão, correspondências manuais e exclusões, revalidação de destinos removidos, job ativo/concluído, proteção do fallback legado e validação de bookmarks/preferências.
 - Esta etapa está implementada e aprovada em CI, mas ainda não foi validada visualmente/manual no Windows. Não usar nem modificar a biblioteca original do Suwayomi.
+
+
+## 43. Backup portátil completo do Moku (.mokubackup v2) — prioridade atual (17/12/2026)
+
+### Objetivo e comportamento
+- O backup antigo .mokubackup era um contêiner de biblioteca Mihon (.tachibk) e capas locais; as configurações do Moku eram exportadas em outro ZIP e os repositórios/extensões não eram transportados.
+- O formato foi evoluído para a versão 2, mantendo o mesmo sufixo .mokubackup e aceitando arquivos v1 já existentes. O importador também continua aceitando .tachibk.
+- Um único .mokubackup v2 contém: backup de biblioteca do Tsunagu, capas locais correspondentes às obras exportadas, URLs/nomes/tipo de conteúdo dos repositórios de extensões, metadados das extensões instaladas (package name, source ID, versão instalada e versão de repositório quando disponível, idioma/tipo de conteúdo, repositório de origem e enabled/disabled), binários APK/JAR/JS quando encontrados no diretório/cache do servidor e o JSON de configurações locais do Moku.
+- Os binários incluídos são preservados por SHA-256 e restaurados por package name. Quando um binário não foi encontrado no servidor, a restauração tenta baixar a extensão do repositório correspondente; se isso não for possível, gera aviso explícito em vez de afirmar que foi restaurada.
+- A exportação é acionada na tela Configurações > Armazenamento por “Exportar backup completo”. O Moku grava configurações pendentes, envia-as para /api/backups/export-file e salva o arquivo retornado como .mokubackup.
+- A importação pede confirmação explícita antes de carregar conteúdo de extensões (código executável), adiciona repositórios sem apagar repositórios extras preexistentes, restaura extensões antes da biblioteca para permitir o vínculo das source IDs e aplica as configurações ao final, reiniciando o Moku.
+- Extensões desativadas são preservadas como instaladas/desativadas sem serem carregadas. Extensões ativas usam o binário incluído ou o fallback do repositório.
+- Os caminhos do arquivo, nomes de pacotes, quantidade/tamanho dos componentes e SHA-256 são validados no Tsunagu. O importador continua aceitando v1 e .tachibk; a exportação nova é v2.
+
+### Arquivos e commits
+- Moku:
+  - src/lib/core/backup.ts — exportPortableMokuBackup(), grava configurações pendentes e solicita o arquivo completo ao servidor.
+  - src/lib/components/settings/sections/StorageSettings.svelte — botão de exportação, confirmação de código de extensão, contagem de extensões restauradas/falhas e aplicação das configurações.
+  - src/lib/i18n/locales/en.json e zh-CN.json — textos da nova funcionalidade.
+  - src-tauri/src/commands/backup.rs e src/lib/platform-adapters/tauri/adapter.ts — nome/sufixo .mokubackup preservado no diálogo nativo do Windows.
+  - Commits: 36cd9c20c35c27cb677a6f7f16de06c64c73840b e 5b3b8fb394ab2936f5961c8669b90cd9440fe36b.
+- Tsunagu:
+  - backend/internal/backup/mokuarchive.go e mokuarchive_write.go — parser v1/v2, escritor v2, validação, limites e checksum.
+  - backend/internal/backup/mihonfile.go — serialização Mihon para bytes.
+  - backend/internal/backup/mokuarchive_v2_test.go — round-trip v2, validação de configurações e rejeição de package name inseguro.
+  - backend/internal/api/rest/portable_backup.go — exportação/importação de repositórios, extensões e capas.
+  - backend/internal/api/rest/backup.go e backend/internal/server/server.go — integração das rotas /api/backups/export-file e /api/backups/import-file.
+  - Commits: 0e8d1196a3e8a0480df57840de32fa17a747d197, 34e5206824cf67bdcfd8f04ca1448b945fe928b2, 77a7e9f8191cb46d46c5b0ecbbab3593fdd9c665 e cd131b59cea0954fe73b8845a25b5e25bc1b9b09.
+
+### CI e validação pendente
+- Moku CI #50005880267 (commit 5b3b8fb394ab2936f5961c8669b90cd9440fe36b): **success** — instalação, diagnósticos Svelte/TypeScript, verificações de tradução, testes unitários e build de produção.
+- Tsunagu CI #50005463292 (commit cd131b59cea0954fe73b8845a25b5e25bc1b9b09): backend build/vet/test e sandbox gradle test concluídos com sucesso; cross-compile ainda estava em execução no momento deste registro.
+- O primeiro CI do Tsunagu apontou uma variável local não usada no fallback por repositório; a referência foi removida no commit cd131b5 e a nova execução passou por build/vet/test. Não considerar a execução anterior como aprovação final.
+- Validação manual no Moku Test/Windows continua pendente. Conferir uma exportação v2 real com a biblioteca atual, capas, repositórios, extensões ativas/desativadas e configurações; depois importar o mesmo arquivo em uma instalação/build isolada nova e conferir quantidades, progresso, bookmarks, links de tracking, estado das fontes, capas, configurações e ausência de duplicações. Testar também a leitura de .tachibk e .mokubackup v1.
+
+### Bootstrap único para a biblioteca que já foi testada
+- A build atualmente usada para testar a biblioteca ainda não tem a exportação v2; portanto ela não consegue produzir o novo backup completo.
+- Na primeira build corrigida, levar primeiro a biblioteca atual para ela usando o .mokubackup v1/.tachibk que já existe (e importar separadamente o antigo ZIP de configurações, caso seja necessário). Confirmar que o banco preservou ou restaurar os repositórios e extensões instaladas/estado enabled. Então gerar uma única exportação “backup completo” nessa build corrigida.
+- Depois disso, guardar esse .mokubackup v2 e importar o mesmo arquivo nas próximas builds. Só gerar outro quando biblioteca, repositórios, extensões ou configurações mudarem.
+- O arquivo é um backup portátil de dados de aplicativo, não uma cópia bruta do banco nem um clone de servidor: capítulos baixados/offline, cache e dados internos específicos de cada extensão não são incluídos. Nenhum instalador foi gerado; nenhuma biblioteca original do Suwayomi foi acessada ou modificada.
