@@ -143,6 +143,11 @@ export interface SavedSourceSearch {
 	createdAt: number
 }
 
+export interface SearchHistoryEntry {
+	query: string
+	createdAt: number
+}
+
 export interface ExtensionHealthRecord {
 	checkedAt: number
 	status: 'ok' | 'error'
@@ -212,6 +217,7 @@ export interface Settings {
 	libraryStatsAlways: boolean
 	pinnedSourceIds: string[]
 	savedSourceSearches?: Record<string, SavedSourceSearch[]>
+	searchHistory?: SearchHistoryEntry[]
 	hideSavedSourceResults?: boolean
 	disabledSearchSourceIds?: string[]
 	searchLanguageOrder?: string[]
@@ -319,6 +325,7 @@ export const DEFAULT_SETTINGS: Settings = {
 	libraryStatsAlways: false,
 	pinnedSourceIds: [],
 	savedSourceSearches: {},
+	searchHistory: [],
 	hideSavedSourceResults: false,
 	disabledSearchSourceIds: [],
 	searchLanguageOrder: [],
