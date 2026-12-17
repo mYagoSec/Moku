@@ -153,12 +153,13 @@
       return;
     }
 
+    const failedSourceIds = new Set<string>();
     for (let request = 0; request < SEARCH_PAGES; request++) {
       if (signal.aborted || popular_raw.length >= POPULAR_CEILING) break;
       const resultsBySource = new Map<string, Manga[]>();
 
       await runConcurrent(batch, async (src) => {
-        if (signal.aborted || popular_raw.length >= POPULAR_CEILING) return;
+        if (signal.aborted || popular_raw.length >= POPULAR_CEILING || failedSourceIds.has(src.id)) return;
         const page = getPopularNextPage(popular_nextPageBySource, src.id);
         if (!page) return;
 
@@ -171,7 +172,8 @@
             result.results.map((r) => toBrowseManga(r, src.id, undefined, src.contentType)),
           );
         } catch {
-          // Keep this page as the next attempt so a later load-more can retry it.
+          // Keep the current page for a later load-more attempt, not this same round.
+          failedSourceIds.add(src.id);
         }
       }, signal);
 
