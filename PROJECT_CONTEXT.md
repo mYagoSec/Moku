@@ -1140,3 +1140,12 @@ O commit `a679a3483a3a6e6422d07e7025d11c465d18df1a` preserva também os nós est
 - Nenhum backup, banco de dados, cache ou conteúdo privado do Suwayomi foi acessado ou alterado.
 - Próximo foco, depois da validação manual da navegação por fonte: pesquisa global agrupada, tags/gêneros e comparação de resultados entre fontes.
 
+## Regra permanente — projeto pessoal e idiomas (16/12/2026)
+
+Este fork é um projeto **pessoal, feito para o uso do usuário**, não um esforço de localização comunitária nem um produto cujo objetivo seja atender a vários públicos. Priorizar as necessidades, o Windows e a experiência de uso do próprio usuário. Não gastar tempo de desenvolvimento com demandas comunitárias, suporte a idiomas que ele não utiliza ou expansão de escopo sem benefício concreto para ele.
+
+**Idiomas da interface que devem receber trabalho neste projeto: somente português brasileiro (pt-BR) e inglês (en).** O inglês pode permanecer como idioma-base/fallback; quando houver trabalho de localização, o destino é pt-BR. Não criar, traduzir, revisar, testar ou manter traduções para chinês, espanhol, japonês ou qualquer outro idioma. Não executar tarefas de localização comunitária nem verificações extras cujo único propósito seja dar suporte a idiomas fora de pt-BR e en.
+
+Há conteúdo de outros idiomas que já existia ou foi adicionado anteriormente no repositório (incluindo `zh-CN.json`). **Deixar como está.** Não gastar tempo removendo, revertendo ou limpando esse conteúdo só por existir. Ele não deve ser ampliado nem virar foco de manutenção. A interface padrão também não deve passar a exibir chinês: manter inglês como fallback para idiomas do sistema sem tradução pt-BR e, quando a localização brasileira for implementada, usar pt-BR para o usuário no Brasil. A presença de um arquivo legado de idioma não é motivo para iniciar uma limpeza.
+
+Essa regra vale para Moku e Tsunagu e prevalece sobre orientações genéricas de contribuição/localização comunitária. Só ampliar esse escopo mediante pedido explícito do usuário.
