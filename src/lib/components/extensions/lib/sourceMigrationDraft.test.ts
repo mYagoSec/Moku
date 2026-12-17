@@ -95,6 +95,7 @@ test("server job resume is bound to the exact source and library group", () => {
     sourceId: "original",
     mangaIds: ["one", "two"],
     jobId: "17",
+    carriedMediaIds: ["two"],
     oldChaptersByMediaId: { one: [{ id: "chapter-1", number: 1 }] },
   };
   assert.equal(isSourceMigrationJobResumeFor(resume, "original", ["two", "one"]), true);
@@ -102,4 +103,5 @@ test("server job resume is bound to the exact source and library group", () => {
   assert.equal(isSourceMigrationJobResumeFor(resume, "original", ["one"]), false);
   assert.equal(isSourceMigrationJobResumeFor(resume, "original", ["one", "two", "three"]), false);
   assert.equal(isSourceMigrationJobResumeFor({ ...resume, oldChaptersByMediaId: { unrelated: [] } }, "original", ["one", "two"]), false);
+  assert.equal(isSourceMigrationJobResumeFor({ ...resume, carriedMediaIds: ["unrelated"] }, "original", ["one", "two"]), false);
 });

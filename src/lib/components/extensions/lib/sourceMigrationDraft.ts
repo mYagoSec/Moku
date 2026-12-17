@@ -34,6 +34,7 @@ export interface SourceMigrationJobResume {
   sourceId: string;
   mangaIds: string[];
   jobId: string;
+  carriedMediaIds: string[];
   oldChaptersByMediaId: Record<string, SourceMigrationChapterSnapshot[]>;
 }
 
@@ -51,6 +52,7 @@ export function isSourceMigrationJobResumeFor(
 ): resume is SourceMigrationJobResume {
   return !!resume && resume.version === 1 && !!resume.jobId && resume.sourceId === sourceId &&
     hasExactMangaIdSet(mangaIds, resume.mangaIds) &&
+    resume.carriedMediaIds.every(id => resume.mangaIds.includes(id)) &&
     Object.keys(resume.oldChaptersByMediaId).every(id => resume.mangaIds.includes(id));
 }
 

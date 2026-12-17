@@ -81,6 +81,7 @@
       sourceId,
       mangaIds: manga.map(item => item.id),
       jobId: serverJobId,
+      carriedMediaIds: [...carried],
       oldChaptersByMediaId: Object.fromEntries(
         [...oldChapters].map(([mediaId, chapters]) => [mediaId, chapters.map(({ id, number }) => ({ id, number }))]),
       ),
@@ -392,7 +393,7 @@
   }
 
   let serverRun = $state(false);
-  const carried = new Set<string>();
+  const carried = new Set<string>(initialJobResume?.carriedMediaIds ?? []);
   let destroyed = false;
   let pollTimer: ReturnType<typeof setTimeout> | null = null;
   $effect(() => () => { destroyed = true; if (pollTimer) clearTimeout(pollTimer); });
