@@ -4,7 +4,7 @@ import type { MangaPrefs } from '#lib/types/settings.ts'
 import { DEFAULT_MANGA_PREFS }                            from '#lib/types/settings.ts'
 import { settingsState, updateSettings }              from '#lib/state/settings.svelte.ts'
 import { tsunagu }                                    from '#lib/server-adapters/tsunagu/index.ts'
-import type { LibraryEntry, Chapter as TsunaguChapter, ReadingProgress } from '#lib/server-adapters/types.ts'
+import type { Extension, LibraryEntry, Chapter as TsunaguChapter, ReadingProgress } from '#lib/server-adapters/types.ts'
 import { buildChapterList, deriveChapterNumber }      from '#lib/core/chapterList.ts'
 import { clearPageCache }                             from '#lib/core/cache/pageCache.ts'
 import { cache, CACHE_KEYS }                         from '#lib/core/cache/queryCache.ts'
@@ -22,6 +22,29 @@ export function seriesHref(m: { id: string; extensionId?: string; sourceEntryId?
   const mid = encodeURIComponent(m.id)
   if (!m.extensionId || !m.sourceEntryId) return `/series/_/_?mid=${mid}`
   return `/series/${encodeURIComponent(m.extensionId)}/${encodeURIComponent(m.sourceEntryId)}?mid=${mid}`
+}
+
+export interface MigrationSearchHit {
+  id: string;
+  sourceEntryId: string;
+  title: string;
+  coverUrl: string | null;
+  similarity: number;
+  extension: Extension;
+}
+
+export interface MigrationSearchSession {
+  sourceMediaId: string;
+  sourceExtensionId: string;
+  sourceEntryId: string;
+  mode: "switch" | "add";
+  query: string;
+  results: MigrationSearchHit[];
+  searchErrors: { source: Extension; message: string }[];
+  selectedExtensionId: string | null;
+  selectedLang: string;
+  resultsScrollTop: number;
+  target: { mediaId: string; extensionId: string; sourceEntryId: string; title: string };
 }
 
 // Old links and bookmarks name a title as "extension:sourceId"; the server knows its media id.
@@ -71,6 +94,7 @@ class SeriesStore {
   previewManga        = $state<Manga | null>(null)
   activeChapter       = $state<Chapter | null>(null)
   bookmarks           = $state<BookmarkEntry[]>([])
+  migrationSession    = $state<MigrationSearchSession | null>(null)
 
   #resume      = $state<Map<string, ResumePoint>>(new Map())
   #rawChapters = $state<Map<string, Chapter[]>>(new Map())
@@ -181,6 +205,7 @@ class SeriesStore {
     this.activeManga = null
     this.previewManga = null
     this.activeChapter = null
+    this.migrationSession = null
   }
 
   invalidateChapters(mediaId: string) {

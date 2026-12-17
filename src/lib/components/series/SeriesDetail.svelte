@@ -44,6 +44,16 @@
   let { extensionId, sourceEntryId, mid }: Props = $props()
 
   const hasSource = $derived(extensionId !== '_' && sourceEntryId !== '_')
+  const isMigrationCandidate = $derived(
+    !!seriesState.migrationSession &&
+    seriesState.migrationSession.target.extensionId === extensionId &&
+    seriesState.migrationSession.target.sourceEntryId === sourceEntryId
+  )
+  const shouldResumeMigration = $derived(
+    !!seriesState.migrationSession &&
+    seriesState.migrationSession.sourceExtensionId === extensionId &&
+    seriesState.migrationSession.sourceEntryId === sourceEntryId
+  )
 
   let mediaId = $state<string | null>(null)
   let manga   = $state<Manga | null>(null)
@@ -70,6 +80,17 @@
   let metadataOpen:    boolean      = $state(false)
   let chapterListEl:   HTMLDivElement | null = $state(null)
   let chapterListRef:  ChapterList | undefined = $state(undefined)
+
+  $effect(() => {
+    const session = seriesState.migrationSession
+    if (!session || !shouldResumeMigration || isMigrationCandidate || manga?.id !== session.sourceMediaId) return
+    if (session.mode === 'add') addSourceOpen = true
+    else migrateOpen = true
+  })
+
+  function clearMigrationSession() {
+    if (seriesState.migrationSession?.sourceMediaId === manga?.id) seriesState.migrationSession = null
+  }
 
   let openAbort:   AbortController | null = null
   let prevMediaId: string | null = null
@@ -382,6 +403,14 @@
 
 <div class="root" role="presentation">
 
+  {#if isMigrationCandidate && seriesState.migrationSession}
+    <div class="migration-return-banner">
+      <span>{t('shared.migrate.viewingCandidate')}: <strong>{seriesState.migrationSession.target.title}</strong></span>
+      <button type="button" onclick={() => history.back()}>{t('shared.migrate.returnToSearch')}</button>
+    </div>
+  {/if}
+
+  <div class="detail-content">
   <SeriesHeader
     {isLocal}
     {manga}
@@ -401,7 +430,7 @@
     onRead={(cc) => { if (manga) seriesState.openReaderForChapter(cc.chapter, manga) }}
     onToggleLibrary={toggleLibrary}
     onDeleteAll={deleteAllDownloads}
-    onMigrateOpen={() => migrateOpen = true}
+    onMigrateOpen={() => { seriesState.migrationSession = null; migrateOpen = true }}
     onSourcesOpen={() => sourcesOpen = true}
     onAutoOpen={() => autoOpen = true}
     onTrackerOpen={() => trackerOpen = true}
@@ -471,6 +500,7 @@
       {buildCtxItems}
     />
   </div>
+  </div>
 </div>
 
 {#if autoOpen && manga}
@@ -517,8 +547,11 @@
   <MigrateModal
     {manga}
     currentChapters={seriesState.chaptersFor(manga.id)}
-    onClose={() => migrateOpen = false}
-    onMigrated={(newManga) => { migrateOpen = false; goto(seriesHref(newManga), { replaceState: true, invalidateAll: true }) }}
+    sourceRouteExtensionId={extensionId}
+    sourceRouteEntryId={sourceEntryId}
+    onShowEntry={(destination) => { migrateOpen = false; goto(seriesHref(destination)) }}
+    onClose={() => { migrateOpen = false; clearMigrationSession() }}
+    onMigrated={(newManga) => { migrateOpen = false; seriesState.migrationSession = null; goto(seriesHref(newManga), { replaceState: true, invalidateAll: true }) }}
   />
 {/if}
 
@@ -528,7 +561,7 @@
     title={manga.title}
     sources={manga.sources}
     onChanged={reloadAfterSourceChange}
-    onAddSource={() => addSourceOpen = true}
+    onAddSource={() => { seriesState.migrationSession = null; addSourceOpen = true }}
     onSplit={() => addToast({ kind: 'success', title: t('series.sources.splitDone'), body: t('series.sources.splitDoneBody') })}
     onClose={() => sourcesOpen = false}
   />
@@ -539,13 +572,21 @@
     {manga}
     mode="add"
     currentChapters={seriesState.chaptersFor(manga.id)}
-    onClose={() => addSourceOpen = false}
-    onMigrated={() => { addSourceOpen = false; void reloadAfterSourceChange() }}
+    sourceRouteExtensionId={extensionId}
+    sourceRouteEntryId={sourceEntryId}
+    onShowEntry={(destination) => { addSourceOpen = false; goto(seriesHref(destination)) }}
+    onClose={() => { addSourceOpen = false; clearMigrationSession() }}
+    onMigrated={() => { addSourceOpen = false; seriesState.migrationSession = null; void reloadAfterSourceChange() }}
   />
 {/if}
 
 <style>
-  .root { display: flex; height: 100%; overflow: hidden; animation: screenIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .list-wrap { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .root { display: flex; flex-direction: column; height: 100%; overflow: hidden; animation: screenIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .detail-content { display: flex; flex: 1; min-height: 0; min-width: 0; overflow: hidden; }
+  .migration-return-banner { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: 8px var(--sp-4); border-bottom: 1px solid var(--accent-dim); background: var(--accent-muted); color: var(--accent-fg); font-size: var(--text-xs); flex-shrink: 0; }
+  .migration-return-banner strong { font-weight: var(--weight-semibold); }
+  .migration-return-banner button { flex-shrink: 0; padding: 5px 9px; border: 1px solid var(--accent-dim); border-radius: var(--radius-md); background: transparent; color: var(--accent-fg); font-family: var(--font-ui); font-size: var(--text-2xs); cursor: pointer; }
+  .migration-return-banner button:hover { background: var(--accent-dim); }
+  .list-wrap { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
   @keyframes drawerIn { from { opacity: 0; transform: translateX(-12px) } to { opacity: 1; transform: translateX(0) } }
 </style>

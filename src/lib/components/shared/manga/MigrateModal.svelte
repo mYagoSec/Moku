@@ -15,15 +15,19 @@
   import { t } from "#lib/i18n/index.svelte.ts";
   import { GraphQLError } from "#lib/graphql/client.ts";
   import { mapEntryToManga } from "#lib/core/manga.ts";
+  import { seriesState } from "#lib/state/series.svelte.ts";
 
   interface Props {
     manga:           Manga;
     currentChapters: Chapter[];
     onClose:         () => void;
     onMigrated:      (newManga: Manga) => void;
+    onShowEntry:     (destination: Manga) => void;
     mode?:           "switch" | "add";
+    sourceRouteExtensionId?: string;
+    sourceRouteEntryId?: string;
   }
-  let { manga, currentChapters, onClose, onMigrated, mode = "switch" }: Props = $props();
+  let { manga, currentChapters, onClose, onMigrated, onShowEntry, mode = "switch", sourceRouteExtensionId, sourceRouteEntryId }: Props = $props();
 
   // Servers with title sources keep the old source attached when switching.
   const keepsOldSource = $derived(!!manga.sources);
@@ -51,14 +55,25 @@
   }
 
 
+  const savedMigrationSession = untrack(() => {
+    const session = seriesState.migrationSession;
+    return session?.sourceMediaId === manga.id && session.mode === mode ? session : null;
+  });
+
   function onKey(e: KeyboardEvent) { if (e.key === "Escape") onClose(); }
 
-  let step: Step                      = $state("source");
+  let step: Step                      = $state(savedMigrationSession ? "search" : "source");
   let extensions: Extension[]         = $state([]);
   let loadingSources                  = $state(true);
-  let selectedExtension: Extension | null = $state(null);
-  let selectedLang                    = $state("all");
+  let selectedExtension: Extension | null = $state(
+    savedMigrationSession?.selectedExtensionId
+      ? savedMigrationSession.results.find((hit) => hit.extension.id === savedMigrationSession.selectedExtensionId)?.extension ?? null
+      : null,
+  );
+  let selectedLang                    = $state(savedMigrationSession?.selectedLang ?? "all");
   let langStripEl: HTMLDivElement | undefined = $state();
+  let resultsEl: HTMLDivElement | undefined = $state();
+  let restoreResultsScrollTop = $state(savedMigrationSession?.resultsScrollTop ?? 0);
   let langStripOverflow = $state(false);
 
   const stepIdx        = $derived(STEPS.indexOf(step));
@@ -101,11 +116,11 @@
       .filter((group) => group.hits.length > 0 || !!group.error)
   );
 
-  let query          = $state(untrack(() => manga.title));
-  let results: SearchHit[] = $state([]);
+  let query          = $state(untrack(() => savedMigrationSession?.query ?? manga.title));
+  let results: SearchHit[] = $state(savedMigrationSession?.results ?? []);
   let searching      = $state(false);
   let searchingSourceCount = $state(0);
-  let searchErrors: { source: Extension; message: string }[] = $state([]);
+  let searchErrors: { source: Extension; message: string }[] = $state(savedMigrationSession?.searchErrors ?? []);
   let searchAbort: AbortController | null = null;
   let searchRun = 0;
   let selectedMatch: Match | null = $state<Match | null>(null);
@@ -128,6 +143,48 @@
   });
   const chapterDiff = $derived(selectedMatch ? selectedMatch.chapterCount - totalCount : 0);
   const chapterDiffAbs = $derived(Math.abs(chapterDiff));
+
+  $effect(() => {
+    const element = resultsEl;
+    const target = restoreResultsScrollTop;
+    if (step !== "search" || loadingSources || !element || target <= 0) return;
+    const frame = requestAnimationFrame(() => {
+      if (resultsEl !== element || restoreResultsScrollTop !== target) return;
+      element.scrollTop = target;
+      restoreResultsScrollTop = 0;
+    });
+    return () => cancelAnimationFrame(frame);
+  });
+
+  function showEntry(hit: SearchHit) {
+    const extension = hit.extension;
+    const extensionId = extension.packageName ?? extension.id;
+    seriesState.migrationSession = {
+      sourceMediaId: manga.id,
+      sourceExtensionId: sourceRouteExtensionId ?? manga.extensionId ?? manga.sourceId ?? "_",
+      sourceEntryId: sourceRouteEntryId ?? manga.sourceEntryId ?? "_",
+      mode,
+      query,
+      results,
+      searchErrors,
+      selectedExtensionId: selectedExtension?.id ?? null,
+      selectedLang,
+      resultsScrollTop: resultsEl?.scrollTop ?? 0,
+      target: { mediaId: hit.id, extensionId, sourceEntryId: hit.sourceEntryId, title: hit.title },
+    };
+    onShowEntry({
+      id: hit.id,
+      title: hit.title,
+      thumbnailUrl: hit.coverUrl ?? "",
+      inLibrary: false,
+      contentType: extension.contentType,
+      sourceId: extension.id,
+      sourceEntryId: hit.sourceEntryId,
+      extensionId,
+      sourceName: extension.displayName || extension.name,
+      source: { id: extension.id, name: extension.name, displayName: extension.displayName, iconUrl: extension.iconUrl },
+    });
+  }
 
   function scrollLangStrip(dir: -1 | 1) {
     if (!langStripEl) return;
@@ -152,8 +209,17 @@
         );
         extensions = filtered;
         const langs = new Set(filtered.map(e => e.lang));
-        const prefLang = (libraryState as any).preferredExtensionLang ?? "";
-        if (prefLang && langs.has(prefLang) && langs.size > 1) selectedLang = prefLang;
+        if (savedMigrationSession) {
+          selectedLang = savedMigrationSession.selectedLang;
+          selectedExtension = savedMigrationSession.selectedExtensionId
+            ? filtered.find((extension) => extension.id === savedMigrationSession.selectedExtensionId)
+              ?? savedMigrationSession.results.find((hit) => hit.extension.id === savedMigrationSession.selectedExtensionId)?.extension
+              ?? null
+            : null;
+        } else {
+          const prefLang = (libraryState as any).preferredExtensionLang ?? "";
+          if (prefLang && langs.has(prefLang) && langs.size > 1) selectedLang = prefLang;
+        }
       })
       .catch(console.error)
       .finally(() => { loadingSources = false; });
@@ -458,7 +524,7 @@
 
           {#if error}<p class="error"><Warning size={13} weight="light" /> {error}</p>{/if}
 
-          <div class="results">
+          <div class="results" bind:this={resultsEl}>
             {#if searching && results.length === 0}
               <div class="search-progress">
                 <CircleNotch size={13} weight="light" class="anim-spin" />
@@ -486,7 +552,7 @@
                       {#if group.error}<span class="migration-source-error">{group.error}</span>{/if}
                     </div>
                     {#each group.hits as hit, idx (hit.extension.id + ":" + hit.sourceEntryId)}
-                      <button class="result-row" onclick={() => selectMatch(hit)} disabled={loadingMatchId !== null}>
+                      <div class="result-row">
                         <div class="result-cover-wrap">
                           <Thumbnail src={hit.coverUrl ?? ""} alt={hit.title} class="result-cover" />
                         </div>
@@ -501,12 +567,19 @@
                             <span class="sim-label">{Math.round(hit.similarity * 100)}%</span>
                           </div>
                         </div>
-                        {#if loadingMatchId === hit.extension.id + ":" + hit.sourceEntryId}
-                          <CircleNotch size={13} weight="light" class="anim-spin" style="color:var(--text-faint);flex-shrink:0" />
-                        {:else}
-                          <ArrowRight size={13} weight="light" style="color:var(--text-faint);flex-shrink:0;opacity:0.4" />
-                        {/if}
-                      </button>
+                        <div class="result-actions">
+                          <button class="result-action result-show-btn" type="button" onclick={() => showEntry(hit)} disabled={loadingMatchId !== null || searching}>
+                            {t("shared.migrate.showEntry")}
+                          </button>
+                          <button class="result-action result-migrate-btn" type="button" onclick={() => selectMatch(hit)} disabled={loadingMatchId !== null || searching}>
+                            {#if loadingMatchId === hit.extension.id + ":" + hit.sourceEntryId}
+                              <CircleNotch size={12} weight="light" class="anim-spin" />
+                            {:else}
+                              {t("shared.migrate.migrate")}
+                            {/if}
+                          </button>
+                        </div>
+                      </div>
                     {/each}
                     {#if group.error}
                       <button class="retry-source" onclick={() => retrySourceSearch(group.extension)}>{t("shared.migrate.retrySource")}</button>
@@ -716,9 +789,21 @@
   .migration-chapter-sample b { color: var(--text-faint); font-weight: var(--weight-medium); }
   .migration-chapter-sample small { color: var(--text-faint); }
   .results { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; }
-  .result-row { display: flex; align-items: center; gap: var(--sp-3); padding: 6px var(--sp-2); border-radius: var(--radius-md); border: none; background: none; text-align: left; width: 100%; cursor: pointer; transition: background var(--t-fast); }
-  .result-row:hover:not(:disabled) { background: var(--bg-raised); }
-  .result-row:disabled { opacity: 0.5; cursor: default; }
+  .result-row { display: flex; align-items: center; gap: var(--sp-3); padding: 7px var(--sp-2); border-radius: var(--radius-md); transition: background var(--t-fast); }
+  .result-row:hover { background: var(--bg-raised); }
+  .result-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+  .result-action { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 6px 9px; border-radius: var(--radius-md); font-family: var(--font-ui); font-size: var(--text-2xs); letter-spacing: var(--tracking-wide); white-space: nowrap; cursor: pointer; transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast); }
+  .result-action:disabled { opacity: .45; cursor: default; }
+  .result-show-btn { border: 1px solid var(--border-dim); background: none; color: var(--text-muted); }
+  .result-show-btn:hover:not(:disabled) { background: var(--bg-overlay); border-color: var(--border-strong); color: var(--text-primary); }
+  .result-migrate-btn { border: 1px solid var(--accent-dim); background: var(--accent-muted); color: var(--accent-fg); }
+  .result-migrate-btn:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-dim); }
+  @media (max-width: 620px) {
+    .result-row { flex-wrap: wrap; }
+    .result-info { flex-basis: calc(100% - 54px); }
+    .result-actions { width: 100%; padding-left: 48px; }
+    .result-action { flex: 1; }
+  }
   .result-cover-wrap { width: 36px; height: 54px; border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-raised); border: 1px solid var(--border-dim); flex-shrink: 0; }
   :where(.result-cover-wrap) :global(.result-cover) { width: 100%; height: 100%; object-fit: cover; }
   .result-info { flex: 1; display: flex; flex-direction: column; gap: 4px; overflow: hidden; min-width: 0; }
