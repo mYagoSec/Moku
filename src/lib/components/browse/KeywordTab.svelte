@@ -9,7 +9,7 @@
   import ExtensionIcon          from "#lib/components/extensions/ExtensionIcon.svelte";
   import type { Manga, Source } from "#lib/types/index.ts";
   import { toBrowseManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
-  import { shuffleItems } from "#lib/components/browse/lib/shuffle.ts";
+  import { reconcileShuffledOrder, shuffleItems } from "#lib/components/browse/lib/shuffle.ts";
   import { canonicalLang, langBadge, LANG_ALL } from "#lib/core/lang.ts";
   import { t, tSplit } from "#lib/i18n/index.svelte.ts";
 
@@ -285,11 +285,7 @@
         pop_shuffledIds = incomingIds;
         return;
       }
-      const available = new Set(incomingIds);
-      const current = pop_shuffledIds.filter((id) => available.has(id));
-      const existing = new Set(current);
-      const added = incomingIds.filter((id) => !existing.has(id));
-      pop_shuffledIds = [...current, ...shuffleItems(added)];
+      pop_shuffledIds = reconcileShuffledOrder(pop_shuffledIds, incomingIds);
     });
   });
 
