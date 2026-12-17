@@ -70,10 +70,12 @@ test("missing status metadata is treated as UNKNOWN", () => {
   assert.equal(matchesStatus({ status: "COMPLETED" }, ["COMPLETED"]), true);
 });
 
-test("missing specific status asks for details before excluding the result", () => {
+test("missing or UNKNOWN specific status asks for details before exclusion", () => {
   assert.equal(needsTagSearchDetails({}, [], "AND", false, ["COMPLETED"]), true);
+  assert.equal(needsTagSearchDetails({ status: "UNKNOWN" }, [], "AND", false, ["COMPLETED"]), true);
   assert.equal(needsTagSearchDetails({ status: "ONGOING" }, [], "AND", false, ["COMPLETED"]), false);
   assert.equal(needsTagSearchDetails({}, [], "AND", false, ["UNKNOWN"]), false);
+  assert.equal(needsTagSearchDetails({ status: "UNKNOWN" }, [], "AND", false, ["UNKNOWN"]), false);
 });
 
 test("missing genres ask for details only when tag verification is required", () => {
