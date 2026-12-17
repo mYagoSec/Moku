@@ -20,6 +20,7 @@
     type KeywordSearchRow,
   } from "#lib/components/browse/lib/keywordSearchSession.ts";
   import { canonicalLang, langBadge, LANG_ALL } from "#lib/core/lang.ts";
+  import { filterEnabledSources, setSourceEnabled } from "#lib/components/browse/lib/sourceParticipation.ts";
   import { t, tSplit } from "#lib/i18n/index.svelte.ts";
 
   interface Props {
@@ -234,7 +235,9 @@
     }, 2000);
   }
 
-  const kw_disabledSourceIds = $derived(new Set(settingsState.settings.disabledSearchSourceIds ?? []));
+  const kw_disabledPopularSourceIds = $derived(new Set(settingsState.settings.disabledPopularSourceIds ?? []));
+  const kw_disabledSearchSourceIds = $derived(new Set(settingsState.settings.disabledSearchSourceIds ?? []));
+  const kw_enabledPopularSourceCount = $derived(filterEnabledSources(allSources, [...kw_disabledPopularSourceIds]).length);
   const kw_languagePriority = $derived.by(() => {
     const saved = settingsState.settings.searchLanguageOrder ?? [];
     const valid = [...new Set(saved.filter((lang) => availableLangs.includes(lang)))];
@@ -245,7 +248,7 @@
   });
 
   const kw_visibleSources = $derived.by(() => {
-    let srcs = allSources.filter((source) => !kw_disabledSourceIds.has(source.id));
+    let srcs = filterEnabledSources(allSources, [...kw_disabledSearchSourceIds]);
     if (kw_selectedLangs.size > 0)
       srcs = srcs.filter((source) => source.lang === LANG_ALL || kw_selectedLangs.has(source.lang));
     const priority = kw_languagePriority;
@@ -344,12 +347,25 @@
     if (kw_localQuery.trim()) void kwDoSearch(kw_localQuery);
   }
 
-  function kwToggleSource(sourceId: string, enabled: boolean) {
-    const disabled = new Set(settingsState.settings.disabledSearchSourceIds ?? []);
-    if (enabled) disabled.delete(sourceId);
-    else disabled.add(sourceId);
-    updateSettings({ disabledSearchSourceIds: [...disabled] });
+  function kwToggleSearchSource(sourceId: string, enabled: boolean) {
+    updateSettings({
+      disabledSearchSourceIds: setSourceEnabled(
+        settingsState.settings.disabledSearchSourceIds ?? [],
+        sourceId,
+        enabled,
+      ),
+    });
     if (kw_localQuery.trim()) void kwDoSearch(kw_localQuery);
+  }
+
+  function kwTogglePopularSource(sourceId: string, enabled: boolean) {
+    updateSettings({
+      disabledPopularSourceIds: setSourceEnabled(
+        settingsState.settings.disabledPopularSourceIds ?? [],
+        sourceId,
+        enabled,
+      ),
+    });
   }
 
   function kwMoveLanguage(lang: string, delta: number) {
@@ -579,16 +595,37 @@
       </div>
       <div class="advancedDivider"></div>
       <div class="advancedHeader">
-        <span class="advancedTitle">{t("browse.keyword.sources")}</span>
-        <span class="advancedFooter">{kw_visibleSources.length} / {allSources.length}</span>
+        <span class="advancedTitle">{t("browse.keyword.popularSources")}</span>
+        <span class="advancedFooter">{kw_enabledPopularSourceCount} / {allSources.length}</span>
       </div>
+      <p class="advancedDescription">{t("browse.keyword.popularSourcesHint")}</p>
       <div class="sourceSelectionList">
         {#each allSources as source (source.id)}
           <label class="sourceSelectionRow">
             <input
               type="checkbox"
-              checked={!kw_disabledSourceIds.has(source.id)}
-              onchange={(event) => kwToggleSource(source.id, (event.currentTarget as HTMLInputElement).checked)}
+              checked={!kw_disabledPopularSourceIds.has(source.id)}
+              onchange={(event) => kwTogglePopularSource(source.id, (event.currentTarget as HTMLInputElement).checked)}
+            />
+            <ExtensionIcon src={source.iconUrl} alt="" size={16} />
+            <span>{source.displayName}</span>
+            <small>{langBadge(source.lang)}</small>
+          </label>
+        {/each}
+      </div>
+      <div class="advancedDivider"></div>
+      <div class="advancedHeader">
+        <span class="advancedTitle">{t("browse.keyword.searchSources")}</span>
+        <span class="advancedFooter">{kw_visibleSources.length} / {allSources.length}</span>
+      </div>
+      <p class="advancedDescription">{t("browse.keyword.searchSourcesHint")}</p>
+      <div class="sourceSelectionList">
+        {#each allSources as source (source.id)}
+          <label class="sourceSelectionRow">
+            <input
+              type="checkbox"
+              checked={!kw_disabledSearchSourceIds.has(source.id)}
+              onchange={(event) => kwToggleSearchSource(source.id, (event.currentTarget as HTMLInputElement).checked)}
             />
             <ExtensionIcon src={source.iconUrl} alt="" size={16} />
             <span>{source.displayName}</span>
@@ -653,7 +690,9 @@
       </svg>
       <p class="emptyText">{t("browse.keyword.emptyTitle")}</p>
       <p class="emptyHint">
-        {#if hasMultipleLangs}
+        {#if allSources.length > 0 && kw_enabledPopularSourceCount === 0}
+          {t("browse.keyword.noPopularSources")}
+        {:else if hasMultipleLangs}
           {t("browse.keyword.sourcesAndLanguages", { sources: t("browse.keyword.sourceCount", { count: kw_visibleCount }), languages: t("browse.keyword.languageCount", { count: kw_selectedLangs.size }) })}
         {:else}
           {t("browse.keyword.sourceCount", { count: kw_visibleCount })}
@@ -768,6 +807,7 @@
   .sourceSelectionRow input { flex: 0 0 auto; accent-color: var(--accent); }
   .sourceSelectionRow span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
   .sourceSelectionRow small { color: var(--text-faint); font-size: 9px; }
+  .advancedDescription { margin: -2px 0 2px; color: var(--text-faint); font-size: var(--text-2xs); line-height: 1.4; }
   .advancedHeader { display: flex; align-items: center; justify-content: space-between; }
   .advancedTitle { font-family: var(--font-ui); font-size: var(--text-xs); color: var(--text-muted); letter-spacing: var(--tracking-wide); }
   .advancedActions { display: flex; gap: var(--sp-2); }

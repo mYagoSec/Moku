@@ -2,6 +2,7 @@ import type { Settings }    from '#lib/types/settings.ts'
 import { DEFAULT_SETTINGS, ZOOM_MIN, ZOOM_MAX } from '#lib/types/settings.ts'
 import { saveSettings }     from '#lib/core/persistence/persist.ts'
 import { normalizeSearchHistory, normalizeSourceSearchHistory } from '#lib/core/searchHistory.ts'
+import { normalizeSourceParticipationSettings } from '#lib/components/browse/lib/sourceParticipation.ts'
 
 export const settingsState = $state({
   settings: { ...DEFAULT_SETTINGS } as Settings,
@@ -73,6 +74,9 @@ export async function loadSettingsIntoState(raw: unknown) {
     }
     migrated.searchHistory = normalizeSearchHistory(loaded.searchHistory)
     migrated.sourceSearchHistory = normalizeSourceSearchHistory(loaded.sourceSearchHistory)
+    const sourceParticipation = normalizeSourceParticipationSettings(migrated)
+    migrated.disabledPopularSourceIds = sourceParticipation.disabledPopularSourceIds
+    migrated.disabledSearchSourceIds = sourceParticipation.disabledSearchSourceIds
     Object.assign(settingsState.settings, migrated)
   }
   settingsState.loaded = true

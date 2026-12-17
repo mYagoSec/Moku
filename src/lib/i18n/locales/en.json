@@ -1904,7 +1904,12 @@
       "missingChapterCount_one": "{{count}} missing chapter",
       "missingChapterCount_other": "{{count}} missing chapters",
       "chapterCountLoading": "Checking chapters…",
-      "chapterCountUnavailable": "Chapter count unavailable"
+      "chapterCountUnavailable": "Chapter count unavailable",
+      "popularSources": "POPULAR SOURCES",
+      "popularSourcesHint": "Choose which installed sources contribute to Popular.",
+      "searchSources": "GLOBAL SEARCH SOURCES",
+      "searchSourcesHint": "Choose which installed sources are searched when you enter a keyword.",
+      "noPopularSources": "No sources are enabled for Popular. Re-enable at least one in Advanced options."
     },
     "tag": {
       "filterPlaceholder": "Filter genres…",

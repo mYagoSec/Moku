@@ -228,6 +228,7 @@ export interface Settings {
 	searchHistory?: SearchHistoryEntry[]
 	sourceSearchHistory?: Record<string, SearchHistoryEntry[]>
 	hideSavedSourceResults?: boolean
+	disabledPopularSourceIds?: string[]
 	disabledSearchSourceIds?: string[]
 	searchLanguageOrder?: string[]
 	extensionHealth?: Record<string, ExtensionHealthRecord>
@@ -337,6 +338,7 @@ export const DEFAULT_SETTINGS: Settings = {
 	searchHistory: [],
 	sourceSearchHistory: {},
 	hideSavedSourceResults: false,
+	disabledPopularSourceIds: [],
 	disabledSearchSourceIds: [],
 	searchLanguageOrder: [],
 	extensionHealth: {},

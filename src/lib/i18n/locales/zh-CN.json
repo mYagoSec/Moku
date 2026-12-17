@@ -47,7 +47,12 @@
       "searchingSources_other": "正在搜索 {{count}} 个源",
       "sourceCount_one": "{{count}} 个源",
       "sourceCount_other": "{{count}} 个源",
-      "sourcesAndLanguages": "{{sources}} · {{languages}}"
+      "sourcesAndLanguages": "{{sources}} · {{languages}}",
+      "popularSources": "热门内容来源",
+      "popularSourcesHint": "选择哪些已安装的来源参与热门内容。",
+      "searchSources": "全局搜索来源",
+      "searchSourcesHint": "选择输入关键词时要搜索的已安装来源。",
+      "noPopularSources": "热门内容未启用任何来源。请在高级选项中重新启用至少一个来源。"
     },
     "search": {
       "localSource": "本地源",
