@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { shuffleItems } from "#lib/components/browse/lib/shuffle.ts";
+import { reconcileShuffledOrder, shuffleItems } from "#lib/components/browse/lib/shuffle.ts";
 import {
   buildTagSearchPlans,
   isNativeTagFilterAuthoritative,
@@ -194,6 +194,25 @@ test("shuffleItems handles empty and single-result lists", () => {
 
 test("shuffleItems safely clamps a random sample at the upper boundary", () => {
   const shuffled = shuffleItems([1, 2, 3], () => 1);
-  assert.deepEqual(shuffled, [2, 3, 1]);
+  assert.deepEqual(shuffled, [1, 2, 3]);
   assert.deepEqual([...shuffled].sort(), [1, 2, 3]);
+});
+
+
+test("reconcileShuffledOrder preserves loaded order and shuffles only newly loaded IDs", () => {
+  const order = reconcileShuffledOrder(
+    ["b", "a", "removed"],
+    ["a", "b", "c", "d", "c"],
+    () => 0,
+  );
+  assert.deepEqual(order, ["b", "a", "d", "c"]);
+  assert.equal(new Set(order).size, order.length);
+});
+
+test("reconcileShuffledOrder removes missing IDs and supports an empty update", () => {
+  assert.deepEqual(
+    reconcileShuffledOrder(["a", "b", "c"], ["b", "c"]),
+    ["b", "c"],
+  );
+  assert.deepEqual(reconcileShuffledOrder(["a"], []), []);
 });
