@@ -234,6 +234,17 @@ export const library = {
 		await gql(`mutation CancelMigration { cancelMigration { id } }`, undefined, baseUrl())
 	},
 
+	async cancelMigrationItem(mediaId: string): Promise<MigrationJob | null> {
+		const data = await gql<{ cancelMigration: MigrationJob | null }>(
+			`mutation CancelMigrationItem($mediaId: ID!) {
+				cancelMigration(mediaId: $mediaId) { ${MIGRATION_JOB} }
+			}`,
+			{ mediaId },
+			baseUrl(),
+		)
+		return data.cancelMigration
+	},
+
 	async migrateMedia(fromMediaId: string, toExtensionId: string, toExternalId: string): Promise<LibraryEntry> {
 		const data = await gql<{ migrateMedia: LibraryEntry }>(
 			`mutation MigrateMedia($fromMediaId: ID!, $toExtensionId: ID!, $toExternalId: String!) {

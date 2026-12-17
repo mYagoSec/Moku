@@ -1803,7 +1803,7 @@
     },
     "migrate": {
       "toastComplete": "Migration complete",
-      "toastBody": "{{migrated}} migrated, {{failed}} failed",
+      "toastBody": "{{migrated}} migrated, {{failed}} failed, {{skipped}} skipped",
       "eyebrow": "Source migration",
       "titlesInLibrary_one": "{{count}} title in library",
       "titlesInLibrary_other": "{{count}} titles in library",
@@ -1813,8 +1813,8 @@
       "searchingProgress": "Searching {{current}} / {{total}}…",
       "reviewSummary": "{{found}} found · {{noMatch}} no match",
       "migratingProgress": "Migrating {{done}} / {{total}}…",
-      "doneSummary": "{{migrated}} migrated",
-      "doneSummaryFailed": "{{migrated}} migrated · {{failed}} failed",
+      "doneSummary": "{{migrated}} migrated · {{skipped}} skipped",
+      "doneSummaryFailed": "{{migrated}} migrated · {{failed}} failed · {{skipped}} skipped",
       "noMatch": "No match found",
       "searching": "Searching…",
       "migrated": "Migrated",
@@ -1832,7 +1832,11 @@
       "searchAcrossSources": "Searching across {{count}} sources",
       "chooseMatch": "Choose match",
       "changeMatch": "Change match",
-      "noAutomaticMatch": "No automatic match"
+      "noAutomaticMatch": "No automatic match",
+      "pending": "Waiting in queue",
+      "skipped": "Skipped",
+      "cancelThisTitle": "Cancel this title",
+      "cancelItemFailed": "Could not cancel this title"
     }
   },
   "browse": {

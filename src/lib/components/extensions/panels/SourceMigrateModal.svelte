@@ -39,7 +39,7 @@
     excluded:   boolean;
     chapters:   PreviewChapter[];
     similarity: number;
-    status:     "pending" | "searching" | "found" | "no-match" | "migrating" | "migrated" | "failed";
+    status:     "pending" | "searching" | "found" | "no-match" | "migrating" | "migrated" | "failed" | "skipped";
     error?:     string;
   }
 
@@ -61,7 +61,8 @@
 
   let entries: EntryResult[]    = $state([]);
   let searchProgress            = $state({ done: 0, total: 0 });
-  let migrateProgress           = $state({ done: 0, total: 0, failed: 0 });
+  let migrateProgress           = $state({ done: 0, total: 0, failed: 0, skipped: 0 });
+  let cancellingItemIds          = $state<string[]>([]);
 
   const availableLangs = $derived.by(() => {
     const langs = Array.from(new Set<string>(allSources.map(s => s.lang))).sort();
@@ -95,6 +96,7 @@
   const noMatchCount = $derived(entries.filter(e => e.status === "no-match").length);
   const migratedCount = $derived(entries.filter(e => e.status === "migrated").length);
   const failedCount  = $derived(entries.filter(e => e.status === "failed").length);
+  const skippedCount = $derived(entries.filter(e => e.status === "skipped").length);
 
   $effect(() => {
     tsunagu.installedExtensions()
@@ -277,7 +279,7 @@
 
   async function startMigration() {
     const toMigrate = entries.filter(e => e.status === "found" && e.match);
-    migrateProgress = { done: 0, total: toMigrate.length, failed: 0 };
+    migrateProgress = { done: 0, total: toMigrate.length, failed: 0, skipped: 0 };
     phase = "migrating";
 
     for (const e of toMigrate) {
@@ -301,6 +303,10 @@
   }
 
   function follow(job: MigrationJob) {
+    if (pollTimer) {
+      clearTimeout(pollTimer);
+      pollTimer = null;
+    }
     serverRun = true;
     migrationTargetSourceIds = [...new Set(job.items.map(item => item.toExtensionId))];
     targetSources = allSources.filter(source => migrationTargetSourceIds.includes(source.id));
@@ -309,10 +315,19 @@
       const it = byId.get(e.manga.id);
       if (!it) return e;
       const status: EntryResult["status"] =
-        it.state === "MIGRATED" ? "migrated" : it.state === "FAILED" ? "failed" : it.state === "MIGRATING" ? "migrating" : e.status;
+        it.state === "MIGRATED" ? "migrated" :
+        it.state === "FAILED" ? "failed" :
+        it.state === "SKIPPED" ? "skipped" :
+        it.state === "MIGRATING" ? "migrating" :
+        it.state === "PENDING" ? "pending" : e.status;
       return { ...e, status, error: it.error ?? undefined };
     });
-    migrateProgress = { done: job.done, total: job.total, failed: job.failed };
+    migrateProgress = {
+      done: job.done,
+      total: job.total,
+      failed: job.failed,
+      skipped: job.items.filter(item => item.state === "SKIPPED").length,
+    };
     for (const it of job.items) {
       if (it.state === "MIGRATED" && it.newMediaId && !carried.has(it.mediaId)) {
         carried.add(it.mediaId);
@@ -328,10 +343,12 @@
       return;
     }
     phase = "done";
+    const migrated = job.items.filter(item => item.state === "MIGRATED").length;
+    const skipped = job.items.filter(item => item.state === "SKIPPED").length;
     addToast({
       kind: "success",
       title: t("extensions.migrate.toastComplete"),
-      body: t("extensions.migrate.toastBody", { migrated: job.done - job.failed, failed: job.failed }),
+      body: t("extensions.migrate.toastBody", { migrated, failed: job.failed, skipped }),
     });
   }
 
@@ -345,6 +362,24 @@
 
   async function cancelMigration() {
     await tsunagu.cancelMigration().catch(() => {});
+  }
+
+  async function cancelEntry(entry: EntryResult) {
+    const mediaId = entry.manga.id;
+    if (cancellingItemIds.includes(mediaId)) return;
+    cancellingItemIds = [...cancellingItemIds, mediaId];
+    try {
+      const job = await tsunagu.cancelMigrationItem(mediaId);
+      if (job) follow(job);
+    } catch (error) {
+      addToast({
+        kind: "error",
+        title: t("extensions.migrate.cancelItemFailed"),
+        body: error instanceof Error ? error.message : String(error),
+      });
+    } finally {
+      cancellingItemIds = cancellingItemIds.filter(id => id !== mediaId);
+    }
   }
 
   // Servers before 0.8.2 can only migrate one title per request, so the window drives the batch.
@@ -366,7 +401,7 @@
     addToast({
       kind: "success",
       title: t("extensions.migrate.toastComplete"),
-      body: t("extensions.migrate.toastBody", { migrated: migrateProgress.done - migrateProgress.failed, failed: migrateProgress.failed }),
+      body: t("extensions.migrate.toastBody", { migrated: migrateProgress.done - migrateProgress.failed, failed: migrateProgress.failed, skipped: migrateProgress.skipped }),
     });
   }
 
@@ -510,7 +545,7 @@
           {:else}
             <div class="done-summary">
               <Check size={13} weight="bold" style="color:var(--color-success)" />
-              <span class="done-label">{failedCount > 0 ? t("extensions.migrate.doneSummaryFailed", { migrated: migratedCount, failed: failedCount }) : t("extensions.migrate.doneSummary", { migrated: migratedCount })}</span>
+              <span class="done-label">{failedCount > 0 ? t("extensions.migrate.doneSummaryFailed", { migrated: migratedCount, failed: failedCount, skipped: skippedCount }) : t("extensions.migrate.doneSummary", { migrated: migratedCount, skipped: skippedCount })}</span>
             </div>
           {/if}
         </div>
@@ -535,8 +570,12 @@
                   <span class="entry-no-match">{entry.options.length ? t("extensions.migrate.noAutomaticMatch") : t("extensions.migrate.noMatch")}</span>
                 {:else if entry.status === "searching"}
                   <span class="entry-searching">{t("extensions.migrate.searching")}</span>
+                {:else if entry.status === "pending"}
+                  <span class="entry-searching">{t("extensions.migrate.pending")}</span>
                 {:else if entry.status === "migrating"}
                   <span class="entry-searching">{t("extensions.migrate.migrating")}</span>
+                {:else if entry.status === "skipped"}
+                  <span class="entry-skipped">{t("extensions.migrate.skipped")}</span>
                 {:else if entry.status === "migrated"}
                   <span class="entry-done">{t("extensions.migrate.migrated")}</span>
                 {:else if entry.status === "failed"}
@@ -580,6 +619,21 @@
                   <Check size={13} weight="bold" style="color:var(--color-success)" />
                 {:else if entry.status === "failed"}
                   <Warning size={13} weight="light" style="color:var(--color-error)" />
+                {/if}
+                {#if phase === "migrating" && serverRun && (entry.status === "pending" || entry.status === "migrating")}
+                  <button
+                    class="entry-cancel-btn"
+                    type="button"
+                    onclick={() => cancelEntry(entry)}
+                    disabled={cancellingItemIds.includes(entry.manga.id)}
+                    title={t("extensions.migrate.cancelThisTitle")}
+                  >
+                    {#if cancellingItemIds.includes(entry.manga.id)}
+                      <CircleNotch size={11} class="anim-spin" />
+                    {:else}
+                      <X size={11} />
+                    {/if}
+                  </button>
                 {/if}
               </div>
             </div>
@@ -688,11 +742,15 @@
   .entry-searching { font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); letter-spacing: var(--tracking-wide); }
   .entry-done { font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--color-success); letter-spacing: var(--tracking-wide); }
   .entry-fail { font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--color-error); letter-spacing: var(--tracking-wide); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .entry-skipped { font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); letter-spacing: var(--tracking-wide); }
   .entry-status { display: flex; align-items: center; gap: var(--sp-1); flex-shrink: 0; }
   .entry-cover-match { width: 24px; height: 36px; border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-raised); border: 1px solid var(--border-dim); flex-shrink: 0; }
   :where(.entry-cover-match) :global(.entry-match-cover) { width: 100%; height: 100%; object-fit: cover; }
   .entry-exclude-btn { display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: var(--radius-sm); color: var(--text-faint); background: none; border: none; cursor: pointer; transition: color var(--t-base), background var(--t-base); flex-shrink: 0; }
   .entry-exclude-btn:hover { color: var(--color-error); background: var(--bg-raised); }
+  .entry-cancel-btn { display: inline-flex; align-items: center; justify-content: center; width: 23px; height: 23px; flex-shrink: 0; border: 1px solid var(--border-dim); border-radius: var(--radius-sm); background: none; color: var(--text-faint); cursor: pointer; }
+  .entry-cancel-btn:hover:not(:disabled) { color: var(--color-error); border-color: var(--color-error); background: rgba(180,60,60,.06); }
+  .entry-cancel-btn:disabled { opacity: .45; cursor: default; }
 
   .review-actions { display: flex; justify-content: flex-end; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--border-dim); flex-shrink: 0; }
   .back-btn { font-family: var(--font-ui); font-size: var(--text-xs); letter-spacing: var(--tracking-wide); padding: 6px 10px; border-radius: var(--radius-md); background: none; color: var(--text-muted); border: 1px solid var(--border-dim); cursor: pointer; transition: color var(--t-base), border-color var(--t-base), background var(--t-base); }
