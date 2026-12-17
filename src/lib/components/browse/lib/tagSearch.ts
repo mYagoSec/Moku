@@ -52,3 +52,45 @@ export function matchesTagMode(
   const matches = (tag: string) => genres.some((genre) => genre.includes(tag.toLowerCase()));
   return mode === "AND" ? tags.every(matches) : tags.some(matches);
 }
+
+/** Treat missing status metadata as UNKNOWN when the user filters by status. */
+export function matchesStatus(
+  manga: { status?: string | null },
+  statuses: string[],
+): boolean {
+  if (statuses.length === 0) return true;
+  return statuses.includes(manga.status ?? "UNKNOWN");
+}
+
+/** True when a result needs detail data before it can be accepted or rejected. */
+export function needsTagSearchDetails(
+  manga: { genre?: string[]; status?: string | null },
+  validationTags: string[],
+  mode: TagMode,
+  validateTags: boolean,
+  statuses: string[],
+): boolean {
+  if (statuses.length > 0 && manga.status && !matchesStatus(manga, statuses)) return false;
+  const genres = manga.genre ?? [];
+  if (validateTags && genres.length > 0 && !matchesTagMode(manga, validationTags, mode)) return false;
+
+  const needsGenres = validateTags && genres.length === 0;
+  const needsStatus = statuses.length > 0
+    && !manga.status
+    && !statuses.includes("UNKNOWN");
+  return needsGenres || needsStatus;
+}
+
+/** Applies only the constraints whose metadata is currently known. */
+export function matchesTagSearchResult(
+  manga: { genre?: string[]; status?: string | null },
+  validationTags: string[],
+  mode: TagMode,
+  validateTags: boolean,
+  statuses: string[],
+): boolean {
+  if (!matchesStatus(manga, statuses)) return false;
+  if (!validateTags) return true;
+  return (manga.genre ?? []).length > 0
+    && matchesTagMode(manga, validationTags, mode);
+}
