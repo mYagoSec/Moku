@@ -1,22 +1,6 @@
 import { gql, baseUrl } from './gql'
 import type { SearchResponse, SourceDetails, PreviewChapter, RecentChapter, FilterNode, FilterInput, SourcePreference, MangaInfo, LibraryUpdateStatus, LibraryUpdateTrigger } from '#lib/server-adapters/types.ts'
-
-const FILTER_NODE_FRAGMENT = `
-	fragment FilterNodeFields on FilterNode {
-		__typename
-		... on HeaderFilter    { name }
-		... on SeparatorFilter { name }
-		... on SelectFilter    { name values state }
-		... on TextFilter      { name state }
-		... on CheckBoxFilter  { name state }
-		... on TriStateFilter  { name state }
-		... on SortFilter      { name values hasState index ascending }
-		... on GroupFilter {
-			name
-			children { ...FilterNodeFields }
-		}
-	}
-`
+import { buildFilterNodeSelectionSet, hasFilterNodesBeyondQueryDepth, FILTER_NODE_MAX_GROUP_DEPTH } from './filterQuery.ts'
 
 export const discovery = {
 	async mangaInfo(extensionId: string, sourceEntryId: string, includeChapters: boolean): Promise<MangaInfo> {
@@ -133,16 +117,18 @@ export const discovery = {
 
 	async filterOptions(extensionId: string): Promise<FilterNode[]> {
 		const data = await gql<{ filterOptions: FilterNode[] }>(
-			`${FILTER_NODE_FRAGMENT}
-			query FilterOptions($extensionId: ID!) {
+			`query FilterOptions($extensionId: ID!) {
 				filterOptions(extensionId: $extensionId) {
-					...FilterNodeFields
+					${buildFilterNodeSelectionSet()}
 				}
 			}`,
 			{ extensionId },
 			baseUrl()
 		)
-		return data.filterOptions
+		if (hasFilterNodesBeyondQueryDepth(data.filterOptions)) {
+			throw new Error(`Source filters contain more than ${FILTER_NODE_MAX_GROUP_DEPTH} nested groups. The server response was not truncated silently.`)
+		}
+		return data.filterOptions ?? []
 	},
 
 	async sourceDetails(extensionId: string, sourceEntryId: string): Promise<SourceDetails> {
