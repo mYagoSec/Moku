@@ -49,6 +49,7 @@
     onLinkPickerOpen: () => void
     onCoverPickerOpen:() => void
     onGenreClick:     (genre: string) => void
+    onMetadataSearch: (value: string) => void
     isLocal?:         boolean
   }
 
@@ -59,7 +60,7 @@
     mangaFolders, inLibrary, togglingLibrary, trackLinkCount = 0,
     onRead, onToggleLibrary, onDeleteAll, onMigrateOpen, onSourcesOpen,
     onAutoOpen, onTrackerOpen, onMetadataOpen, onLinkPickerOpen, onCoverPickerOpen,
-    onGenreClick, isLocal = false,
+    onGenreClick, onMetadataSearch, isLocal = false,
   }: Props = $props()
 
   let manageOpen:     boolean = $state(false)
@@ -131,8 +132,14 @@
     <div class="meta">
       <button class="title" onclick={() => { if (manga) seriesState.previewManga = manga }} disabled={!manga}>{manga?.title}</button>
 
-      {#if manga?.author || manga?.artist}
-        <p class="byline">{[manga?.author, manga?.artist].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(' · ')}</p>
+      {@const creators = [...new Set([manga?.author, manga?.artist].filter((value): value is string => !!value?.trim()))]}
+      {#if creators.length > 0}
+        <div class="byline">
+          {#each creators as creator, index (creator)}
+            {#if index > 0}<span class="byline-separator">·</span>{/if}
+            <button class="byline-link" type="button" title={t('series.header.searchByCreator', { name: creator })} onclick={() => onMetadataSearch(creator)}>{creator}</button>
+          {/each}
+        </div>
       {/if}
 
       <div class="badges">
@@ -322,7 +329,10 @@
   }
   .title:hover:not(:disabled) { color: var(--accent-fg); }
   .title:disabled { cursor: default; }
-  .byline { font-size: var(--text-xs); color: var(--text-muted); font-family: var(--font-ui); }
+  .byline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: var(--text-xs); color: var(--text-muted); font-family: var(--font-ui); }
+  .byline-link { border: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 2px; transition: color var(--t-base), text-decoration-color var(--t-base); }
+  .byline-link:hover { color: var(--accent-fg); text-decoration-color: var(--accent-fg); }
+  .byline-separator { color: var(--text-faint); }
 
   .badges { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
   .badge {
