@@ -82,7 +82,7 @@ export function readSourceBrowseSnapshot(
 ): SourceBrowseSnapshot | null {
   if (!sourceSnapshot) return null;
   if (sourceId && sourceSnapshot.source.id !== sourceId) return null;
-  if (submittedQuery.trim() && sourceSnapshot.submittedQuery.trim() !== submittedQuery.trim()) return null;
+  if (sourceId && submittedQuery.trim() && sourceSnapshot.submittedQuery.trim() !== submittedQuery.trim()) return null;
   return clone(sourceSnapshot);
 }
 

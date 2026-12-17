@@ -79,11 +79,13 @@ test("Source snapshot restores source, native filters, pagination, pending work 
   assert.equal(restored.filterPanelScrollTop, 70);
 });
 
-test("Source snapshot rejects stale source or URL-preselected query", () => {
+test("Source snapshot rejects stale URL source/query but ignores unrelated query when no source is explicit", () => {
   saveSourceBrowseSnapshot(sourceSample());
   assert.equal(readSourceBrowseSnapshot("source-b", "Naruto"), null);
   assert.equal(readSourceBrowseSnapshot("source-a", "One Piece"), null);
   assert.ok(readSourceBrowseSnapshot("source-a", " Naruto "));
+  // When Source was entered manually, URL q may still belong to the previous Keyword tab.
+  assert.ok(readSourceBrowseSnapshot("", "One Piece"));
   assert.ok(readSourceBrowseSnapshot());
 });
 
