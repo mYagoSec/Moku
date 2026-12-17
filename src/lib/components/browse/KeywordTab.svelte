@@ -10,7 +10,7 @@
   import ExtensionIcon          from "#lib/components/extensions/ExtensionIcon.svelte";
   import type { Manga, Source } from "#lib/types/index.ts";
   import { toBrowseManga } from "#lib/components/browse/lib/searchFilter.ts";
-  import { rankSearchResultsByTitle } from "#lib/components/browse/lib/keywordRanking.ts";
+  import { orderKeywordSources, rankSearchResultsByTitle } from "#lib/components/browse/lib/keywordRanking.ts";
   import { reconcileShuffledOrder, shuffleItems } from "#lib/components/browse/lib/shuffle.ts";
   import { recordSearchHistory } from "#lib/core/searchHistory.ts";
   import { readPopularViewSnapshot, savePopularViewSnapshot, clearPopularViewSnapshot } from "#lib/components/browse/lib/searchTabSessions.ts";
@@ -255,13 +255,11 @@
     let srcs = filterEnabledSources(allSources, [...kw_disabledSearchSourceIds]);
     if (kw_selectedLangs.size > 0)
       srcs = srcs.filter((source) => source.lang === LANG_ALL || kw_selectedLangs.has(source.lang));
-    const priority = kw_languagePriority;
-    return [...srcs].sort((a, b) => {
-      const ai = priority.indexOf(a.lang);
-      const bi = priority.indexOf(b.lang);
-      return (ai < 0 ? Number.MAX_SAFE_INTEGER : ai) - (bi < 0 ? Number.MAX_SAFE_INTEGER : bi)
-        || a.displayName.localeCompare(b.displayName);
-    });
+    return orderKeywordSources(
+      srcs,
+      settingsState.settings.pinnedSourceIds ?? [],
+      kw_languagePriority,
+    );
   });
 
   async function kwDoSearch(q: string) {
@@ -838,7 +836,22 @@
   .sourceGroupIdentity small { color: var(--text-faint); font-size: 10px; }
   .sourceGroupOpen { color: var(--accent-fg); font-size: var(--text-xs); opacity: .75; }
   .sourceGroupHeader:hover .sourceGroupOpen { opacity: 1; }
-  .sourceGroupGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(90px, 11vw, 130px), 1fr)); gap: var(--sp-2); }
+  .sourceGroupGrid {
+    display: flex;
+    align-items: stretch;
+    gap: var(--sp-2);
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: var(--sp-2);
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+  }
+  .sourceGroupGrid .srchCard {
+    flex: 0 0 clamp(90px, 11vw, 130px);
+    width: clamp(90px, 11vw, 130px);
+    scroll-snap-align: start;
+  }
   .sourceGroupError { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: 8px 0; color: var(--color-error); font-size: var(--text-xs); }
   .sourceGroupError button { border: 0; background: none; color: var(--accent-fg); cursor: pointer; }
   .sourceGroupLoading { padding: 8px 0; color: var(--text-faint); font-size: var(--text-xs); }

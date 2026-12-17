@@ -1,4 +1,5 @@
 import { normalizeTitle, titleSimilarity } from "#lib/core/titles.ts";
+import { canonicalLang } from "#lib/core/lang.ts";
 
 /**
  * Rank a source's keyword results by title relevance without merging or
@@ -56,4 +57,42 @@ function editSimilarityRatio(a: string, b: string): number {
     [previous, current] = [current, previous];
   }
   return 1 - previous[b.length] / longest;
+}
+
+
+/**
+ * Order keyword source sections by the user's explicit pin order first,
+ * then by configured language priority, then by source display name.
+ * Filters are applied by the caller before ordering; this never re-adds a
+ * disabled source or one excluded by the selected language set.
+ */
+export function orderKeywordSources<T extends { id: string; lang: string; displayName: string }>(
+  sources: readonly T[],
+  pinnedSourceIds: readonly string[],
+  languagePriority: readonly string[],
+): T[] {
+  const pinnedOrder = new Map<string, number>();
+  for (const id of pinnedSourceIds) {
+    if (!pinnedOrder.has(id)) pinnedOrder.set(id, pinnedOrder.size);
+  }
+  const languageOrder = new Map<string, number>();
+  for (const lang of languagePriority) {
+    const normalized = canonicalLang(lang);
+    if (!languageOrder.has(normalized)) languageOrder.set(normalized, languageOrder.size);
+  }
+
+  return sources
+    .map((source, index) => ({
+      source,
+      index,
+      pinnedRank: pinnedOrder.get(source.id) ?? Number.MAX_SAFE_INTEGER,
+      languageRank: languageOrder.get(canonicalLang(source.lang)) ?? Number.MAX_SAFE_INTEGER,
+    }))
+    .sort((a, b) =>
+      a.pinnedRank - b.pinnedRank ||
+      a.languageRank - b.languageRank ||
+      a.source.displayName.localeCompare(b.source.displayName) ||
+      a.index - b.index
+    )
+    .map(({ source }) => source);
 }

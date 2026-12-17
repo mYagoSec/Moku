@@ -1,4 +1,4 @@
-import { rankSearchResultsByTitle } from "#lib/components/browse/lib/keywordRanking.ts";
+import { orderKeywordSources, rankSearchResultsByTitle } from "#lib/components/browse/lib/keywordRanking.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { reconcileShuffledOrder, shuffleItems } from "#lib/components/browse/lib/shuffle.ts";
@@ -258,4 +258,42 @@ test("keyword ranking preserves extension order when titles have no meaningful m
     rankSearchResultsByTitle(results, "Naruto").map((item) => item.id),
     ["first", "second", "third"],
   );
+});
+
+
+test("keyword source sections put pinned sources first in the user's pin order", () => {
+  const sources = [
+    { id: "ja", lang: "ja", displayName: "Japanese" },
+    { id: "en", lang: "en", displayName: "English" },
+    { id: "pt-b", lang: "pt-BR", displayName: "Portuguese B" },
+    { id: "pt-a", lang: "pt", displayName: "Portuguese A" },
+  ];
+
+  const ordered = orderKeywordSources(sources, ["pt-b", "ja"], ["en", "pt", "pt-br", "ja"]);
+  assert.deepEqual(ordered.map((source) => source.id), ["pt-b", "ja", "en", "pt-a"]);
+});
+
+test("keyword source ordering preserves the configured language priority for unpinned sources", () => {
+  const sources = [
+    { id: "ja", lang: "ja", displayName: "Japanese" },
+    { id: "en-b", lang: "en", displayName: "English B" },
+    { id: "pt", lang: "pt-BR", displayName: "Portuguese" },
+    { id: "en-a", lang: "en", displayName: "English A" },
+  ];
+
+  const ordered = orderKeywordSources(sources, [], ["en", "pt-br", "ja"]);
+  assert.deepEqual(ordered.map((source) => source.id), ["en-a", "en-b", "pt", "ja"]);
+});
+
+test("keyword source ordering does not mutate inputs or resurrect missing pinned sources", () => {
+  const sources = [
+    { id: "pt", lang: "pt", displayName: "Portuguese" },
+    { id: "en", lang: "en", displayName: "English" },
+  ];
+  const pins = ["missing", "pt"];
+  const ordered = orderKeywordSources(sources, pins, ["en", "pt"]);
+
+  assert.deepEqual(ordered.map((source) => source.id), ["pt", "en"]);
+  assert.deepEqual(sources.map((source) => source.id), ["pt", "en"]);
+  assert.deepEqual(pins, ["missing", "pt"]);
 });
