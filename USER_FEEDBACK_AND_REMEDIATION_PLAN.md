@@ -414,3 +414,18 @@ A hero stage usa altura fixa (374 px) e a coluna de capa largura fixa (256 px), 
 - Nenhuma correção funcional foi feita neste turno; este arquivo é a especificação, não um relatório de implementação.
 - Próxima etapa recomendada: P0.1, filtros GraphQL Source/Tag com testes; em seguida independência Popular/pesquisa global e modelo multi-idioma. Depois Quick Add, Migração individual, intervalos de capítulos e apresentação da busca.
 - Trabalhar somente nos forks e na branch work/windows-desktop. Não alterar main/upstream, Moku normal, dados originais do Suwayomi ou biblioteca de produção.
+
+
+## 13. P0.2 — Fontes do Popular e da pesquisa global independentes (17/12/2026)
+
+**Status:** implementação concluída no Moku; CI frontend aprovado. Validação manual no Moku Test/Windows pendente.
+
+- O painel avançado agora separa explicitamente os controles “Popular Sources” e “Global Search Sources”, com listas persistentes diferentes.
+- `disabledPopularSourceIds` controla exclusivamente a fila Popular. `disabledSearchSourceIds` continua controlando exclusivamente a pesquisa global.
+- Configurações antigas preservam `disabledSearchSourceIds` como exclusão da pesquisa global. A lista Popular começa vazia, deixando todas as fontes ativas na primeira atualização, porque o formato antigo não permite inferir com segurança uma preferência Popular independente.
+- A aba Tag continua usando todas as fontes instaladas, sem herdar exclusões de Popular ou da pesquisa global.
+- Mudanças da lista Popular reiniciam apenas seus resultados e cursores. O reset do filtro de tipo de conteúdo também limpa a identidade anterior da fila Popular.
+- Commits Moku: `8a33c0e06dfeba209efaececed9c67339e1437d3` e `661af546fc8081dd5d528eb70c7c14bf43e52349`.
+- CI #147 (`50133957632`) e #148 (`50134203698`) concluíram com sucesso: Svelte/TypeScript, traduções, testes unitários e build estático.
+- Testar no Windows a independência em ambas as direções, persistência após reiniciar, estado com todas as fontes Popular desligadas e troca de tipo de conteúdo.
+- Próxima etapa: validação manual de variantes `ALL` no Windows e continuação do P0 relativo a intervalos/lacunas de capítulos.
