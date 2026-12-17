@@ -1,0 +1,98 @@
+import { afterEach, test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  clearSourceBrowseSnapshot,
+  clearTagSearchSnapshot,
+  readSourceBrowseSnapshot,
+  readTagSearchSnapshot,
+  saveSourceBrowseSnapshot,
+  saveTagSearchSnapshot,
+  type SourceBrowseSnapshot,
+  type TagSearchSnapshot,
+} from "#lib/components/browse/lib/searchTabSessions.ts";
+
+const source = () => ({
+  id: "source-a", name: "Source A", displayName: "Source A", lang: "en",
+  iconUrl: "", isNsfw: false, isConfigurable: false, supportsLatest: true,
+  contentType: "MANGA" as const,
+});
+const manga = (id: string) => ({ id, title: id, thumbnailUrl: "", inLibrary: false });
+
+const tagSample = (): TagSearchSnapshot => ({
+  activeTags: ["Action", "Comedy"], activeStatuses: ["ONGOING"], mode: "OR",
+  tagFilter: "Act", results: [manga("tag-a")], page: 3, hasMore: true,
+  sourceErrors: ["Source B"], metadataFailures: 2, unverifiedResults: 4,
+  searchPending: true, loadingMore: true, resultScrollTop: 720, sidebarScrollTop: 190,
+});
+
+const sourceSample = (): SourceBrowseSnapshot => ({
+  source: source(), selectedLang: "en", results: [manga("source-a")],
+  browseType: "SEARCH", browseQuery: "Naruto ", submittedQuery: "Naruto",
+  hasNextPage: true, currentPage: 4, browseError: null, loadMoreError: "temporary error",
+  filterNodes: [{ __typename: "TriStateFilter", name: "Genre", state: 1 }],
+  appliedFilters: [{ name: "Genre", tristate: { state: 1 } }],
+  filterPanelOpen: true, filterError: null, filterLoadPending: false,
+  browsePending: true, loadingMore: true,
+  resultScrollTop: 880, sidebarScrollTop: 240, filterPanelScrollTop: 70,
+  savedSearchName: "Naruto ongoing", editingSavedSearchId: null, editingSavedSearchName: "",
+});
+
+afterEach(() => { clearTagSearchSnapshot(); clearSourceBrowseSnapshot(); });
+
+test("Tag snapshot retains filters, pages, pending work and scroll positions", () => {
+  saveTagSearchSnapshot(tagSample());
+  const restored = readTagSearchSnapshot();
+  assert.ok(restored);
+  assert.deepEqual(restored.activeTags, ["Action", "Comedy"]);
+  assert.deepEqual(restored.activeStatuses, ["ONGOING"]);
+  assert.equal(restored.mode, "OR");
+  assert.equal(restored.page, 3);
+  assert.equal(restored.loadingMore, true);
+  assert.equal(restored.results[0].id, "tag-a");
+  assert.equal(restored.resultScrollTop, 720);
+  assert.equal(restored.sidebarScrollTop, 190);
+});
+
+test("Tag snapshots are defensive and empty-filter searches are not retained", () => {
+  saveTagSearchSnapshot(tagSample());
+  const restored = readTagSearchSnapshot();
+  assert.ok(restored);
+  restored.activeTags.push("Romance");
+  restored.results.push(manga("mutated"));
+  assert.equal(readTagSearchSnapshot()?.activeTags.length, 2);
+  assert.equal(readTagSearchSnapshot()?.results.length, 1);
+  saveTagSearchSnapshot({ ...tagSample(), activeTags: [], activeStatuses: [] });
+  assert.equal(readTagSearchSnapshot(), null);
+});
+
+test("Source snapshot restores source, native filters, pagination, pending work and scroll", () => {
+  saveSourceBrowseSnapshot(sourceSample());
+  const restored = readSourceBrowseSnapshot("source-a", "Naruto");
+  assert.ok(restored);
+  assert.equal(restored.source.id, "source-a");
+  assert.equal(restored.currentPage, 4);
+  assert.equal(restored.browsePending, true);
+  assert.equal(restored.loadingMore, true);
+  assert.deepEqual(restored.appliedFilters, [{ name: "Genre", tristate: { state: 1 } }]);
+  assert.equal(restored.resultScrollTop, 880);
+  assert.equal(restored.sidebarScrollTop, 240);
+  assert.equal(restored.filterPanelScrollTop, 70);
+});
+
+test("Source snapshot rejects stale source or URL-preselected query", () => {
+  saveSourceBrowseSnapshot(sourceSample());
+  assert.equal(readSourceBrowseSnapshot("source-b", "Naruto"), null);
+  assert.equal(readSourceBrowseSnapshot("source-a", "One Piece"), null);
+  assert.ok(readSourceBrowseSnapshot("source-a", " Naruto "));
+  assert.ok(readSourceBrowseSnapshot());
+});
+
+test("Source snapshots are defensive across nested filters and result rows", () => {
+  saveSourceBrowseSnapshot(sourceSample());
+  const restored = readSourceBrowseSnapshot();
+  assert.ok(restored);
+  restored.filterNodes[0] = { __typename: "HeaderFilter", name: "changed" };
+  restored.results.push(manga("mutated"));
+  assert.equal(readSourceBrowseSnapshot()?.filterNodes[0].__typename, "TriStateFilter");
+  assert.equal(readSourceBrowseSnapshot()?.results.length, 1);
+});

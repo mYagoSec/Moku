@@ -20,6 +20,7 @@
   import { canonicalLang, langBadge, LANG_ALL } from "#lib/core/lang.ts";
   import { longPress } from "#lib/core/ui/touchscreen.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
+  import { readSourceBrowseSnapshot, saveSourceBrowseSnapshot, clearSourceBrowseSnapshot } from "#lib/components/browse/lib/searchTabSessions.ts";
 
   interface Props {
     allSources:           Source[];
@@ -33,31 +34,38 @@
   let { allSources, availableLangs, loadingSources, localSource, onPreview, preselectedSourceId, preselectedQuery = "" }: Props = $props();
 
   const preferredLang = $derived(canonicalLang(settingsState.settings.preferredExtensionLang ?? LANG_ALL));
-
-  let src_selectedLang  = $state(LANG_ALL);
-  let src_activeSource: Source | null = $state(null);
-  let src_activeSourceId = $state("");
-  let src_browseResults: Manga[]      = $state([]);
+  const restoredSourceBrowse = readSourceBrowseSnapshot(preselectedSourceId ?? "", preselectedQuery);
+  let src_restorePending = $state(restoredSourceBrowse !== null);
+  let src_selectedLang  = $state(restoredSourceBrowse?.selectedLang ?? LANG_ALL);
+  let src_activeSource: Source | null = $state(restoredSourceBrowse?.source ?? null);
+  let src_activeSourceId = $state(restoredSourceBrowse?.source.id ?? "");
+  let src_browseResults: Manga[]      = $state(restoredSourceBrowse?.results ?? []);
   let src_loadingBrowse               = $state(false);
   let src_loadingMore                  = $state(false);
-  let src_loadMoreError: string | null = $state(null);
-  let src_filterNodes: FilterNode[] = $state([]);
+  let src_loadMoreError: string | null = $state(restoredSourceBrowse?.loadMoreError ?? null);
+  let src_filterNodes: FilterNode[] = $state(restoredSourceBrowse?.filterNodes ?? []);
   let src_filterLoading = $state(false);
-  let src_filterError: string | null = $state(null);
-  let src_filterPanelOpen = $state(false);
-  let src_appliedFilters: FilterInput[] = $state([]);
-  let src_browseType: "POPULAR" | "LATEST" | "SEARCH" = $state("POPULAR");
-  let src_savedSearchName = $state("");
-  let src_editingSavedSearchId: string | null = $state(null);
-  let src_editingSavedSearchName = $state("");
+  let src_filterError: string | null = $state(restoredSourceBrowse?.filterError ?? null);
+  let src_filterPanelOpen = $state(restoredSourceBrowse?.filterPanelOpen ?? false);
+  let src_appliedFilters: FilterInput[] = $state(restoredSourceBrowse?.appliedFilters ?? []);
+  let src_browseType: "POPULAR" | "LATEST" | "SEARCH" = $state(restoredSourceBrowse?.browseType ?? "POPULAR");
+  let src_savedSearchName = $state(restoredSourceBrowse?.savedSearchName ?? "");
+  let src_editingSavedSearchId: string | null = $state(restoredSourceBrowse?.editingSavedSearchId ?? null);
+  let src_editingSavedSearchName = $state(restoredSourceBrowse?.editingSavedSearchName ?? "");
   let src_libraryBusy: Set<string> = $state(new Set());
   let src_filterLoadSeq = 0;
-  let src_browseQuery                 = $state("");
-  let src_submitted                   = $state("");
-  let src_hasNextPage                 = $state(false);
-  let src_currentPage                 = $state(1);
-  let src_browseError: string | null  = $state(null);
+  let src_browseQuery                 = $state(restoredSourceBrowse?.browseQuery ?? "");
+  let src_submitted                   = $state(restoredSourceBrowse?.submittedQuery ?? "");
+  let src_hasNextPage                 = $state(restoredSourceBrowse?.hasNextPage ?? false);
+  let src_currentPage                 = $state(restoredSourceBrowse?.currentPage ?? 1);
+  let src_browseError: string | null  = $state(restoredSourceBrowse?.browseError ?? null);
   let src_abortCtrl: AbortController | null = null;
+  let src_sidebarEl: HTMLDivElement | undefined = $state();
+  let src_resultsEl: HTMLDivElement | undefined = $state();
+  let src_filterPanelEl: HTMLDivElement | undefined = $state();
+  let src_restoreResultsScrollTop = $state<number | null>(restoredSourceBrowse?.resultScrollTop ?? null);
+  let src_restoreSidebarScrollTop = $state<number | null>(restoredSourceBrowse?.sidebarScrollTop ?? null);
+  let src_restoreFilterScrollTop = $state<number | null>(restoredSourceBrowse?.filterPanelScrollTop ?? null);
 
   let ctx_x      = $state(0);
   let ctx_y      = $state(0);
@@ -81,9 +89,46 @@
   );
 
   $effect(() => {
-    if (!preselectedSourceId || !allSources.length || src_activeSource) return;
+    if (!preselectedSourceId || !allSources.length || src_activeSource || src_restorePending) return;
     const target = allSources.find((s) => s.id === preselectedSourceId);
     if (target) srcSelectSource(target, preselectedQuery.trim());
+  });
+
+  $effect(() => {
+    const sources = allSources;
+    if (!src_restorePending || loadingSources || sources.length === 0) return;
+    const snapshot = restoredSourceBrowse;
+    if (!snapshot) {
+      src_restorePending = false;
+      return;
+    }
+    const target = sources.find((candidate) => candidate.id === snapshot.source.id);
+    untrack(() => {
+      src_restorePending = false;
+      if (!target) {
+        src_activeSource = null;
+        src_activeSourceId = "";
+        src_browseResults = [];
+        src_submitted = "";
+        src_browseQuery = "";
+        src_hasNextPage = false;
+        clearSourceBrowseSnapshot();
+        return;
+      }
+      src_activeSource = target;
+      src_activeSourceId = target.id;
+      if (snapshot.filterLoadPending && target.id !== localSource?.id) void srcLoadFilterOptions(target);
+      if (snapshot.browsePending || snapshot.loadingMore) {
+        const page = snapshot.loadingMore ? snapshot.currentPage + 1 : 1;
+        void srcFetchBrowse(
+          target,
+          snapshot.browseType,
+          snapshot.browseType === "SEARCH" ? snapshot.submittedQuery || undefined : undefined,
+          page,
+          snapshot.appliedFilters,
+        );
+      }
+    });
   });
 
   $effect(() => {
@@ -110,7 +155,7 @@
     }
   });
 
-  let src_langInitialized = false;
+  let src_langInitialized = restoredSourceBrowse !== null;
 
   $effect(() => {
     if (!allSources.length) return;
@@ -510,7 +555,75 @@
     updateSettings({ pinnedSourceIds: next });
   }
 
-  onDestroy(() => { src_abortCtrl?.abort(); });
+  $effect(() => {
+    const element = src_resultsEl;
+    const target = src_restoreResultsScrollTop;
+    void src_browseResults.length;
+    if (target === null || !element || src_loadingBrowse || src_loadingMore) return;
+    const frame = requestAnimationFrame(() => {
+      if (src_resultsEl !== element || src_restoreResultsScrollTop !== target) return;
+      element.scrollTop = Math.min(target, Math.max(0, element.scrollHeight - element.clientHeight));
+      src_restoreResultsScrollTop = null;
+    });
+    return () => cancelAnimationFrame(frame);
+  });
+
+  $effect(() => {
+    const element = src_sidebarEl;
+    const target = src_restoreSidebarScrollTop;
+    if (target === null || !element || loadingSources) return;
+    const frame = requestAnimationFrame(() => {
+      if (src_sidebarEl !== element || src_restoreSidebarScrollTop !== target) return;
+      element.scrollTop = Math.min(target, Math.max(0, element.scrollHeight - element.clientHeight));
+      src_restoreSidebarScrollTop = null;
+    });
+    return () => cancelAnimationFrame(frame);
+  });
+
+  $effect(() => {
+    const element = src_filterPanelEl;
+    const target = src_restoreFilterScrollTop;
+    if (target === null || !element) return;
+    const frame = requestAnimationFrame(() => {
+      if (src_filterPanelEl !== element || src_restoreFilterScrollTop !== target) return;
+      element.scrollTop = Math.min(target, Math.max(0, element.scrollHeight - element.clientHeight));
+      src_restoreFilterScrollTop = null;
+    });
+    return () => cancelAnimationFrame(frame);
+  });
+
+  onDestroy(() => {
+    if (src_activeSource) {
+      saveSourceBrowseSnapshot({
+        source: src_activeSource,
+        selectedLang: src_selectedLang,
+        results: src_browseResults,
+        browseType: src_browseType,
+        browseQuery: src_browseQuery,
+        submittedQuery: src_submitted,
+        hasNextPage: src_hasNextPage,
+        currentPage: src_currentPage,
+        browseError: src_browseError,
+        loadMoreError: src_loadMoreError,
+        filterNodes: src_filterNodes,
+        appliedFilters: src_appliedFilters,
+        filterPanelOpen: src_filterPanelOpen,
+        filterError: src_filterError,
+        filterLoadPending: src_filterLoading,
+        browsePending: src_loadingBrowse,
+        loadingMore: src_loadingMore,
+        resultScrollTop: src_resultsEl?.scrollTop ?? src_restoreResultsScrollTop ?? 0,
+        sidebarScrollTop: src_sidebarEl?.scrollTop ?? src_restoreSidebarScrollTop ?? 0,
+        filterPanelScrollTop: src_filterPanelEl?.scrollTop ?? src_restoreFilterScrollTop ?? 0,
+        savedSearchName: src_savedSearchName,
+        editingSavedSearchId: src_editingSavedSearchId,
+        editingSavedSearchName: src_editingSavedSearchName,
+      });
+    } else {
+      clearSourceBrowseSnapshot();
+    }
+    src_abortCtrl?.abort();
+  });
 </script>
 
 <div class="splitRoot">
@@ -532,7 +645,7 @@
         </svg>
       </div>
     {:else}
-      <div class="splitList">
+      <div class="splitList" bind:this={src_sidebarEl}>
         {#if localSource}
           <button
             class="splitItem splitItemSource"
@@ -697,7 +810,7 @@
           {/if}
         </div>
         {#if src_filterPanelOpen && hasInteractiveFilters(src_filterNodes)}
-          <div class="nativeFilterPanel">
+          <div class="nativeFilterPanel" bind:this={src_filterPanelEl}>
             <SourceFilters nodes={src_filterNodes} onChange={(next) => src_filterNodes = next} />
             <div class="nativeFilterActions">
               <button class="filterReset" onclick={srcResetFilters}>{t("common.reset")}</button>
@@ -742,13 +855,13 @@
       {/if}
 
       {#if src_loadingBrowse && src_browseResults.length === 0}
-        <div class="tagGrid">
+        <div class="tagGrid" bind:this={src_resultsEl}>
           {#each Array(18) as _, i (i)}
             <div class="skCard"><div class="skeleton skCover"></div><div class="skeleton skTitle"></div></div>
           {/each}
         </div>
       {:else if src_visibleResults.length > 0 || src_browseResults.length > 0}
-        <div class="tagGrid">
+        <div class="tagGrid" bind:this={src_resultsEl}>
           {#each src_visibleResults as m, i (`${m.extensionId}-${m.sourceEntryId}`)}
             <div class="cardShell">
               <button class="card" onclick={() => onPreview(m)}>

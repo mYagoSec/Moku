@@ -10,6 +10,7 @@
   import type { Manga, Source }  from "#lib/types/index.ts";
   import type { FilterNode }     from "#lib/server-adapters/types.ts";
   import { t }                   from "#lib/i18n/index.svelte.ts";
+  import { readTagSearchSnapshot, saveTagSearchSnapshot, clearTagSearchSnapshot } from "#lib/components/browse/lib/searchTabSessions.ts";
 
   interface Props {
     allSources:           Source[];
@@ -33,10 +34,16 @@
   const SEARCH_LIMIT   = 300;
   const PAGES_PER_PASS  = 2;
 
-  let tag_activeTags:     string[] = $state([]);
-  let tag_activeStatuses: string[] = $state([]);
-  let tag_tagMode:        TagMode  = $state("AND");
-  let tag_tagFilter                = $state("");
+  const restoredTagSearch = readTagSearchSnapshot();
+  let restoringTagSearch = restoredTagSearch !== null;
+  let tag_activeTags:     string[] = $state(restoredTagSearch?.activeTags ?? []);
+  let tag_activeStatuses: string[] = $state(restoredTagSearch?.activeStatuses ?? []);
+  let tag_tagMode:        TagMode  = $state(restoredTagSearch?.mode ?? "AND");
+  let tag_tagFilter                = $state(restoredTagSearch?.tagFilter ?? "");
+  let tag_gridEl: HTMLDivElement | undefined = $state();
+  let tag_sidebarEl: HTMLDivElement | undefined = $state();
+  let tag_restoreGridScrollTop = $state<number | null>(restoredTagSearch?.resultScrollTop ?? null);
+  let tag_restoreSidebarScrollTop = $state<number | null>(restoredTagSearch?.sidebarScrollTop ?? null);
 
   const tag_filteredGenres   = $derived.by(() => {
     const q = tag_tagFilter.trim().toLowerCase();
@@ -44,15 +51,15 @@
   });
   const tag_hasActiveFilters = $derived(tag_activeTags.length > 0 || tag_activeStatuses.length > 0);
 
-  let tag_fanOut:      Manga[] = $state([]);
+  let tag_fanOut:      Manga[] = $state(restoredTagSearch?.results ?? []);
   let tag_loading              = $state(false);
   let tag_loadingMore          = $state(false);
-  let tag_page                 = $state(1);
-  let tag_hasMore              = $state(false);
+  let tag_page                 = $state(restoredTagSearch?.page ?? 1);
+  let tag_hasMore              = $state(restoredTagSearch?.hasMore ?? false);
   let tag_abort: AbortController | null = null;
-  let tag_filterSourceErrors: string[] = $state([]);
-  let tag_metadataFailures = $state(0);
-  let tag_unverifiedResults = $state(0);
+  let tag_filterSourceErrors: string[] = $state(restoredTagSearch?.sourceErrors ?? []);
+  let tag_metadataFailures = $state(restoredTagSearch?.metadataFailures ?? 0);
+  let tag_unverifiedResults = $state(restoredTagSearch?.unverifiedResults ?? 0);
 
   const filterNodeCache = new Map<string, FilterNode[]>();
 
@@ -66,11 +73,46 @@
   }
 
   $effect(() => {
-    const _tags     = tag_activeTags;
-    const _mode     = tag_tagMode;
+    const _tags = tag_activeTags;
+    const _mode = tag_tagMode;
     const _statuses = tag_activeStatuses;
-    void allSources.length;
+    const sourcesReady = allSources.length > 0;
+    if (!sourcesReady) return;
+    if (restoringTagSearch) {
+      restoringTagSearch = false;
+      if (restoredTagSearch?.searchPending) {
+        const resumePage = restoredTagSearch.loadingMore ? restoredTagSearch.page : 1;
+        untrack(() => void runTagSearch(_tags, _mode, _statuses, resumePage, restoredTagSearch.loadingMore));
+      }
+      return;
+    }
     untrack(() => runTagSearch(_tags, _mode, _statuses, 1, false));
+  });
+
+  $effect(() => {
+    const element = tag_gridEl;
+    const target = tag_restoreGridScrollTop;
+    void tag_totalVisible;
+    void sourceCacheRevision;
+    if (target === null || !element || !sourceCacheReady || sourceCacheLoading || tag_loading || tag_loadingMore) return;
+    const frame = requestAnimationFrame(() => {
+      if (tag_gridEl !== element || tag_restoreGridScrollTop !== target) return;
+      element.scrollTop = Math.min(target, Math.max(0, element.scrollHeight - element.clientHeight));
+      tag_restoreGridScrollTop = null;
+    });
+    return () => cancelAnimationFrame(frame);
+  });
+
+  $effect(() => {
+    const element = tag_sidebarEl;
+    const target = tag_restoreSidebarScrollTop;
+    if (target === null || !element) return;
+    const frame = requestAnimationFrame(() => {
+      if (tag_sidebarEl !== element || tag_restoreSidebarScrollTop !== target) return;
+      element.scrollTop = Math.min(target, Math.max(0, element.scrollHeight - element.clientHeight));
+      tag_restoreSidebarScrollTop = null;
+    });
+    return () => cancelAnimationFrame(frame);
   });
 
   async function runTagSearch(tags: string[], mode: TagMode, statuses: string[], startPage: number, append: boolean) {
@@ -328,6 +370,26 @@
   }
 
   onDestroy(() => {
+    if (tag_hasActiveFilters) {
+      saveTagSearchSnapshot({
+        activeTags: tag_activeTags,
+        activeStatuses: tag_activeStatuses,
+        mode: tag_tagMode,
+        tagFilter: tag_tagFilter,
+        results: tag_fanOut,
+        page: tag_page,
+        hasMore: tag_hasMore,
+        sourceErrors: tag_filterSourceErrors,
+        metadataFailures: tag_metadataFailures,
+        unverifiedResults: tag_unverifiedResults,
+        searchPending: tag_loading,
+        loadingMore: tag_loadingMore,
+        resultScrollTop: tag_gridEl?.scrollTop ?? tag_restoreGridScrollTop ?? 0,
+        sidebarScrollTop: tag_sidebarEl?.scrollTop ?? tag_restoreSidebarScrollTop ?? 0,
+      });
+    } else {
+      clearTagSearchSnapshot();
+    }
     tag_abort?.abort();
   });
 </script>
@@ -344,7 +406,7 @@
         <button class="splitSearchClear" title={t("common.clear")} onclick={() => (tag_tagFilter = "")}>×</button>
       {/if}
     </div>
-    <div class="splitList">
+    <div class="splitList" bind:this={tag_sidebarEl}>
       <div class="splitSectionLabel">{t("browse.tag.status")}</div>
       {#each MANGA_STATUSES as { value, label } (value)}
         <button class="splitItem" class:splitItemActive={tag_activeStatuses.includes(value)} onclick={() => tagToggleStatus(value)}>
@@ -451,13 +513,13 @@
       </div>
 
       {#if tag_loading && tag_mergedResults.length === 0}
-        <div class="tagGrid">
+        <div class="tagGrid" bind:this={tag_gridEl}>
           {#each Array(48) as _, i (i)}
             <div class="skCard"><div class="skeleton skCover"></div><div class="skeleton skTitle"></div></div>
           {/each}
         </div>
       {:else if tag_mergedResults.length > 0}
-        <div class="tagGrid">
+        <div class="tagGrid" bind:this={tag_gridEl}>
           {#each tag_mergedResults as m, i (`${m.extensionId}-${m.sourceEntryId}`)}
             <button class="card" onclick={() => onPreview(m)}>
               <div class="coverWrap">
