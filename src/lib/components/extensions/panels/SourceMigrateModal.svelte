@@ -17,6 +17,7 @@
   import { canonicalLang, langBadge, LANG_ALL } from "#lib/core/lang.ts";
   import { toBrowseManga, toSource } from "#lib/components/browse/lib/searchFilter.ts";
   import type { LibraryManga }          from "#lib/components/extensions/lib/extensionLibrary.ts";
+  import { isSourceMigrationDraftFor, revalidateSourceMigrationDraft, sourceMigrationTaskKey, type SourceMigrationDraft } from "#lib/components/extensions/lib/sourceMigrationDraft.ts";
 
   interface Props {
     sourceId:      string;
@@ -24,10 +25,11 @@
     sourceIconUrl: string;
     contentType?:  string | null;
     manga:         LibraryManga[];
-    onClose:       () => void;
+    initialDraft?: SourceMigrationDraft | null;
+    onClose:       (draft: SourceMigrationDraft | null) => void;
     onDone:        () => void;
   }
-  let { sourceId, sourceName, sourceIconUrl, contentType = null, manga, onClose, onDone }: Props = $props();
+  let { sourceId, sourceName, sourceIconUrl, contentType = null, manga, initialDraft = null, onClose, onDone }: Props = $props();
 
   type Phase = "pick-target" | "review" | "migrating" | "done";
 
@@ -40,11 +42,43 @@
     chapters:   PreviewChapter[];
     similarity: number;
     status:     "pending" | "searching" | "found" | "no-match" | "migrating" | "migrated" | "failed" | "skipped";
+    manualSelection: boolean;
     error?:     string;
   }
 
 
-  function onKey(e: KeyboardEvent) { if (e.key === "Escape") onClose(); }
+  function buildDraft(): SourceMigrationDraft | null {
+    // Once a server job has started, the backend is the source of truth for progress.
+    if (phase === "migrating" || phase === "done") return null;
+    return {
+      version: 1,
+      sourceId,
+      mangaIds: manga.map(item => item.id),
+      phase,
+      selectedTargetIds: [...selectedTargetIds],
+      selectedLang,
+      completedTaskKeys: [...completedSearchTaskKeys],
+      entries: entries.map(entry => ({
+        mediaId: entry.manga.id,
+        options: entry.options.map(option => ({
+          ...option,
+          manga: { ...option.manga },
+          source: { ...option.source },
+        })),
+        selectedSourceId: entry.selectedSource?.id ?? null,
+        selectedExternalId: entry.match?.sourceEntryId ?? null,
+        manualSelection: entry.manualSelection,
+        excluded: entry.excluded,
+      })),
+    };
+  }
+
+  function close(): void {
+    searchAbort?.abort();
+    onClose(buildDraft());
+  }
+
+  function onKey(e: KeyboardEvent) { if (e.key === "Escape") close(); }
 
   let phase: Phase              = $state("pick-target");
   let allSources: Source[]      = $state([]);
@@ -63,6 +97,7 @@
   let searchProgress            = $state({ done: 0, total: 0 });
   let migrateProgress           = $state({ done: 0, total: 0, failed: 0, skipped: 0 });
   let cancellingItemIds          = $state<string[]>([]);
+  let completedSearchTaskKeys: string[] = [];
 
   const availableLangs = $derived.by(() => {
     const langs = Array.from(new Set<string>(allSources.map(s => s.lang))).sort();
@@ -104,12 +139,21 @@
         allSources = exts
           .filter(e => e.installed && e.id !== sourceId && (!contentType || e.contentType === contentType))
           .map(toSource);
-        if (migrationTargetSourceIds.length) {
-          targetSources = allSources.filter(source => migrationTargetSourceIds.includes(source.id));
-        }
+
         const prefLang = canonicalLang(settingsState.settings.preferredExtensionLang ?? LANG_ALL);
-        const langs    = new Set(allSources.map(s => s.lang));
-        if (prefLang !== LANG_ALL && langs.has(prefLang) && langs.size > 1) selectedLang = prefLang;
+        const langs = new Set(allSources.map(s => s.lang));
+        if (isSourceMigrationDraftFor(initialDraft, sourceId, manga.map(item => item.id))) {
+          const restored = revalidateSourceMigrationDraft(initialDraft, allSources);
+          selectedLang = langs.has(restored.selectedLang) ? restored.selectedLang : LANG_ALL;
+          selectedTargetIds = restored.selectedTargetIds;
+          if (restored.phase === "review" && restored.selectedTargetIds.length > 0) {
+            const targets = allSources.filter(source => restored.selectedTargetIds.includes(source.id));
+            targetSources = targets;
+            void startSearch(targets, restored);
+          }
+        } else if (prefLang !== LANG_ALL && langs.has(prefLang) && langs.size > 1) {
+          selectedLang = prefLang;
+        }
       })
       .catch(console.error)
       .finally(() => { loadingSources = false; });
@@ -145,7 +189,7 @@
       : [...new Set([...selectedTargetIds, ...visibleIds])];
   }
 
-  async function startSearch(targets: Source[]) {
+  async function startSearch(targets: Source[], draft: SourceMigrationDraft | null = null) {
     const uniqueTargets = [...new Map(targets.map(source => [source.id, source])).values()];
     if (!uniqueTargets.length) return;
 
@@ -154,27 +198,61 @@
     searchAbort = ctrl;
     const run = ++searchRun;
     targetSources = uniqueTargets;
+    selectedTargetIds = uniqueTargets.map(source => source.id);
     migrationTargetSourceIds = uniqueTargets.map(source => source.id);
     matchPickerIndex = null;
     phase = "review";
-    entries = manga.map(m => ({
-      manga: m, match: null, options: [], selectedSource: null, excluded: false,
-      chapters: [], similarity: 0, status: "searching",
-    }));
+
+    const sourceById = new Map(uniqueTargets.map(source => [source.id, source]));
+    const savedByMediaId = new Map((draft?.entries ?? []).map(entry => [entry.mediaId, entry]));
+    entries = manga.map(item => {
+      const saved = savedByMediaId.get(item.id);
+      const options = (saved?.options ?? [])
+        .filter(option => sourceById.has(option.source.id))
+        .map(option => ({ ...option, source: sourceById.get(option.source.id)! }));
+      const manual = saved?.manualSelection
+        ? options.find(option =>
+            option.source.id === saved.selectedSourceId &&
+            option.manga.sourceEntryId === saved.selectedExternalId,
+          )
+        : undefined;
+      const automatic = saved?.excluded ? null : preferredSourceMigrationCandidate(options);
+      const selected = manual ?? automatic;
+      return {
+        manga: item,
+        match: selected?.manga ?? null,
+        options,
+        selectedSource: selected?.source ?? null,
+        excluded: saved?.excluded ?? false,
+        chapters: [],
+        similarity: selected?.similarity ?? options[0]?.similarity ?? 0,
+        status: saved?.excluded ? "no-match" as const : selected ? "found" as const : "searching" as const,
+        manualSelection: !!manual,
+      };
+    });
+
+    const optionsByEntry = entries.map(entry => [...entry.options]);
+    const errorsByEntry = entries.map(() => [] as string[]);
+    const completedTasks = new Set(
+      (draft?.completedTaskKeys ?? []).filter(key =>
+        manga.some(item => uniqueTargets.some(source => sourceMigrationTaskKey(item.id, source.id) === key)),
+      ),
+    );
+    completedSearchTaskKeys = [...completedTasks];
 
     const tasks = manga.flatMap((entry, entryIndex) =>
-      uniqueTargets.map(source => ({ entry, entryIndex, source })),
+      uniqueTargets
+        .filter(source => !completedTasks.has(sourceMigrationTaskKey(entry.id, source.id)))
+        .map(source => ({ entry, entryIndex, source })),
     );
-    searchProgress = { done: 0, total: tasks.length };
-    const optionsByEntry = manga.map(() => [] as SourceMigrationCandidate[]);
-    const errorsByEntry = manga.map(() => [] as string[]);
-    let cursor = 0;
-    let done = 0;
-
+    const totalTasks = manga.length * uniqueTargets.length;
+    let done = completedTasks.size;
+    searchProgress = { done, total: totalTasks };
     const worker = async () => {
       while (!ctrl.signal.aborted && run === searchRun) {
         const task = tasks[cursor++];
         if (!task) return;
+        const taskKey = sourceMigrationTaskKey(task.entry.id, task.source.id);
         try {
           let page = 1;
           while (!ctrl.signal.aborted && run === searchRun) {
@@ -215,6 +293,8 @@
             if (!shouldFetchNextSourceMigrationPage(page, response.hasNextPage)) break;
             page++;
           }
+          completedTasks.add(taskKey);
+          completedSearchTaskKeys = [...completedTasks];
         } catch (cause: any) {
           if (ctrl.signal.aborted || cause?.name === "AbortError" || run !== searchRun) return;
           errorsByEntry[task.entryIndex].push(
@@ -223,7 +303,7 @@
         }
 
         done++;
-        searchProgress = { done, total: tasks.length };
+        searchProgress = { done, total: totalTasks };
       }
     };
 
@@ -232,15 +312,21 @@
 
     entries = entries.map((entry, index) => {
       const options = optionsByEntry[index];
-      const automatic = preferredSourceMigrationCandidate(options);
+      const manual = entry.manualSelection && entry.selectedSource && entry.match
+        ? options.find(option =>
+            option.source.id === entry.selectedSource!.id &&
+            option.manga.sourceEntryId === entry.match!.sourceEntryId,
+          )
+        : undefined;
+      const automatic = entry.excluded ? null : preferredSourceMigrationCandidate(options);
+      const selected = manual ?? automatic;
       return {
         ...entry,
         options,
-        match: automatic?.manga ?? null,
-        selectedSource: automatic?.source ?? null,
-        similarity: automatic?.similarity ?? options[0]?.similarity ?? 0,
-        status: automatic ? "found" : "no-match",
-        excluded: false,
+        match: selected?.manga ?? null,
+        selectedSource: selected?.source ?? null,
+        similarity: selected?.similarity ?? options[0]?.similarity ?? 0,
+        status: entry.excluded ? "no-match" : selected ? "found" : "no-match",
         error: errorsByEntry[index].length ? errorsByEntry[index].join(" · ") : undefined,
       };
     });
@@ -254,6 +340,7 @@
       similarity: option.similarity,
       status: "found",
       excluded: false,
+      manualSelection: true,
     };
     matchPickerIndex = null;
   }
@@ -265,6 +352,7 @@
       match: null,
       selectedSource: null,
       excluded: true,
+      manualSelection: false,
     };
     matchPickerIndex = null;
   }
@@ -276,6 +364,8 @@
     migrationTargetSourceIds = [];
     matchPickerIndex = null;
     entries = [];
+    completedSearchTaskKeys = [];
+    searchProgress = { done: 0, total: 0 };
     phase = "pick-target";
   }
 
@@ -422,7 +512,7 @@
       entries = job.items.map(it => ({
         manga: known.get(it.mediaId) ?? { id: it.mediaId, title: it.title, thumbnailUrl: "", unreadCount: 0, downloadCount: 0, source: null },
         match: null, options: [], selectedSource: null, excluded: false,
-        chapters: [], similarity: 0, status: "pending",
+        chapters: [], similarity: 0, status: "pending", manualSelection: false,
       }));
       phase = "migrating";
       follow(job);
@@ -430,7 +520,7 @@
   });
 </script>
 
-<div class="overlay" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) onClose(); }} onkeydown={(e) => { if (e.key === "Escape") onClose(); }}>
+<div class="overlay" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) close(); }} onkeydown={(e) => { if (e.key === "Escape") close(); }}>
   <div class="modal">
 
     <div class="modal-header">
@@ -444,7 +534,7 @@
           <span class="modal-sub">{t("extensions.migrate.titlesInLibrary", { count: manga.length })}</span>
         </div>
       </div>
-      <button class="close-btn" onclick={onClose}><X size={14} weight="light" /></button>
+      <button class="close-btn" onclick={close}><X size={14} weight="light" /></button>
     </div>
 
     <div class="body">

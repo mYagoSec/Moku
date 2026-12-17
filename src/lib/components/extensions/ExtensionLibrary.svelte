@@ -12,6 +12,7 @@
   import { t, type MessageKey } from "#lib/i18n/index.svelte.ts";
 
   import { libraryByExtension, type LibraryManga, type SourceNode, type SourceLibrary } from "#lib/components/extensions/lib/extensionLibrary.ts";
+  import { isSourceMigrationDraftFor, type SourceMigrationDraft } from "#lib/components/extensions/lib/sourceMigrationDraft.ts";
   import SourceMigrateModal  from "#lib/components/extensions/panels/SourceMigrateModal.svelte";
 
   type SourceEntry = { id: string; displayName: string };
@@ -51,6 +52,7 @@
   const hasActiveFilters = $derived(Object.values(activeFilters).some(Boolean));
 
   let migrateTarget: { sourceId: string; sourceName: string; iconUrl: string; contentType: string | null; manga: LibraryManga[] } | null = $state(null);
+  let migrateDraft: SourceMigrationDraft | null = $state(null);
   const allManga = $derived(isLocal ? localItems : groups.flatMap(g => g.manga));
 
   const filtered = $derived((() => {
@@ -237,6 +239,9 @@
 
   function openMigrate(group: SourceLibrary) {
     const node = sourceNodes.find(s => s.id === group.sourceId);
+    if (!isSourceMigrationDraftFor(migrateDraft, group.sourceId, group.manga.map(item => item.id))) {
+      migrateDraft = null;
+    }
     migrateTarget = {
       sourceId:   group.sourceId,
       sourceName: group.displayName,
@@ -529,8 +534,9 @@
     sourceIconUrl={migrateTarget.iconUrl}
     contentType={migrateTarget.contentType}
     manga={migrateTarget.manga}
-    onClose={() => migrateTarget = null}
-    onDone={() => { migrateTarget = null; load(); }}
+    initialDraft={migrateDraft}
+    onClose={(draft) => { migrateDraft = draft; migrateTarget = null; }}
+    onDone={() => { migrateDraft = null; migrateTarget = null; load(); }}
   />
 {/if}
 

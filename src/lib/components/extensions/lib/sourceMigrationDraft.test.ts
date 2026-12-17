@@ -1,0 +1,79 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  isSourceMigrationDraftFor,
+  revalidateSourceMigrationDraft,
+  sourceMigrationTaskKey,
+  type SourceMigrationDraft,
+} from "#lib/components/extensions/lib/sourceMigrationDraft.ts";
+import type { Manga, Source } from "#lib/types/index.ts";
+
+function source(id: string): Source {
+  return {
+    id, name: id, displayName: id, lang: "en", iconUrl: "", isNsfw: false,
+    isConfigurable: false, supportsLatest: true, contentType: "MANGA",
+  };
+}
+
+function makeDraft(): SourceMigrationDraft {
+  const a = source("a");
+  const b = source("b");
+  const manga = (id: string): Manga => ({
+    id, title: id, thumbnailUrl: "", inLibrary: false,
+    extensionId: "a", sourceEntryId: "/"+id,
+  });
+  return {
+    version: 1,
+    sourceId: "original",
+    mangaIds: ["one", "two"],
+    phase: "review",
+    selectedTargetIds: ["a", "b", "removed"],
+    selectedLang: "en",
+    completedTaskKeys: [
+      sourceMigrationTaskKey("one", "a"),
+      sourceMigrationTaskKey("two", "removed"),
+    ],
+    entries: [{
+      mediaId: "one",
+      options: [
+        { manga: manga("one-a"), source: a, similarity: 0.9 },
+        { manga: manga("one-b"), source: b, similarity: 0.8 },
+        { manga: manga("one-removed"), source: { ...b, id: "removed" }, similarity: 0.7 },
+      ],
+      selectedSourceId: "b",
+      selectedExternalId: "/one-b",
+      manualSelection: true,
+      excluded: false,
+    }],
+  };
+}
+
+test("draft identity requires the same source and exact set of library titles", () => {
+  const saved = makeDraft();
+  assert.equal(isSourceMigrationDraftFor(saved, "original", ["two", "one"]), true);
+  assert.equal(isSourceMigrationDraftFor(saved, "other", ["one", "two"]), false);
+  assert.equal(isSourceMigrationDraftFor(saved, "original", ["one"]), false);
+  assert.equal(isSourceMigrationDraftFor(saved, "original", ["one", "two", "three"]), false);
+});
+
+test("revalidation removes uninstalled targets, their candidates and their checkpoints", () => {
+  const restored = revalidateSourceMigrationDraft(makeDraft(), [source("a"), source("b")]);
+  assert.deepEqual(restored.selectedTargetIds, ["a", "b"]);
+  assert.deepEqual(restored.completedTaskKeys, [sourceMigrationTaskKey("one", "a")]);
+  assert.deepEqual(restored.entries[0].options.map(option => option.source.id), ["a", "b"]);
+  assert.equal(restored.entries[0].selectedSourceId, "b");
+  assert.equal(restored.entries[0].manualSelection, true);
+});
+
+test("removing a manually selected extension clears only that manual choice", () => {
+  const restored = revalidateSourceMigrationDraft(makeDraft(), [source("a")]);
+  assert.deepEqual(restored.selectedTargetIds, ["a"]);
+  assert.deepEqual(restored.entries[0].options.map(option => option.source.id), ["a"]);
+  assert.equal(restored.entries[0].selectedSourceId, null);
+  assert.equal(restored.entries[0].selectedExternalId, null);
+  assert.equal(restored.entries[0].manualSelection, false);
+});
+
+test("task keys cannot collide when IDs contain punctuation", () => {
+  assert.notEqual(sourceMigrationTaskKey("a:b", "c"), sourceMigrationTaskKey("a", "b:c"));
+});
