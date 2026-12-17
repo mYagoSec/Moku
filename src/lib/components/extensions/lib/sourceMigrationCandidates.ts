@@ -46,6 +46,6 @@ export function preferredSourceMigrationCandidate(
   candidates: readonly SourceMigrationCandidate[],
   minimumSimilarity = 0.3,
 ): SourceMigrationCandidate | null {
-  const best = candidates[0];
+  const best = [...candidates].sort((a, b) => b.similarity - a.similarity)[0];
   return best && best.similarity > minimumSimilarity ? best : null;
 }
