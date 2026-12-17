@@ -1555,3 +1555,34 @@ Sempre que o usuário abrir uma obra a partir de qualquer lista de pesquisa e vo
 - Pesquisa global, migração, filtros de capítulos, detector de lacunas, detector de duplicatas e histórico global já possuem componentes/requisitos ou implementação parcial no projeto. Auditar o estado real antes de desenvolver, marcar o que já está concluído com evidência e trabalhar apenas nas lacunas.
 - O histórico recente independente por fonte, a apresentação da completude nos cards e a preservação exata do scroll ao abrir/voltar da pesquisa precisam ser verificados especificamente; pesquisas salvas por fonte não contam como histórico recente por fonte.
 - Não tratar nenhuma proposta aprovada como concluída sem código, testes adequados e validação. O usuário continua decidindo a ordem das próximas tarefas.
+
+## 27. Histórico recente independente por extensão (17/12/2026; CI em execução)
+
+### Auditoria
+- O Moku já possuía histórico global recente em `searchHistory`, armazenado nas configurações locais.
+- Também já havia pesquisas salvas por fonte em `savedSourceSearches`, mas elas armazenam nomes, filtros e consultas salvas manualmente; não substituem um histórico automático de pesquisas recentes.
+- O usuário aprovou históricos recentes independentes por extensão, sem misturar consultas feitas em fontes diferentes.
+
+### Implementação no Moku
+- Novo campo opcional `sourceSearchHistory` em Settings, indexado pelo ID da extensão. A configuração padrão começa vazia.
+- Novo helper em `src/lib/core/searchHistory.ts` para normalizar, registrar, remover e limpar o histórico por fonte.
+- Cada extensão mantém até 12 pesquisas recentes, deduplicadas sem diferenciar maiúsculas/minúsculas. Consultas vazias, entradas inválidas e IDs reservados/inseguros são descartados na normalização.
+- As pesquisas são persistidas apenas nas configurações locais do Moku; não são enviadas ao Tsunagu ou a serviços externos.
+- Na navegação de uma fonte, a área de pesquisas recentes aparece quando o campo de pesquisa está vazio. O usuário pode reutilizar uma consulta, remover uma entrada individual ou limpar somente o histórico daquela extensão.
+- Pesquisas salvas com filtros nativos e histórico global permanecem separados e inalterados.
+- O histórico é atualizado quando uma consulta textual é enviada para a fonte na primeira página, inclusive se a fonte retornar erro; páginas seguintes não criam entradas duplicadas. Navegação Popular/Latest e a fonte local não geram histórico de pesquisa.
+
+### Arquivos e testes adicionados
+- `src/lib/core/searchHistory.ts`
+- `src/lib/core/searchHistory.test.ts`
+- `src/lib/types/settings.ts`
+- `src/lib/state/settings.svelte.ts`
+- `src/lib/components/browse/SourceTab.svelte`
+- `src/lib/i18n/locales/en.json`
+- Três testes novos cobrem isolamento entre fontes, normalização/limite por extensão e remoção/limpeza sem afetar outros históricos.
+
+### Commit e validação
+- Moku: `f2cd61f934e2fceaec5653ab050c3de6f086f410` — `feat(browse): add per-source recent search history`.
+- Moku CI #49970205921 foi iniciado para esse commit e ainda estava em execução no momento desta atualização. Os testes e o build não devem ser considerados aprovados até o CI terminar.
+- Nenhum código funcional do Tsunagu foi alterado. O documento de continuidade é sincronizado nos dois forks e deve continuar byte a byte idêntico.
+- A validação manual no Moku Test/Windows continua pendente.
