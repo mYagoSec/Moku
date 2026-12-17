@@ -470,7 +470,6 @@
       if (result.warnings?.length) {
         for (const w of result.warnings.slice(0, 5)) toast({ kind: 'error', title: t('settings.storage.importWarningToast'), body: w })
       }
-      await loadDbBackups()
       if (result.settings && typeof result.settings === 'object' && 'settings' in result.settings) {
         const restored = result.settings as { storeVersion?: number; settings: unknown }
         await flushSettings()
@@ -478,6 +477,7 @@
         await platformService.restartApp()
         return
       }
+      await loadDbBackups()
       const { loadLibrary } = await import('#lib/state/library.svelte.ts')
       await loadLibrary(true)
     } catch (e) {
