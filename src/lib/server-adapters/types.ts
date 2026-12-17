@@ -509,8 +509,12 @@ export interface AddContentFilterRuleInput {
 export type CloudflareSolverState = 'NOT_INSTALLED' | 'DOWNLOADING' | 'INSTALLED' | 'RUNNING' | 'ERROR'
 
 export interface CloudflareSolver {
+	mode: 'DISABLED' | 'EXTERNAL' | 'MANAGED'
 	state: CloudflareSolverState
-	downloadProgress: number
+	downloadProgress: number | null
+	version: string | null
+	url: string | null
+	reachable: boolean
 	error: string | null
 	supportedOnPlatform: boolean
 }
