@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   buildTagSearchPlans,
   isNativeTagFilterAuthoritative,
+  matchesAllTags,
   matchesTagMode,
   matchesStatus,
   needsTagSearchDetails,
@@ -90,4 +91,17 @@ test("a hydrated result must satisfy both status and tag constraints", () => {
   assert.equal(matchesTagSearchResult(manga, ["Action", "Fantasy"], "AND", true, ["COMPLETED"]), true);
   assert.equal(matchesTagSearchResult(manga, ["Action", "Comedy"], "AND", true, ["COMPLETED"]), false);
   assert.equal(matchesTagSearchResult(manga, ["Action"], "OR", true, ["ONGOING"]), false);
+});
+
+
+test("combined genre filters require every selected tag", () => {
+  assert.equal(matchesAllTags({ genre: ["Action", "Fantasy"] }, ["Action", "Fantasy"]), true);
+  assert.equal(matchesAllTags({ genre: ["action", "Fantasy"] }, ["Action", "FANTASY"]), true);
+  assert.equal(matchesAllTags({ genre: ["Action"] }, ["Action", "Fantasy"]), false);
+});
+
+test("combined genre filters reject missing metadata but allow an empty filter", () => {
+  assert.equal(matchesAllTags({}, ["Action"]), false);
+  assert.equal(matchesAllTags({ genre: [] }, ["Action"]), false);
+  assert.equal(matchesAllTags({}, []), true);
 });
