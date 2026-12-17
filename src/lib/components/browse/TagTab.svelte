@@ -4,7 +4,7 @@
   import { tsunagu }             from "#lib/server-adapters/tsunagu/index.ts";
   import { settingsState }       from "#lib/state/settings.svelte.ts";
   import { dedupeMangaById, dedupeMangaByTitle, normalizeTitle } from "#lib/core/titles.ts";
-  import { runConcurrent, filterSourceCache, buildGenreFilterInputs, matchesTagMode, matchesStatus, COMMON_GENRES, MANGA_STATUSES, toBrowseManga, type TagMode, type CachedManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
+  import { runConcurrent, filterSourceCache, buildGenreFilterInputs, buildTagSearchPlans, isNativeTagFilterAuthoritative, matchesTagMode, matchesStatus, COMMON_GENRES, MANGA_STATUSES, toBrowseManga, type TagMode, type CachedManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
   import { resolvedCover } from "#lib/core/cover/coverResolver.ts";
   import Thumbnail               from "#lib/components/shared/manga/Thumbnail.svelte";
   import type { Manga, Source }  from "#lib/types/index.ts";
@@ -113,85 +113,104 @@
         }
       }
       if (ctrl.signal.aborted) return;
-      const built = nodes ? buildGenreFilterInputs(nodes, tags) : { inputs: [], matched: 0 };
+      const searchPlans = buildTagSearchPlans(tags, mode);
+      let sourceHasMore = false;
 
       for (let p = startPage; p < startPage + PAGES_PER_PASS; p++) {
         if (ctrl.signal.aborted) return;
-        let result;
-        try {
-          if (tags.length > 0 && built.matched > 0) {
-            result = await tsunagu.search(src.id, "", p, built.inputs, ctrl.signal);
-          } else if (tags.length > 0) {
-            result = await tsunagu.search(src.id, tags[0], p, undefined, ctrl.signal);
-          } else {
-            result = await tsunagu.popularManga(src.id, p, ctrl.signal);
-          }
-        } catch {
-          if (!ctrl.signal.aborted) failedSources.push(src.displayName);
-          return;
-        }
-        if (!result || ctrl.signal.aborted) return;
+        let pageHasMore = false;
 
-        const sourceFiltered = built.matched > 0;
-        const rawCandidates = result.results
-          .map((r) => toBrowseManga(r, src.id, undefined, src.contentType))
-          .filter((m) => matchesStatus(m, statuses));
-        let candidates: Manga[];
+        for (const plan of searchPlans) {
+          if (ctrl.signal.aborted) return;
+          const built = plan.queryTag && nodes
+            ? buildGenreFilterInputs(nodes, [plan.queryTag])
+            : { inputs: [], matched: 0 };
 
-        if (tags.length === 0 || sourceFiltered) {
-          // A native extension filter is authoritative even if search summaries omit genre metadata.
-          candidates = rawCandidates;
-        } else {
-          const candidatesWithGenres = rawCandidates.filter((m) =>
-            (m.genre ?? []).length > 0 && matchesTagMode(m, tags, mode)
-          );
-          const missingGenres = rawCandidates.filter((m) => !(m.genre ?? []).length);
-          const detailBatch = missingGenres.slice(0, remainingEnrichmentBudget);
-          remainingEnrichmentBudget -= detailBatch.length;
-          const verified: Manga[] = [];
-
-          await runConcurrent(detailBatch, async (m) => {
-            if (ctrl.signal.aborted) return;
-            if (!m.sourceEntryId) {
-              unverifiedResults++;
-              return;
+          let result;
+          try {
+            if (plan.queryTag && built.matched > 0) {
+              result = await tsunagu.search(src.id, "", p, built.inputs, ctrl.signal);
+            } else if (plan.queryTag) {
+              result = await tsunagu.search(src.id, plan.queryTag, p, undefined, ctrl.signal);
+            } else {
+              result = await tsunagu.popularManga(src.id, p, ctrl.signal);
             }
-            try {
-              const info = await tsunagu.mangaInfo(src.id, m.sourceEntryId, false);
+          } catch {
+            if (!ctrl.signal.aborted) failedSources.push(src.displayName);
+            continue;
+          }
+          if (!result || ctrl.signal.aborted) return;
+          if (result.hasNextPage) pageHasMore = true;
+
+          const nativeFilterUsed = built.matched > 0;
+          const rawCandidates = result.results
+            .map((r) => toBrowseManga(r, src.id, undefined, src.contentType))
+            .filter((m) => matchesStatus(m, statuses));
+          let candidates: Manga[];
+
+          if (!plan.queryTag || isNativeTagFilterAuthoritative(plan, built.matched, mode)) {
+            // A native filter is authoritative for its own single-tag query.
+            candidates = rawCandidates;
+          } else {
+            // For AND, the native filter already guarantees the first tag; verify the rest.
+            const validationTags = nativeFilterUsed && mode === "AND"
+              ? plan.validationTags.slice(1)
+              : plan.validationTags;
+            const candidatesWithGenres = rawCandidates.filter((m) =>
+              (m.genre ?? []).length > 0 && matchesTagMode(m, validationTags, mode)
+            );
+            const missingGenres = rawCandidates.filter((m) => !(m.genre ?? []).length);
+            const detailBatch = missingGenres.slice(0, remainingEnrichmentBudget);
+            remainingEnrichmentBudget -= detailBatch.length;
+            const verified: Manga[] = [];
+
+            await runConcurrent(detailBatch, async (m) => {
               if (ctrl.signal.aborted) return;
-              const genres = (info.genres ?? []).map((genre) => genre.trim()).filter(Boolean);
-              if (!genres.length) {
+              if (!m.sourceEntryId) {
                 unverifiedResults++;
                 return;
               }
-              const hydrated: Manga = {
-                ...m,
-                genre: genres,
-                status: m.status ?? info.status ?? undefined,
-              };
-              if (matchesTagMode(hydrated, tags, mode)) verified.push(hydrated);
-            } catch (error: any) {
-              if (!ctrl.signal.aborted && error?.name !== "AbortError") metadataFailures++;
-            }
-          }, ctrl.signal);
+              try {
+                const info = await tsunagu.mangaInfo(src.id, m.sourceEntryId, false);
+                if (ctrl.signal.aborted) return;
+                const genres = (info.genres ?? []).map((genre) => genre.trim()).filter(Boolean);
+                if (!genres.length) {
+                  unverifiedResults++;
+                  return;
+                }
+                const hydrated: Manga = {
+                  ...m,
+                  genre: genres,
+                  status: m.status ?? info.status ?? undefined,
+                };
+                if (matchesTagMode(hydrated, validationTags, mode)) verified.push(hydrated);
+              } catch (error: any) {
+                if (!ctrl.signal.aborted && error?.name !== "AbortError") metadataFailures++;
+              }
+            }, ctrl.signal);
 
-          unverifiedResults += Math.max(0, missingGenres.length - detailBatch.length);
-          candidates = [...candidatesWithGenres, ...verified];
+            unverifiedResults += Math.max(0, missingGenres.length - detailBatch.length);
+            candidates = [...candidatesWithGenres, ...verified];
+          }
+
+          const toAdd: Manga[] = [];
+          for (const m of candidates) {
+            if (seenIds.has(m.id)) continue;
+            const key = normalizeTitle(m.title);
+            if (key && seenTitles.has(key)) continue;
+            seenIds.add(m.id);
+            if (key) seenTitles.add(key);
+            toAdd.push(m);
+          }
+          if (toAdd.length) tag_fanOut = [...tag_fanOut, ...toAdd].slice(0, SEARCH_LIMIT);
+          if (tag_fanOut.length >= SEARCH_LIMIT) break;
         }
 
-        const toAdd: Manga[] = [];
-        for (const m of candidates) {
-          if (seenIds.has(m.id)) continue;
-          const key = normalizeTitle(m.title);
-          if (key && seenTitles.has(key)) continue;
-          seenIds.add(m.id);
-          if (key) seenTitles.add(key);
-          toAdd.push(m);
-        }
-        if (toAdd.length) tag_fanOut = [...tag_fanOut, ...toAdd].slice(0, SEARCH_LIMIT);
-        if (result.hasNextPage) anySourceHasMore = true;
-        if (!result.hasNextPage) break;
+        sourceHasMore = pageHasMore;
+        if (!pageHasMore || tag_fanOut.length >= SEARCH_LIMIT) break;
       }
+
+      if (sourceHasMore) anySourceHasMore = true;
     }, ctrl.signal);
 
     if (ctrl.signal.aborted) return;
