@@ -4,7 +4,7 @@
   import { platformService } from '#lib/platform-service/index.ts'
   import { addToast as toast } from '#lib/state/notifications.svelte.ts'
   import { settingsState, updateSettings, flushSettings } from '#lib/state/settings.svelte.ts'
-  import { exportAppData, importAppData } from '#lib/core/backup.ts'
+  import { exportAppData, importAppData, exportPortableMokuBackup } from '#lib/core/backup.ts'
   import { showExitCountdown } from '#lib/core/ui/exitCountdown.ts'
   import { loadBackups, saveBackups, saveSettings } from '#lib/core/persistence/persist.ts'
   import { DEFAULT_SETTINGS } from '#lib/types/settings.ts'
@@ -299,6 +299,7 @@
   let backingUp        = $state(false)
   let deletingBk       = $state<string | null>(null)
   let exportingMihon   = $state(false)
+  let exportingFullBackup = $state(false)
   let importingMihon   = $state<string | null>(null)
   let importingFile    = $state(false)
 
@@ -398,6 +399,17 @@
     } finally { deletingBk = null }
   }
 
+  async function exportFullMokuBackup() {
+    if (exportingFullBackup) return
+    exportingFullBackup = true
+    try {
+      const saved = await exportPortableMokuBackup()
+      if (saved) toast({ kind: 'success', title: t('settings.storage.fullBackupExportedToast') })
+    } catch (e) {
+      toast({ kind: 'error', title: t('settings.storage.exportFailedToast'), body: e instanceof Error ? e.message : String(e) })
+    } finally { exportingFullBackup = false }
+  }
+
   async function exportMihon() {
     if (exportingMihon) return
     exportingMihon = true
@@ -435,9 +447,10 @@
     try {
       const bytes = await platformService.importMihonBackupFile()
       if (!bytes) return
-      importingFile = true
       const form = new FormData()
       const isMokuArchive = bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b
+      if (isMokuArchive && !window.confirm(t('settings.storage.restoreExtensionCodeConfirm'))) return
+      importingFile = true
       const backupFileName = isMokuArchive ? 'backup.mokubackup' : 'backup.tachibk'
       form.append('file', new Blob([bytes as Uint8Array<ArrayBuffer>]), backupFileName)
       const res = await serverFetch('/api/backups/import-file', {
@@ -451,11 +464,20 @@
       if (result.trackingImported) parts.push(t('settings.storage.trackingLinksCount', { count: result.trackingImported }))
       if (result.coversImported) parts.push(`${result.coversImported} covers restored`)
       if (result.coversSkipped) parts.push(`${result.coversSkipped} existing covers kept`)
+      if (result.extensionsInstalled) parts.push(t('settings.storage.extensionsRestored', { count: result.extensionsInstalled }))
+      if (result.extensionsFailed) parts.push(t('settings.storage.extensionsFailed', { count: result.extensionsFailed }))
       toast({ kind: result.mangaSkipped ? 'error' : 'success', title: t('settings.storage.importedToast'), body: parts.join(' · ') })
       if (result.warnings?.length) {
         for (const w of result.warnings.slice(0, 5)) toast({ kind: 'error', title: t('settings.storage.importWarningToast'), body: w })
       }
       await loadDbBackups()
+      if (result.settings && typeof result.settings === 'object' && 'settings' in result.settings) {
+        const restored = result.settings as { storeVersion?: number; settings: unknown }
+        await flushSettings()
+        await saveSettings({ storeVersion: restored.storeVersion ?? 2, settings: restored.settings ?? null })
+        await platformService.restartApp()
+        return
+      }
       const { loadLibrary } = await import('#lib/state/library.svelte.ts')
       await loadLibrary(true)
     } catch (e) {
@@ -899,6 +921,16 @@
         {/if}
 
         <p class="s-subsection-title">{t('settings.storage.libraryBackupTitle')}</p>
+
+        <div class="s-row">
+          <div class="s-row-info">
+            <span class="s-label">{t('settings.storage.exportFullBackup')}</span>
+            <span class="s-desc">{t('settings.storage.exportFullBackupDesc')}</span>
+          </div>
+          <button class="s-btn s-btn-accent" onclick={exportFullMokuBackup} disabled={exportingFullBackup}>
+            {exportingFullBackup ? t('settings.storage.exporting') : t('settings.storage.export')}
+          </button>
+        </div>
 
         <div class="s-row">
           <div class="s-row-info">

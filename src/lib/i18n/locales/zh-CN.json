@@ -1981,7 +1981,15 @@
       "usedOf": "{{total}} 中的 {{used}}",
       "warnAbove": "超过 {{gb}} GB 时提醒",
       "webModeUnavailable": "网页模式下无法查看磁盘占用。",
-      "working": "处理中…"
+      "working": "处理中…",
+      "exportFullBackup": "导出完整 Moku 备份",
+      "exportFullBackupDesc": "包括作品库、本地封面、扩展仓库、已安装扩展文件以及 Moku 设置。",
+      "fullBackupExportedToast": "完整 Moku 备份已导出",
+      "restoreExtensionCodeConfirm": "此备份可能包含已安装的扩展文件（可执行代码）。仅在信任备份中的扩展时继续。是否继续导入？",
+      "extensionsRestored_one": "已恢复 {{count}} 个扩展",
+      "extensionsRestored_other": "已恢复 {{count}} 个扩展",
+      "extensionsFailed_one": "有 {{count}} 个扩展无法恢复",
+      "extensionsFailed_other": "有 {{count}} 个扩展无法恢复"
     },
     "sync": {
       "addRepoFirst": "请先添加其扩展仓库。",

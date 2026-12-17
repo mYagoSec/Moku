@@ -5,6 +5,7 @@ import {
 import { t } from "#lib/i18n/index.svelte.ts";
 import { flushSettings } from "#lib/state/settings.svelte.ts";
 import { platformService } from "#lib/platform-service/index.ts";
+import { serverFetch } from "#lib/core/net/serverFetch.ts";
 import { showExitCountdown } from "#lib/core/ui/exitCountdown.ts";
 
 // History, stats and resume points live on the server and are backed up with it, so only settings go here.
@@ -17,6 +18,26 @@ async function collectStoreFiles(): Promise<{ name: string; bytes: Uint8Array }[
 export async function exportAppData(): Promise<boolean> {
   const zip = buildZip(await collectStoreFiles());
   return platformService.saveAppBackup(`moku-backup-${Math.floor(Date.now() / 1000)}.zip`, zip);
+}
+
+export async function exportPortableMokuBackup(): Promise<boolean> {
+  await flushSettings();
+  const settings = await loadSettings();
+  const response = await serverFetch("/api/backups/export-file", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ settings }),
+  });
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(detail || `Backup export failed (HTTP ${response.status})`);
+  }
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.length < 4 || bytes[0] !== 0x50 || bytes[1] !== 0x4b) {
+    throw new Error("The server returned an invalid portable backup archive.");
+  }
+  const name = `moku-full-backup-${Math.floor(Date.now() / 1000)}.mokubackup`;
+  return platformService.saveAppBackup(name, bytes);
 }
 
 export async function importAppData(): Promise<boolean> {

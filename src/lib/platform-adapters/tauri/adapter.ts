@@ -126,9 +126,9 @@ export class TauriAdapter implements PlatformAdapter {
     await invoke('auto_backup_app_data', bytes)
   }
 
-  async saveAppBackup(_name: string, bytes: Uint8Array): Promise<boolean> {
+  async saveAppBackup(name: string, bytes: Uint8Array): Promise<boolean> {
     try {
-      await invoke('export_app_data', bytes)
+      await invoke('export_app_data', bytes, { headers: { 'x-file-name': encodeURIComponent(name) } })
       return true
     } catch (e) {
       if (String(e).includes('Cancelled')) return false

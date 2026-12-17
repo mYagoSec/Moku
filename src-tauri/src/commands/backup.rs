@@ -39,14 +39,26 @@ pub async fn export_app_data(
 
     let bytes = raw_body(&request)?;
 
-    let filename = format!("moku-backup-{}.zip", unix_now());
+    let requested_name = request
+        .headers()
+        .get("x-file-name")
+        .and_then(|value| value.to_str().ok())
+        .map(percent_decode);
+    let filename = requested_name
+        .filter(|name| {
+            name.len() <= 120
+                && !name.contains('/')
+                && !name.contains('\\')
+                && (name.ends_with(".zip") || name.ends_with(".mokubackup"))
+        })
+        .unwrap_or_else(|| format!("moku-backup-{}.zip", unix_now()));
 
     let path = app
         .dialog()
         .file()
-        .set_title("Save Moku app data backup")
+        .set_title("Save Moku backup")
         .set_file_name(&filename)
-        .add_filter("Moku Backup", &["zip"])
+        .add_filter("Moku Backup", &["zip", "mokubackup"])
         .blocking_save_file()
         .ok_or("Cancelled")?;
 

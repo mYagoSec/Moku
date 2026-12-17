@@ -929,7 +929,15 @@
       "restoreHint": "Replace this server’s library with this snapshot. It keeps its settings and extensions, and the current library is saved as a pre-restore snapshot you can restore to undo.",
       "restoreRestartingToast": "Restoring, Moku will restart",
       "restoreFailedToast": "Restore failed",
-      "restoreStagedNote": "Restore ready. Restart the server to finish; until then it keeps the current library."
+      "restoreStagedNote": "Restore ready. Restart the server to finish; until then it keeps the current library.",
+      "exportFullBackup": "Export complete Moku backup",
+      "exportFullBackupDesc": "Includes your library and local covers, extension repositories and installed extension files, plus Moku settings.",
+      "fullBackupExportedToast": "Complete Moku backup exported",
+      "restoreExtensionCodeConfirm": "This backup may contain installed extension files (executable code). Only continue if you trust the extensions included in this backup. Continue importing?",
+      "extensionsRestored_one": "{{count}} extension restored",
+      "extensionsRestored_other": "{{count}} extensions restored",
+      "extensionsFailed_one": "{{count}} extension could not be restored",
+      "extensionsFailed_other": "{{count}} extensions could not be restored"
     }
   },
   "keybinds": {
