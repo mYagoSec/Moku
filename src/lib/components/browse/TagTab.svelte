@@ -233,8 +233,13 @@
 
     await runConcurrent(fairDetailTasks, async ({ sourceId, task }) => {
       if (ctrl.signal.aborted) return;
+      const sourceEntryId = task.manga.sourceEntryId;
+      if (!sourceEntryId) {
+        unverifiedResults++;
+        return;
+      }
       try {
-        const info = await tsunagu.mangaInfo(sourceId, task.manga.sourceEntryId, false);
+        const info = await tsunagu.mangaInfo(sourceId, sourceEntryId, false);
         if (ctrl.signal.aborted) return;
         const genres = (info.genres ?? []).map((genre) => genre.trim()).filter(Boolean);
         const status = task.manga.status && task.manga.status !== "UNKNOWN"
