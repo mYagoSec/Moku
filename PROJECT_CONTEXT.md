@@ -2305,3 +2305,56 @@ Sempre que o usuário abrir uma obra a partir de qualquer lista de pesquisa e vo
 
 ### Próxima prioridade
 - A validação manual das variantes multi-idioma `ALL` continua pendente no Windows. Depois dos testes manuais desta etapa, seguir a próxima prioridade P0 do plano, relativa aos intervalos/ lacunas de capítulos no detalhe da obra.
+
+
+
+## 50. Integração nativa e supervisão do FlareSolverr (17/12/2026; CI pendente)
+
+### Objetivo do usuário
+- O FlareSolverr deve deixar de exigir a abertura manual de uma janela CMD separada.
+- Ao abrir o Moku Desktop, o Tsunagu já iniciado pelo Moku deve também iniciar e supervisionar o FlareSolverr quando o modo Gerenciado estiver habilitado.
+- A área Configurações → Servidor deve mostrar se o serviço está instalado, iniciando, em execução/conectado ou com erro; permitir verificar a conexão e administrar o modo.
+- O modo Externo deve continuar disponível para apontar para outra instância FlareSolverr, mas com validação de saúde e endereço visíveis.
+
+### Causa/estado anterior confirmado
+- O Tsunagu já possuía um gerenciador próprio em `backend/internal/flaresolverr/manager.go`, downloader e extrator, processo sem janela no Windows (`HideWindow: true`), encerramento da árvore Chrome/FlareSolverr, endpoint interno `/internal/flaresolverr/` e proxy para o sandbox.
+- O sandbox já usava `CloudflareInterceptor` no cliente HTTP das extensões e encaminhava desafios para o endpoint interno do Tsunagu, preservando cookies e User-Agent resolvidos.
+- A lacuna principal era o início preguiçoso: no modo Gerenciado, o binário era baixado automaticamente, mas só começava a rodar quando uma extensão encontrava o primeiro desafio Cloudflare. Não era iniciado junto com o Tsunagu.
+- O GraphQL do Tsunagu já expunha modo, estado, progresso, versão, URL, alcance e erro. O adaptador do Moku descartava parte desses campos. A tela fazia apenas polling durante download e tinha um erro na mutation de remoção: o schema retorna Boolean, não um objeto CloudflareSolver.
+
+### Implementação no Tsunagu
+- `backend/internal/flaresolverr/manager.go`: modo Gerenciado chama uma inicialização supervisionada assíncrona durante a inicialização do Tsunagu, sem atrasar a abertura da API. Se necessário, o download é concluído e o serviço é iniciado em seguida.
+- O ciclo completo start/health-check é serializado para evitar que chamadas simultâneas iniciem processos duplicados. O encerramento mantém um único proprietário de `cmd.Wait`, evita espera concorrente e registra saída inesperada.
+- A validação de saúde agora consulta `GET /health` e exige JSON `status=ok`; uma página HTTP 200 qualquer não é suficiente. Conexões locais não passam por `HTTP_PROXY`, mas URLs externas continuam respeitando o proxy do ambiente.
+- O modo Externo agora reporta RUNNING apenas quando o endpoint FlareSolverr configurado responde com saúde; caso contrário, apresenta erro e URL que não respondeu. O modo Gerenciado distingue processo saudável, binário instalado/parado, download e falha.
+- O processo gerenciado continua vinculado ao ciclo de vida do Tsunagu e encerrado no shutdown; no Windows o FlareSolverr é iniciado sem janela de console, e a árvore de processos é encerrada.
+- `backend/internal/flaresolverr/release.go`: versão gerenciada fixada na release oficial v3.5.2.
+- `backend/internal/flaresolverr/health_test.go`: testes para endpoint /health, rejeição de HTTP 200 genérico e status External saudável/não alcançável.
+
+### Implementação no Moku
+- `src/lib/server-adapters/types.ts` e `serverSettings.ts`: o Moku agora consome mode, state, downloadProgress, version, url, reachable, error e supportedOnPlatform.
+- A tela Configurações → Servidor atualiza o status periodicamente enquanto o modo Externo ou Gerenciado estiver ativo, mostra versão/endereço e oferece ações adequadas: baixar/instalar, iniciar/repetir, testar conexão ou remover.
+- Remover o binário gerenciado primeiro desativa o modo Gerenciado, impedindo que uma escolha explícita de remoção deixe a configuração solicitando um serviço inexistente ou o reinstale silenciosamente na próxima abertura.
+- Corrigida a mutation GraphQL de remoção: agora lê o Boolean do Tsunagu e consulta o estado atualizado em seguida.
+- Traduções de status e ações adicionadas a `en.json` e `zh-CN.json` (estes são os únicos arquivos de idioma presentes neste fork).
+- A configuração padrão continua Desativada; não se deve baixar centenas de MB silenciosamente para instalações que nunca ativaram o recurso. Ao selecionar Gerenciado, o download ocorre uma vez e a preferência persiste.
+
+### Commits desta etapa
+- Tsunagu `work/windows-desktop`: `bd58552c353beca4b20e50104d795cf4c835c79b` (início gerenciado no startup), `0876d6db9cee1b60432a3df34c6a058bc4cec328` (pin v3.5.2), `e887150f0df44f5819dd43287382a4ccea20247d` (imports), `f6a92411d2c981064d27ccffc2e73a6ab6aaa7e6` (testes de saúde/status), `4e8aca44a63ae2030cbda73a61d5a16537005679` (proxy externo e corrida de shutdown).
+- Moku `work/windows-desktop`: `b52160bf7942af5bfada56a0d82b4caf7bc0da6c` (campos completos), `2075aa0d97c4cc60a905b7e3abfe965fbe564eaa` (mutation Boolean), `572dc86340ff534a3a40490e89e1e890eb758875` (painel e polling), `a0cc1f53df9331c69d7c7a95114a98bcc85768c1`, `7bc596b33a6af4b92d122d2b1cf67ee81dbe0a55`, `cf2ce32c8dc6514233906bdcb9e46fbd92f555bb`, `a416f2d669341eaab9b75e3e03a8d041e86cd63d` e `48481d0e83c951e2b1fd11e51d7ea754197c5d68` (traduções e refinamentos de status).
+- CI do Tsunagu nos commits mais recentes e CI completo do Moku ainda precisam ser conferidos antes de marcar a etapa como aprovada. Não declarar validação manual.
+- Não foi gerado instalador nem alterado upstream/main. Nenhum banco, backup ou arquivo da biblioteca do usuário foi acessado ou alterado.
+
+### Validação manual pendente no Moku Test/Windows
+- Selecionar Gerenciado, instalar/baixar uma única vez e confirmar que o FlareSolverr inicia sem janela CMD junto com o Tsunagu na abertura do Moku.
+- Fechar o Moku e confirmar que FlareSolverr, Chrome e processos filhos são encerrados; reabrir e confirmar inicialização automática.
+- Confirmar endpoint /health, endereço, versão e estado conectado no painel; simular indisponibilidade e conferir erro/retry.
+- Confirmar que uma extensão que realmente encontre um desafio Cloudflare faz a requisição pelo FlareSolverr e que uma extensão sem desafio continua usando o caminho HTTP normal.
+- Testar modo Externo com endereço saudável e endereço inválido; confirmar que o teste de conexão reflete o resultado sem iniciar ou remover o serviço externo.
+- Remover o modo Gerenciado e confirmar que a configuração passa a Desativado, o processo é encerrado e o diretório de instalação é removido.
+- Verificar comportamento sem Chrome/Chromium disponível e conflito da porta 8191, sem travar a inicialização do Moku/Tsunagu.
+
+### Observações operacionais
+- O instalador principal do Moku não passa a embutir o arquivo de FlareSolverr. O Tsunagu baixa a release oficial quando o usuário opta pelo modo Gerenciado, mantendo o instalador principal menor.
+- O pacote Windows x64 v3.5.2 da release consultada tem aproximadamente 378 MB compactado; o espaço extraído é adicional. A integração não elimina os requisitos de navegador do FlareSolverr nem garante resolver todos os desafios/captchas.
+- O objetivo é gerenciar o ciclo de vida e a conexão de forma nativa; FlareSolverr continua sendo um processo auxiliar separado, invisível, controlado pelo Tsunagu.
