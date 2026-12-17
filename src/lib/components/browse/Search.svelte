@@ -9,7 +9,7 @@
   import type { Manga, Source } from "#lib/types/index.ts";
   import { canonicalLang, LANG_ALL } from "#lib/core/lang.ts";
   import { normalizeTitle }     from "#lib/core/titles.ts";
-  import { createPopularPageStates, getPopularNextPage, setPopularPageResult, hasPopularPagesRemaining } from "#lib/components/browse/lib/popularPagination.ts";
+  import { createPopularPageStates, getPopularNextPage, setPopularPageResult, hasPopularPagesRemaining, interleavePopularResults } from "#lib/components/browse/lib/popularPagination.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
 
   import KeywordTab from "#lib/components/browse/KeywordTab.svelte";
@@ -151,24 +151,33 @@
       return;
     }
 
+    const resultsBySource = new Map<string, Manga[]>();
     await runConcurrent(batch, async (src) => {
+      const sourceResults: Manga[] = [];
       for (let request = 0; request < SEARCH_PAGES; request++) {
-        if (signal.aborted || popular_raw.length >= POPULAR_CEILING) return;
+        if (signal.aborted || popular_raw.length >= POPULAR_CEILING) break;
         const page = getPopularNextPage(popular_nextPageBySource, src.id);
-        if (!page) return;
+        if (!page) break;
 
         try {
           const result = await tsunagu.popularManga(src.id, page, signal);
           if (signal.aborted) return;
           setPopularPageResult(popular_nextPageBySource, src.id, page, result.hasNextPage);
-          popular_push(result.results.map((r) => toBrowseManga(r, src.id, undefined, src.contentType)));
-          if (!result.hasNextPage) return;
+          sourceResults.push(...result.results.map((r) => toBrowseManga(r, src.id, undefined, src.contentType)));
+          if (!result.hasNextPage) break;
         } catch {
           // Keep this page as the next attempt so a later load-more can retry it.
-          return;
+          break;
         }
       }
+      if (!signal.aborted) resultsBySource.set(src.id, sourceResults);
     }, signal);
+
+    if (signal.aborted) return;
+    popular_push(interleavePopularResults(batch.map((source) => ({
+      sourceId: source.id,
+      items: resultsBySource.get(source.id) ?? [],
+    }))));
     popular_sourceCursor += batch.length;
   }
 
