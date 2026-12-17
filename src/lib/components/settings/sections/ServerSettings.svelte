@@ -125,11 +125,25 @@
     try { cf = await tsunagu.cloudflareSolver() } catch { cf = null }
   }
 
+  // Keep the embedded/external service status current while its mode is enabled.
   $effect(() => {
-    if (cf?.state !== 'DOWNLOADING') return
-    const timer = setTimeout(loadCf, 1500)
-    return () => clearTimeout(timer)
+    const mode = settings.find(s => s.key === 'cloudflare_solver_mode')?.value
+    if (!mode || mode === 'disabled') return
+    const timer = setInterval(() => { void loadCf() }, 3000)
+    return () => clearInterval(timer)
   })
+
+  async function removeManagedSolver(): Promise<CloudflareSolver> {
+    // Removing the managed binary also disables its mode so Tsunagu won't
+    // try to use or silently reinstall a service the user explicitly removed.
+    const modeSetting = settings.find(s => s.key === 'cloudflare_solver_mode')
+    if (modeSetting?.value === 'managed') {
+      const res = await tsunagu.updateServerSetting(modeSetting.key, 'disabled')
+      settings = settings.map(s => s.key === modeSetting.key ? res.setting : s)
+      drafts = { ...drafts, [modeSetting.key]: res.setting.value }
+    }
+    return tsunagu.uninstallCloudflareSolver()
+  }
 
   async function cfAction(fn: () => Promise<CloudflareSolver>) {
     if (cfBusy) return
@@ -200,7 +214,7 @@
       settings = settings.map(x => x.key === s.key ? res.setting : x)
       drafts = { ...drafts, [s.key]: res.setting.value }
       addToast({ kind: 'success', title: t('settings.server.savedToast'), body: labelFor(s.key) })
-      if (s.key === 'cloudflare_solver_mode') loadCf()
+      if (s.key === 'cloudflare_solver_mode' || s.key === 'cloudflare_solver_url') loadCf()
       if (s.key.startsWith('webui_')) loadWebUI()
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
@@ -254,20 +268,47 @@
       {/if}
     {/snippet}
 
-    {#snippet cfStatus()}
-      {#if cf && cf.state !== 'NOT_INSTALLED'}
+    {#snippet cfStatus(mode: string)}
+      {#if !cf}
         <div class="s-row ss-cf">
-          {#if cf.state === 'DOWNLOADING'}
-            <div class="ss-bar"><span style="transform:scaleX({cf.downloadProgress ?? 0})"></span></div>
-            <span class="s-step-val">{Math.round((cf.downloadProgress ?? 0) * 100)}%</span>
-          {:else if cf.state === 'ERROR'}
-            <span class="s-desc ss-err">{cf.error ?? t('settings.server.solverInstallFailed')}</span>
-            <button class="s-btn" disabled={cfBusy} onclick={() => cfAction(tsunagu.installCloudflareSolver)}>{t('common.retry')}</button>
-          {:else}
-            <span class="s-desc">{cf.state === 'RUNNING' ? t('settings.server.solverRunning') : t('settings.server.solverInstalled')}</span>
-            <button class="s-btn s-btn-danger" disabled={cfBusy} onclick={() => cfAction(tsunagu.uninstallCloudflareSolver)}>{t('common.remove')}</button>
+          <span class="s-desc">{t('settings.server.solverChecking')}</span>
+          <button class="s-btn" disabled={cfBusy} onclick={loadCf}>{t('common.retry')}</button>
+        </div>
+      {:else}
+        <div class="s-row ss-cf">
+          {#if mode === 'managed'}
+            {#if cf.state === 'DOWNLOADING'}
+              <div class="ss-bar"><span style="transform:scaleX({cf.downloadProgress ?? 0})"></span></div>
+              <span class="s-step-val">{Math.round((cf.downloadProgress ?? 0) * 100)}%</span>
+            {:else if cf.state === 'ERROR'}
+              <span class="s-desc ss-err">{cf.error ?? t('settings.server.solverInstallFailed')}</span>
+              <button class="s-btn" disabled={cfBusy} onclick={() => cfAction(tsunagu.installCloudflareSolver)}>{t('common.retry')}</button>
+            {:else if cf.state === 'RUNNING' && cf.reachable}
+              <span class="s-desc">{t('settings.server.solverRunning')}</span>
+              <button class="s-btn s-btn-danger" disabled={cfBusy} onclick={() => cfAction(removeManagedSolver)}>{t('common.remove')}</button>
+            {:else if cf.state === 'INSTALLED'}
+              <span class="s-desc">{t('settings.server.solverInstalled')}</span>
+              <button class="s-btn" disabled={cfBusy} onclick={() => cfAction(tsunagu.installCloudflareSolver)}>{t('settings.server.solverStart')}</button>
+              <button class="s-btn s-btn-danger" disabled={cfBusy} onclick={() => cfAction(removeManagedSolver)}>{t('common.remove')}</button>
+            {:else}
+              <span class="s-desc">{t('settings.server.solverNotInstalled')}</span>
+              <button class="s-btn" disabled={cfBusy} onclick={() => cfAction(tsunagu.installCloudflareSolver)}>{t('settings.server.solverInstall')}</button>
+            {/if}
+          {:else if mode === 'external'}
+            {#if cf.reachable}
+              <span class="s-desc">{t('settings.server.solverConnected')}</span>
+            {:else}
+              <span class="s-desc ss-err">{cf.error ?? t('settings.server.solverUnreachable')}</span>
+            {/if}
+            <button class="s-btn" disabled={cfBusy} onclick={loadCf}>{t('settings.server.solverCheckConnection')}</button>
           {/if}
         </div>
+        {#if cf.version || cf.url}
+          <div class="s-row ss-cf">
+            {#if cf.version}<span class="s-desc">{t('settings.server.solverVersion')}: {cf.version}</span>{/if}
+            {#if cf.url}<span class="s-desc">{t('settings.server.solverAddress')}: {cf.url}</span>{/if}
+          </div>
+        {/if}
       {/if}
     {/snippet}
 
@@ -305,7 +346,7 @@
           </div>
           {@render control(s)}
         </div>
-        {#if s.key === 'cloudflare_solver_mode' && s.value === 'managed'}{@render cfStatus()}{/if}
+        {#if s.key === 'cloudflare_solver_mode' && s.value !== 'disabled'}{@render cfStatus(s.value)}{/if}
         {#if s.key === 'webui_enabled'}{@render webuiStatus()}{/if}
       {/each}
     {/snippet}
