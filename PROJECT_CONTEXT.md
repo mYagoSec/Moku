@@ -2343,7 +2343,7 @@ Sempre que o usuário abrir uma obra a partir de qualquer lista de pesquisa e vo
 - Tsunagu `work/windows-desktop`: `bd58552c353beca4b20e50104d795cf4c835c79b` (início gerenciado no startup), `0876d6db9cee1b60432a3df34c6a058bc4cec328` (pin v3.5.2), `e887150f0df44f5819dd43287382a4ccea20247d` (imports), `f6a92411d2c981064d27ccffc2e73a6ab6aaa7e6` (testes de saúde/status), `4e8aca44a63ae2030cbda73a61d5a16537005679` (proxy externo e corrida de shutdown), `edb74e8ae4c21ec0f5396fb53698a9df841eb502` (versão correta em modo Externo) e `ab7271b15e286593fde1c9e68dfe32249fe4efe5` (teste de versão Externa).
 - Moku `work/windows-desktop`: `b52160bf7942af5bfada56a0d82b4caf7bc0da6c` (campos completos), `2075aa0d97c4cc60a905b7e3abfe965fbe564eaa` (mutation Boolean), `572dc86340ff534a3a40490e89e1e890eb758875` (painel e polling), `a0cc1f53df9331c69d7c7a95114a98bcc85768c1`, `7bc596b33a6af4b92d122d2b1cf67ee81dbe0a55`, `cf2ce32c8dc6514233906bdcb9e46fbd92f555bb`, `a416f2d669341eaab9b75e3e03a8d041e86cd63d`, `48481d0e83c951e2b1fd11e51d7ea754197c5d68` (traduções e refinamentos de status) e `63e7e83ab97a03c6ee488fc77414b08b75b87603` (evitar consultas de status sobrepostas).
 - Moku CI #50142076483, no head atual `df0eba01db5160ec78cc8689fe5c2e8fc79e5b5b`: **success** em Svelte/TypeScript, checagem de traduções, testes unitários e build estático de produção.
-- Tsunagu CI #50141626911, no commit funcional `ab7271b15e286593fde1c9e68dfe32249fe4efe5`: job `sandbox` **success**; `build / vet / test` do backend ainda em execução e `cross-compile` pendente. Não marcar CI backend como aprovado até a conclusão.
+- Tsunagu CI #50141626911, no commit funcional `ab7271b15e286593fde1c9e68dfe32249fe4efe5`: **success** em backend `build / vet / test`, cross-compile e testes do sandbox. Esta execução validou a integração antes da revisão adicional de ciclo de vida abaixo.
 - Nenhuma validação manual no Windows foi realizada.
 - Não foi gerado instalador nem alterado upstream/main. Nenhum banco, backup ou arquivo da biblioteca do usuário foi acessado ou alterado.
 
@@ -2360,3 +2360,18 @@ Sempre que o usuário abrir uma obra a partir de qualquer lista de pesquisa e vo
 - O instalador principal do Moku não passa a embutir o arquivo de FlareSolverr. O Tsunagu baixa a release oficial quando o usuário opta pelo modo Gerenciado, mantendo o instalador principal menor.
 - O pacote Windows x64 v3.5.2 da release consultada tem aproximadamente 378 MB compactado; o espaço extraído é adicional. A integração não elimina os requisitos de navegador do FlareSolverr nem garante resolver todos os desafios/captchas.
 - O objetivo é gerenciar o ciclo de vida e a conexão de forma nativa; FlareSolverr continua sendo um processo auxiliar separado, invisível, controlado pelo Tsunagu.
+
+
+
+### Revisão adicional de ciclo de vida e encerramento seguro (17/12/2026)
+- A auditoria identificou que o download/extração gerenciado usava `context.Background()`; um download iniciado podia continuar depois do fechamento do Tsunagu e tentar iniciar o FlareSolverr após o encerramento.
+- `backend/internal/flaresolverr/manager.go` agora tem contexto de ciclo de vida cancelável, registro sincronizado de tarefas em segundo plano e espera dessas tarefas no `Shutdown()`. Download HTTP, extração ZIP/TAR e inicialização do processo são canceláveis.
+- A criação do processo é sincronizada com o fechamento do ciclo de vida; depois que o shutdown fecha essa barreira, nenhuma chamada pode iniciar outro filho.
+- O encerramento captura o canal de conclusão do único `cmd.Wait` e espera o reaper terminar depois de matar a árvore de processos. A remoção sincroniza com download/extração e inicialização para não apagar arquivos enquanto ainda estão sendo usados.
+- `waitHealthy` exige que o processo filho gerenciado continue ativo; uma instância externa que responda na porta 8191 não pode ser adotada como Managed. A detecção de conflito direciona o usuário a fechar a instância ou escolher External.
+- A mudança de modo durante a inicialização agora interrompe a espera e não deixa mensagem de erro obsoleta quando o usuário desativa o solver.
+- Testes adicionados em `health_test.go` e `lifecycle_test.go`: cancelamento de tarefas no Shutdown, rejeição de novos trabalhos após shutdown e não adoção de listener que não pertence ao manager.
+- `manager_process_linux_test.go` (build tag linux): inicia um processo auxiliar com um filho, executa o Shutdown e confirma que o manager espera a conclusão do processo gerenciado.
+- Commits Tsunagu: `c7fa433ae8c4fa4208137758ca8403b25bca62aa` (ciclo de vida, cancelamento do download e processo), `31e74236e0739cc2c1f406ab2d4cf7a945956e88` (testes de cancelamento e ownership), `9791f4e39bc3895412d7099e8f2f9162bfc69d1d` (barreira contra spawn após shutdown), `1791f4c060e79ec9af3f5ad8d43745897a6628a7` (evita erro obsoleto após mudança de modo) e `6e799253eceba70e19a10f2c5c80961d7b9d23dc` (teste real de encerramento do processo e filho no Linux).
+- CI da revisão adicional: runs #50147124326 (push) e #50147137986 (PR), ambas ainda em execução na última verificação. Não declarar esta revisão aprovada até backend build/vet/test, cross-compile e sandbox concluírem.
+- PR Tsunagu #1 segue aberto como draft, sem merge e com base main. Nenhum instalador foi gerado, nenhum dado de biblioteca foi acessado/alterado.
