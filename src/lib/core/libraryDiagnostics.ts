@@ -144,8 +144,7 @@ export function buildAlternativeChapterGapScanTargets(
       source.available &&
       (!excludeActive || !source.active) &&
       source.packageName.trim().length > 0 &&
-      source.externalId.trim().length > 0 &&
-      !source.extensionRemovedAt,
+      source.externalId.trim().length > 0,
     )
     .sort((a, b) => a.priority - b.priority || a.extensionName.localeCompare(b.extensionName))
     .filter((source) => {

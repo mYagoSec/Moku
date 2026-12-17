@@ -103,9 +103,10 @@ test("fallback chapter-gap targets use installed attached sources in source prio
     mediaSource({ id: "missing", available: false, packageName: "org.example.missing" }),
     mediaSource({ id: "local", kind: "local", packageName: "local" }),
     mediaSource({ id: "first", packageName: "org.example.first", priority: 0, extensionName: "First" }),
-    mediaSource({ id: "removed", extensionRemovedAt: "2026-12-01T00:00:00Z" }),
+    mediaSource({ id: "removed", available: false, extensionRemovedAt: "2026-12-01T00:00:00Z" }),
+    mediaSource({ id: "reinstalled", packageName: "org.example.reinstalled", extensionName: "Reinstalled", extensionRemovedAt: "2026-12-01T00:00:00Z" }),
   ]);
-  assert.deepEqual(targets.map(target => target.sourceName), ["First", "Alternative Source", "Late"]);
+  assert.deepEqual(targets.map(target => target.sourceName), ["First", "Reinstalled", "Late"]);
   assert.equal(targets[0].extensionId, "org.example.first");
   assert.equal(targets[0].id, entry.id);
   assert.equal(targets[0].isAlternative, true);

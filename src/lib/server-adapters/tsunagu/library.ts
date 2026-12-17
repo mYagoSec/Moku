@@ -6,6 +6,7 @@ const SOURCE_FIELDS = `id kind extensionId extensionName packageName externalId 
 
 // Servers before title sources reject the sources fields.
 const sourcesSupport = new Map<string, boolean>()
+const mediaSourcesSupport = new Map<string, boolean>()
 
 function isValidationError(e: unknown): boolean {
 	return e instanceof GraphQLError && e.code === 'GRAPHQL_VALIDATION_FAILED'
@@ -138,7 +139,7 @@ export const library = {
 	 */
 	async mediaSources(mediaId: string): Promise<MediaSource[] | null> {
 		const server = baseUrl()
-		if (sourcesSupport.get(server) === false) return null
+		if (mediaSourcesSupport.get(server) === false) return null
 		try {
 			const data = await gql<{ media: { sources: MediaSource[] } | null }>(
 				`query MediaSources($id: ID!) {
@@ -147,11 +148,11 @@ export const library = {
 				{ id: mediaId },
 				server,
 			)
-			sourcesSupport.set(server, true)
+			mediaSourcesSupport.set(server, true)
 			return data.media?.sources ?? []
 		} catch (e) {
 			if (!isValidationError(e)) throw e
-			sourcesSupport.set(server, false)
+			mediaSourcesSupport.set(server, false)
 			return null
 		}
 	},
