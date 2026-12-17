@@ -433,7 +433,7 @@ A hero stage usa altura fixa (374 px) e a coluna de capa largura fixa (256 px), 
 
 ## 14. Integração gerenciada do FlareSolverr no Moku/Tsunagu (17/12/2026)
 
-**Status:** implementação iniciada; aguardando CI completo e testes manuais no Windows.
+**Status:** implementação funcional no Tsunagu e Moku; Moku frontend CI aprovado (#50142076483), Tsunagu sandbox CI aprovado (#50141626911); backend `build / vet / test` e cross-compile ainda pendentes, assim como testes manuais no Windows.
 
 ### Critérios de aceite
 - Selecionar Gerenciado no Moku deve persistir a escolha, baixar a release suportada se necessário e iniciar FlareSolverr junto com Tsunagu/Moku, sem janela de CMD.
