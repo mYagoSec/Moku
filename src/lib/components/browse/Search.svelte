@@ -129,7 +129,8 @@
   const popular_results = $derived(coverFirst(popular_raw).map((m, i) => ({ ...m, _priority: Math.max(0, 50 - i) })));
 
   function popular_push(incoming: Manga[]) {
-    if (popular_raw.length >= POPULAR_CEILING) return;
+    const remaining = POPULAR_CEILING - popular_raw.length;
+    if (remaining <= 0) return;
     const toAdd: Manga[] = [];
     for (const m of incoming) {
       if (popular_seenIds.has(m.id)) continue;
@@ -138,6 +139,7 @@
       popular_seenIds.add(m.id);
       if (key) popular_seenTitles.add(key);
       toAdd.push(m);
+      if (toAdd.length >= remaining) break;
     }
     if (!toAdd.length) return;
     popular_raw = [...popular_raw, ...toAdd];
