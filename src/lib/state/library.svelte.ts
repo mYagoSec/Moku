@@ -7,6 +7,7 @@ import { cache, CACHE_KEYS } from "#lib/core/cache/queryCache.ts";
 import { mapEntryToManga } from "#lib/core/manga.ts";
 import { renameLegacyKeys } from "#lib/core/legacyIds.ts";
 import { runBulk, type BulkResult } from "#lib/core/runBulk.ts";
+import { startPerformanceSpan } from "#lib/core/performance/performanceMetrics.ts";
 
 const titleCollator = new Intl.Collator();
 
