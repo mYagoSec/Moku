@@ -13,6 +13,8 @@
 
   import { libraryByExtension, type LibraryManga, type SourceNode, type SourceLibrary } from "#lib/components/extensions/lib/extensionLibrary.ts";
   import { isSourceMigrationDraftFor, isSourceMigrationJobResumeFor, type SourceMigrationDraft, type SourceMigrationJobResume } from "#lib/components/extensions/lib/sourceMigrationDraft.ts";
+  import { baseUrl } from "#lib/server-adapters/tsunagu/gql.ts";
+  import { loadSourceMigrationPersistence, saveSourceMigrationPersistence } from "#lib/core/persistence/sourceMigration.ts";
   import SourceMigrateModal  from "#lib/components/extensions/panels/SourceMigrateModal.svelte";
 
   type SourceEntry = { id: string; displayName: string };
@@ -54,6 +56,45 @@
   let migrateTarget: { sourceId: string; sourceName: string; iconUrl: string; contentType: string | null; manga: LibraryManga[] } | null = $state(null);
   let migrateDraft: SourceMigrationDraft | null = $state(null);
   let migrateJobResume: SourceMigrationJobResume | null = $state(null);
+
+  let migrationPersistenceLoadedFor: string | null = null;
+  let migrationPersistenceLoad: Promise<void> | null = null;
+  let migrationPersistenceWrites: Promise<void> = Promise.resolve();
+
+  async function ensureMigrationPersistenceLoaded() {
+    const serverUrl = baseUrl();
+    if (migrationPersistenceLoadedFor === serverUrl) return;
+    if (migrationPersistenceLoad) {
+      await migrationPersistenceLoad;
+      if (migrationPersistenceLoadedFor === serverUrl) return;
+    }
+    migrationPersistenceLoad = (async () => {
+      const saved = await loadSourceMigrationPersistence(serverUrl);
+      if (baseUrl() !== serverUrl) return;
+      migrateDraft = saved?.draft ?? null;
+      migrateJobResume = saved?.jobResume ?? null;
+      migrationPersistenceLoadedFor = serverUrl;
+    })();
+    try {
+      await migrationPersistenceLoad;
+    } finally {
+      migrationPersistenceLoad = null;
+    }
+  }
+
+  function persistMigrationState(
+    draft: SourceMigrationDraft | null,
+    jobResume: SourceMigrationJobResume | null,
+  ): Promise<void> {
+    migrateDraft = draft;
+    migrateJobResume = jobResume;
+    const serverUrl = baseUrl();
+    migrationPersistenceWrites = migrationPersistenceWrites
+      .catch(() => {})
+      .then(() => saveSourceMigrationPersistence(serverUrl, draft, jobResume))
+      .catch(error => console.warn("Could not persist source migration review", error));
+    return migrationPersistenceWrites;
+  }
   const allManga = $derived(isLocal ? localItems : groups.flatMap(g => g.manga));
 
   const filtered = $derived((() => {
@@ -238,14 +279,18 @@
     activeFilters = {};
   }
 
-  function openMigrate(group: SourceLibrary) {
+  async function openMigrate(group: SourceLibrary) {
+    try {
+      await ensureMigrationPersistenceLoaded();
+    } catch (error) {
+      console.warn("Could not restore source migration review", error);
+    }
     const node = sourceNodes.find(s => s.id === group.sourceId);
     const mangaIds = group.manga.map(item => item.id);
-    if (!isSourceMigrationDraftFor(migrateDraft, group.sourceId, mangaIds)) {
-      migrateDraft = null;
-    }
-    if (!isSourceMigrationJobResumeFor(migrateJobResume, group.sourceId, mangaIds)) {
-      migrateJobResume = null;
+    const draft = isSourceMigrationDraftFor(migrateDraft, group.sourceId, mangaIds) ? migrateDraft : null;
+    const resume = isSourceMigrationJobResumeFor(migrateJobResume, group.sourceId, mangaIds) ? migrateJobResume : null;
+    if (draft !== migrateDraft || resume !== migrateJobResume) {
+      void persistMigrationState(draft, resume);
     }
     migrateTarget = {
       sourceId:   group.sourceId,
@@ -541,8 +586,9 @@
     manga={migrateTarget.manga}
     initialDraft={migrateDraft}
     initialJobResume={migrateJobResume}
-    onClose={(draft, jobResume) => { migrateDraft = draft; migrateJobResume = jobResume; migrateTarget = null; }}
-    onDone={() => { migrateDraft = null; migrateJobResume = null; migrateTarget = null; load(); }}
+    onPersistState={persistMigrationState}
+    onClose={(draft, jobResume) => { void persistMigrationState(draft, jobResume); migrateTarget = null; }}
+    onDone={() => { void persistMigrationState(null, migrateJobResume); migrateTarget = null; load(); }}
   />
 {/if}
 

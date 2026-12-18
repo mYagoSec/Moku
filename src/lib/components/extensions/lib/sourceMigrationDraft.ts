@@ -54,6 +54,16 @@ function hasExactMangaIdSet(expectedIds: readonly string[], storedIds: readonly 
     expected.length === stored.length && expected.every((id, index) => id === stored[index]);
 }
 
+function hasUniqueMangaIdSubset(allowedIds: readonly string[], selectedIds: readonly string[]): boolean {
+  const allowed = new Set(allowedIds);
+  const seen = new Set<string>();
+  return selectedIds.length > 0 && selectedIds.every(id => {
+    if (!id || !allowed.has(id) || seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+}
+
 export function isSourceMigrationJobResumeFor(
   resume: SourceMigrationJobResume | null | undefined,
   sourceId: string,
@@ -63,8 +73,9 @@ export function isSourceMigrationJobResumeFor(
     (resume.jobId !== null && (typeof resume.jobId !== "string" || !resume.jobId)) ||
     (resume.previousJobId !== null && (typeof resume.previousJobId !== "string" || !resume.previousJobId)) ||
     !hasExactMangaIdSet(mangaIds, resume.mangaIds) ||
-    !resume.reviewedItems.length ||
-    !hasExactMangaIdSet(resume.mangaIds, resume.reviewedItems.map(item => item.mediaId)) ||
+    !Array.isArray(resume.reviewedItems) ||
+    !resume.reviewedItems.every(item => !!item && typeof item.mediaId === "string") ||
+    !hasUniqueMangaIdSubset(resume.mangaIds, resume.reviewedItems.map(item => item.mediaId)) ||
     !isSourceMigrationDraftFor(resume.reviewDraft, sourceId, resume.mangaIds) ||
     !resume.carriedMediaIds.every(id => resume.mangaIds.includes(id)) ||
     !Object.keys(resume.oldChaptersByMediaId).every(id => resume.mangaIds.includes(id))) return false;

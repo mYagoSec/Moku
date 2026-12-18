@@ -110,6 +110,10 @@ test("server job resume is bound to the exact source and library group", () => {
   };
   assert.equal(isSourceMigrationJobResumeFor(resume, "original", ["two", "one"]), true);
   assert.equal(isSourceMigrationJobResumeFor({ ...resume, jobId: null }, "original", ["two", "one"]), true);
+  assert.equal(isSourceMigrationJobResumeFor({
+    ...resume,
+    reviewedItems: [resume.reviewedItems[0]],
+  }, "original", ["one", "two"]), true);
   assert.equal(isSourceMigrationJobResumeFor({ ...resume, reviewedItems: [] }, "original", ["two", "one"]), false);
   assert.equal(isSourceMigrationJobResumeFor(resume, "other", ["one", "two"]), false);
   assert.equal(isSourceMigrationJobResumeFor(resume, "original", ["one"]), false);
