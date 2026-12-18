@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 18/12/2026  
-**Estado atual:** biblioteca real validada em perfil de teste isolado (453 obras; backup auditado com 67.185 capítulos, 820 históricos e 423 capas em cache); biblioteca original do Suwayomi permanece intacta. Moku: retry de migração, intervalos de capítulos ausentes, Quick Add seguro com seletor de pastas, menu Add to Folder em portal, acesso textual a Diagnósticos, metadados rápidos antes do sync de capítulos e catálogo de extensões compartilhado; Actions #228–#236 **success**. Tsunagu: retry seguro em `b9d4abd`; Actions #188–#191 **success** no head final. Os dois forks seguem somente em `work/windows-desktop`; validação manual integrada no Moku Test/Windows permanece pendente (Quick Add do antigo HTTP 404, visual de lacunas/menu, Diagnostics responsivo e fontes rápidas/lentas). Cache/atualização de catálogo de extensões está implementado; as contagens continuam sendo atualizadas separadamente. PR #1 do Tsunagu permanece draft e não deve ser mesclado. Nenhum instalador foi gerado e nenhum dado original do Suwayomi foi alterado.
+**Estado atual:** biblioteca real validada em perfil de teste isolado (453 obras; backup auditado com 67.185 capítulos, 820 históricos e 423 capas em cache); biblioteca original do Suwayomi permanece intacta. Moku: retry de migração, intervalos detalhados de capítulos ausentes, Quick Add seguro, menu de pastas em portal, acesso explícito a Diagnósticos, ficha rápida antes do sync de capítulos, catálogo de extensões compartilhado e instrumentação local de desempenho. Commits funcionais recentes `a65d560`, `8c9b1e1` e correção `b5512ba`; Actions #239 **success** (#237 falhou por import ausente corrigido no commit final; #238 foi cancelado ao entrar a correção). Os blocos anteriores continuam com Actions #228–#236 **success**. Tsunagu: retry seguro em `b9d4abd`; Actions #188–#191 **success** no head final. Os dois forks seguem apenas em `work/windows-desktop`; validação manual integrada no Moku Test/Windows continua pendente (Quick Add do antigo HTTP 404, visual de lacunas/menu, Diagnostics responsivo, cache frio/quente e fontes rápidas/lentas/Cloudflare). Cache/atualização do catálogo de extensões está implementado; as contagens são atualizadas separadamente. PR #1 do Tsunagu permanece draft e não deve ser mesclado. Nenhum instalador foi gerado e nenhum dado original do Suwayomi foi alterado.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -3004,3 +3004,37 @@ Nenhum repositório upstream, branch `main`, PR #1, instalador ou dado original 
   **Aceite:** telas interativas antes de operações secundárias; nenhuma fonte lenta congela as outras; abrir de novo reaproveita cache; ações de pasta atualizam visualmente logo após sucesso local/servidor.
 
 Nenhum repositório upstream, branch `main`, PR #1, instalador ou dado original do Suwayomi foi alterado nesta etapa.
+
+
+## 79. Instrumentação local de desempenho e diagnóstico de fontes lentas — 18/12/2026
+
+### Implementação Moku
+- Commits funcionais:
+  - `a65d560422f85eb7a23d2535eb94529c72598f61` — primeira versão do coletor, spans e painel de métricas.
+  - `8c9b1e17f34d089971691b432ed7c47c00846237` — primeira resposta separada do primeiro resultado não vazio, com duração individual por fonte.
+  - `b5512baf1b56424d7fa071be015ce7218bc00e02` — correção do import do helper na mutação de pastas.
+- `src/lib/core/performance/performanceMetrics.ts` implementa histórico limitado de spans e agregação GraphQL por nome da operação, quantidade, falhas, latência média e máxima.
+- A instrumentação de `src/lib/graphql/client.ts` começa a contar no início da request. O coletor não armazena query, variáveis, URL, resposta, título, ID de obra ou termo de busca.
+- Os dados ficam apenas na memória da sessão. Não há telemetria, envio remoto ou persistência. Limpar métricas invalida spans e requests que começaram antes da limpeza.
+- Settings > Performance mostra resumo GraphQL, spans recentes, duração, quantidade de requests e status; atualização e limpeza são independentes do cache do aplicativo.
+- Etapas medidas incluem ficha de obra, cache frio/quente de metadados, inventário de capítulos, catálogo instalado, contagens de biblioteca, mutações de pasta, Popular, busca Keyword e Source, primeira resposta, primeiro resultado útil, primeira página completa e primeira capa. Keyword/Popular/Source registram também amostras por fonte para localizar extensões lentas.
+- A interface explica que medições sobrepostas podem incluir requests de tarefas de fundo concorrentes. A contagem é uma observação da janela, não uma atribuição causal perfeita.
+
+### Testes e CI
+- `performanceMetrics.test.ts` cobre nomes de operações GraphQL, agregação de latência/falhas, spans idempotentes, limites de memória, limpeza com requests em andamento e contagem pelo início da request.
+- Moku Actions #239 / run `50405445097`, commit `b5512ba`: **success** — diagnóstico Svelte/TypeScript, validação de traduções, testes unitários e build de produção.
+- Tentativa #237 falhou por um import ausente em `library.svelte.ts`, corrigido em `b5512ba`; #238 foi cancelado após a atualização do branch. #239 é o resultado final aprovado.
+- Tsunagu não recebeu código funcional neste bloco; contexto sincronizado com o Moku.
+
+### Limitações e validação pendente
+- Ainda não existem benchmarks de latência medidos em uso real e nem metas numéricas definidas. O coletor fornece a instrumentação para produzir esses dados.
+- No perfil Moku Test/Windows, medir cache frio e quente para catálogo de extensões, ficha e capítulos; navegar por Keyword, Popular e Source; conferir primeira resposta/capa/página e comparar fonte rápida, fonte lenta e uma fonte protegida por Cloudflare.
+- Conferir Settings > Performance depois de cada fluxo, incluindo a limpeza durante uma operação para garantir que requests antigos não reapareçam.
+- Não aumentar concorrência externa com base apenas na presença da instrumentação. Primeiro coletar e comparar os tempos reais.
+- Nenhum instalador foi gerado. Nenhum dado original do Suwayomi foi acessado ou alterado nesta implementação.
+
+### Próxima tarefa
+- Próximo P1 do plano: investigar como as extensões expõem metadados de preferências obrigatórias/sensíveis e, quando não houver metadados confiáveis, aplicar heurística conservadora sem ler nem exibir segredos. Exibir “Configuração necessária” somente quando houver evidência suficiente e mascarar valores em logs/diagnósticos. Distinguir sinal provável de autenticação confirmada.
+- A rodada integrada no Windows continua consolidada para validação dos blocos pendentes: migração/carryover, Quick Add (incluindo fonte do antigo 404), capítulos ausentes, menu de pastas, Diagnostics responsivo e desempenho real.
+
+Nenhum repositório upstream, branch `main`, PR #1, instalação normal ou dado original do Suwayomi foi alterado.

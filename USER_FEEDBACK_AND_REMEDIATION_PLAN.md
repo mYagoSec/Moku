@@ -327,10 +327,35 @@ A tela já liberava a lista instalada antes das contagens globais. O trabalho re
 
 ### 7.3. Metas de desempenho e medição (P1)
 
-Medir separadamente: tempo até texto/primeiro resultado, primeira capa, primeira página completa de resultados, detalhes básicos, extensões instaladas, inventário de capítulos e operação de pasta. Registrar número de requisições por tela/obra. Medir cache frio e quente. Testar fonte rápida, lenta e Cloudflare. Não aumentar concorrência externa sem limites, nem substituir espera real por skeleton que desaparece cedo.
+**Status em 18/12/2026 — instrumentação local implementada; validação com fontes reais pendente.**
 
-**Aceite:** telas interativas antes de operações secundárias; nenhuma fonte lenta congela as outras; abrir de novo reaproveita cache; ações de pasta atualizam visualmente logo após sucesso local/servidor.
+Commits Moku:
+- `a65d560422f85eb7a23d2535eb94529c72598f61` — coletor local, instrumentação inicial e tela de desempenho.
+- `8c9b1e17f34d089971691b432ed7c47c00846237` — separação entre primeira resposta e primeiro resultado útil, com medição por fonte.
+- `b5512baf1b56424d7fa071be015ce7218bc00e02` — correção do import do helper de medição na mutação de pastas.
 
+**O que está implementado:**
+- Novo `src/lib/core/performance/performanceMetrics.ts`: spans nomeados com duração, status e quantidade de requests iniciados dentro da janela; resumo GraphQL por nome da operação (quantidade, falhas, média e máximo); histórico recente limitado em memória.
+- `src/lib/graphql/client.ts` inicia a contagem no início de cada request e registra a latência ao concluir. Não retém URL, título, query GraphQL, variáveis, resultados, termo de busca, capa ou ID de obra.
+- O coletor é local e transitório: somente memória da sessão, sem telemetria/rede e sem persistência. A limpeza incrementa a geração e descarta spans e requests antigos que terminem depois, evitando que medições pré-limpeza reapareçam.
+- `Settings > Performance` mostra totais/falhas GraphQL, contagem e latência média/máxima por operação, além dos spans recentes com duração, requests na janela e status. Há atualização manual e limpeza independente dos caches do aplicativo.
+- Fases instrumentadas: `preview.metadata`, `series.metadata` (inclui indicação de cache hit), `series.chapter_inventory`, `extensions.installed_catalog` (inclui cache hit), `extensions.library_counts`, `library.folder_mutation`, primeira página/primeira capa do Popular, primeira resposta/primeiro resultado não vazio/primeira página completa/primeira capa da pesquisa por palavra-chave e primeira resposta/página/capa da busca por fonte.
+- Keyword, Popular e Source também registram duração por fonte instalada para localizar extensões lentas. Os rótulos usam apenas o nome público da extensão e ficam na memória da sessão.
+- A interface avisa que janelas de medição sobrepostas podem incluir requests de tarefas de fundo concorrentes; o número é uma observação da janela, não uma atribuição causal perfeita.
+
+**Testes e CI:**
+- Novo `performanceMetrics.test.ts` cobre extração do nome da operação, contagem/falhas/latência, idempotência de spans, limite do histórico, limpeza durante requests em voo e contagem pelo momento de início do request.
+- Moku Actions #239 / run `50405445097`, commit `b5512ba`: **success** — Svelte/TypeScript diagnostics, interface translation checks, unit tests e production frontend build.
+- O primeiro run #237 falhou porque faltava o import de `startPerformanceSpan` em `library.svelte.ts`; corrigido no commit `b5512ba`. O run #238 foi cancelado automaticamente quando a revisão corrigida entrou. O resultado final aprovado é #239.
+- Tsunagu não recebeu alteração funcional neste bloco.
+
+**Validação real pendente:**
+- Abrir Settings > Performance, fazer uma busca Keyword, Popular e Source, abrir uma obra, aguardar a sincronização de capítulos e alterar uma pasta. Atualizar o painel para conferir cada amostra.
+- Comparar cache frio e quente (catálogo de extensões, ficha e inventário), e medir pelo menos uma fonte rápida, uma lenta e uma protegida por Cloudflare. Registrar os resultados observados antes de tirar conclusões ou aumentar concorrência.
+- Repetir as medições na build integrada Moku Test/Windows, não em uma instalação/dados originais do Suwayomi.
+- O sistema mede duração e requests; ele ainda não grava benchmarks automáticos nem define metas numéricas de latência. Isso depende das medições reais.
+
+**Aceite restante:** executar a rodada integrada com fontes reais e confirmar que operações secundárias não bloqueiam a tela e que cache quente reduz chamadas/tempo. Não introduzir concorrência maior até ter esses dados.
 ## 8. Configuração de extensões que exigem credenciais (P1)
 
 **Arquivos:** src/lib/components/extensions/panels/ExtensionSettingsPanel.svelte, src/lib/server-adapters/tsunagu/discovery.ts, src/lib/server-adapters/types.ts.
