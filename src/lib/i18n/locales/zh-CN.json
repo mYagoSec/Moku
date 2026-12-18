@@ -1610,7 +1610,15 @@
       "startupTitle": "启动",
       "windowControls": "窗口控制按钮",
       "windowControlsDesc": "显示 Moku 标题栏（最小化/最大化/关闭）",
-      "windowTitle": "窗口"
+      "windowTitle": "窗口",
+      "sourceLanguages": "来源语言",
+      "sourceLanguagesDesc": "选择在热门内容、全局搜索、标签和来源浏览中启用的语言变体。All 包含任何语言的作品。",
+      "sourceLangAll": "All（所有语言）",
+      "sourceLangEnglish": "英语",
+      "sourceLangPortugueseBrazil": "巴西葡萄牙语",
+      "sourceLanguageToggle": "启用{{language}}",
+      "sourceLanguageMoveUp": "将{{language}}上移",
+      "sourceLanguageMoveDown": "将{{language}}下移"
     },
     "keybinds": {
       "hint": "点击绑定项后按下新按键组合即可重新绑定。",

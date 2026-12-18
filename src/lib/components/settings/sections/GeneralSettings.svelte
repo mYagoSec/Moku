@@ -5,7 +5,7 @@
 
   import { selectPortal as _defaultPortal } from '#lib/core/ui/selectPortal.ts'
   import type { Action } from 'svelte/action'
-  import { canonicalLang, displayLang, langBadge, closestLang, KNOWN_LANGS, LANG_ALL } from '#lib/core/lang.ts'
+  import { normalizeGlobalSourceLanguageSettings } from '#lib/components/browse/lib/sourceParticipation.ts'
   import { t, setLocale, resolveLocale, localeName, LOCALES, SYSTEM_LOCALE, type MessageKey } from '#lib/i18n/index.svelte.ts'
 
   interface Props {
@@ -63,28 +63,51 @@
     toggleSelect('ui-locale')
   }
 
-  const currentLang = $derived(canonicalLang(settingsState.settings.preferredExtensionLang ?? LANG_ALL))
+  const sourceLanguageSettings = $derived(normalizeGlobalSourceLanguageSettings(
+    settingsState.settings.enabledExtensionLangs,
+    settingsState.settings.extensionLanguageOrder,
+  ))
 
-  let langDraft = $state(langBadge(settingsState.settings.preferredExtensionLang ?? LANG_ALL))
-  let langHint  = $state<string | null>(null)
+  const SOURCE_LANGUAGE_LABELS: Record<string, MessageKey> = {
+    all: 'settings.general.sourceLangAll',
+    en: 'settings.general.sourceLangEnglish',
+    'pt-br': 'settings.general.sourceLangPortugueseBrazil',
+  }
 
-  $effect(() => { langDraft = langBadge(currentLang) })
-
-  function commitLangDraft() {
-    const canon = canonicalLang(langDraft)
-    langHint = null
-
-    if (canon === currentLang) { langDraft = langBadge(canon); return }
-
-    updateSettings({ preferredExtensionLang: canon })
-    langDraft = langBadge(canon)
-
-    if (canon !== LANG_ALL && !KNOWN_LANGS.includes(canon)) {
-      const suggestion = closestLang(canon)
-      langHint = suggestion
-        ? t('settings.general.langHintSuggest', { code: langBadge(suggestion) })
-        : t('settings.general.langHintKept')
+  function toggleSourceLanguage(language: string) {
+    const enabled = new Set(sourceLanguageSettings.enabledExtensionLangs)
+    if (enabled.has(language)) {
+      if (enabled.size === 1) return
+      enabled.delete(language)
+    } else {
+      enabled.add(language)
     }
+    const next = normalizeGlobalSourceLanguageSettings(
+      [...enabled],
+      sourceLanguageSettings.extensionLanguageOrder,
+    )
+    updateSettings({
+      enabledExtensionLangs: next.enabledExtensionLangs,
+      extensionLanguageOrder: next.extensionLanguageOrder,
+      preferredExtensionLang: next.enabledExtensionLangs[0] ?? 'all',
+    })
+  }
+
+  function moveSourceLanguage(language: string, delta: number) {
+    const order = [...sourceLanguageSettings.extensionLanguageOrder]
+    const index = order.indexOf(language)
+    const nextIndex = index + delta
+    if (index < 0 || nextIndex < 0 || nextIndex >= order.length) return
+    ;[order[index], order[nextIndex]] = [order[nextIndex], order[index]]
+    const next = normalizeGlobalSourceLanguageSettings(
+      sourceLanguageSettings.enabledExtensionLangs,
+      order,
+    )
+    updateSettings({
+      enabledExtensionLangs: next.enabledExtensionLangs,
+      extensionLanguageOrder: next.extensionLanguageOrder,
+      preferredExtensionLang: next.enabledExtensionLangs[0] ?? 'all',
+    })
   }
 
 </script>
@@ -251,21 +274,40 @@
         </div>
       </div>
 
-      <div class="s-row">
+      <div class="source-language-settings">
         <div class="s-row-info">
-          <span class="s-label">{t('settings.general.sourceLanguage')}</span>
-          <span class="s-desc">
-            {t('settings.general.sourceLanguageDesc', { language: displayLang(currentLang) })}
-            {#if langHint}<br><span style="color:var(--color-error)">{langHint}</span>{/if}
-          </span>
+          <span class="s-label">{t('settings.general.sourceLanguages')}</span>
+          <span class="s-desc">{t('settings.general.sourceLanguagesDesc')}</span>
         </div>
-        <input class="s-input"
-          style="width:88px;text-align:center;text-transform:uppercase"
-          value={langDraft}
-          oninput={(e) => { langDraft = e.currentTarget.value; langHint = null }}
-          onblur={commitLangDraft}
-          onkeydown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
-          placeholder="ALL" spellcheck="false" />
+        <div class="source-language-list">
+          {#each sourceLanguageSettings.extensionLanguageOrder as language, index (language)}
+            <div class="source-language-row">
+              <span class="source-language-name">{t(SOURCE_LANGUAGE_LABELS[language])}</span>
+              <button
+                role="switch"
+                aria-checked={sourceLanguageSettings.enabledExtensionLangs.includes(language)}
+                aria-label={t('settings.general.sourceLanguageToggle', { language: t(SOURCE_LANGUAGE_LABELS[language]) })}
+                class="s-toggle"
+                class:on={sourceLanguageSettings.enabledExtensionLangs.includes(language)}
+                onclick={() => toggleSourceLanguage(language)}
+              ><span class="s-toggle-thumb"></span></button>
+              <button
+                class="s-btn-icon source-language-order"
+                disabled={index === 0}
+                title={t('settings.general.sourceLanguageMoveUp', { language: t(SOURCE_LANGUAGE_LABELS[language]) })}
+                aria-label={t('settings.general.sourceLanguageMoveUp', { language: t(SOURCE_LANGUAGE_LABELS[language]) })}
+                onclick={() => moveSourceLanguage(language, -1)}
+              >↑</button>
+              <button
+                class="s-btn-icon source-language-order"
+                disabled={index === sourceLanguageSettings.extensionLanguageOrder.length - 1}
+                title={t('settings.general.sourceLanguageMoveDown', { language: t(SOURCE_LANGUAGE_LABELS[language]) })}
+                aria-label={t('settings.general.sourceLanguageMoveDown', { language: t(SOURCE_LANGUAGE_LABELS[language]) })}
+                onclick={() => moveSourceLanguage(language, 1)}
+              >↓</button>
+            </div>
+          {/each}
+        </div>
       </div>
     </div>
   </div>
@@ -273,6 +315,11 @@
 </div>
 
 <style>
+  .source-language-settings { padding: var(--sp-3) var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-2); }
+  .source-language-list { display: flex; flex-direction: column; gap: 4px; }
+  .source-language-row { display: flex; align-items: center; gap: var(--sp-2); min-height: 34px; padding: 2px 0; }
+  .source-language-name { flex: 1; color: var(--text-secondary); font-size: var(--text-sm); }
+  .source-language-order { width: 26px; height: 26px; }
   .s-seg { display: flex; border: 1px solid var(--border-strong); border-radius: var(--radius-md); overflow: hidden; }
   .s-seg-btn { flex: 1; padding: var(--sp-1) var(--sp-3); font-family: var(--font-ui); font-size: var(--text-sm); color: var(--text-faint); background: transparent; cursor: pointer; transition: background var(--t-base), color var(--t-base); border: none; }
   .s-seg-btn:not(:last-child) { border-right: 1px solid var(--border-strong); }

@@ -94,7 +94,15 @@
       "sourceLanguage": "Preferred source language",
       "sourceLanguageDesc": "{{language}}, pre-selected in Search and source grouping.",
       "langHintSuggest": "Uncommon code. Did you mean {{code}}?",
-      "langHintKept": "Uncommon code, kept as entered."
+      "langHintKept": "Uncommon code, kept as entered.",
+      "sourceLanguages": "Source languages",
+      "sourceLanguagesDesc": "Choose which variants are available throughout Popular, global search, tags and source browsing. All includes works in any language.",
+      "sourceLangAll": "All (any language)",
+      "sourceLangEnglish": "English",
+      "sourceLangPortugueseBrazil": "Portuguese (Brazil)",
+      "sourceLanguageToggle": "Enable {{language}}",
+      "sourceLanguageMoveUp": "Move {{language}} up",
+      "sourceLanguageMoveDown": "Move {{language}} down"
     },
     "appearance": {
       "themeOriginal": "Original",
