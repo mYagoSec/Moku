@@ -673,7 +673,7 @@
     const result = carryOverBookmarks(it.mediaId, chapters, entry, newChapters);
     if (result.remaining > 0) {
       addToast({
-        kind: "warning",
+        kind: "info",
         title: t("extensions.migrate.bookmarkPartialTitle"),
         body: t("extensions.migrate.bookmarkPartialBody", { moved: result.moved, remaining: result.remaining, title: entry.title }),
       });
@@ -748,8 +748,8 @@
         sourceMigrationJobMatchesResume(job.items.map(item => ({
           mediaId: item.mediaId, toExtensionId: item.toExtensionId, toExternalId: item.toExternalId,
         })), savedResume) &&
-        (savedResume.jobId === null || savedResume.jobId === job.id ||
-          savedResume.previousJobId === null || savedResume.previousJobId === job.id);
+        ((savedResume.jobId === null && savedResume.previousJobId === null) ||
+          savedResume.jobId === job.id || savedResume.previousJobId === job.id);
 
       if (savedResume && !matchesSavedReview) {
         resumeConflict = true;
