@@ -24,6 +24,7 @@
   import { filterEnabledSources, setSourceEnabled } from "#lib/components/browse/lib/sourceParticipation.ts";
   import { t, tSplit } from "#lib/i18n/index.svelte.ts";
   import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/performance/performanceMetrics.ts";
+  import { KEYWORD_GROUP_RENDER_PAGE, KEYWORD_SEARCH_DEBOUNCE_MS, initialKeywordRenderCount, nextKeywordRenderCount } from "#lib/components/browse/lib/keywordSearchPolicy.ts";
   import { horizontalRailScrollLeft, shouldShowKeywordSource, shouldStartHorizontalRailDrag, type HorizontalRailPointerState } from "#lib/components/browse/lib/searchRails.ts";
 
   interface Props {
@@ -145,8 +146,7 @@
   let kw_observer: IntersectionObserver | null = null;
 
   const RENDER_PAGE = 36;
-  const GROUP_RENDER_PAGE = 6;
-  let kw_renderCount = $state(restoredKeywordSearch?.renderCount ?? RENDER_PAGE);
+  let kw_renderCount = $state(initialKeywordRenderCount(restoredKeywordSearch?.renderCount));
   let kw_renderSentinel: HTMLDivElement | undefined = $state();
   let kw_renderObserver: IntersectionObserver | null = null;
 
@@ -276,15 +276,27 @@
 
   function kwHandleInput(value: string) {
     kw_localQuery = value;
-    if (kw_debounceTimer) clearTimeout(kw_debounceTimer);
-    if (!value.trim()) { kw_abortCtrl?.abort(); kw_results = []; kw_pending = false; onQueryChange(""); return; }
+    kw_abortCtrl?.abort();
+    kw_abortCtrl = null;
+    if (kw_debounceTimer) {
+      clearTimeout(kw_debounceTimer);
+      kw_debounceTimer = null;
+    }
+    if (!value.trim()) {
+      kw_results = [];
+      kw_pending = false;
+      onQueryChange("");
+      return;
+    }
     kw_pending = true;
     kw_debounceTimer = setTimeout(() => {
+      kw_debounceTimer = null;
+      if (kw_localQuery.trim() !== value.trim()) return;
       kw_pending = false;
       onQueryChange(value);
       kwRecordSearch(value);
-      kwDoSearch(value);
-    }, 2000);
+      void kwDoSearch(value);
+    }, KEYWORD_SEARCH_DEBOUNCE_MS);
   }
 
   const kw_disabledPopularSourceIds = $derived(new Set(settingsState.settings.disabledPopularSourceIds ?? []));
@@ -331,19 +343,23 @@
 
   async function kwDoSearch(q: string) {
     const trimmed = q.trim();
-    if (!trimmed) return;
+    kw_abortCtrl?.abort();
+    kw_abortCtrl = null;
+    kwFirstCoverFinish?.("cancelled");
+    kwFirstCoverFinish = null;
+    popFirstCoverFinish?.("cancelled");
+    popFirstCoverFinish = null;
+    if (!trimmed) {
+      kw_results = [];
+      kw_pending = false;
+      return;
+    }
     const visible = kw_visibleSources;
     if (!visible.length) {
       kw_results = [];
       kw_pending = false;
       return;
     }
-
-    kw_abortCtrl?.abort();
-    kwFirstCoverFinish?.("cancelled");
-    kwFirstCoverFinish = null;
-    popFirstCoverFinish?.("cancelled");
-    popFirstCoverFinish = null;
     const ctrl = new AbortController();
     kw_abortCtrl = ctrl;
     const finishFirstResponse = startPerformanceSpan("browse.keyword.first_response");
@@ -368,7 +384,7 @@
     };
 
     kw_results = visible.map((src) => ({ source: src, mangas: [], loading: true, error: null, page: 1, hasMore: false }));
-    kw_renderCount = GROUP_RENDER_PAGE;
+    kw_renderCount = KEYWORD_GROUP_RENDER_PAGE;
     const idxOf = new Map(visible.map((src, i) => [src.id, i]));
 
     await Promise.allSettled(visible.map(async (src) => {
@@ -571,9 +587,8 @@
     kw_renderObserver = new IntersectionObserver((entries) => {
       if (!entries[0]?.isIntersecting) return;
       const maxPerSource = Math.max(0, ...kw_results.map((row) => row.mangas.length));
-      if (kw_renderCount < maxPerSource) {
-        kw_renderCount = Math.min(kw_renderCount + GROUP_RENDER_PAGE, maxPerSource);
-      }
+      const nextCount = nextKeywordRenderCount(kw_renderCount, maxPerSource);
+      if (nextCount > kw_renderCount) kw_renderCount = nextCount;
     }, { rootMargin: "1600px" });
     kw_renderObserver.observe(kw_renderSentinel);
     return () => kw_renderObserver?.disconnect();

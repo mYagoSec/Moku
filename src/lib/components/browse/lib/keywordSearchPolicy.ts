@@ -1,0 +1,23 @@
+/** Delay after the last keystroke before querying all enabled search sources. */
+export const KEYWORD_SEARCH_DEBOUNCE_MS = 450;
+
+/** Number of results rendered per source before the rail grows on scroll. */
+export const KEYWORD_GROUP_RENDER_PAGE = 12;
+
+/**
+ * Old in-memory snapshots may have been saved with the previous six-card limit.
+ * Raise those snapshots to the new minimum while preserving already-expanded lists.
+ */
+export function initialKeywordRenderCount(savedCount?: number | null): number {
+  const normalizedSavedCount = Number.isFinite(savedCount)
+    ? Math.max(0, Math.floor(savedCount as number))
+    : 0;
+  return Math.max(KEYWORD_GROUP_RENDER_PAGE, normalizedSavedCount);
+}
+
+/** Expand one source rail by a page without exceeding the results already loaded. */
+export function nextKeywordRenderCount(currentCount: number, availableCount: number): number {
+  const current = Number.isFinite(currentCount) ? Math.max(0, Math.floor(currentCount)) : 0;
+  const available = Number.isFinite(availableCount) ? Math.max(0, Math.floor(availableCount)) : 0;
+  return Math.min(current + KEYWORD_GROUP_RENDER_PAGE, available);
+}
