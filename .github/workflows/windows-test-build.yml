@@ -112,7 +112,8 @@ jobs:
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
-          name: Moku-Test-Windows-x64
+          # Include the exact source revision in the downloadable artifact name.
+          name: Moku-Test-Windows-x64-${{ github.sha }}
           path: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe
           if-no-files-found: error
           retention-days: 14
