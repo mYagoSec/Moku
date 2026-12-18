@@ -17,7 +17,7 @@
   import { canonicalLang, langBadge, LANG_ALL } from "#lib/core/lang.ts";
   import { toBrowseManga, toSource } from "#lib/components/browse/lib/searchFilter.ts";
   import type { LibraryManga }          from "#lib/components/extensions/lib/extensionLibrary.ts";
-  import { canCloseSourceMigration, createSourceMigrationCarryoverTracker, isSourceMigrationJobForGroup, isSourceMigrationDraftFor, revalidateSourceMigrationDraft, sourceMigrationTaskKey, type SourceMigrationDraft, type SourceMigrationChapterSnapshot, type SourceMigrationJobResume } from "#lib/components/extensions/lib/sourceMigrationDraft.ts";
+  import { canCloseSourceMigration, createSourceMigrationCarryoverTracker, isSourceMigrationJobForGroup, sourceMigrationJobMatchesResume, isSourceMigrationDraftFor, isSourceMigrationJobResumeFor, revalidateSourceMigrationDraft, sourceMigrationTaskKey, type SourceMigrationDraft, type SourceMigrationChapterSnapshot, type SourceMigrationJobResume, type SourceMigrationReviewedItem } from "#lib/components/extensions/lib/sourceMigrationDraft.ts";
 
   interface Props {
     sourceId:      string;
@@ -27,10 +27,11 @@
     manga:         LibraryManga[];
     initialDraft?: SourceMigrationDraft | null;
     initialJobResume?: SourceMigrationJobResume | null;
+    onPersistState: (draft: SourceMigrationDraft | null, jobResume: SourceMigrationJobResume | null) => void | Promise<void>;
     onClose:       (draft: SourceMigrationDraft | null, jobResume: SourceMigrationJobResume | null) => void;
     onDone:        () => void;
   }
-  let { sourceId, sourceName, sourceIconUrl, contentType = null, manga, initialDraft = null, initialJobResume = null, onClose, onDone }: Props = $props();
+  let { sourceId, sourceName, sourceIconUrl, contentType = null, manga, initialDraft = null, initialJobResume = null, onPersistState, onClose, onDone }: Props = $props();
 
   type Phase = "pick-target" | "review" | "migrating" | "done";
 
@@ -75,17 +76,35 @@
   }
 
   function buildJobResume(): SourceMigrationJobResume | null {
-    if (!serverRun || !serverJobId) return null;
+    if (!activeReviewedItems.length || !reviewDraftForJob) return null;
     return {
       version: 1,
       sourceId,
       mangaIds: manga.map(item => item.id),
       jobId: serverJobId,
+      previousJobId,
+      reviewedItems: activeReviewedItems.map(item => ({ ...item })),
+      reviewDraft: reviewDraftForJob,
       carriedMediaIds: carryover.snapshot(),
       oldChaptersByMediaId: Object.fromEntries(
         [...oldChapters].map(([mediaId, chapters]) => [mediaId, chapters.map(({ id, number }) => ({ id, number }))]),
       ),
     };
+  }
+
+  function publishPersistence(): void {
+    const draft = phase === "review" || phase === "pick-target" ? buildDraft() : null;
+    void Promise.resolve(onPersistState(draft, buildJobResume())).catch(error =>
+      console.warn("Could not persist source migration state", error),
+    );
+  }
+
+  function schedulePersistence(): void {
+    if (persistTimer) clearTimeout(persistTimer);
+    persistTimer = setTimeout(() => {
+      persistTimer = null;
+      publishPersistence();
+    }, 300);
   }
 
   function close(): void {
@@ -113,6 +132,12 @@
 
   let entries: EntryResult[]    = $state([]);
   let serverJobId = $state<string | null>(initialJobResume?.jobId ?? null);
+  let previousJobId = $state<string | null>(initialJobResume?.previousJobId ?? initialJobResume?.jobId ?? null);
+  let activeReviewedItems: SourceMigrationReviewedItem[] = $state(initialJobResume?.reviewedItems.map(item => ({ ...item })) ?? []);
+  let reviewDraftForJob: SourceMigrationDraft | null = $state(initialJobResume?.reviewDraft ?? null);
+  let interruptedJob = $state(false);
+  let resumeConflict = $state(false);
+  let persistTimer: ReturnType<typeof setTimeout> | null = null;
   const oldChapters = new Map<string, SourceMigrationChapterSnapshot[]>(
     Object.entries(initialJobResume?.oldChaptersByMediaId ?? {}).map(([mediaId, chapters]) => [mediaId, chapters.map(chapter => ({ ...chapter }))]),
   );
@@ -164,7 +189,16 @@
 
         const prefLang = canonicalLang(settingsState.settings.preferredExtensionLang ?? LANG_ALL);
         const langs = new Set(allSources.map(s => s.lang));
-        if (isSourceMigrationDraftFor(initialDraft, sourceId, manga.map(item => item.id))) {
+        if (isSourceMigrationJobResumeFor(initialJobResume, sourceId, manga.map(item => item.id))) {
+          restoreReviewDraft(initialJobResume.reviewDraft);
+          activeReviewedItems = initialJobResume.reviewedItems.map(item => ({ ...item }));
+          reviewDraftForJob = initialJobResume.reviewDraft;
+          serverJobId = initialJobResume.jobId;
+          previousJobId = initialJobResume.previousJobId;
+          if (initialJobResume.jobId || initialJobResume.previousJobId) {
+            resumeConflict = true;
+          }
+        } else if (isSourceMigrationDraftFor(initialDraft, sourceId, manga.map(item => item.id))) {
           const restored = revalidateSourceMigrationDraft(initialDraft, allSources);
           selectedLang = langs.has(restored.selectedLang) ? restored.selectedLang : LANG_ALL;
           selectedTargetIds = restored.selectedTargetIds;
@@ -184,6 +218,57 @@
     return () => { window.removeEventListener("keydown", onKey); searchAbort?.abort(); searchRun++; };
   });
 
+  function restoreReviewDraft(draft: SourceMigrationDraft, job?: MigrationJob | null) {
+    const restored = revalidateSourceMigrationDraft(draft, allSources);
+    const mangaById = new Map(manga.map(item => [item.id, item]));
+    const savedById = new Map(restored.entries.map(entry => [entry.mediaId, entry]));
+    const jobById = new Map((job?.items ?? []).map(item => [item.mediaId, item]));
+    selectedLang = restored.selectedLang;
+    selectedTargetIds = restored.selectedTargetIds;
+    migrationTargetSourceIds = [...new Set(
+      (initialJobResume?.reviewedItems ?? []).map(item => item.toExtensionId),
+    )];
+    if (migrationTargetSourceIds.length) {
+      targetSources = allSources.filter(source => migrationTargetSourceIds.includes(source.id));
+    } else {
+      targetSources = allSources.filter(source => selectedTargetIds.includes(source.id));
+    }
+    entries = manga.map(item => {
+      const saved = savedById.get(item.id);
+      const allowed = new Map(restored.selectedTargetIds.map(id => [id, allSources.find(source => source.id === id)]));
+      const options = (saved?.options ?? [])
+        .filter(option => allowed.has(option.source.id) && allowed.get(option.source.id))
+        .map(option => ({ ...option, source: allowed.get(option.source.id)! }));
+      const selected = saved?.selectedSourceId && saved.selectedExternalId
+        ? options.find(option =>
+            option.source.id === saved.selectedSourceId &&
+            option.manga.sourceEntryId === saved.selectedExternalId,
+          )
+        : undefined;
+      const jobItem = jobById.get(item.id);
+      let status: EntryResult["status"] = saved?.excluded || !selected ? "no-match" : "found";
+      if (jobItem?.state === "MIGRATED") status = "migrated";
+      else if (jobItem?.state === "FAILED") status = "failed";
+      else if (jobItem?.state === "SKIPPED") status = "skipped";
+      else if (jobItem?.state === "MIGRATING" && job?.running) status = "migrating";
+      else if (jobItem?.state === "PENDING" && job?.running) status = "pending";
+      return {
+        manga: item,
+        match: selected?.manga ?? null,
+        options,
+        selectedSource: selected?.source ?? null,
+        excluded: saved?.excluded ?? false,
+        chapters: [],
+        similarity: selected?.similarity ?? options[0]?.similarity ?? 0,
+        status,
+        manualSelection: saved?.manualSelection ?? false,
+        error: jobItem?.error ?? undefined,
+      };
+    });
+    searchProgress = { done: restored.completedTaskKeys.length, total: restored.mangaIds.length * restored.selectedTargetIds.length };
+    phase = "review";
+  }
+
   function scrollLangStrip(dir: -1 | 1) {
     if (!langStripEl) return;
     const chips   = Array.from(langStripEl.children) as HTMLElement[];
@@ -201,6 +286,7 @@
     selectedTargetIds = selectedTargetIds.includes(sourceId)
       ? selectedTargetIds.filter(id => id !== sourceId)
       : [...selectedTargetIds, sourceId];
+    schedulePersistence();
   }
 
   function toggleVisibleSources() {
@@ -209,6 +295,7 @@
     selectedTargetIds = allVisibleSelected
       ? selectedTargetIds.filter(id => !visibleIds.includes(id))
       : [...new Set([...selectedTargetIds, ...visibleIds])];
+    schedulePersistence();
   }
 
   async function startSearch(targets: Source[], draft: SourceMigrationDraft | null = null) {
@@ -224,6 +311,7 @@
     migrationTargetSourceIds = uniqueTargets.map(source => source.id);
     matchPickerIndex = null;
     phase = "review";
+    schedulePersistence();
 
     const sourceById = new Map(uniqueTargets.map(source => [source.id, source]));
     const savedByMediaId = new Map((draft?.entries ?? []).map(entry => [entry.mediaId, entry]));
@@ -327,6 +415,7 @@
 
         done++;
         searchProgress = { done, total: totalTasks };
+        schedulePersistence();
       }
     };
 
@@ -353,6 +442,7 @@
         error: errorsByEntry[index].length ? errorsByEntry[index].join(" · ") : undefined,
       };
     });
+    schedulePersistence();
   }
 
   function setEntryMatch(idx: number, option: SourceMigrationCandidate) {
@@ -366,6 +456,7 @@
       manualSelection: true,
     };
     matchPickerIndex = null;
+    schedulePersistence();
   }
 
   function excludeEntry(idx: number) {
@@ -378,6 +469,7 @@
       manualSelection: false,
     };
     matchPickerIndex = null;
+    schedulePersistence();
   }
 
   function changeTargetSources() {
@@ -390,42 +482,124 @@
     completedSearchTaskKeys = [];
     searchProgress = { done: 0, total: 0 };
     phase = "pick-target";
+    activeReviewedItems = [];
+    reviewDraftForJob = null;
+    interruptedJob = false;
+    resumeConflict = false;
+    serverJobId = null;
+    previousJobId = null;
+    schedulePersistence();
   }
 
   let serverRun = $state(false);
   const carryover = createSourceMigrationCarryoverTracker(initialJobResume?.carriedMediaIds ?? []);
   let destroyed = false;
   let pollTimer: ReturnType<typeof setTimeout> | null = null;
-  $effect(() => () => { destroyed = true; if (pollTimer) clearTimeout(pollTimer); });
+  $effect(() => () => {
+    destroyed = true;
+    if (pollTimer) clearTimeout(pollTimer);
+    if (persistTimer) clearTimeout(persistTimer);
+  });
 
   async function startMigration() {
+    const resuming = interruptedJob;
     const toMigrate = entries.filter(e => e.status === "found" && e.match);
-    serverJobId = null;
-    migrateProgress = { done: 0, total: toMigrate.length, failed: 0, skipped: 0 };
+    const reviewedItems: SourceMigrationReviewedItem[] = resuming
+      ? activeReviewedItems.map(item => ({ ...item }))
+      : toMigrate.map(entry => ({
+          mediaId: entry.manga.id,
+          toExtensionId: entry.selectedSource!.id,
+          toExternalId: entry.match!.sourceEntryId!,
+        }));
+
+    if (resumeConflict) {
+      addToast({ kind: "error", title: t("extensions.migrate.resumeConflictTitle"), body: t("extensions.migrate.resumeConflictBody") });
+      return;
+    }
+    if (!reviewedItems.length) return;
+
+    if (!resuming) {
+      reviewDraftForJob = buildDraft();
+      activeReviewedItems = reviewedItems;
+      previousJobId = serverJobId ?? initialJobResume?.jobId ?? null;
+      serverJobId = null;
+    }
+
+    serverRun = false;
+    migrateProgress = resuming
+      ? migrateProgress
+      : { done: 0, total: reviewedItems.length, failed: 0, skipped: 0 };
     phase = "migrating";
 
-    for (const e of toMigrate) {
-      if (!hasBookmarks(e.manga.id)) continue;
-      const src = await tsunagu.libraryEntry(e.manga.id).catch(() => null);
-      if (src) oldChapters.set(e.manga.id, src.chapters ?? []);
+    if (!resuming) {
+      try {
+        // Capture stable chapter numbers before the server moves the title. The library
+        // details query is intentionally not used here because it can omit chapters.
+        for (const item of reviewedItems) {
+          if (!hasBookmarks(item.mediaId)) continue;
+          let chapters = await tsunagu.chapters(item.mediaId).catch(() => []);
+          if (chapters.length === 0) {
+            chapters = await tsunagu.syncChapters(item.mediaId).catch(() => []);
+          }
+          if (chapters.length === 0) {
+            throw new Error(t("extensions.migrate.bookmarkSnapshotFailed", { title: manga.find(entry => entry.id === item.mediaId)?.title ?? item.mediaId }));
+          }
+          oldChapters.set(item.mediaId, chapters.map(({ id, number }) => ({ id, number })));
+        }
+      } catch (error) {
+        phase = "review";
+        activeReviewedItems = [];
+        reviewDraftForJob = null;
+        addToast({
+          kind: "error",
+          title: t("extensions.migrate.bookmarkSnapshotTitle"),
+          body: error instanceof Error ? error.message : String(error),
+        });
+        publishPersistence();
+        return;
+      }
     }
+
+    // Persist the exact reviewed target map and chapter snapshot before dispatching
+    // the server job. This also covers an app closing immediately after submission.
+    publishPersistence();
 
     let job: MigrationJob | null;
     try {
-      job = await tsunagu.startMigration(toMigrate.map(e => ({
-        mediaId: e.manga.id, toExtensionId: e.selectedSource!.id, toExternalId: e.match!.sourceEntryId!,
-      })));
-    } catch (e) {
-      addToast({ kind: "error", title: t("extensions.migrate.failed"), body: e instanceof Error ? e.message : String(e) });
+      job = await tsunagu.startMigration(reviewedItems);
+    } catch (error) {
       phase = "review";
+      serverRun = false;
+      activeReviewedItems = [];
+      reviewDraftForJob = null;
+      serverJobId = null;
+      interruptedJob = false;
+      addToast({ kind: "error", title: t("extensions.migrate.failed"), body: error instanceof Error ? error.message : String(error) });
+      publishPersistence();
       return;
     }
-    if (!job) return migrateHere(toMigrate);
+    interruptedJob = false;
+    if (!job) {
+      activeReviewedItems = [];
+      reviewDraftForJob = null;
+      publishPersistence();
+      return migrateHere(toMigrate);
+    }
     follow(job);
   }
 
   function follow(job: MigrationJob, notify = true) {
     serverJobId = job.id;
+    previousJobId = job.id;
+    if (!activeReviewedItems.length) {
+      activeReviewedItems = job.items.map(item => ({
+        mediaId: item.mediaId, toExtensionId: item.toExtensionId, toExternalId: item.toExternalId,
+      }));
+    }
+    if (!reviewDraftForJob && isSourceMigrationDraftFor(initialDraft, sourceId, manga.map(item => item.id))) {
+      reviewDraftForJob = initialDraft;
+    }
+    resumeConflict = false;
     if (pollTimer) {
       clearTimeout(pollTimer);
       pollTimer = null;
@@ -456,10 +630,13 @@
         void carryOver(it)
           .then(completed => {
             if (completed) carryover.complete(it.mediaId);
+            else console.warn("Migration bookmark/preference carryover remains pending", it.mediaId);
           })
-          .catch(error => console.warn("Migration bookmark/preference carryover failed", error));
+          .catch(error => console.warn("Migration bookmark/preference carryover failed", error))
+          .finally(() => publishPersistence());
       }
     }
+    publishPersistence();
     if (job.running) {
       pollTimer = setTimeout(async () => {
         if (destroyed) return;
@@ -489,7 +666,19 @@
 
     const entry = await tsunagu.libraryEntry(it.newMediaId).catch(() => null);
     if (!entry) return false;
-    carryOverBookmarks(it.mediaId, chapters, entry);
+    let newChapters = await tsunagu.chapters(it.newMediaId).catch(() => []);
+    if (hasBookmarks(it.mediaId) && newChapters.length === 0) {
+      newChapters = await tsunagu.syncChapters(it.newMediaId).catch(() => []);
+    }
+    const result = carryOverBookmarks(it.mediaId, chapters, entry, newChapters);
+    if (result.remaining > 0) {
+      addToast({
+        kind: "warning",
+        title: t("extensions.migrate.bookmarkPartialTitle"),
+        body: t("extensions.migrate.bookmarkPartialBody", { moved: result.moved, remaining: result.remaining, title: entry.title }),
+      });
+      return false;
+    }
     return true;
   }
 
@@ -538,21 +727,76 @@
     });
   }
 
-  // Reopened while a batch runs on the server, or after it finished while the modal was closed.
+  // Reconnect to a live server job, or offer an explicit resume for an interrupted one.
   $effect(() => {
+    if (loadingSources) return;
+    void allSources.length;
     tsunagu.migrationJob().then(job => {
       if (!job || destroyed) return;
-      const restoringCompletedJob = !!initialJobResume && job.id === initialJobResume.jobId && !job.running;
-      if (!isSourceMigrationJobForGroup(job.items.map(item => item.mediaId), sourceId, manga)) return;
-      if (!job.running && !restoringCompletedJob) return;
-      const known = new Map(manga.map(m => [m.id, m]));
-      entries = job.items.map(it => ({
-        manga: known.get(it.mediaId) ?? { id: it.mediaId, title: it.title, thumbnailUrl: "", unreadCount: 0, downloadCount: 0, source: null },
-        match: null, options: [], selectedSource: null, excluded: false,
-        chapters: [], similarity: 0, status: "pending", manualSelection: false,
-      }));
-      phase = job.running ? "migrating" : "done";
-      follow(job, !restoringCompletedJob);
+      const sameGroup = isSourceMigrationJobForGroup(job.items.map(item => item.mediaId), sourceId, manga);
+      if (!sameGroup) {
+        if (isSourceMigrationJobResumeFor(initialJobResume, sourceId, manga.map(item => item.id))) {
+          resumeConflict = true;
+        }
+        return;
+      }
+
+      const savedResume = isSourceMigrationJobResumeFor(initialJobResume, sourceId, manga.map(item => item.id))
+        ? initialJobResume
+        : null;
+      const matchesSavedReview = !!savedResume &&
+        sourceMigrationJobMatchesResume(job.items.map(item => ({
+          mediaId: item.mediaId, toExtensionId: item.toExtensionId, toExternalId: item.toExternalId,
+        })), savedResume) &&
+        (savedResume.jobId === null || savedResume.jobId === job.id ||
+          savedResume.previousJobId === null || savedResume.previousJobId === job.id);
+
+      if (savedResume && !matchesSavedReview) {
+        resumeConflict = true;
+        return;
+      }
+
+      if (matchesSavedReview && savedResume) {
+        activeReviewedItems = savedResume.reviewedItems.map(item => ({ ...item }));
+        reviewDraftForJob = savedResume.reviewDraft;
+        previousJobId = savedResume.jobId ?? savedResume.previousJobId ?? job.id;
+        serverJobId = job.id;
+        restoreReviewDraft(savedResume.reviewDraft, job);
+        follow(job, false);
+
+        const hasPendingItems = job.items.some(item =>
+          item.state === "PENDING" || item.state === "MIGRATING",
+        );
+        if (!job.running && hasPendingItems) {
+          interruptedJob = true;
+          phase = "review";
+          serverRun = false;
+          migrateProgress = {
+            done: job.done,
+            total: job.total,
+            failed: job.failed,
+            skipped: job.items.filter(item => item.state === "SKIPPED").length,
+          };
+          searchProgress = { done: searchProgress.total, total: searchProgress.total };
+          schedulePersistence();
+        } else if (!job.running) {
+          interruptedJob = false;
+          phase = "done";
+          publishPersistence();
+        }
+        return;
+      }
+
+      if (job.running) {
+        const known = new Map(manga.map(item => [item.id, item]));
+        entries = job.items.map(item => ({
+          manga: known.get(item.mediaId) ?? { id: item.mediaId, title: item.title, thumbnailUrl: "", unreadCount: 0, downloadCount: 0, source: null },
+          match: null, options: [], selectedSource: null, excluded: false,
+          chapters: [], similarity: 0, status: "pending", manualSelection: false,
+        }));
+        phase = "migrating";
+        follow(job);
+      }
     }).catch(() => {});
   });
 </script>
@@ -667,7 +911,9 @@
                 <div class="review-progress-fill" style="transform:scaleX({(searchProgress.total ? (searchProgress.done / searchProgress.total) * 100 : 0) / 100})"></div>
               </div>
               <span class="review-progress-label">
-                {#if searchProgress.done < searchProgress.total}
+                {#if interruptedJob}
+                  {t("extensions.migrate.interruptedSummary", { done: migrateProgress.done, total: migrateProgress.total })}
+                {:else if searchProgress.done < searchProgress.total}
                   {t("extensions.migrate.searchingProgress", { current: searchProgress.done + 1, total: searchProgress.total })}
                 {:else}
                   {t("extensions.migrate.reviewSummary", { found: foundCount, noMatch: noMatchCount })}
@@ -784,11 +1030,18 @@
         {#if phase === "review" && searchProgress.done === searchProgress.total}
           <div class="review-actions">
             <button class="back-btn" onclick={changeTargetSources}>{t("extensions.migrate.changeSource")}</button>
-            <button class="migrate-btn" onclick={startMigration} disabled={foundCount === 0}>
+            <button class="migrate-btn" onclick={startMigration} disabled={resumeConflict || (interruptedJob ? activeReviewedItems.length === 0 : foundCount === 0)}>
               <Swap size={13} weight="bold" />
-              {t("extensions.migrate.migrateTitles", { count: foundCount })}
+              {interruptedJob
+                ? t("extensions.migrate.resumeInterrupted", { count: activeReviewedItems.length })
+                : t("extensions.migrate.migrateTitles", { count: foundCount })}
             </button>
           </div>
+          {#if interruptedJob}
+            <p class="hint resume-hint">{t("extensions.migrate.interruptedHint")}</p>
+          {:else if resumeConflict}
+            <p class="hint resume-hint">{t("extensions.migrate.resumeConflictBody")}</p>
+          {/if}
         {/if}
 
         {#if phase === "done"}
@@ -895,6 +1148,7 @@
   .entry-cancel-btn:disabled { opacity: .45; cursor: default; }
 
   .review-actions { display: flex; justify-content: flex-end; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--border-dim); flex-shrink: 0; }
+  .resume-hint { padding: 0 var(--sp-4) var(--sp-3); margin: 0; }
   .back-btn { font-family: var(--font-ui); font-size: var(--text-xs); letter-spacing: var(--tracking-wide); padding: 6px 10px; border-radius: var(--radius-md); background: none; color: var(--text-muted); border: 1px solid var(--border-dim); cursor: pointer; transition: color var(--t-base), border-color var(--t-base), background var(--t-base); }
   .back-btn:hover { color: var(--text-secondary); border-color: var(--border-strong); background: var(--bg-raised); }
   .migrate-btn { display: flex; align-items: center; gap: var(--sp-2); font-family: var(--font-ui); font-size: var(--text-xs); letter-spacing: var(--tracking-wide); padding: 7px 16px; border-radius: var(--radius-md); background: var(--accent-dim); border: 1px solid var(--accent); color: var(--accent-fg); cursor: pointer; transition: background var(--t-base), border-color var(--t-base); }

@@ -1888,7 +1888,17 @@
       "pending": "Waiting in queue",
       "skipped": "Skipped",
       "cancelThisTitle": "Cancel this title",
-      "cancelItemFailed": "Could not cancel this title"
+      "cancelItemFailed": "Could not cancel this title",
+      "resumeInterrupted_one": "Resume {{count}} unfinished title",
+      "resumeInterrupted_other": "Resume {{count}} unfinished titles",
+      "interruptedSummary": "{{done}} / {{total}} completed before interruption",
+      "interruptedHint": "Completed titles will not be repeated. Only unfinished titles from this exact review will be resumed.",
+      "resumeConflictTitle": "Migration cannot be safely resumed",
+      "resumeConflictBody": "The saved review does not match the server's current migration job. Change the destination selection and review the matches again before starting another batch.",
+      "bookmarkSnapshotTitle": "Could not prepare bookmark transfer",
+      "bookmarkSnapshotFailed": "Could not read the old chapter list for {{title}}. The migration was not started, so its bookmarks remain untouched.",
+      "bookmarkPartialTitle": "Some bookmarks were left on the original title",
+      "bookmarkPartialBody": "Moved {{moved}} bookmarks; {{remaining}} could not be matched for {{title}} and were preserved instead of deleted."
     }
   },
   "browse": {
