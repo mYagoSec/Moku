@@ -9,6 +9,7 @@ import {
   revalidateSourceMigrationDraft,
   sourceMigrationTaskKey,
   sourceMigrationJobMatchesResume,
+  sourceMigrationResumeGroupMediaIds,
   type SourceMigrationDraft,
   type SourceMigrationJobResume,
 } from "#lib/components/extensions/lib/sourceMigrationDraft.ts";
@@ -116,8 +117,13 @@ test("server job resume is bound to the exact source and library group", () => {
   }, "original", ["one", "two"]), true);
   assert.equal(isSourceMigrationJobResumeFor({ ...resume, reviewedItems: [] }, "original", ["two", "one"]), false);
   assert.equal(isSourceMigrationJobResumeFor(resume, "other", ["one", "two"]), false);
-  assert.equal(isSourceMigrationJobResumeFor(resume, "original", ["one"]), false);
+  assert.equal(isSourceMigrationJobResumeFor(resume, "original", ["one"]), true);
+  assert.equal(isSourceMigrationJobResumeFor(resume, "original", ["two"]), true);
+  assert.equal(isSourceMigrationJobResumeFor(resume, "original", []), false);
+  assert.equal(isSourceMigrationJobResumeFor(resume, "original", ["unrelated"]), false);
   assert.equal(isSourceMigrationJobResumeFor(resume, "original", ["one", "two", "three"]), false);
+  assert.equal(isSourceMigrationJobResumeFor(resume, "b", ["one"]), true);
+  assert.equal(isSourceMigrationJobResumeFor(resume, "b", ["two"]), false);
   assert.equal(isSourceMigrationJobResumeFor({ ...resume, oldChaptersByMediaId: { unrelated: [] } }, "original", ["one", "two"]), false);
   assert.equal(isSourceMigrationJobResumeFor({ ...resume, carriedMediaIds: ["unrelated"] }, "original", ["one", "two"]), false);
   assert.equal(isSourceMigrationJobResumeFor({ ...resume, reviewedItems: [{ ...resume.reviewedItems[0], toExternalId: "" }, resume.reviewedItems[1]] }, "original", ["one", "two"]), false);
@@ -194,4 +200,32 @@ test("malformed resume snapshots are rejected without throwing", () => {
   assert.equal(isSourceMigrationJobResumeFor({ ...valid, oldChaptersByMediaId: null } as unknown as SourceMigrationJobResume, "original", valid.mangaIds), false);
   assert.equal(isSourceMigrationJobResumeFor({ ...valid, reviewedItems: null } as unknown as SourceMigrationJobResume, "original", valid.mangaIds), false);
   assert.equal(isSourceMigrationJobResumeFor({ ...valid, reviewDraft: { ...valid.reviewDraft, entries: null } as unknown as SourceMigrationDraft }, "original", valid.mangaIds), false);
+});
+
+
+test("resume can be reopened from the remaining old source or the migrated destination group", () => {
+  const resume: SourceMigrationJobResume = {
+    version: 1,
+    sourceId: "original",
+    mangaIds: ["one", "two", "three"],
+    jobId: "22",
+    previousJobId: "22",
+    reviewedItems: [
+      { mediaId: "one", toExtensionId: "target-a", toExternalId: "/one" },
+      { mediaId: "two", toExtensionId: "target-a", toExternalId: "/two" },
+      { mediaId: "three", toExtensionId: "target-b", toExternalId: "/three" },
+    ],
+    reviewDraft: {
+      ...makeDraft(),
+      mangaIds: ["one", "two", "three"],
+      entries: [],
+    },
+    carriedMediaIds: ["one"],
+    oldChaptersByMediaId: { one: [{ id: "chapter-1", number: 1 }] },
+  };
+  assert.deepEqual(sourceMigrationResumeGroupMediaIds(resume, "original", ["three", "unrelated"]), ["three"]);
+  assert.deepEqual(sourceMigrationResumeGroupMediaIds(resume, "target-a", ["one", "two", "unrelated"]), ["one", "two"]);
+  assert.equal(sourceMigrationResumeGroupMediaIds(resume, "target-b", ["two"]), null);
+  assert.equal(sourceMigrationResumeGroupMediaIds(resume, "unrelated-source", ["one"]), null);
+  assert.equal(isSourceMigrationJobResumeFor(resume, "target-a", ["one", "two"]), true);
 });

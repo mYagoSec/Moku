@@ -117,22 +117,22 @@ function isChapterSnapshotRecord(value: unknown): value is SourceMigrationChapte
     (value.number === null || (typeof value.number === "number" && Number.isFinite(value.number)));
 }
 
-export function isSourceMigrationJobResumeFor(
-  resume: SourceMigrationJobResume | null | undefined,
-  sourceId: string,
-  mangaIds: readonly string[],
+function isValidSourceMigrationJobResume(
+  resume: unknown,
 ): resume is SourceMigrationJobResume {
-  if (!isRecord(resume) || resume.version !== 1 || resume.sourceId !== sourceId ||
+  if (!isRecord(resume) || resume.version !== 1 ||
+    typeof resume.sourceId !== "string" || !resume.sourceId ||
     !(resume.jobId === null || (typeof resume.jobId === "string" && resume.jobId.length > 0)) ||
     !(resume.previousJobId === null || (typeof resume.previousJobId === "string" && resume.previousJobId.length > 0)) ||
-    !hasExactMangaIdSet(mangaIds, Array.isArray(resume.mangaIds) ? resume.mangaIds : []) ||
+    !isStringArray(resume.mangaIds) || resume.mangaIds.length === 0 ||
+    new Set(resume.mangaIds).size !== resume.mangaIds.length ||
     !Array.isArray(resume.reviewedItems) ||
     !resume.reviewedItems.every(item => isRecord(item) &&
       typeof item.mediaId === "string" && typeof item.toExtensionId === "string" &&
       item.toExtensionId.trim().length > 0 && typeof item.toExternalId === "string" &&
       item.toExternalId.trim().length > 0) ||
     !hasUniqueMangaIdSubset(resume.mangaIds, resume.reviewedItems.map(item => item.mediaId as string)) ||
-    !isSourceMigrationDraftFor(resume.reviewDraft as SourceMigrationDraft, sourceId, resume.mangaIds) ||
+    !isSourceMigrationDraftFor(resume.reviewDraft as SourceMigrationDraft, resume.sourceId, resume.mangaIds) ||
     !isStringArray(resume.carriedMediaIds) ||
     new Set(resume.carriedMediaIds).size !== resume.carriedMediaIds.length ||
     !resume.carriedMediaIds.every(id => resume.mangaIds.includes(id)) ||
@@ -142,6 +142,38 @@ export function isSourceMigrationJobResumeFor(
     return false;
   }
   return true;
+}
+
+/**
+ * Returns the migration-owned subset visible in a source group.
+ * A batch can be reopened from the original source while items remain there,
+ * or from a destination source to retry bookmark/preference carryover for titles
+ * that have already switched to that destination.
+ */
+export function sourceMigrationResumeGroupMediaIds(
+  resume: SourceMigrationJobResume | null | undefined,
+  sourceId: string,
+  currentMediaIds: readonly string[],
+): string[] | null {
+  if (!isValidSourceMigrationJobResume(resume) || !sourceId || currentMediaIds.length === 0) return null;
+  if (currentMediaIds.some(id => typeof id !== "string" || !id) ||
+    new Set(currentMediaIds).size !== currentMediaIds.length) return null;
+
+  const allowedIds = resume.sourceId === sourceId
+    ? resume.mangaIds
+    : resume.reviewedItems.filter(item => item.toExtensionId === sourceId).map(item => item.mediaId);
+  const allowed = new Set(allowedIds);
+  const matches = currentMediaIds.filter(id => allowed.has(id));
+  return matches.length ? matches : null;
+}
+
+export function isSourceMigrationJobResumeFor(
+  resume: SourceMigrationJobResume | null | undefined,
+  sourceId: string,
+  mangaIds: readonly string[],
+): resume is SourceMigrationJobResume {
+  const matches = sourceMigrationResumeGroupMediaIds(resume, sourceId, mangaIds);
+  return matches !== null && matches.length === mangaIds.length;
 }
 
 export function sourceMigrationJobMatchesResume(
