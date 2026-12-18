@@ -255,6 +255,16 @@ O botão rápido pega m.id do resultado convertido e chama setInLibrary(id, true
 
 **Aceite:** obra que abre também pode ser salva pelo Quick Add; sem 404 com identidade válida; pasta escolhida respeitada; Saved/All só se escolhido; toast confirma destino.
 
+**Status em 18/12/2026 — implementação concluída no Moku, validação real pendente:**
+- Commit funcional: `9e80c8ce6c660d53435c9aa590c97b97e5773aca` — `feat(source): add safe quick add folder picker`.
+- Contrato confirmado no GraphQL: os resultados de busca são objetos `Media`; `id` identifica a mídia interna e `externalId` identifica a obra na extensão. Mesmo assim, a ação resolve novamente por `extensionId + sourceEntryId` usando `mangaInfo(..., false)` e exige ID interno não vazio, o mesmo extensionId e o mesmo externalId antes de chamar a mutação.
+- O botão Add abre um modal com pastas `custom` compatíveis com o tipo do conteúdo, caminho completo para pastas aninhadas e opção explícita `Saved / All`. Carregar as opções é somente leitura; Cancelar/fechar/Escape não resolve nem grava a obra.
+- Salvar em pasta usa `setInFolder`/a operação única `addEntryToFolder`, que também coloca a obra na biblioteca. `Saved / All` usa `setInLibrary`. Não há inclusão duplicada nem estado otimista antes de o servidor confirmar.
+- Após sucesso, o resultado da busca recebe o ID interno resolvido e o estado salvo; o toast identifica o título e o destino exato. Em erro, o cartão não é marcado como salvo. Remoção também re-resolve a identidade antes de operar.
+- Novo módulo `quickAdd.ts` e testes de identidade exata, rejeição de IDs/identidades divergentes, compatibilidade por tipo de conteúdo e caminho de pastas aninhadas. Novas mensagens no inglês e chinês simplificado.
+- Moku Actions #231 / run `50400785012`, commit `9e80c8c`: **success** — Svelte/TypeScript, checagem de traduções, testes unitários e build de produção.
+- O erro HTTP 404 anterior ainda precisa ser reproduzido com a mesma fonte no perfil Moku Test/Windows. A resolução por identidade protege a mutação, mas a causa histórica não será declarada confirmada sem esse teste.
+
 ### 6.2. Menu de pastas não pode ficar preso dentro do modal (P1)
 
 **Arquivo:** src/lib/components/shared/manga/MediaPreview.svelte.  
@@ -416,7 +426,7 @@ A hero stage usa altura fixa (374 px) e a coluna de capa largura fixa (256 px), 
 
 - O teste relatado é da build Moku Test 0.16.0 no Windows do usuário.
 - Causas confirmadas por inspeção: fragmento GraphQL recursivo; limite GROUP_RENDER_PAGE=6; disabledSearchSourceIds filtrando a busca global; LANG_ALL tratado de forma inconsistente entre KeywordTab e SourceTab; fila MAX_CONCURRENT_INVENTORIES=3; possível sincronização mangaInfo(..., true) antes de metadados básicos; carga sequencial de installedExtensions e tsunagu.library na tela Extensions.
-- O HTTP 404 no Quick Add é uma hipótese de incompatibilidade de ID a confirmar; não declarar causa definitiva antes de rastrear um resultado real do endpoint até a mutação setInLibrary.
+- O Quick Add agora re-resolve a obra por `extensionId + sourceEntryId` antes de salvar/remover e valida a identidade interna. A causa do HTTP 404 histórico continua sem confirmação até reproduzir a mesma fonte no Moku Test/Windows.
 - A migração individual existe parcialmente, mas o ponto de entrada está escondido e o modal começa na escolha de fonte; implementar o fluxo do usuário acima preservando Show entry e retorno.
 - O tratamento de idioma precisa se basear nos filtros/preferências reais de cada fonte. Não escrever exceções específicas para MangaDex/X Comic/Nyad nem duplicar resultados sem evidência.
 - LibraryDiagnostics já existe, mas o ponto de entrada não foi encontrado pelo usuário.

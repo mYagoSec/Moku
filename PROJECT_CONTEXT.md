@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 18/12/2026  
-**Estado atual:** biblioteca real validada em perfil de teste isolado (453 obras; backup auditado com 67.185 capítulos, 820 históricos e 423 capas em cache); biblioteca original do Suwayomi permanece intacta. As implementações recentes incluem diagnóstico de saúde das extensões, Home responsiva ao zoom, persistência/recuperação de migração em lote, retry individual de FAILED/SKIPPED e análise detalhada de intervalos de capítulos ausentes. Moku: retry de migração em `f70f594`, intervalos de capítulos em `6f7465d`; Actions #228, #229 e #230 **success**. Tsunagu: retry seguro em `b9d4abd`; Actions #188–#191 com #190/#191 **success** no head final. Os dois forks continuam somente em `work/windows-desktop`; validação manual integrada no Moku Test/Windows segue pendente. PR #1 do Tsunagu permanece draft e não deve ser mesclado. Nenhum instalador foi gerado e nenhum dado original do Suwayomi foi alterado.  
+**Estado atual:** biblioteca real validada em perfil de teste isolado (453 obras; backup auditado com 67.185 capítulos, 820 históricos e 423 capas em cache); biblioteca original do Suwayomi permanece intacta. As implementações recentes incluem diagnóstico de saúde das extensões, Home responsiva ao zoom, migração em lote resiliente, intervalos de capítulos ausentes e Quick Add com seletor de pastas e resolução segura da identidade por extensão+obra. Moku: retry de migração em `f70f594`, intervalos de capítulos em `6f7465d`, Quick Add em `9e80c8c`; Actions #228–#231 **success**. Tsunagu: retry seguro em `b9d4abd`; Actions #188–#191 **success** no head final. Ambos os forks seguem apenas em `work/windows-desktop`; validação manual integrada no Moku Test/Windows segue pendente, incluindo a fonte que anteriormente retornou HTTP 404. PR #1 do Tsunagu permanece draft e não deve ser mesclado. Nenhum instalador foi gerado e nenhum dado original do Suwayomi foi alterado.  
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -2888,7 +2888,35 @@ Nenhum repositório upstream, branch `main`, PR #1, instalação normal ou dado 
 - Nenhum instalador foi gerado. Nenhum dado da biblioteca original do Suwayomi foi lido ou alterado nesta etapa.
 
 ### Próxima tarefa
-- Próximo P0 do plano: auditar e corrigir o Quick Add da busca Source. Confirmar a identidade real do `SearchResult` versus o `mediaId` interno; resolver por `extensionId + sourceEntryId` antes de salvar; abrir um seletor de pasta real antes de adicionar; Cancel deve deixar a biblioteca intacta; só atualizar estado e toast após confirmação do servidor.
+- O P0 de Quick Add foi implementado no commit `9e80c8c`; detalhes e CI estão na seção 74. Falta reproduzir no Moku Test/Windows o caso da fonte que anteriormente retornou HTTP 404.
 - A validação integrada dos blocos pendentes segue consolidada no Moku Test/Windows, sem recorrer à biblioteca original do Suwayomi.
+
+Nenhum repositório upstream, branch `main`, PR #1, instalação normal ou dado original do Suwayomi foi alterado.
+
+## 74. Quick Add com identidade de origem e seleção de pasta — 18/12/2026
+
+### Identidade e gravação
+- Commit funcional Moku: `9e80c8ce6c660d53435c9aa590c97b97e5773aca` — `feat(source): add safe quick add folder picker`.
+- O contrato GraphQL do Tsunagu devolve resultados de busca como `Media`: `id` é o identificador interno e `externalId` identifica a entrada da extensão. O Quick Add resolve novamente por `extensionId + sourceEntryId` com `mangaInfo(..., false)` imediatamente antes da gravação e valida ID, extensionId e externalId.
+- A chave estável da ação/cartão é o par `extensionId + sourceEntryId`, não o ID interno isolado.
+- O novo modal lista somente pastas `custom` compatíveis com o tipo de conteúdo, mostra o caminho hierárquico de pastas aninhadas e inclui `Saved / All` como opção explícita.
+- Cancelar, fechar e Escape não resolvem/salvam a obra; a resolução só acontece depois da escolha do destino.
+- A gravação em pasta usa a mutação única `setInFolder`/ `addEntryToFolder`, que também inclui a obra na biblioteca; `Saved / All` usa `setInLibrary`. O cartão só muda e o toast só aparece depois da confirmação do servidor; em erro, não é marcado como salvo.
+- A remoção pelo mesmo botão também re-resolve a identidade antes da mutação.
+
+### Testes, traduções e CI
+- Novo `src/lib/components/browse/lib/quickAdd.ts` e `quickAdd.test.ts`: chave de origem estável, identidade exata, rejeição de extensão/obra/ID divergentes, compatibilidade por content type e breadcrumb para pastas aninhadas/ciclos.
+- Novas traduções em inglês e chinês simplificado.
+- Moku Actions #231 / run `50400785012`, no commit `9e80c8c`: **success** — Svelte/TypeScript diagnostics, interface translation checks, unit tests e production frontend build.
+- Tsunagu não recebeu alteração funcional neste bloco; PR #1 continua draft.
+
+### Limites e validação pendente
+- O caminho agora protege a gravação por identidade, mas o HTTP 404 histórico não foi reproduzido com a mesma fonte neste ambiente. A validação dessa fonte e do destino escolhido deve ocorrer no perfil isolado Moku Test/Windows.
+- Conferir manualmente: salvar numa pasta compatível; salvar em Saved/All; cancelar e confirmar que nada foi adicionado; falha de rede sem badge de salvo; reabrir/remover uma obra já salva.
+- Nenhum instalador foi gerado. Nenhum dado da biblioteca original do Suwayomi foi lido ou alterado nesta etapa.
+
+### Próxima tarefa
+- Próximo P1: corrigir o menu `Add to Folder` de `MediaPreview.svelte`, removendo-o do contexto que é recortado pelo `overflow:hidden` do modal; adaptar posição/altura à janela e mostrar confirmação/toast com o nome exato da pasta após inclusão/remoção.
+- A validação visual dos capítulos ausentes e a validação integrada da migração permanecem consolidadas na mesma rodada do Moku Test/Windows.
 
 Nenhum repositório upstream, branch `main`, PR #1, instalação normal ou dado original do Suwayomi foi alterado.
