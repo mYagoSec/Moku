@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mergeSourceMigrationCandidates, preferredSourceMigrationCandidate, shouldFetchNextSourceMigrationPage, MAX_SOURCE_MIGRATION_SEARCH_PAGES } from "#lib/components/extensions/lib/sourceMigrationCandidates.ts";
+import { mergeSourceMigrationCandidates, preferredSourceMigrationCandidate, shouldFetchNextSourceMigrationPage, groupSourceMigrationSearchTasks, MAX_SOURCE_MIGRATION_SEARCH_PAGES, MAX_CONCURRENT_SOURCE_MIGRATION_SEARCH_SOURCES } from "#lib/components/extensions/lib/sourceMigrationCandidates.ts";
 import type { Manga, Source } from "#lib/types/index.ts";
 
 function source(id: string, displayName = id): Source {
@@ -73,4 +73,21 @@ test("source search pagination rejects invalid page values and honors explicit l
   assert.equal(shouldFetchNextSourceMigrationPage(1, true, 1), false);
   assert.equal(shouldFetchNextSourceMigrationPage(2, true, 4), true);
   assert.equal(shouldFetchNextSourceMigrationPage(4, true, 4), false);
+});
+
+
+test("groups source searches into independent sequential queues", () => {
+  const tasks = [
+    { source: source("a"), mediaId: "one" },
+    { source: source("b"), mediaId: "one" },
+    { source: source("a"), mediaId: "two" },
+    { source: source("c"), mediaId: "one" },
+    { source: source("b"), mediaId: "two" },
+  ];
+  const queues = groupSourceMigrationSearchTasks(tasks);
+  assert.deepEqual(queues.map(queue => queue.sourceId), ["a", "b", "c"]);
+  assert.deepEqual(queues.map(queue => queue.tasks.map(task => task.mediaId)), [
+    ["one", "two"], ["one", "two"], ["one"],
+  ]);
+  assert.equal(MAX_CONCURRENT_SOURCE_MIGRATION_SEARCH_SOURCES, 4);
 });

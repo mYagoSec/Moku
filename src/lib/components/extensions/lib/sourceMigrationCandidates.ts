@@ -1,6 +1,20 @@
 import type { Manga, Source } from "#lib/types/index.ts";
 
 export const MAX_SOURCE_MIGRATION_SEARCH_PAGES = 3;
+export const MAX_CONCURRENT_SOURCE_MIGRATION_SEARCH_SOURCES = 4;
+
+/** Groups tasks by source while preserving source order and each source's task order. */
+export function groupSourceMigrationSearchTasks<T extends { source: Pick<Source, "id"> }>(
+  tasks: readonly T[],
+): Array<{ sourceId: string; tasks: T[] }> {
+  const groups = new Map<string, T[]>();
+  for (const task of tasks) {
+    const queue = groups.get(task.source.id);
+    if (queue) queue.push(task);
+    else groups.set(task.source.id, [task]);
+  }
+  return [...groups].map(([sourceId, sourceTasks]) => ({ sourceId, tasks: sourceTasks }));
+}
 
 export function shouldFetchNextSourceMigrationPage(
   currentPage: number,
