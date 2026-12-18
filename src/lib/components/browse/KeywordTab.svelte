@@ -25,7 +25,7 @@
   import { t, tSplit } from "#lib/i18n/index.svelte.ts";
   import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/performance/performanceMetrics.ts";
   import { KEYWORD_GROUP_RENDER_PAGE, KEYWORD_SEARCH_DEBOUNCE_MS, initialKeywordRenderCount, nextKeywordRenderCount } from "#lib/components/browse/lib/keywordSearchPolicy.ts";
-  import { horizontalRailScrollLeft, shouldShowKeywordSource, shouldStartHorizontalRailDrag, type HorizontalRailPointerState } from "#lib/components/browse/lib/searchRails.ts";
+  import { horizontalRailScrollLeft, shouldShowKeywordSource, shouldStartHorizontalRailDrag, summarizeKeywordSourceStates, type HorizontalRailPointerState } from "#lib/components/browse/lib/searchRails.ts";
 
   interface Props {
     allSources:        Source[];
@@ -513,6 +513,7 @@
   const kw_anyLoading   = $derived(kw_results.some((r) => r.loading));
   const kw_allDone      = $derived(kw_visibleCount === 0 || (kw_results.length > 0 && kw_results.every((r) => !r.loading)));
   const kw_hasResults   = $derived(kw_results.some((r) => r.mangas.length > 0));
+  const kw_sourceStatus = $derived(summarizeKeywordSourceStates(kw_results));
   const kw_searchingParts = $derived(tSplit("browse.keyword.searchingSources", "count", { count: kw_visibleCount }));
 
   // Keep each extension's matches separate. Duplicate titles across sources are valid discoveries.
@@ -853,6 +854,25 @@
       {kw_showOnlyResults ? t("browse.keyword.showAllSources") : t("browse.keyword.onlyWithResults")}
     </button>
   </div>
+  {#if kw_anyLoading}
+    <div class="keywordSearchStatus" role="status" aria-live="polite">
+      <span>{t("browse.keyword.searchProgress", { completed: kw_sourceStatus.completed, total: kw_sourceStatus.total })}</span>
+      {#if kw_sourceStatus.failed > 0}
+        <span class="keywordSearchFailure">{t("browse.keyword.partialSearchResults", { count: kw_sourceStatus.failed })}</span>
+      {/if}
+    </div>
+  {:else if kw_sourceStatus.failed > 0}
+    <div class="keywordSearchStatus" role="status">
+      <span class="keywordSearchFailure">
+        {kw_hasResults
+          ? t("browse.keyword.partialSearchResults", { count: kw_sourceStatus.failed })
+          : t("browse.keyword.failedSearchSources", { count: kw_sourceStatus.failed })}
+      </span>
+      {#if kw_showOnlyResults}
+        <button type="button" onclick={() => (kw_showOnlyResults = false)}>{t("browse.keyword.showFailedSources")}</button>
+      {/if}
+    </div>
+  {/if}
   {#if kw_renderedGroups.length > 0}
     <div class="groupedSearchResults" bind:this={kw_resultsEl}>
       {#each kw_renderedGroups as group (group.source.id)}
@@ -987,6 +1007,10 @@
   .searchHeader  { display: flex; align-items: center; justify-content: space-between; padding: var(--sp-3) var(--sp-4) var(--sp-1); flex-shrink: 0; }
   .searchLabel   { font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); letter-spacing: var(--tracking-wider); text-transform: uppercase; }
   .sourceVisibilityToggle { border: 1px solid var(--border-dim); border-radius: var(--radius-md); padding: 4px 8px; background: var(--bg-raised); color: var(--accent-fg); font-family: var(--font-ui); font-size: var(--text-2xs); cursor: pointer; }
+  .keywordSearchStatus { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; padding: 5px var(--sp-4) 2px; color: var(--text-faint); font-family: var(--font-ui); font-size: var(--text-2xs); }
+  .keywordSearchFailure { color: var(--color-error); }
+  .keywordSearchStatus button { padding: 0; border: 0; background: none; color: var(--accent-fg); font: inherit; cursor: pointer; }
+  .keywordSearchStatus button:hover { text-decoration: underline; }
   .sourceVisibilityToggle:hover { border-color: var(--accent-dim); background: var(--accent-muted); }
   .sourceNoResults { padding: 7px 0 2px; color: var(--text-faint); font-family: var(--font-ui); font-size: var(--text-xs); }
   .popularShuffleButton { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border: 1px solid var(--border-dim); border-radius: var(--radius-md); background: var(--bg-raised); color: var(--text-faint); font-family: var(--font-ui); font-size: var(--text-2xs); letter-spacing: var(--tracking-wide); cursor: pointer; transition: color var(--t-base), border-color var(--t-base), background var(--t-base); }

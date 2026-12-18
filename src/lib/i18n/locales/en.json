@@ -2020,7 +2020,11 @@
       "searchSources": "GLOBAL SEARCH SOURCES",
       "searchSourcesHint": "Choose which installed sources are searched when you enter a keyword.",
       "noPopularSources": "No sources are enabled for Popular. Re-enable at least one in Advanced options.",
-      "sourceRailLabel": "Results from {{source}}"
+      "sourceRailLabel": "Results from {{source}}",
+      "searchProgress": "{{completed}} of {{total}} sources responded.",
+      "partialSearchResults": "Results may be incomplete — {{count}} sources failed.",
+      "failedSearchSources": "No results could be retrieved because {{count}} sources failed.",
+      "showFailedSources": "Show failed sources"
     },
     "tag": {
       "filterPlaceholder": "Filter genres…",

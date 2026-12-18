@@ -56,7 +56,11 @@
       "searchSources": "全局搜索来源",
       "searchSourcesHint": "选择输入关键词时要搜索的已安装来源。",
       "noPopularSources": "热门内容未启用任何来源。请在高级选项中重新启用至少一个来源。",
-      "sourceRailLabel": "来自 {{source}} 的结果"
+      "sourceRailLabel": "来自 {{source}} 的结果",
+      "searchProgress": "{{total}} 个来源中已有 {{completed}} 个返回结果。",
+      "partialSearchResults": "结果可能不完整 — {{count}} 个来源搜索失败。",
+      "failedSearchSources": "{{count}} 个来源搜索失败，无法获取结果。",
+      "showFailedSources": "显示失败的来源"
     },
     "search": {
       "localSource": "本地源",
