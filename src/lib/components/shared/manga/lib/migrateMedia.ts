@@ -2,8 +2,7 @@ import { tsunagu } from '#lib/server-adapters/tsunagu/index.ts'
 import { seriesState } from '#lib/state/series.svelte.ts'
 import { settingsState, updateSettings } from '#lib/state/settings.svelte.ts'
 import type { Chapter, LibraryEntry } from '#lib/server-adapters/types.ts'
-
-const numKey = (n: number) => Math.round(n * 100)
+import { remapMigrationBookmarks, type BookmarkCarryoverResult } from '#lib/components/extensions/lib/sourceMigrationBookmarks.ts'
 
 async function resolveExtensionId(idOrPkg: string): Promise<string> {
 	if (/^\d+$/.test(idOrPkg)) return idOrPkg
@@ -26,47 +25,15 @@ export function carryOverPrefs(fromMediaId: string, toMediaId: string | null | u
 	}
 }
 
-export interface BookmarkCarryoverResult {
-	total: number
-	moved: number
-	remaining: number
-}
-
-/** Keep unmatched bookmarks on the original title instead of silently deleting them. */
 export function carryOverBookmarks(
 	fromMediaId: string,
 	oldChapters: ReadonlyArray<Pick<Chapter, "id" | "number">>,
 	entry: LibraryEntry,
 	newChapters: ReadonlyArray<Pick<Chapter, "id" | "number">> = entry.chapters ?? [],
 ): BookmarkCarryoverResult {
-	const existing = seriesState.bookmarks
-	const sourceBookmarks = existing.filter(bookmark => bookmark.mangaId === fromMediaId)
-	if (!sourceBookmarks.length) return { total: 0, moved: 0, remaining: 0 }
-
-	const oldNumById = new Map(oldChapters.map(chapter => [chapter.id, chapter.number ?? -1]))
-	const numToNew = new Map<number, string>()
-	for (const chapter of newChapters) {
-		const number = chapter.number ?? -1
-		if (number >= 0 && !numToNew.has(numKey(number))) numToNew.set(numKey(number), chapter.id)
-	}
-
-	let moved = 0
-	const next = existing.map(bookmark => {
-		if (bookmark.mangaId !== fromMediaId) return bookmark
-		const number = oldNumById.get(bookmark.chapterId) ?? -1
-		const newChapterId = number >= 0 ? numToNew.get(numKey(number)) : undefined
-		if (!newChapterId) return bookmark
-		moved++
-		return {
-			...bookmark,
-			mangaId: entry.id,
-			chapterId: newChapterId,
-			mangaTitle: entry.title,
-			thumbnailUrl: entry.thumbnailUrl ?? bookmark.thumbnailUrl,
-		}
-	})
-	seriesState.setBookmarks(next)
-	return { total: sourceBookmarks.length, moved, remaining: sourceBookmarks.length - moved }
+	const plan = remapMigrationBookmarks(seriesState.bookmarks, fromMediaId, oldChapters, newChapters, entry)
+	seriesState.setBookmarks(plan.bookmarks)
+	return plan.result
 }
 
 export interface MigrateResult {

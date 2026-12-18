@@ -616,7 +616,9 @@
       return;
     }
     const migratedIds = job.items.filter(item => item.state === "MIGRATED").map(item => item.mediaId);
-    if (migratedIds.every(id => carryover.snapshot().includes(id))) {
+    if (job.items.length > 0 &&
+      job.items.every(item => item.state === "MIGRATED") &&
+      migratedIds.every(id => carryover.snapshot().includes(id))) {
       activeReviewedItems = [];
       reviewDraftForJob = null;
       serverJobId = null;
