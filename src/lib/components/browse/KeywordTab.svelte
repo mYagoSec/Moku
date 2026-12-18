@@ -796,7 +796,7 @@
 {:else if kw_allDone && !kw_hasResults}
   <div class="empty">
     <svg width="36" height="36" viewBox="0 0 256 256" fill="currentColor" class="emptyIcon" aria-hidden="true">
-      <path d="M229.66,218.34a8,8,0,0,0-11.32-11.31L40,112a72,72,0,1,1 72-72A72.08,72.08,0 40,112Z"/>
+      <path d="M229.66,218.34a8,8,0,0,0-11.32-11.31L40,112a72,72,0,1,1 72-72A72.08,72.08,0,0,1 40,112Z"/>
     </svg>
     <p class="emptyText">{t("browse.keyword.noResults", { query: kw_localQuery.trim() })}</p>
     <p class="emptyHint">{t("browse.keyword.noResultsHint")}</p>
