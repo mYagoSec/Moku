@@ -1,6 +1,6 @@
 import type { Extension } from "#lib/server-adapters/types.ts";
 import type { ContentTypeFilter } from "#lib/types/settings.ts";
-import { canonicalLang, sameLang, LANG_ALL } from "#lib/core/lang.ts";
+import { filterSourcesByGlobalLanguages, orderSourcesByGlobalLanguage } from "#lib/components/browse/lib/sourceParticipation.ts";
 import { t, type MessageKey } from "#lib/i18n/index.svelte.ts";
 
 export type Filter = "installed" | "available" | "updates" | "all";
@@ -26,23 +26,24 @@ export interface ExtensionGroup {
 
 export function groupExtensions(
   extensions: Extension[],
-  preferredLang: string | undefined,
+  enabledLanguages: readonly string[],
+  languageOrder: readonly string[],
 ): ExtensionGroup[] {
+  const visible = orderSourcesByGlobalLanguage(
+    filterSourcesByGlobalLanguages(extensions, enabledLanguages),
+    languageOrder,
+  );
   const map = new Map<string, Extension[]>();
-  for (const ext of extensions) {
+  for (const ext of visible) {
     const key = `${ext.contentType}::${baseName(ext.name)}`;
     if (!map.has(key)) map.set(key, []);
     map.get(key)!.push(ext);
   }
-  const pref = canonicalLang(preferredLang);
-  return Array.from(map.values()).map((all) => {
-    const primary =
-      (pref !== LANG_ALL ? all.find((v) => sameLang(v.lang, pref)) : undefined) ??
-      all.find((v) => sameLang(v.lang, LANG_ALL)) ??
-      all.find((v) => sameLang(v.lang, "en")) ??
-      all[0];
-    return { base: baseName(primary.name), primary, variants: all.filter((v) => v.packageName !== primary.packageName) };
-  });
+  return Array.from(map.values()).map((all) => ({
+    base: baseName(all[0].name),
+    primary: all[0],
+    variants: all.slice(1),
+  }));
 }
 
 export function validateUrl(url: string, ext?: string): string | null {

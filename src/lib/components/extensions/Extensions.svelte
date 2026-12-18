@@ -8,7 +8,8 @@
   import type { Extension } from "#lib/server-adapters/types.ts";
   import { matchesFilter, groupExtensions, validateUrl, type Filter, type Panel } from "#lib/components/extensions/lib/extensionHelpers.ts";
   import { libraryCountByPkg, type LibraryManga } from "#lib/components/extensions/lib/extensionLibrary.ts";
-  import { LANG_ALL } from "#lib/core/lang.ts";
+  import { canonicalLang, LANG_ALL } from "#lib/core/lang.ts";
+  import { filterSourcesByGlobalLanguages, normalizeGlobalSourceLanguageSettings, orderSourcesByGlobalLanguage } from "#lib/components/browse/lib/sourceParticipation.ts";
   import { sourceErrorInfo } from "#lib/core/sourceErrors.ts";
   import type { ExtensionHealthRecord } from "#lib/types/settings.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
@@ -35,6 +36,8 @@
   let installedExts: Extension[] = $state([]);
   let browse:        Extension[] = $state([]);
   let browseTotal   = $state(0);
+  let browseOffset  = $state(0);
+  let browseExhausted = $state(false);
   let browseLanguages = $state<string[]>([]);
   let browseLoading  = $state(false);
   let browseGen      = 0;
@@ -46,6 +49,11 @@
   let search     = $state("");
   let langFilter = $state<string | null>(null);
   const contentTypeFilter = $derived(settingsState.settings.contentTypeFilter);
+  const sourceLanguageSettings = $derived(normalizeGlobalSourceLanguageSettings(
+    settingsState.settings.enabledExtensionLangs,
+    settingsState.settings.extensionLanguageOrder,
+  ));
+  const enabledSourceLanguages = $derived(sourceLanguageSettings.enabledExtensionLangs);
   const matchesType = (ct: string | null | undefined) => contentTypeFilter === "all" || ct === contentTypeFilter;
   let localMedia = $state<{ contentType: string }[]>([]);
   const localMangaCount = $derived(String(localMedia.filter((m) => matchesType(m.contentType)).length));
@@ -100,8 +108,8 @@
   }
 
   async function loadMoreBrowse(gen = browseGen) {
-    if (browseLoading || gen !== browseGen) return;
-    if (browse.length > 0 && browse.length >= browseTotal) return;
+    if (browseLoading || browseExhausted || gen !== browseGen) return;
+    if (browseOffset > 0 && browseOffset >= browseTotal) return;
     browseLoading = true;
     try {
       const { items, total, languages } = await tsunagu.extensions({
@@ -110,13 +118,26 @@
         lang: langFilter ?? undefined,
         installed: filter === "available" ? false : undefined,
         limit: PAGE,
-        offset: browse.length,
+        offset: browseOffset,
       });
       if (gen !== browseGen) return;
-      const seen = new Set(browse.map((e) => e.packageName));
-      browse = [...browse, ...items.filter((e) => !seen.has(e.packageName))];
+      browseOffset += items.length;
       browseTotal = total;
-      if (!langFilter && languages?.length) browseLanguages = languages;
+      browseExhausted = items.length === 0 || browseOffset >= total;
+      const enabledItems = filterSourcesByGlobalLanguages(items, enabledSourceLanguages);
+      const seen = new Set(browse.map((e) => `${e.packageName}::${canonicalLang(e.lang)}`));
+      browse = [...browse, ...enabledItems.filter((e) => {
+        const key = `${e.packageName}::${canonicalLang(e.lang)}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })];
+      if (!langFilter && languages?.length) {
+        const available = new Set(languages.map(canonicalLang));
+        browseLanguages = sourceLanguageSettings.extensionLanguageOrder.filter(
+          (lang) => lang !== LANG_ALL && enabledSourceLanguages.includes(lang) && available.has(lang),
+        );
+      }
     } catch (e) {
       console.error(e);
     } finally {
@@ -128,6 +149,8 @@
     const gen = ++browseGen;
     browse = [];
     browseTotal = 0;
+    browseOffset = 0;
+    browseExhausted = false;
     browseLoading = false;
     if (!langFilter) browseLanguages = [];
     await loadMoreBrowse(gen);
@@ -135,13 +158,17 @@
 
   function onListScroll() {
     if (!serverTab || !listEl || browseLoading) return;
-    if (browse.length >= browseTotal && browseTotal > 0) return;
+    if (browseExhausted) return;
     if (listEl.scrollHeight - listEl.scrollTop - listEl.clientHeight < 480) loadMoreBrowse();
   }
 
   function rebuildSources() {
     const byPkg: Record<string, SourceEntry[]> = {};
-    for (const e of installedExts) {
+    const visible = orderSourcesByGlobalLanguage(
+      filterSourcesByGlobalLanguages(installedExts, enabledSourceLanguages),
+      sourceLanguageSettings.extensionLanguageOrder,
+    );
+    for (const e of visible) {
       (byPkg[e.packageName] ??= []).push({ id: e.id, displayName: e.displayName });
     }
     sourcesByPkg = byPkg;
@@ -418,7 +445,7 @@
     (searchKey === "" || "localsource".includes(searchKey))
   );
 
-  const allGroups = $derived(groupExtensions(extensions, settingsState.settings.preferredExtensionLang));
+  const allGroups = $derived(groupExtensions(extensions, enabledSourceLanguages, sourceLanguageSettings.extensionLanguageOrder));
 
   const groups = $derived(allGroups.filter(({ primary, variants }) => {
     const all = [primary, ...variants];
@@ -431,16 +458,21 @@
     return matchesSearch && matchesTab && matchesLang && matchesType;
   }));
 
-  const availableLangs = $derived(
-    serverTab
-      ? [...new Set(browseLanguages)].filter((l) => l !== LANG_ALL).sort()
+  const availableLangs = $derived.by(() => {
+    const discovered = serverTab
+      ? browseLanguages
       : [...new Set(
-          extensions
-            .filter((e) => matchesFilter(e, filter))
-            .filter((e) => contentTypeFilter === "all" || e.contentType === contentTypeFilter)
-            .map((e) => e.lang)
-        )].filter((l) => l !== LANG_ALL).sort()
-  );
+          filterSourcesByGlobalLanguages(
+            extensions
+              .filter((e) => matchesFilter(e, filter))
+              .filter((e) => contentTypeFilter === "all" || e.contentType === contentTypeFilter),
+            enabledSourceLanguages,
+          ).map((e) => canonicalLang(e.lang)),
+        )];
+    return sourceLanguageSettings.extensionLanguageOrder.filter(
+      (lang) => lang !== LANG_ALL && enabledSourceLanguages.includes(lang) && discovered.includes(lang),
+    );
+  });
 
 
   const pendingUpdates = $derived(installedExts.filter((e) => e.needsUpdate && matchesType(e.contentType)));
@@ -449,10 +481,21 @@
   let searchDebounce: ReturnType<typeof setTimeout> | undefined;
   $effect(() => {
     const active = serverTab;
-    search; contentTypeFilter; langFilter; filter;
+    const languagesKey = enabledSourceLanguages.join(",");
+    search; contentTypeFilter; langFilter; filter; languagesKey;
     if (!active) return;
     clearTimeout(searchDebounce);
     searchDebounce = setTimeout(() => { resetBrowse(); }, 250);
+  });
+
+  $effect(() => {
+    const enabled = enabledSourceLanguages;
+    const order = sourceLanguageSettings.extensionLanguageOrder;
+    if (langFilter && !enabled.includes(canonicalLang(langFilter))) {
+      untrack(() => { langFilter = null; });
+    }
+    enabled; order;
+    untrack(() => rebuildSources());
   });
 
   $effect(() => {
