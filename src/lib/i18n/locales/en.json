@@ -2410,7 +2410,8 @@
       "sort": "Sort",
       "orderBy": "Order by",
       "ascending": "Ascending",
-      "descending": "Descending"
+      "descending": "Descending",
+      "diagnostics": "Diagnostics"
     },
     "filters": {
       "filter": "Filter",

@@ -663,7 +663,8 @@
       "tabDownloaded": "已下载",
       "tabSaved": "已保存",
       "updateLibrary": "更新库中的所有作品",
-      "updatingLibrary": "正在更新库…"
+      "updatingLibrary": "正在更新库…",
+      "diagnostics": "诊断"
     }
   },
   "media": {
