@@ -4,10 +4,14 @@
   import type { MenuEntry } from '#lib/components/shared/ui/ContextMenu.svelte'
   import { longPress } from '#lib/core/ui/touchscreen.ts'
   import type { Chapter } from '#lib/types/index.ts'
+  import { mapChapterGapMarkers, type ChapterGapRange, type ChapterGapSortDirection } from '#lib/core/chapterGaps.ts'
   import { t, currentLocale } from '#lib/i18n/index.svelte.ts'
 
   interface Props {
     sortedChapters:  Chapter[]
+    chapterGapRanges?: ChapterGapRange[]
+    showGapMarkers?: boolean
+    gapSortDir?: ChapterGapSortDirection
     filtersActive?:  boolean
     viewMode:        'list' | 'grid'
     loadingChapters: boolean
@@ -23,6 +27,7 @@
 
   let {
     sortedChapters, filtersActive = false, viewMode, loadingChapters,
+    chapterGapRanges = [], showGapMarkers = false, gapSortDir = 'asc',
     selectedIds, enqueueing, isLocal = false,
     onOpen, onToggleSelect, onEnqueue, onDeleteDownload,
     buildCtxItems,
@@ -32,6 +37,15 @@
   let listEl: HTMLDivElement | null = $state(null)
 
   const hasSelection = $derived(selectedIds.size > 0)
+
+  const gapMarkers = $derived.by(() => {
+    if (!showGapMarkers || chapterGapRanges.length === 0) return new Map<string, ChapterGapRange>()
+    return mapChapterGapMarkers(
+      sortedChapters.map((chapter) => ({ id: chapter.id, number: chapter.sourceChapterNumber ?? null })),
+      chapterGapRanges,
+      gapSortDir,
+    )
+  })
 
   // Each scanlator turns the accent's hue so the colors follow the theme; a lone scanlator gets none.
   const scanHues = $derived.by(() => {
@@ -153,6 +167,7 @@
         {#each windowItems as ch, li (ch.id)}
           {@const i = firstIdx + li}
           {@const isGridSelected = selectedIds.has(ch.id)}
+          {@const gapBefore = gapMarkers.get(ch.id)}
           <button
             id={'ch-' + ch.id}
             class="grid-cell"
@@ -164,6 +179,9 @@
             title={ch.scanlator ? `${ch.name} · ${ch.scanlator}` : ch.name}
           >
             {#if isGridSelected}<span class="grid-cell-check">✓</span>{/if}
+            {#if gapBefore}
+              <span class="grid-gap-marker" title={t('series.chapterList.gapRange', { count: gapBefore.missingCount, first: gapBefore.firstMissing, last: gapBefore.lastMissing, after: gapBefore.after, before: gapBefore.before })} aria-label={t('series.chapterList.gapRange', { count: gapBefore.missingCount, first: gapBefore.firstMissing, last: gapBefore.lastMissing, after: gapBefore.after, before: gapBefore.before })}>!</span>
+            {/if}
             <span class="grid-cell-num">{ch.chapterNumber < 0 ? '–' : ch.chapterNumber % 1 === 0 ? ch.chapterNumber.toFixed(0) : ch.chapterNumber.toFixed(1)}</span>
             {#if ch.scanlator && scanHues.has(ch.scanlator)}<span class="grid-cell-scan scan-color" style:--scan-hue={scanHues.get(ch.scanlator)}></span>{/if}
             {#if ch.downloaded}<span class="grid-cell-dl" title={t('series.chapterList.downloaded')}></span>{/if}
@@ -178,6 +196,7 @@
         {@const idxInSorted = firstIdx + li}
         {@const isSelected   = selectedIds.has(ch.id)}
         {@const chInProgress = !ch.read && (ch.lastPageRead ?? 0) > 0}
+        {@const gapBefore = gapMarkers.get(ch.id)}
         <div
           id={'ch-' + ch.id}
           role="button"
@@ -185,11 +204,15 @@
           class="ch-row"
           class:read={ch.read}
           class:ch-selected={isSelected}
+          class:ch-gap-before={!!gapBefore}
           use:chapterLongPress={[ch, idxInSorted]}
           onclick={(e) => hasSelection ? onToggleSelect(ch.id, e) : onOpen(ch, chInProgress)}
           onkeydown={(e) => e.key === 'Enter' && (hasSelection ? onToggleSelect(ch.id, e) : onOpen(ch, chInProgress))}
           oncontextmenu={(e) => { e.preventDefault(); ctx = { x: e.clientX, y: e.clientY, chapter: ch, idx: idxInSorted } }}
         >
+          {#if gapBefore}
+            <span class="chapter-gap-marker" title={t('series.chapterList.gapRange', { count: gapBefore.missingCount, first: gapBefore.firstMissing, last: gapBefore.lastMissing, after: gapBefore.after, before: gapBefore.before })} aria-label={t('series.chapterList.gapRange', { count: gapBefore.missingCount, first: gapBefore.firstMissing, last: gapBefore.lastMissing, after: gapBefore.after, before: gapBefore.before })}>{t('series.chapterList.gapMarkerLabel', { first: gapBefore.firstMissing, last: gapBefore.lastMissing })}</span>
+          {/if}
           <button class="ch-check" class:ch-check-visible={hasSelection} onclick={(e) => onToggleSelect(ch.id, e)} title={t('series.menu.select')}>
             {#if isSelected}<CheckSquare size={15} weight="fill" />{:else}<Square size={15} weight="light" />{/if}
           </button>
@@ -243,8 +266,10 @@
 
   .ch-grid-inner { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 4px; padding: 0 var(--sp-3); align-content: start; }
 
-  .ch-row { display: flex; align-items: center; padding: 8px var(--sp-4); border-bottom: 1px solid var(--border-dim); cursor: pointer; transition: background var(--t-fast); gap: var(--sp-3); }
+  .ch-row { position: relative; display: flex; align-items: center; padding: 8px var(--sp-4); border-bottom: 1px solid var(--border-dim); cursor: pointer; transition: background var(--t-fast); gap: var(--sp-3); }
   .ch-row:hover { background: var(--bg-raised); }
+  .ch-row.ch-gap-before { box-shadow: inset 0 1px 0 var(--color-warning, #d6a45c); }
+  .chapter-gap-marker { position: absolute; top: -7px; left: 46px; z-index: 3; max-width: calc(100% - 96px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 6px; border: 1px solid color-mix(in srgb, var(--color-warning, #d6a45c) 38%, var(--border-dim)); border-radius: var(--radius-full); background: var(--bg-base); color: var(--color-warning, #d6a45c); font-family: var(--font-ui); font-size: 9px; line-height: 11px; pointer-events: none; }
   .ch-row.read { opacity: 0.5; }
   .ch-left  { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .ch-name  { font-size: var(--text-sm); color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -293,6 +318,7 @@
   .grid-cell:hover { background: var(--bg-overlay); border-color: var(--border-strong); }
   .grid-cell.read { background: var(--color-read); color: var(--text-faint); border-color: transparent; }
   .grid-cell-num { font-size: 10px; }
+  .grid-gap-marker { position: absolute; top: 1px; left: 1px; z-index: 2; display: flex; align-items: center; justify-content: center; width: 11px; height: 11px; border-radius: 3px 0 3px 0; background: var(--color-warning, #d6a45c); color: var(--bg-base); font-size: 8px; font-weight: 700; line-height: 1; pointer-events: none; }
   .grid-cell-scan { position: absolute; bottom: 4px; left: 30%; right: 30%; height: 2px; border-radius: 99px; }
   .grid-cell.read .grid-cell-scan { opacity: 0.5; }
   .grid-cell-dot { position: absolute; bottom: 3px; right: 3px; width: 4px; height: 4px; border-radius: var(--radius-sm); background: var(--text-faint); }

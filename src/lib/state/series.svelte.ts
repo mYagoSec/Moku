@@ -63,6 +63,7 @@ function mapChapter(
 		id: c.id,
 		name: c.title ?? '',
 		chapterNumber: deriveChapterNumber(c.number, c.title ?? ''),
+		sourceChapterNumber: c.number,
 		sourceOrder: c.sourceOrder ?? fallbackOrder,
 		read: c.completed ?? false,
 		downloaded: c.downloaded ?? (c.download?.status === 'DONE'),

@@ -2,6 +2,8 @@ export interface Chapter {
   id:            string
   name:          string
   chapterNumber: number
+  /** Original source number; unlike chapterNumber, this is never inferred from the title. */
+  sourceChapterNumber?: number | null
   sourceOrder:   number
   read:          boolean
   downloaded:    boolean

@@ -1,9 +1,13 @@
 import type { MangaInfo } from "#lib/server-adapters/types.ts";
-import { countMissingChapterNumbers } from "#lib/core/chapterGaps.ts";
+import {
+  analyzeMissingChapterNumbers,
+  type ChapterGapRange,
+} from "#lib/core/chapterGaps.ts";
 
 export interface ChapterInventory {
   details: MangaInfo;
   missingChapterCount: number | null;
+  missingChapterRanges: ChapterGapRange[];
 }
 
 type InventoryTask = {
@@ -31,6 +35,13 @@ function inventoryKey(extensionId: string, sourceEntryId: string): string {
   return `${extensionId}\u0000${sourceEntryId}`;
 }
 
+/** Shared analysis used by search cards, migration review and the series detail. */
+export function analyzeChapterInventory(
+  chapters: readonly { number: number | null | undefined; scanlator?: string | null }[],
+) {
+  return analyzeMissingChapterNumbers(chapters);
+}
+
 function trimInventoryCache(): void {
   const now = Date.now();
 
@@ -52,11 +63,11 @@ function drainInventoryQueue(): void {
 
     void task.fetch()
       .then((details) => {
+        const analysis = analyzeChapterInventory(details.chapters ?? []);
         const inventory: ChapterInventory = {
           details,
-          missingChapterCount: Array.isArray(details.chapters)
-            ? countMissingChapterNumbers(details.chapters)
-            : null,
+          missingChapterCount: analysis.missingChapterCount,
+          missingChapterRanges: analysis.ranges,
         };
         const cached = inventoryCache.get(task.key);
         if (cached?.promise === task.promise) {

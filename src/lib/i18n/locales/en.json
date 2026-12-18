@@ -1410,7 +1410,15 @@
     "chapterList": {
       "downloaded": "Downloaded",
       "pageShort": "p.{{page}}",
-      "noMatchingChapters": "No chapters match these filters."
+      "noMatchingChapters": "No chapters match these filters.",
+      "gapsChecking": "Checking for missing chapters…",
+      "gapsUnavailable": "Chapter inventory unavailable; missing chapters could not be checked.",
+      "gapsInconclusive": "Chapter numbering is too irregular to confirm missing chapters.",
+      "gapsNone": "No internal chapter gaps detected.",
+      "gapsSummary_one": "{{count}} possible missing chapter",
+      "gapsSummary_other": "{{count}} possible missing chapters",
+      "gapRange": "{{first}}–{{last}} missing (between {{after}} and {{before}})",
+      "gapMarkerLabel": "Missing {{first}}–{{last}}"
     },
     "coverPicker": {
       "setFailed": "Couldn't set cover",

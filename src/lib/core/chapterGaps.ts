@@ -1,49 +1,112 @@
 export interface ChapterNumberEntry {
-  number: number | null;
+  number: number | null | undefined;
   scanlator?: string | null;
 }
 
+export interface ChapterGapRange {
+  after: number;
+  before: number;
+  missingCount: number;
+  firstMissing: number;
+  lastMissing: number;
+}
+
+export interface ChapterGapAnalysis {
+  missingChapterCount: number | null;
+  ranges: ChapterGapRange[];
+}
+
+export interface ChapterGapMarkerEntry extends ChapterNumberEntry {
+  id: string;
+}
+
+export type ChapterGapSortDirection = "asc" | "desc";
+
+export function normalizedIntegerChapterNumber(value: number | null | undefined): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return null;
+  const rounded = Math.round(value * 100) / 100;
+  if (Math.abs(rounded - Math.round(rounded)) >= 0.0001) return null;
+  return Math.round(rounded);
+}
+
 /**
- * Returns the number of missing integer chapter numbers between the first and
- * last known numbered chapters. Returns null when the list is too sparse or
- * irregular to make a reliable inference. Decimal/special chapters are ignored
- * for gap detection, while duplicate releases from different scanlators count
- * as one available chapter number.
+ * Finds internal gaps in a source's chapter numbering.
+ * Decimal/special chapters are ignored, duplicate scanlator releases count once,
+ * and sparse sequences without a consecutive pair remain inconclusive.
  */
-export function countMissingChapterNumbers(
+export function analyzeMissingChapterNumbers(
   chapters: readonly ChapterNumberEntry[],
-): number | null {
-  const numbered = new Set<number>();
+): ChapterGapAnalysis {
+  const integers = [...new Set(
+    chapters
+      .map((chapter) => normalizedIntegerChapterNumber(chapter.number))
+      .filter((number): number is number => number !== null),
+  )].sort((a, b) => a - b);
 
-  for (const chapter of chapters) {
-    const value = chapter.number;
-    if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) continue;
-
-    // Tsunagu stores chapter numbers rounded to two decimal places. Apply the
-    // same precision here to avoid floating-point noise creating fake gaps.
-    const rounded = Math.round(value * 100) / 100;
-    if (rounded > 0) numbered.add(rounded);
-  }
-
-  const integers = [...numbered]
-    .filter((value) => Math.abs(value - Math.round(value)) < 0.0001)
-    .map(Math.round)
-    .sort((a, b) => a - b);
-
-  if (integers.length < 2) return null;
+  if (integers.length < 2) return { missingChapterCount: null, ranges: [] };
 
   let confirmedUnitStep = false;
-  let missing = 0;
+  const ranges: ChapterGapRange[] = [];
 
   for (let index = 1; index < integers.length; index++) {
-    const difference = integers[index] - integers[index - 1];
+    const after = integers[index - 1];
+    const before = integers[index];
+    const difference = before - after;
+
     if (difference === 1) {
       confirmedUnitStep = true;
     } else if (difference > 1) {
-      missing += difference - 1;
+      const missingCount = difference - 1;
+      ranges.push({
+        after,
+        before,
+        missingCount,
+        firstMissing: after + 1,
+        lastMissing: before - 1,
+      });
     }
   }
 
-  if (missing === 0) return 0;
-  return confirmedUnitStep ? missing : null;
+  const missingChapterCount = ranges.reduce((sum, range) => sum + range.missingCount, 0);
+  if (missingChapterCount > 0 && !confirmedUnitStep) {
+    return { missingChapterCount: null, ranges: [] };
+  }
+
+  return { missingChapterCount, ranges };
+}
+
+/** Backwards-compatible count API; the total is derived from the ranges. */
+export function countMissingChapterNumbers(
+  chapters: readonly ChapterNumberEntry[],
+): number | null {
+  return analyzeMissingChapterNumbers(chapters).missingChapterCount;
+}
+
+/**
+ * Places markers at the first visible copy of the next boundary chapter.
+ * Both boundaries must be visible, so filters cannot create misleading markers.
+ */
+export function mapChapterGapMarkers(
+  chapters: readonly ChapterGapMarkerEntry[],
+  ranges: readonly ChapterGapRange[],
+  direction: ChapterGapSortDirection,
+): Map<string, ChapterGapRange> {
+  const firstVisibleIdByNumber = new Map<number, string>();
+
+  for (const chapter of chapters) {
+    const number = normalizedIntegerChapterNumber(chapter.number);
+    if (number !== null && !firstVisibleIdByNumber.has(number)) {
+      firstVisibleIdByNumber.set(number, chapter.id);
+    }
+  }
+
+  const markers = new Map<string, ChapterGapRange>();
+  for (const range of ranges) {
+    const afterId = firstVisibleIdByNumber.get(range.after);
+    const beforeId = firstVisibleIdByNumber.get(range.before);
+    if (!afterId || !beforeId) continue;
+    markers.set(direction === "asc" ? beforeId : afterId, range);
+  }
+
+  return markers;
 }

@@ -30,6 +30,7 @@
   import { errorMessage }              from '#lib/core/runBulk.ts'
   import { openMangaFolder }           from '#lib/core/filesystem.ts'
   import { pickResume, readProgress }  from '#lib/core/chapterList.ts'
+  import { analyzeChapterInventory } from '#lib/core/chapterInventory.ts'
   import { confirmLibraryRemoval }     from '#lib/components/shared/manga/lib/confirmRemoval.ts'
   import type { Manga, Chapter } from '#lib/types/index.ts'
   import type { Folder, TrackLink } from '#lib/server-adapters/types.ts'
@@ -111,6 +112,18 @@
   const statusFilters = $derived({ read: chapterReadFilter, downloaded: chapterDownloadFilter, bookmarked: chapterBookmarkFilter })
   const hasActiveStatusFilters = $derived(hasActiveChapterStatusFilters(statusFilters))
   const visibleChapters = $derived(filterChaptersByStatus(sortedChapters, statusFilters))
+
+  const chapterGapSummary = $derived.by(() => {
+    if (!mediaId || loadingManga || loadingChapters) return { state: 'loading' } as const
+    const inventory = seriesState.chaptersFor(mediaId)
+    if (inventory.length === 0) return { state: 'unavailable' } as const
+    const analysis = analyzeChapterInventory(inventory.map((chapter) => ({
+      number: chapter.sourceChapterNumber ?? null,
+      scanlator: chapter.scanlator,
+    })))
+    if (analysis.missingChapterCount === null) return { state: 'inconclusive' } as const
+    return { state: 'ready', missingChapterCount: analysis.missingChapterCount, ranges: analysis.ranges } as const
+  })
   const hasSelection    = $derived(selectedIds.size > 0)
 
   const availableScanlators = $derived(
@@ -500,9 +513,29 @@
       onOpenBookmark={(ch, page) => { if (!manga) return; readerState.jumpTo = { chapterId: ch.id, page }; seriesState.openReaderForChapter(ch, manga) }}
     />
 
+    <div class="chapter-gap-summary" role="status" aria-live="polite">
+      {#if chapterGapSummary.state === 'loading'}
+        <span>{t('series.chapterList.gapsChecking')}</span>
+      {:else if chapterGapSummary.state === 'unavailable'}
+        <span>{t('series.chapterList.gapsUnavailable')}</span>
+      {:else if chapterGapSummary.state === 'inconclusive'}
+        <span>{t('series.chapterList.gapsInconclusive')}</span>
+      {:else if chapterGapSummary.state === 'ready' && chapterGapSummary.missingChapterCount === 0}
+        <span>{t('series.chapterList.gapsNone')}</span>
+      {:else if chapterGapSummary.state === 'ready'}
+        <strong>{t('series.chapterList.gapsSummary', { count: chapterGapSummary.missingChapterCount })}</strong>
+        {#each chapterGapSummary.ranges as gap (gap.after + '-' + gap.before)}
+          <span class="chapter-gap-range">{t('series.chapterList.gapRange', { count: gap.missingCount, first: gap.firstMissing, last: gap.lastMissing, after: gap.after, before: gap.before })}</span>
+        {/each}
+      {/if}
+    </div>
+
     <ChapterList
       bind:this={chapterListRef}
       sortedChapters={visibleChapters}
+      chapterGapRanges={chapterGapSummary.state === 'ready' ? chapterGapSummary.ranges : []}
+      showGapMarkers={chapterGapSummary.state === 'ready' && chapterSortMode === 'chapterNumber' && !hasActiveStatusFilters}
+      gapSortDir={chapterSortDir}
       {viewMode}
       {loadingChapters}
       filtersActive={hasActiveStatusFilters}
@@ -604,5 +637,8 @@
   .migration-return-banner button { flex-shrink: 0; padding: 5px 9px; border: 1px solid var(--accent-dim); border-radius: var(--radius-md); background: transparent; color: var(--accent-fg); font-family: var(--font-ui); font-size: var(--text-2xs); cursor: pointer; }
   .migration-return-banner button:hover { background: var(--accent-dim); }
   .list-wrap { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+  .chapter-gap-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; flex-shrink: 0; padding: 6px var(--sp-4); border-bottom: 1px solid var(--border-dim); color: var(--text-muted); font-family: var(--font-ui); font-size: var(--text-2xs); line-height: 1.45; }
+  .chapter-gap-summary strong { color: var(--color-warning, #d6a45c); font-weight: var(--weight-semibold); }
+  .chapter-gap-range { white-space: nowrap; color: var(--text-faint); }
   @keyframes drawerIn { from { opacity: 0; transform: translateX(-12px) } to { opacity: 1; transform: translateX(0) } }
 </style>
