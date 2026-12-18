@@ -11,7 +11,7 @@
   import Thumbnail              from "#lib/components/shared/manga/Thumbnail.svelte";
   import ExtensionIcon          from "#lib/components/extensions/ExtensionIcon.svelte";
   import ContextMenu            from "#lib/components/shared/ui/ContextMenu.svelte";
-  import { PushPin, PushPinSlash, ArrowRight } from "phosphor-svelte";
+  import { PushPin, PushPinSlash, ArrowRight, Plus, Check } from "phosphor-svelte";
   import type { Manga, Source } from "#lib/types/index.ts";
   import type { FilterInput, FilterNode, Folder, MangaInfo } from "#lib/server-adapters/types.ts";
   import type { SavedSourceSearch } from "#lib/types/settings.ts";
@@ -999,9 +999,13 @@
                   onclick={(event) => { event.stopPropagation(); srcToggleLibrary(m); }}
                   title={isInLibrary(m) ? t("browse.source.removeFromLibrary") : t("browse.source.addToLibrary")}
                   aria-label={isInLibrary(m) ? t("browse.source.removeFromLibrary") : t("browse.source.addToLibrary")}>
-                  {#if src_libraryBusy.has(sourceResultKey(m) ?? "")}<span class="cardActionSpinner"></span>
-                  {:else if isInLibrary(m)}✓
-                  {:else}+{/if}
+                  {#if src_libraryBusy.has(sourceResultKey(m) ?? "")}
+                    <span class="cardActionSpinner"></span>
+                  {:else if isInLibrary(m)}
+                    <Check size={14} weight="bold" aria-hidden="true" />
+                  {:else}
+                    <Plus size={14} weight="bold" aria-hidden="true" />
+                  {/if}
                 </button>
               {/if}
             </div>
@@ -1216,7 +1220,8 @@
   .savedSearchSmallButton { padding: 4px 5px; }
   .savedSearchDelete   { color: var(--color-error); }
   .cardShell           { position: relative; min-width: 0; }
-  .cardLibraryAction   { position: absolute; z-index: 3; top: 7px; right: 7px; display: flex; align-items: center; justify-content: center; width: 27px; height: 27px; border: 1px solid var(--border-base); border-radius: 50%; background: var(--bg-overlay); color: var(--text-primary); font-size: 17px; line-height: 1; box-shadow: 0 2px 8px #0008; cursor: pointer; }
+  .cardLibraryAction   { position: absolute; z-index: 3; top: 7px; right: 7px; display: flex; align-items: center; justify-content: center; width: 27px; height: 27px; border: 1px solid var(--border-base); border-radius: 50%; background: var(--bg-overlay); color: var(--text-primary); box-shadow: 0 2px 8px #0008; cursor: pointer; }
+  :global(.cardLibraryAction > svg) { display: block; flex-shrink: 0; }
   .cardLibraryActionSaved { color: var(--accent-fg); border-color: var(--accent-dim); }
   .cardLibraryAction:disabled { opacity: .45; cursor: wait; }
   .cardActionSpinner   { width: 11px; height: 11px; border: 1px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: anim-spin .8s linear infinite; }
