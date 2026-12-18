@@ -2603,7 +2603,7 @@ Validação final: Moku Desktop Validation #193, run `50364781697`, concluído c
 
 Moku:
 - Branch de desenvolvimento: `work/windows-desktop`.
-- Último commit funcional (código): `9bdd23f39d1677a0d68c564c789121666b591f57`. O HEAD posterior da branch inclui atualizações documentais do PROJECT_CONTEXT.md.
+- Último commit funcional (código): `5eab2a331d32385bbf5417d3d3f6dbbf1fe3577b`, validado pelo Moku Desktop Validation #208. O HEAD posterior da branch pode incluir commits exclusivamente documentais.
 - Último CI: #193 / `50364781697`, sucesso.
 - Sem instalador gerado para estas alterações pequenas.
 - Alterações desta sessão limitadas aos arquivos do frontend Moku listados acima e aos testes/traduções correspondentes.
@@ -2651,7 +2651,70 @@ O Tsunagu não exigiu alteração de código: já fornece a query raiz chapters(
 1. Testar em Windows com as fontes All e PT-BR: filtros da fonte, aba Tags, abertura da obra, presença de capa/detalhes e lista de capítulos. Confirmar também que uma falha de sincronização de capítulos deixa a ficha visível e apresenta o erro somente na seção de capítulos.
 2. Se a ficha ainda falhar, coletar a resposta GraphQL e o trecho de %APPDATA%/io.github.MokuProject.Moku.Test/Tsunagu/tsunagu.log, sem limpar o perfil.
 3. Verificar operacionalmente FlareSolverr (conexão, health-check, estado exibido e uma fonte protegida por Cloudflare); a mera existência dos campos/consultas GraphQL não prova que a resolução está funcionando.
-4. Retomar a simplificação dos idiomas exibidos e a preferência de idioma por fonte, preservando All como acesso a fontes/variantes de idiomas que não estejam na lista curta. Essa etapa ainda não foi implementada.
+4. Preferências globais de idioma (All, EN, PT-BR), ordem global e exibição independente das variantes foram implementadas em Moku; ver seções 65–68. Falta reteste manual no Windows.
 5. Só depois de confirmar os fluxos limpos, filtros e leitura, voltar a testes de importação do backup e desempenho.
 
 Nenhum instalador foi gerado. Nenhum repositório original/upstream, branch main ou dado original do Suwayomi foi alterado.
+## 65. Clarificação final do seletor global de idiomas — 18/12/2026
+
+O usuário confirmou que a fala anterior reconhecida como “BTBR” era uma transcrição incorreta: o idioma pretendido é PT-BR.
+
+Comportamento desejado:
+- Uma configuração global do Moku, semelhante à preferência global de idiomas do Suwayomi, e não um seletor separado para cada busca.
+- As únicas opções exibidas e controláveis são All, English (en) e Português (Brasil) (pt-br). Os três vêm ativos por padrão.
+- A ordem inicial é PT-BR → English → All; o usuário pode ativar/desativar cada idioma e reordenar as três opções.
+- All é uma variante real e independente da mesma fonte. Não é um curinga que substitui EN ou PT-BR nem torna variantes concretas desativadas visíveis. Quando uma extensão oferece XComic All, XComic EN e XComic PT-BR, as três devem aparecer separadamente se estiverem ativadas.
+- All representa conteúdo em qualquer idioma, incluindo obras em japonês presentes na variante All. Variantes específicas só aparecem quando o catálogo da extensão realmente as fornece.
+- A preferência global deve valer para Popular, busca global por palavra-chave, Tags, navegação direta de fontes e gestão/biblioteca de extensões.
+
+## 66. Implementação das preferências globais no Moku
+
+Commits funcionais na branch work/windows-desktop:
+- `614176345db17922a6ce30f3acd5c72476134ffa` — adiciona `enabledExtensionLangs` e `extensionLanguageOrder` ao Settings, normalização/migração e testes da seleção global.
+- `48fe5fbefc82a53d6e71fb6cbc21ad6a6e8b0369` — adiciona em General Settings os toggles All/English/PT-BR e controles para mover cada opção para cima/baixo; textos em inglês e chinês.
+- `6c49433b2eb1009dc189c30e6acf75c6546aad25` — o pool de fontes da busca é filtrado pelas variantes globalmente ativadas e ordenado pela preferência. Popular e Tags usam o mesmo pool. A busca por palavra-chave inicia com todas as variantes globalmente ativadas selecionadas; suas opções avançadas continuam permitindo uma seleção mais restrita para uma busca individual.
+- `65f205f3284da7b937211ffd51886f278b45eae3` — a aba Sources deixa de colapsar variantes pelo nome ou escolher automaticamente uma única língua; cada variante ativa aparece como linha independente com badge de idioma. O seletor local antigo foi removido.
+- `8b22cd25bffab555a8c5d93d1aa521830ab4ed74` — o gerenciador de extensões aplica o mesmo filtro/ordem global, preserva variantes distintas na paginação e evita deduplicar somente por packageName.
+- `1ee887ececdab8a90aa216b944f4ca1e9008a0d8` — corrige os imports dos novos helpers nos testes e remove estilos obsoletos do antigo seletor de idioma.
+- `58be8cae8ed513fcae4710b79766e081e2ca8771` — preserva o comportamento anterior dos pins depois que uma tentativa de tornar a prioridade de idioma superior aos pins quebrou testes existentes. Resultado final: fontes não fixadas seguem a prioridade global; fontes fixadas continuam sendo uma exceção manual e seguem sua ordem de pin.
+- `9545a9595d5ad026a7d98663221e09ab709dbc57` — extrai agrupamento de variantes para o módulo puro `extensionGrouping.ts`, permitindo testá-lo sem carregar traduções JSON da interface no executor Node.
+- `5eab2a331d32385bbf5417d3d3f6dbbf1fe3577b` — variantes que compartilham o mesmo packageName continuam visíveis no card como idiomas distintos, mas não repetem ações de instalar/remover/atualizar para o mesmo pacote.
+
+Detalhes técnicos:
+- `sourceParticipation.ts` exporta `normalizeGlobalSourceLanguageSettings`, `filterSourcesByGlobalLanguages` e `orderSourcesByGlobalLanguage`. O normalizador aceita aliases de idioma, limita as opções controláveis a All/EN/PT-BR e mantém uma ordem completa mesmo quando algum idioma está desativado.
+- `preferredExtensionLang` continua sincronizado com o primeiro idioma ativo para compatibilidade com configurações/referências antigas; a nova fonte de verdade são `enabledExtensionLangs` e `extensionLanguageOrder`.
+- `Search.svelte` filtra e ordena o pool de variantes antes de encaminhá-lo às abas; mudanças no pool invalidam o cache de fontes/tags e reiniciam a paginação do Popular.
+- `KeywordTab.svelte` consulta cada variante ativa separadamente e mantém grupos por source ID. Os botões de prioridade da busca avançada agora atualizam a ordem global de idioma.
+- `SourceTab.svelte` mostra cada source ID ativo separadamente e seu badge de idioma. Variantes fixadas continuam obedecendo à ordem manual de pins.
+- `Extensions.svelte` mantém o offset de paginação bruto, deduplica por packageName + lang e aplica o conjunto global às extensões instaladas/disponíveis. `extensionGrouping.ts` mantém as variantes do mesmo pacote agrupadas e ordenadas pelo idioma global; `ExtensionCard.svelte` exibe cada idioma sem duplicar ações de pacote.
+- A aba Tags recebe `allSources` já filtrado e ordenado. A alteração do conjunto de source IDs invalida o cache usado para os filtros/tags.
+- All é filtrado como uma variante exata. Habilitar All não habilita EN/PT-BR; habilitar EN/PT-BR não substitui All.
+- O Tsunagu não recebeu alterações de código nesta etapa: o backend já descobre e expõe variantes independentes com IDs específicos por Source ID/idioma. O Moku passou a consumir essas variantes de forma consistente.
+
+## 67. Testes e estado dos GitHub Actions
+
+Moku:
+- Moku Desktop Validation #202 (`50369913563`) passou integralmente em `1ee887e`: diagnósticos Svelte/TypeScript, validação de traduções, testes unitários e build de produção.
+- Moku Desktop Validation #205 (`50370517731`) passou integralmente em `58be8ca`: mesmos quatro passos, com a ordem manual dos pins preservada.
+- Moku Desktop Validation #208 (`50371205778`) passou integralmente em `5eab2a3`: diagnósticos, traduções, testes unitários e build de produção.
+- O run #204 (`50370271323`) falhou nos testes porque uma tentativa de tornar a prioridade global superior aos pins quebrou testes legados que protegem a ordenação manual dos pins; a mudança foi revertida em `58be8ca` e #205/#208 passaram.
+- O run #206 (`50370772781`) falhou porque o novo teste importava `extensionHelpers.ts`, que carrega traduções JSON e aciona `ERR_IMPORT_ATTRIBUTE_MISSING` no Node 24. O agrupamento foi extraído para `extensionGrouping.ts`, sem dependência da UI, e o teste passou no #208.
+- O run #207 (`50371075546`) passou nos diagnósticos, traduções e testes, mas o build foi cancelado quando a alteração de UI disparou #208. O #208 validou a revisão final completa.
+- Os runs #198–#201 continham falha intermediária de imports ausentes dos novos helpers nos testes; corrigido em `1ee887` e validado em #202.
+
+Tsunagu:
+- Nenhum código do Tsunagu foi alterado para esta funcionalidade. O backend já retorna variantes All/idioma como fontes separadas.
+- CI #171 (`50365175573`) e #172 (`50366190023`) concluídos com sucesso: backend build/vet/test, cross-compile e sandbox Gradle tests.
+- Último commit funcional do Tsunagu permanece `ee31876aefe5c8d3c833b31c70ba03585326d823`; commits posteriores atualizam apenas o PROJECT_CONTEXT.md.
+
+## 68. Reteste manual e próximas tarefas
+
+1. No perfil de teste do Windows, abrir General Settings e confirmar que All, English e PT-BR começam ativos e que a ordem inicial é PT-BR → EN → All. Desativar/reativar idiomas e reiniciar o Moku para confirmar que preferências e ordem persistem.
+2. Com uma extensão que forneça as três variantes (ex.: XComic), confirmar que a busca global mostra três grupos independentes, na ordem global, e que cada variante pode ser aberta/pesquisada diretamente na aba Sources.
+3. Confirmar o mesmo conjunto de variantes em Popular, Tags e gestão de extensões. Em particular, verificar que All encontra obras em japonês sem tornar variantes EN/PT-BR desativadas visíveis.
+4. Confirmar que o card de extensões mostra os idiomas individuais, mas apenas uma ação de pacote para variantes com o mesmo packageName. Confirmar também que pins preservam a ordenação manual já existente.
+5. Retestar os bloqueios anteriores: filtros nativos da fonte PT-BR e da aba Tags, detalhes/capa e sincronização isolada de capítulos. A validação CI não substitui o teste real das extensões no Windows.
+6. FlareSolverr continua pendente de verificação operacional: health-check, conexão e uma fonte efetivamente protegida por Cloudflare.
+7. Depois desses testes, retomar importação do backup e medição da performance de carregamento inicial.
+
+Nenhum instalador foi gerado. Nenhum repositório upstream/original, branch main ou dado original do Suwayomi foi alterado.
