@@ -175,3 +175,23 @@ test("recovered jobs must match every reviewed destination in the original order
     [{ ...resume.reviewedItems[0], toExternalId: "/different" }, resume.reviewedItems[1]], resume,
   ), false);
 });
+
+test("malformed persisted review shapes are rejected without throwing", () => {
+  const valid = makeDraft();
+  assert.equal(isSourceMigrationDraftFor({ ...valid, entries: null } as unknown as SourceMigrationDraft, "original", ["one", "two"]), false);
+  assert.equal(isSourceMigrationDraftFor({ ...valid, selectedTargetIds: null } as unknown as SourceMigrationDraft, "original", ["one", "two"]), false);
+  assert.equal(isSourceMigrationDraftFor({ ...valid, entries: [{ ...valid.entries[0], options: [null] }] } as unknown as SourceMigrationDraft, "original", ["one", "two"]), false);
+});
+
+test("malformed resume snapshots are rejected without throwing", () => {
+  const valid: SourceMigrationJobResume = {
+    version: 1, sourceId: "original", mangaIds: ["one", "two"], jobId: null, previousJobId: null,
+    reviewedItems: [{ mediaId: "one", toExtensionId: "b", toExternalId: "/one-b" }],
+    reviewDraft: makeDraft(), carriedMediaIds: [],
+    oldChaptersByMediaId: { one: [{ id: "chapter-1", number: 1 }] },
+  };
+  assert.equal(isSourceMigrationJobResumeFor({ ...valid, carriedMediaIds: null } as unknown as SourceMigrationJobResume, "original", valid.mangaIds), false);
+  assert.equal(isSourceMigrationJobResumeFor({ ...valid, oldChaptersByMediaId: null } as unknown as SourceMigrationJobResume, "original", valid.mangaIds), false);
+  assert.equal(isSourceMigrationJobResumeFor({ ...valid, reviewedItems: null } as unknown as SourceMigrationJobResume, "original", valid.mangaIds), false);
+  assert.equal(isSourceMigrationJobResumeFor({ ...valid, reviewDraft: { ...valid.reviewDraft, entries: null } as unknown as SourceMigrationDraft }, "original", valid.mangaIds), false);
+});

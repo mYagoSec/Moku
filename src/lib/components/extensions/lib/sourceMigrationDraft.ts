@@ -54,6 +54,54 @@ function hasExactMangaIdSet(expectedIds: readonly string[], storedIds: readonly 
     expected.length === stored.length && expected.every((id, index) => id === stored[index]);
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every(item => typeof item === "string");
+}
+
+function isSourceMigrationDraftShape(value: unknown): value is SourceMigrationDraft {
+  if (!isRecord(value) || value.version !== 1 ||
+    (value.phase !== "pick-target" && value.phase !== "review") ||
+    typeof value.sourceId !== "string" || !value.sourceId ||
+    !isStringArray(value.mangaIds) || !value.mangaIds.length ||
+    new Set(value.mangaIds).size !== value.mangaIds.length ||
+    !isStringArray(value.selectedTargetIds) ||
+    new Set(value.selectedTargetIds).size !== value.selectedTargetIds.length ||
+    typeof value.selectedLang !== "string" ||
+    !isStringArray(value.completedTaskKeys) ||
+    !Array.isArray(value.entries)) return false;
+
+  const mediaIds = new Set(value.mangaIds);
+  const seenEntries = new Set<string>();
+  return value.entries.every(entry => {
+    if (!isRecord(entry) || typeof entry.mediaId !== "string" ||
+      !mediaIds.has(entry.mediaId) || seenEntries.has(entry.mediaId) ||
+      !Array.isArray(entry.options) ||
+      !(entry.selectedSourceId === null || typeof entry.selectedSourceId === "string") ||
+      !(entry.selectedExternalId === null || typeof entry.selectedExternalId === "string") ||
+      typeof entry.manualSelection !== "boolean" || typeof entry.excluded !== "boolean") return false;
+
+    seenEntries.add(entry.mediaId);
+    return entry.options.every(option => {
+      if (!isRecord(option) || !isRecord(option.source) || !isRecord(option.manga)) return false;
+      return typeof option.source.id === "string" &&
+        typeof option.source.name === "string" &&
+        typeof option.source.displayName === "string" &&
+        typeof option.source.lang === "string" &&
+        typeof option.source.iconUrl === "string" &&
+        typeof option.manga.id === "string" &&
+        typeof option.manga.title === "string" &&
+        typeof option.manga.thumbnailUrl === "string" &&
+        (option.manga.sourceEntryId === undefined || option.manga.sourceEntryId === null ||
+          typeof option.manga.sourceEntryId === "string") &&
+        typeof option.similarity === "number" && Number.isFinite(option.similarity);
+    });
+  });
+}
+
 function hasUniqueMangaIdSubset(allowedIds: readonly string[], selectedIds: readonly string[]): boolean {
   const allowed = new Set(allowedIds);
   const seen = new Set<string>();
@@ -64,26 +112,36 @@ function hasUniqueMangaIdSubset(allowedIds: readonly string[], selectedIds: read
   });
 }
 
+function isChapterSnapshotRecord(value: unknown): value is SourceMigrationChapterSnapshot {
+  return isRecord(value) && typeof value.id === "string" &&
+    (value.number === null || (typeof value.number === "number" && Number.isFinite(value.number)));
+}
+
 export function isSourceMigrationJobResumeFor(
   resume: SourceMigrationJobResume | null | undefined,
   sourceId: string,
   mangaIds: readonly string[],
 ): resume is SourceMigrationJobResume {
-  if (!resume || resume.version !== 1 || resume.sourceId !== sourceId ||
-    (resume.jobId !== null && (typeof resume.jobId !== "string" || !resume.jobId)) ||
-    (resume.previousJobId !== null && (typeof resume.previousJobId !== "string" || !resume.previousJobId)) ||
-    !hasExactMangaIdSet(mangaIds, resume.mangaIds) ||
+  if (!isRecord(resume) || resume.version !== 1 || resume.sourceId !== sourceId ||
+    !(resume.jobId === null || (typeof resume.jobId === "string" && resume.jobId.length > 0)) ||
+    !(resume.previousJobId === null || (typeof resume.previousJobId === "string" && resume.previousJobId.length > 0)) ||
+    !hasExactMangaIdSet(mangaIds, Array.isArray(resume.mangaIds) ? resume.mangaIds : []) ||
     !Array.isArray(resume.reviewedItems) ||
-    !resume.reviewedItems.every(item => !!item && typeof item.mediaId === "string") ||
-    !hasUniqueMangaIdSubset(resume.mangaIds, resume.reviewedItems.map(item => item.mediaId)) ||
-    !isSourceMigrationDraftFor(resume.reviewDraft, sourceId, resume.mangaIds) ||
+    !resume.reviewedItems.every(item => isRecord(item) &&
+      typeof item.mediaId === "string" && typeof item.toExtensionId === "string" &&
+      item.toExtensionId.trim().length > 0 && typeof item.toExternalId === "string" &&
+      item.toExternalId.trim().length > 0) ||
+    !hasUniqueMangaIdSubset(resume.mangaIds, resume.reviewedItems.map(item => item.mediaId as string)) ||
+    !isSourceMigrationDraftFor(resume.reviewDraft as SourceMigrationDraft, sourceId, resume.mangaIds) ||
+    !isStringArray(resume.carriedMediaIds) ||
+    new Set(resume.carriedMediaIds).size !== resume.carriedMediaIds.length ||
     !resume.carriedMediaIds.every(id => resume.mangaIds.includes(id)) ||
-    !Object.keys(resume.oldChaptersByMediaId).every(id => resume.mangaIds.includes(id))) return false;
-
-  return resume.reviewedItems.every(item =>
-    typeof item.toExtensionId === "string" && item.toExtensionId.length > 0 &&
-    typeof item.toExternalId === "string" && item.toExternalId.length > 0,
-  );
+    !isRecord(resume.oldChaptersByMediaId) ||
+    !Object.entries(resume.oldChaptersByMediaId).every(([id, chapters]) =>
+      resume.mangaIds.includes(id) && Array.isArray(chapters) && chapters.every(isChapterSnapshotRecord))) {
+    return false;
+  }
+  return true;
 }
 
 export function sourceMigrationJobMatchesResume(
@@ -165,7 +223,7 @@ export function isSourceMigrationDraftFor(
   sourceId: string,
   mangaIds: readonly string[],
 ): draft is SourceMigrationDraft {
-  return !!draft && draft.version === 1 && draft.sourceId === sourceId &&
+  return isSourceMigrationDraftShape(draft) && draft.sourceId === sourceId &&
     hasExactMangaIdSet(mangaIds, draft.mangaIds);
 }
 

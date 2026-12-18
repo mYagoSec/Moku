@@ -92,11 +92,11 @@
     };
   }
 
-  function publishPersistence(): void {
+  function publishPersistence(): Promise<void> {
     const draft = phase === "review" || phase === "pick-target" ? buildDraft() : null;
-    void Promise.resolve(onPersistState(draft, buildJobResume())).catch(error =>
-      console.warn("Could not persist source migration state", error),
-    );
+    return Promise.resolve(onPersistState(draft, buildJobResume())).catch(error => {
+      console.warn("Could not persist source migration state", error);
+    });
   }
 
   function schedulePersistence(): void {
@@ -562,7 +562,7 @@
 
     // Persist the exact reviewed target map and chapter snapshot before dispatching
     // the server job. This also covers an app closing immediately after submission.
-    publishPersistence();
+    await publishPersistence();
 
     let job: MigrationJob | null;
     try {
