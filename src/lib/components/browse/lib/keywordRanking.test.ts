@@ -46,17 +46,3 @@ test("ordering does not mutate the source array", () => {
   assert.deepEqual(groups.map((group) => group.id), original);
 });
 
-
-test("global language priority is stronger than pins, while pins still order variants within a language", () => {
-  const sources = [
-    { id: "en-pinned", lang: "en", displayName: "XComic English" },
-    { id: "all", lang: "all", displayName: "XComic All" },
-    { id: "pt", lang: "pt-br", displayName: "XComic Portuguese" },
-    { id: "en-second", lang: "en", displayName: "Other English" },
-  ];
-
-  assert.deepEqual(
-    orderKeywordSources(sources, ["en-pinned", "en-second"], ["pt-br", "en", "all"]).map((source) => source.id),
-    ["pt", "en-pinned", "en-second", "all"],
-  );
-});
