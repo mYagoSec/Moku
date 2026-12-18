@@ -6,6 +6,7 @@
   import { addToast }      from "#lib/state/notifications.svelte.ts";
   import { settingsState, updateSettings } from "#lib/state/settings.svelte.ts";
   import type { Extension } from "#lib/server-adapters/types.ts";
+  import { loadInstalledExtensions, applyInstalledExtensionMutation, peekInstalledExtensions } from "#lib/state/installedExtensions.svelte.ts";
   import { matchesFilter, groupExtensions, validateUrl, type Filter, type Panel } from "#lib/components/extensions/lib/extensionHelpers.ts";
   import { libraryCountByPkg, type LibraryManga } from "#lib/components/extensions/lib/extensionLibrary.ts";
   import { canonicalLang, LANG_ALL } from "#lib/core/lang.ts";
@@ -102,15 +103,8 @@
   let repoError    = $state<string | null>(null);
   let savingRepos  = $state(false);
 
-  async function loadInstalled() {
-    const acc: Extension[] = [];
-    let offset = 0;
-    for (;;) {
-      const { items, total } = await tsunagu.extensions({ installed: true, limit: 200, offset });
-      acc.push(...items);
-      offset += items.length;
-      if (items.length === 0 || offset >= total) break;
-    }
+  async function loadInstalled(force = false) {
+    const acc = await loadInstalledExtensions(force);
     installedExts = acc;
     const currentHealth = settingsState.settings.extensionHealth ?? {};
     const retainedHealth = pruneExtensionHealthRecords(currentHealth, acc);
@@ -186,7 +180,7 @@
     sourcesByPkg = byPkg;
   }
 
-  async function load() {
+  async function load(forceInstalled = false) {
     // Extension cards can appear as soon as their own query finishes. Library counts
     // are secondary metadata and must not hold the entire Extensions screen behind it.
     const libraryEntriesPromise = tsunagu.library().catch((e) => {
@@ -194,7 +188,7 @@
       libCountByPkg = {};
       return null;
     });
-    try { await loadInstalled(); } catch (e) { console.error(e); }
+    try { await loadInstalled(forceInstalled); } catch (e) { console.error(e); }
     rebuildSources();
 
     void libraryEntriesPromise.then((libraryEntries) => {
@@ -226,7 +220,7 @@
     refreshing = true;
     try {
       await tsunagu.syncRepositories();
-      await load();
+      await load(true);
       if (serverTab) await resetBrowse();
       const updates = installedExts.filter((e) => e.needsUpdate).length;
       addToast(updates
@@ -262,7 +256,7 @@
       addToast({ kind: "success", title: t("extensions.toast.repoAdded"), body: url });
       try {
         await tsunagu.syncRepository(repo.id);
-        await load();
+        await load(true);
         panel = null;
         filter = "available";
         langFilter = null;
@@ -292,8 +286,16 @@
     browse = browse.map((e) => map.get(e.packageName) ?? { ...e, installed: false, needsUpdate: false, installedVersion: null });
   }
 
-  async function refreshAfterMutate() {
-    await load();
+  async function refreshAfterMutate(forceInstalled = false) {
+    await load(forceInstalled);
+    syncBrowseFlags();
+  }
+
+  function syncInstalledFromSharedCache() {
+    const cached = peekInstalledExtensions();
+    if (!cached) return;
+    installedExts = [...cached];
+    rebuildSources();
     syncBrowseFlags();
   }
 
@@ -319,9 +321,13 @@
     const label = extensions.find((e) => e.packageName === pkgName)?.name
       ?? browse.find((e) => e.packageName === pkgName)?.name ?? pkgName;
     try {
-      if      (op === "install")   await tsunagu.installExtension(pkgName);
-      else if (op === "update")    await tsunagu.updateExtension(pkgName);
-      else                         await tsunagu.uninstallExtension(pkgName);
+      const changed = op === "install"
+        ? await tsunagu.installExtension(pkgName)
+        : op === "update"
+          ? await tsunagu.updateExtension(pkgName)
+          : await tsunagu.uninstallExtension(pkgName);
+      applyInstalledExtensionMutation(changed, op);
+      syncInstalledFromSharedCache();
       if (reload) await refreshAfterMutate();
       if (reload) addToast({
         install:   { kind: "download" as const, title: t("extensions.toast.installed"), body: label },
@@ -330,7 +336,7 @@
       }[op]);
       return true;
     } catch (e: any) {
-      if (reload) await refreshAfterMutate();
+      if (reload) await refreshAfterMutate(true);
       addToast({ kind: "error", title: t("extensions.toast.error"), body: e instanceof Error ? e.message : String(e) });
       return false;
     } finally {
@@ -434,7 +440,7 @@
     updatingAll = true;
     let updated = 0;
     for (const ext of pending) if (await mutate(ext.packageName, "update", false)) updated++;
-    await refreshAfterMutate();
+    await refreshAfterMutate(true);
     updatingAll = false;
     // Each failure already showed its own error, so this only says how many went through.
     const failed = pending.length - updated;
@@ -448,7 +454,9 @@
     if (err) { installError = err; return; }
     installing = true; installError = null; installSuccess = false;
     try {
-      await tsunagu.installExternalExtension(url);
+      const installed = await tsunagu.installExternalExtension(url);
+      applyInstalledExtensionMutation(installed, "install");
+      syncInstalledFromSharedCache();
       installSuccess = true; externalUrl = "";
       await refreshAfterMutate();
       addToast({ kind: "download", title: t("extensions.toast.installed"), body: url.split("/").pop() ?? url });
@@ -468,7 +476,8 @@
       installing = true;
       const ext = await tsunagu.installExtensionFile(file.name, file.bytes);
       installSuccess = true;
-      await refreshAfterMutate();
+      // The file endpoint returns only the package identity, so refresh the canonical installed catalog.
+      await refreshAfterMutate(true);
       addToast({ kind: "download", title: t("extensions.toast.installed"), body: ext.name || file.name });
       setTimeout(() => { panel = null; installSuccess = false; }, 1500);
     } catch (e: any) {

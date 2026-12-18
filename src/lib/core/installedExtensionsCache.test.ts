@@ -1,0 +1,106 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  applyInstalledExtensionChange,
+  createInstalledExtensionsCache,
+} from "#lib/core/installedExtensionsCache.ts";
+
+interface TestExtension {
+  packageName: string;
+  version: string;
+  installed: boolean;
+}
+
+const ext = (packageName: string, version = "1.0", installed = true): TestExtension => ({
+  packageName, version, installed,
+});
+
+test("concurrent readers share one request and reuse the fresh snapshot", async () => {
+  let calls = 0;
+  const cache = createInstalledExtensionsCache(async () => {
+    calls++;
+    return [ext("alpha")];
+  });
+
+  const [first, second] = await Promise.all([cache.load(), cache.load()]);
+  assert.equal(calls, 1);
+  assert.deepEqual(first, [ext("alpha")]);
+  assert.deepEqual(second, [ext("alpha")]);
+  assert.deepEqual(await cache.load(), [ext("alpha")]);
+  assert.equal(calls, 1);
+});
+
+test("expired snapshots and forced refreshes fetch the catalog again", async () => {
+  let now = 1_000;
+  let calls = 0;
+  const cache = createInstalledExtensionsCache(async () => {
+    calls++;
+    return [ext("alpha", `${calls}.0`)];
+  }, 100, () => now);
+
+  assert.equal((await cache.load())[0].version, "1.0");
+  now += 99;
+  assert.equal((await cache.load())[0].version, "1.0");
+  now += 2;
+  assert.equal((await cache.load())[0].version, "2.0");
+  assert.equal((await cache.load(true))[0].version, "3.0");
+  assert.equal(calls, 3);
+});
+
+test("confirmed install/update replaces one package and uninstall removes only that package", () => {
+  const before = [ext("alpha"), ext("beta")];
+  const updated = applyInstalledExtensionChange(before, ext("alpha", "2.0"), "update");
+  assert.deepEqual(updated, [ext("alpha", "2.0"), ext("beta")]);
+  assert.deepEqual(before, [ext("alpha"), ext("beta")]);
+
+  const installed = applyInstalledExtensionChange(updated, ext("gamma"), "install");
+  assert.deepEqual(installed, [ext("alpha", "2.0"), ext("beta"), ext("gamma")]);
+
+  const removed = applyInstalledExtensionChange(installed, ext("beta", "1.0", false), "uninstall");
+  assert.deepEqual(removed, [ext("alpha", "2.0"), ext("gamma")]);
+});
+
+test("server-confirmed mutations update a fresh cache without another global request", async () => {
+  let calls = 0;
+  const cache = createInstalledExtensionsCache(async () => {
+    calls++;
+    return [ext("alpha"), ext("beta")];
+  });
+
+  await cache.load();
+  assert.deepEqual(cache.applyMutation(ext("alpha", "2.0"), "update"), [
+    ext("alpha", "2.0"), ext("beta"),
+  ]);
+  assert.deepEqual(cache.applyMutation(ext("gamma"), "install"), [
+    ext("alpha", "2.0"), ext("beta"), ext("gamma"),
+  ]);
+  assert.deepEqual(cache.applyMutation(ext("beta", "1.0", false), "uninstall"), [
+    ext("alpha", "2.0"), ext("gamma"),
+  ]);
+  assert.deepEqual(await cache.load(), [ext("alpha", "2.0"), ext("gamma")]);
+  assert.equal(calls, 1);
+});
+
+test("an obsolete in-flight response cannot replace a newer snapshot", async () => {
+  const resolvers: Array<(items: TestExtension[]) => void> = [];
+  let calls = 0;
+  const cache = createInstalledExtensionsCache(() => {
+    calls++;
+    return new Promise<TestExtension[]>((resolve) => resolvers.push(resolve));
+  });
+
+  const oldRequest = cache.load();
+  cache.invalidate();
+  const freshRequest = cache.load();
+  assert.equal(calls, 2);
+
+  resolvers[0]([ext("stale")]);
+  await Promise.resolve();
+  await Promise.resolve();
+  resolvers[1]([ext("fresh")]);
+
+  const [oldResult, freshResult] = await Promise.all([oldRequest, freshRequest]);
+  assert.deepEqual(oldResult, [ext("fresh")]);
+  assert.deepEqual(freshResult, [ext("fresh")]);
+  assert.deepEqual(cache.peek(), [ext("fresh")]);
+});

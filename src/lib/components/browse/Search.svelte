@@ -3,6 +3,7 @@
   import { page }               from "$app/state";
   import { goto }               from "$app/navigation";
   import { tsunagu }            from "#lib/server-adapters/tsunagu/index.ts";
+import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.ts";
   import { settingsState }      from "#lib/state/settings.svelte.ts";
   import { seriesState }    from "#lib/state/series.svelte.ts";
   import { toCachedManga, toBrowseManga, toSource, runConcurrent, takeFairSourceTasks, type CachedManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
@@ -109,7 +110,7 @@
     const ctrl = new AbortController();
     sourcesAbort = ctrl;
     loadingSources = true;
-    tsunagu.installedExtensions()
+    loadInstalledExtensions()
       .then((exts) => {
         if (ctrl.signal.aborted) return;
         localSource = {
