@@ -150,11 +150,16 @@
   async function load() {
     // Extension cards can appear as soon as their own query finishes. Library counts
     // are secondary metadata and must not hold the entire Extensions screen behind it.
-    const libraryEntriesPromise = tsunagu.library();
+    const libraryEntriesPromise = tsunagu.library().catch((e) => {
+      console.error(e);
+      libCountByPkg = {};
+      return null;
+    });
     try { await loadInstalled(); } catch (e) { console.error(e); }
     rebuildSources();
 
     void libraryEntriesPromise.then((libraryEntries) => {
+      if (!libraryEntries) return;
       const pkgNameOf = (sourceId: string) => installedExts.find((e) => e.id === sourceId)?.packageName;
       const mapped: LibraryManga[] = libraryEntries.map((entry) => ({
         id:            entry.id,
