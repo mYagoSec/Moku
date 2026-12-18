@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CircleNotch, CaretRight, CaretDown, Books, ImageSquare, BookOpenText, FilmSlate } from "phosphor-svelte";
+  import { CircleNotch, CaretRight, CaretDown, Books, ImageSquare, BookOpenText, FilmSlate, GearSix } from "phosphor-svelte";
   import ExtensionIcon from "#lib/components/extensions/ExtensionIcon.svelte";
   import type { Extension } from "#lib/server-adapters/types.ts";
   import type { ExtensionHealthRecord } from "#lib/types/settings.ts";
@@ -33,9 +33,10 @@
     onToggle:     (base: string) => void;
     onMutate:     (pkgName: string, op: "install" | "update" | "uninstall") => void;
     onLibrary:    (pkgName: string, extensionName: string, iconUrl: string) => void;
+    onSettings:   (pkgName: string, extensionName: string, iconUrl: string) => void;
   }
 
-  let { base, primary, variants, expanded, working, anims, sources, libraryCount, preferenceAssessments, healthRecords, checkingHealthIds, healthScanRunning, onCheckHealth, onToggle, onMutate, onLibrary }: Props = $props();
+  let { base, primary, variants, expanded, working, anims, sources, libraryCount, preferenceAssessments, healthRecords, checkingHealthIds, healthScanRunning, onCheckHealth, onToggle, onMutate, onLibrary, onSettings }: Props = $props();
 
   const clickable = $derived(primary.installed);
 
@@ -75,6 +76,13 @@
             title={t("extensions.card.setupHint")}>
             {t(setupAssessment.explicitlyRequired ? "extensions.card.requiredSetup" : "extensions.card.possibleSetup")}
           </span>
+          <button type="button" class="credential-setup-action"
+            title={t("extensions.card.configure")}
+            aria-label={t("extensions.card.configure")}
+            onclick={(event) => { event.stopPropagation(); onSettings(primary.packageName, base, primary.iconUrl ?? ""); }}>
+            <GearSix size={11} weight="bold" />
+            <span>{t("extensions.card.configure")}</span>
+          </button>
         {/if}
         {#if primaryHealth && primary.enabled}
           <span class="health-pill" class:health-pill-error={primaryHealth.status === "error"}
@@ -186,6 +194,8 @@
   .health-library-warning { color: var(--text-muted); font-size: 9px; }
   .credential-setup-pill { display: inline-flex; align-items: center; max-width: 150px; padding: 1px 6px; border: 1px solid var(--border-dim); border-radius: var(--radius-sm); color: var(--color-warning, #d6a45c); background: color-mix(in srgb, var(--color-warning, #d6a45c) 8%, var(--bg-base)); font-size: 9px; line-height: 1.45; white-space: nowrap; }
   .credential-setup-required { border-color: color-mix(in srgb, var(--color-warning, #d6a45c) 42%, var(--border-dim)); background: color-mix(in srgb, var(--color-warning, #d6a45c) 13%, var(--bg-base)); font-weight: var(--weight-semibold); }
+  .credential-setup-action { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border: 1px solid var(--border-dim); border-radius: var(--radius-sm); background: var(--bg-raised); color: var(--text-secondary); font-size: 9px; line-height: 1.45; white-space: nowrap; cursor: pointer; }
+  .credential-setup-action:hover { color: var(--accent-fg); border-color: var(--accent-dim); background: var(--accent-muted); }
   .health-check-btn { flex: 0 0 25px; width: 25px; height: 25px; border: 1px solid var(--border-dim); border-radius: var(--radius-sm); background: var(--bg-raised); color: var(--text-muted); font-size: 17px; line-height: 1; cursor: pointer; }
   .health-check-btn:disabled { opacity: .4; cursor: wait; }
   .health-check-btn:hover:not(:disabled) { color: var(--accent-fg); border-color: var(--accent-dim); }

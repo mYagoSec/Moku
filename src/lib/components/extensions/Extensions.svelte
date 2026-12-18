@@ -758,6 +758,7 @@
             onToggle={toggleExpand}
             onMutate={mutate}
             onLibrary={(pkgName, extensionName, iconUrl) => libraryTarget = { pkgName, extensionName, iconUrl }}
+            onSettings={(pkgName, extensionName, iconUrl) => settingsTarget = { extensionName, iconUrl, sources: sourcesByPkg[pkgName] ?? [] }}
           />
         {/each}
         {#if !showLocal && groups.length === 0 && !browseLoading}

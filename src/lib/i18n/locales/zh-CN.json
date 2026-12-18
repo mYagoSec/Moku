@@ -316,7 +316,8 @@
       "savedWorksCaution": "此来源关联了 {{count}} 部已收藏作品。移除扩展前请先迁移作品。",
       "possibleSetup": "可能需要配置",
       "requiredSetup": "需要配置",
-      "setupHint": "根据来源偏好名称推断；这并不代表已确认登录状态。"
+      "setupHint": "根据来源偏好名称推断；这并不代表已确认登录状态。",
+      "configure": "配置"
     },
     "health": {
       "check": "检查来源状态",

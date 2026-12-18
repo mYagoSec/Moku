@@ -1758,7 +1758,8 @@
       "savedWorksCaution": "{{count}} saved works are linked to this source. Migrate them before removing it.",
       "possibleSetup": "Possible setup",
       "requiredSetup": "Setup needed",
-      "setupHint": "Inferred from source preference labels. This is not a check that authentication succeeded."
+      "setupHint": "Inferred from source preference labels. This is not a check that authentication succeeded.",
+      "configure": "Configure"
     },
     "health": {
       "check": "Check source health",
