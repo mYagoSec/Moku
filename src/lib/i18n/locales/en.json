@@ -2018,7 +2018,8 @@
       "popularSourcesHint": "Choose which installed sources contribute to Popular.",
       "searchSources": "GLOBAL SEARCH SOURCES",
       "searchSourcesHint": "Choose which installed sources are searched when you enter a keyword.",
-      "noPopularSources": "No sources are enabled for Popular. Re-enable at least one in Advanced options."
+      "noPopularSources": "No sources are enabled for Popular. Re-enable at least one in Advanced options.",
+      "sourceRailLabel": "Results from {{source}}"
     },
     "tag": {
       "filterPlaceholder": "Filter genres…",

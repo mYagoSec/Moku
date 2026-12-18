@@ -55,7 +55,8 @@
       "popularSourcesHint": "选择哪些已安装的来源参与热门内容。",
       "searchSources": "全局搜索来源",
       "searchSourcesHint": "选择输入关键词时要搜索的已安装来源。",
-      "noPopularSources": "热门内容未启用任何来源。请在高级选项中重新启用至少一个来源。"
+      "noPopularSources": "热门内容未启用任何来源。请在高级选项中重新启用至少一个来源。",
+      "sourceRailLabel": "来自 {{source}} 的结果"
     },
     "search": {
       "localSource": "本地源",

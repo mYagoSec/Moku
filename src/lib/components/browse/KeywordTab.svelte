@@ -832,7 +832,7 @@
     <button
       class="sourceVisibilityToggle"
       type="button"
-      aria-pressed={!kw_showOnlyResults}
+      aria-pressed={kw_showOnlyResults}
       onclick={() => (kw_showOnlyResults = !kw_showOnlyResults)}
     >
       {kw_showOnlyResults ? t("browse.keyword.showAllSources") : t("browse.keyword.onlyWithResults")}
@@ -853,6 +853,9 @@
           {#if group.rendered.length > 0}
             <div
               class="sourceGroupGrid"
+              role="region"
+              tabindex="0"
+              aria-label={t("browse.keyword.sourceRailLabel", { source: group.source.displayName })}
               onpointerdown={sourceRailPointerDown}
               onpointermove={sourceRailPointerMove}
               onpointerup={sourceRailPointerUp}
