@@ -1,0 +1,30 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { calculateHomeHeatmapLayout, homeZoomCompensation, normalizeHomeZoomFactor } from "#lib/components/home/homeZoom.ts";
+
+test("normalizes invalid and out-of-range home zoom values", () => {
+  assert.equal(normalizeHomeZoomFactor(Number.NaN), 1);
+  assert.equal(normalizeHomeZoomFactor(0.1), 0.6);
+  assert.equal(normalizeHomeZoomFactor(8), 4);
+  assert.equal(homeZoomCompensation(0.8), 1);
+  assert.equal(homeZoomCompensation(1.5), 1.5);
+});
+
+test("keeps heatmap cells and structural gaps physically stable while zooming in", () => {
+  const normal = calculateHomeHeatmapLayout(720, 220, 1);
+  const enlarged = calculateHomeHeatmapLayout(720, 220, 1.5);
+  assert.equal(normal.columns, enlarged.columns);
+  assert.equal(normal.cellSize, 17);
+  assert.equal(enlarged.cellSize * 1.5, normal.cellSize);
+  assert.equal(enlarged.cellGap * 1.5, normal.cellGap);
+  assert.equal(enlarged.dayGutter * 1.5, normal.dayGutter);
+  assert.equal(enlarged.outerGap * 1.5, normal.outerGap);
+  assert.equal(enlarged.padding * 1.5, normal.padding);
+});
+
+test("retains natural zoom-out scaling", () => {
+  const normal = calculateHomeHeatmapLayout(720, 220, 1);
+  const zoomedOut = calculateHomeHeatmapLayout(720, 220, 0.75);
+  assert.equal(zoomedOut.cellSize, normal.cellSize);
+  assert.equal(zoomedOut.cellGap, normal.cellGap);
+});

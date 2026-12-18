@@ -1,5 +1,7 @@
 <script lang="ts">
   import { t, currentLocale, type MessageKey } from '#lib/i18n/index.svelte.ts'
+  import { settingsState } from '#lib/state/settings.svelte.ts'
+  import { calculateHomeHeatmapLayout, homeZoomCompensation } from '#lib/components/home/homeZoom.ts'
   let {
     dailyReadCounts,
   }: {
@@ -52,23 +54,30 @@
   let wrapEl: HTMLElement
   let cellSize = $state(12)
   let numWeeks = $state(26)
+  let cellGap = $state(3)
+  let dayGutter = $state(28)
+  let outerGap = $state(4)
+  let heatmapPadding = $state(4)
+  const zoomFactor = $derived(homeZoomCompensation(settingsState.settings.uiZoom ?? 1))
 
-  const GAP        = 3
-  const DAY_GUTTER = 28
-  const LEGEND_H   = 20
-  const MONTH_H    = 14
-  const ROWS       = 7
+  function updateHeatmapLayout() {
+    if (!wrapEl) return
+    const rect = wrapEl.getBoundingClientRect()
+    const layout = calculateHomeHeatmapLayout(rect.width, rect.height, zoomFactor)
+    cellSize = layout.cellSize
+    numWeeks = layout.columns
+    cellGap = layout.cellGap
+    dayGutter = layout.dayGutter
+    outerGap = layout.outerGap
+    heatmapPadding = layout.padding
+  }
 
   $effect(() => {
+    zoomFactor
     if (!wrapEl) return
-    const obs = new ResizeObserver(() => {
-      const h  = wrapEl.clientHeight
-      const w  = wrapEl.clientWidth
-      const cs = Math.max(11, Math.min(17, Math.floor((h - LEGEND_H - MONTH_H - 2 * GAP - (ROWS - 1) * GAP) / ROWS)))
-      cellSize = cs
-      numWeeks = Math.max(4, Math.floor((w - DAY_GUTTER - GAP * 3) / (cs + GAP)))
-    })
+    const obs = new ResizeObserver(updateHeatmapLayout)
     obs.observe(wrapEl)
+    updateHeatmapLayout()
     return () => obs.disconnect()
   })
 
@@ -112,7 +121,7 @@
   const DAY_LABELS: (MessageKey | null)[] = ['home.heatmap.daySun', null, 'home.heatmap.dayTue', null, 'home.heatmap.dayThu', null, 'home.heatmap.daySat']
 </script>
 
-<div class="heatmap-wrap" bind:this={wrapEl} style="--cell:{cellSize}px; --cols:{numWeeks};">
+<div class="heatmap-wrap" bind:this={wrapEl} style="--cell:{cellSize}px; --cols:{numWeeks}; --cell-gap:{cellGap}px; --day-gutter:{dayGutter}px; --outer-gap:{outerGap}px; --heatmap-padding:{heatmapPadding}px;">
   <div class="month-row">
     <div class="day-gutter"></div>
     <div class="month-cells">
@@ -162,23 +171,23 @@
 <style>
   .heatmap-wrap {
     display: flex; flex-direction: column; justify-content: center;
-    gap: 4px; width: 100%; height: 100%;
+    gap: var(--outer-gap); width: 100%; height: 100%;
     min-width: 0; min-height: 0; overflow: hidden; box-sizing: border-box;
   }
 
-  .month-row { display: flex; gap: 4px; flex-shrink: 0; }
-  .day-gutter { width: 28px; flex-shrink: 0; }
+  .month-row { display: flex; gap: var(--outer-gap); flex-shrink: 0; }
+  .day-gutter { width: var(--day-gutter); flex-shrink: 0; }
   .month-cells {
     display: grid; grid-template-columns: repeat(var(--cols), var(--cell));
-    gap: 3px; overflow: hidden;
+    gap: var(--cell-gap); overflow: hidden;
   }
   .month-label {
     font-family: var(--font-ui); font-size: 9px; color: var(--text-faint);
-    letter-spacing: var(--tracking-wide); padding-left: 1px; white-space: nowrap; overflow: hidden;
+    letter-spacing: var(--tracking-wide); padding-left: var(--heatmap-padding); white-space: nowrap; overflow: hidden;
   }
 
-  .grid-row { display: flex; gap: 4px; align-items: flex-start; flex-shrink: 0; }
-  .day-labels { display: flex; flex-direction: column; gap: 3px; flex-shrink: 0; width: 28px; }
+  .grid-row { display: flex; gap: var(--outer-gap); align-items: flex-start; flex-shrink: 0; }
+  .day-labels { display: flex; flex-direction: column; gap: var(--cell-gap); flex-shrink: 0; width: var(--day-gutter); }
   .day-label {
     font-family: var(--font-ui); font-size: 8px; color: var(--text-faint);
     letter-spacing: var(--tracking-wide); height: var(--cell); line-height: var(--cell); text-align: right;
@@ -186,9 +195,9 @@
 
   .cell-grid {
     display: grid; grid-template-columns: repeat(var(--cols), var(--cell));
-    gap: 3px; overflow: visible; padding: 4px; margin: -4px;
+    gap: var(--cell-gap); overflow: visible; padding: var(--heatmap-padding); margin: calc(0px - var(--heatmap-padding));
   }
-  .week-col { display: flex; flex-direction: column; gap: 3px; }
+  .week-col { display: flex; flex-direction: column; gap: var(--cell-gap); }
 
   .cell {
     width: var(--cell); height: var(--cell); border-radius: 2px;
@@ -206,8 +215,8 @@
   .cell-today  { outline: 1.5px solid var(--accent-fg); outline-offset: 1px; }
   .cell-future { opacity: 0.2; cursor: default; pointer-events: none; }
 
-  .legend { display: flex; align-items: center; gap: 3px; justify-content: flex-end; flex-shrink: 0; padding-top: 2px; }
-  .legend-cell { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+  .legend { display: flex; align-items: center; gap: var(--cell-gap); justify-content: flex-end; flex-shrink: 0; padding-top: var(--heatmap-padding); }
+  .legend-cell { width: calc(10px / var(--home-zoom-compensation, 1)); height: calc(10px / var(--home-zoom-compensation, 1)); border-radius: 2px; flex-shrink: 0; }
   .legend-label { font-family: var(--font-ui); font-size: 9px; color: var(--text-faint); letter-spacing: var(--tracking-wide); }
 
   :global(.moku-heatmap-tip) {
