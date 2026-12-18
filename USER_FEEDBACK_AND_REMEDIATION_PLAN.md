@@ -314,17 +314,16 @@ A auditoria confirmou que `mangaInfo(..., true)` já não era o bloqueio atual: 
 
 ### 7.2. Lista de extensões deve aparecer antes das contagens da biblioteca (P1)
 
-**Auditoria em 18/12/2026:** o código atual já inicia `tsunagu.library()` em paralelo com `loadInstalled()`; `loading` termina assim que a lista instalada é montada, e as contagens por pacote são preenchidas depois. A parte mais urgente do problema original já está implementada.
+A tela já liberava a lista instalada antes das contagens globais. O trabalho restante era evitar que Search e Extensions fizessem consultas duplicadas e garantir que o cartão afetado fosse atualizado assim que a mutação fosse confirmada.
 
-**Status: parcial — liberar a lista antes das contagens está implementado; cache compartilhado e atualização pontual após mutação ainda faltam.**
-
-**Restante:**
-- Renderizar lista instalada assim que loadInstalled terminar.
-- Buscar contagens em segundo plano e preencher depois.
-- Paralelizar apenas chamadas sem dependência real.
-- Compartilhar cache de extensões entre Search/Source/Extensions.
-- Evitar testes de saúde automáticos para todas as fontes ao entrar.
-- Atualizar o cartão afetado após instalação/atualização antes de recalcular estatísticas globais.
+**Status em 18/12/2026 — implementado no Moku; CI validado.**
+- Commits funcionais: `f0ac94a878a45092795f3ee1cf230f2b3adb2991` — `perf(extensions): share installed extension catalog cache`; `09451f2` — `fix(extensions): refresh expired catalog after mutation`.
+- Criado `src/lib/core/installedExtensionsCache.ts` e o estado compartilhado `src/lib/state/installedExtensions.svelte.ts`. Busca e Extensões agora usam o mesmo `tsunagu.installedExtensions()`, com cache de 30 segundos e deduplicação de chamadas simultâneas.
+- A lista da tela Extensions continua aparecendo sem esperar as estatísticas globais. As contagens de obras permanecem fora do cache e são atualizadas separadamente por `tsunagu.library()`.
+- Install/update/uninstall atualizam o snapshot pela resposta completa da mutação confirmada e sincronizam imediatamente a lista local/cartão antes de recalcular as contagens. Instalação por arquivo força leitura canônica, porque o endpoint só devolve a identidade do pacote.
+- Refresh de repositórios força atualização do catálogo. O snapshot só aceita mutation-upsert se ainda estiver dentro do TTL; se venceu, a próxima operação exige leitura completa, não renova uma lista parcial.
+- Testes cobrem single-flight, TTL, force refresh, upsert/remove por pacote, imutabilidade da lista anterior, proteção contra resposta in-flight obsoleta e mutação após expiração.
+- Moku Actions #236 / run `50403479348`, no commit `09451f2`: **success** — cache expiration guard + unit tests, Svelte/TypeScript, translation checks and production build.
 
 ### 7.3. Metas de desempenho e medição (P1)
 

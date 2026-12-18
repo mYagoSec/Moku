@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 18/12/2026  
-**Estado atual:** biblioteca real validada em perfil de teste isolado (453 obras; backup auditado com 67.185 capítulos, 820 históricos e 423 capas em cache); biblioteca original do Suwayomi permanece intacta. Moku: retry de migração, intervalos de capítulos ausentes, Quick Add com identidade e seletor de pasta, menu Add to Folder portado, acesso textual a Diagnósticos e metadados rápidos antes do sync de capítulos; Actions #228–#234 **success**. Tsunagu: retry seguro em `b9d4abd`; Actions #188–#191 **success** no head final. Os dois forks seguem somente em `work/windows-desktop`; validação manual integrada no Moku Test/Windows permanece pendente (Quick Add do antigo HTTP 404, visual de lacunas/menu, botão de Diagnósticos e abertura com fontes rápidas/lentas). O carregamento das contagens de extensões em segundo plano já está parcialmente implementado; faltam cache compartilhado e atualização pontual pós-mutação. PR #1 do Tsunagu continua draft e não deve ser mesclado. Nenhum instalador foi gerado e nenhum dado original do Suwayomi foi alterado.
+**Estado atual:** biblioteca real validada em perfil de teste isolado (453 obras; backup auditado com 67.185 capítulos, 820 históricos e 423 capas em cache); biblioteca original do Suwayomi permanece intacta. Moku: retry de migração, intervalos de capítulos ausentes, Quick Add seguro com seletor de pastas, menu Add to Folder em portal, acesso textual a Diagnósticos, metadados rápidos antes do sync de capítulos e catálogo de extensões compartilhado; Actions #228–#236 **success**. Tsunagu: retry seguro em `b9d4abd`; Actions #188–#191 **success** no head final. Os dois forks seguem somente em `work/windows-desktop`; validação manual integrada no Moku Test/Windows permanece pendente (Quick Add do antigo HTTP 404, visual de lacunas/menu, Diagnostics responsivo e fontes rápidas/lentas). Cache/atualização de catálogo de extensões está implementado; as contagens continuam sendo atualizadas separadamente. PR #1 do Tsunagu permanece draft e não deve ser mesclado. Nenhum instalador foi gerado e nenhum dado original do Suwayomi foi alterado.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -2939,8 +2939,8 @@ Nenhum repositório upstream, branch `main`, PR #1, instalação normal ou dado 
 - A validação será feita junto com Quick Add, intervalos de capítulos, migração e outros blocos pendentes no perfil isolado Moku Test/Windows. Nenhum instalador foi gerado e nenhum dado original do Suwayomi foi acessado/alterado nesta implementação.
 
 ### Próxima tarefa
-- O rótulo de acesso a Library Diagnostics foi implementado no commit `05eb27c`; ver seção 76. A abertura rápida de metadados antes do sync de capítulos foi implementada no commit `01011c0`; ver seção 77.
-- Próximo bloco: concluir o restante do item 7.2, criando cache compartilhado de extensões instaladas e atualizando o cartão afetado após instalar/atualizar antes de recalcular as contagens globais.
+- O item 7.2 foi concluído nos commits `f0ac94a` e `09451f2`; ver seção 78.
+- Próxima seção do plano: ### 7.3. Metas de desempenho e medição (P1).
 - Permanecem pendentes os testes integrados consolidados no Windows: retry de migração/carryover, Quick Add (inclusive fonte antiga do 404), intervalos, menu portado, botão de Diagnósticos e fontes lentas/rápidas.
 
 Nenhum repositório upstream, branch `main`, PR #1, instalação normal ou dado original do Suwayomi foi alterado.
@@ -2969,7 +2969,38 @@ Nenhum repositório upstream, branch `main`, PR #1, instalação normal ou dado 
 
 ### Nota da auditoria de extensões (item 7.2)
 - `Extensions.svelte` já inicia `tsunagu.library()` em paralelo com `loadInstalled()`; a lista instalada é liberada quando as extensões terminam e as contagens são atualizadas depois em background. Essa parte não deve ser implementada de novo.
-- Restam cache de extensões compartilhado entre Search/Source/Extensions e atualizar de imediato o cartão da extensão mutada antes da contagem global; isso será a próxima tarefa.
+- O cache compartilhado e a atualização imediata do cartão foram concluídos nos commits `f0ac94a` e `09451f2`; ver seção 78. As contagens globais continuam fora do cache.
 - Nenhum teste automático de saúde é iniciado ao entrar na tela; verificações seguem acionadas explicitamente.
+
+Nenhum repositório upstream, branch `main`, PR #1, instalador ou dado original do Suwayomi foi alterado nesta etapa.
+
+
+## 78. Cache compartilhado de extensões instaladas — 18/12/2026
+
+### Implementação
+- Commit principal Moku: `f0ac94a878a45092795f3ee1cf230f2b3adb2991` — `perf(extensions): share installed extension catalog cache`.
+- Endurecimento Moku: `09451f2` — `fix(extensions): refresh expired catalog after mutation`.
+- Busca e Extensões agora chamam o mesmo serviço `loadInstalledExtensions()`, baseado em `tsunagu.installedExtensions()`; a busca não mantém mais uma consulta independente do catálogo e Extensions deixa de paginar por uma consulta diferente.
+- O catálogo tem TTL de 30 segundos, cache single-flight, refresh forçado e tratamento de respostas antigas. Se um request em andamento é invalidado por uma mutação/refresh, a resposta velha não substitui o snapshot atual.
+- Install/update/uninstall usam a resposta da mutação para atualizar o snapshot por packageName e imediatamente sincronizar `installedExts`/fontes no componente. Quando não há snapshot válido, o cache exige uma leitura completa.
+- Instalação por arquivo força leitura canônica pois sua mutação não devolve a ficha completa. Sincronização de repositórios também força refresh para atualizar status/versões.
+- Contagens da biblioteca não são cacheadas com o catálogo: `tsunagu.library()` é consultado separadamente após o carregamento do catálogo e atualiza `libCountByPkg` em background, mantendo a lista rápida sem estatísticas vencidas.
+- Testes em `installedExtensionsCache.test.ts`: chamadas concorrentes compartilhadas, TTL, force refresh, update/install/uninstall sem mutação do snapshot anterior, resposta de request obsoleto e mutação após expiração.
+- Moku Actions #236 / run `50403479348`, no commit `09451f2`: **success** — cache expiration guard + unit tests, Svelte/TypeScript, translation checks and production build.
+- Tsunagu não recebeu alteração funcional.
+
+### Validação manual pendente
+- Abrir Busca e Extensões em sequência e verificar que a segunda tela reutiliza o catálogo.
+- Instalar, atualizar e remover uma extensão; conferir que o cartão/lista muda após confirmação, antes de as contagens globais concluírem.
+- Deixar a tela aberta por mais de 30 segundos, depois mutar extensão e confirmar que uma leitura completa é feita quando o snapshot venceu.
+- Instalar extensão por arquivo e sincronizar repositórios; conferir status e fontes depois do refresh.
+- Erros de rede não devem substituir o catálogo por lista vazia nem marcar operação como sucesso.
+
+### Próxima tarefa
+- ### 7.3. Metas de desempenho e medição (P1)
+-   
+  Medir separadamente: tempo até texto/primeiro resultado, primeira capa, primeira página completa de resultados, detalhes básicos, extensões instaladas, inventário de capítulos e operação de pasta. Registrar número de requisições por tela/obra. Medir cache frio e quente. Testar fonte rápida, lenta e Cloudflare. Não aumentar concorrência externa sem limites, nem substituir espera real por skeleton que desaparece cedo.
+  
+  **Aceite:** telas interativas antes de operações secundárias; nenhuma fonte lenta congela as outras; abrir de novo reaproveita cache; ações de pasta atualizam visualmente logo após sucesso local/servidor.
 
 Nenhum repositório upstream, branch `main`, PR #1, instalador ou dado original do Suwayomi foi alterado nesta etapa.
