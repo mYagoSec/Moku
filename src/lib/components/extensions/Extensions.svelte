@@ -17,6 +17,8 @@
   import ExtensionCard          from "#lib/components/extensions/ExtensionCard.svelte";
   import ExtensionSettingsPanel from "#lib/components/extensions/panels/ExtensionSettingsPanel.svelte";
   import ExtensionLibrary       from "#lib/components/extensions/ExtensionLibrary.svelte";
+  import ExtensionHealthPanel from "#lib/components/extensions/panels/ExtensionHealthPanel.svelte";
+  import { pruneExtensionHealthRecords, summarizeExtensionHealth } from "#lib/components/extensions/lib/extensionHealth.ts";
 
   const anims      = $derived(settingsState.settings.qolAnimations ?? true);
   const cropCovers  = $derived(settingsState.settings.libraryCropCovers ?? true);
@@ -80,6 +82,11 @@
   let libCountByPkg  = $state<Record<string, number>>({});
   let checkingHealthIds = $state(new Set<string>());
   const healthRecords = $derived(settingsState.settings.extensionHealth ?? {});
+  const healthSummary = $derived(summarizeExtensionHealth(installedExts, healthRecords));
+  let healthOpen = $state(false);
+  let healthScanRunning = $state(false);
+  let healthScanStopRequested = $state(false);
+  let healthScanProgress = $state({ completed: 0, total: 0 });
   let pendingUninstall: { pkgName: string; extensionName: string; iconUrl: string; count: number } | null = $state(null);
 
   $effect(() => { filter; extensions; if (anims) requestAnimationFrame(() => requestAnimationFrame(updateIndicator)); });
@@ -105,6 +112,11 @@
       if (items.length === 0 || offset >= total) break;
     }
     installedExts = acc;
+    const currentHealth = settingsState.settings.extensionHealth ?? {};
+    const retainedHealth = pruneExtensionHealthRecords(currentHealth, acc);
+    if (Object.keys(retainedHealth).length !== Object.keys(currentHealth).length) {
+      updateSettings({ extensionHealth: retainedHealth });
+    }
   }
 
   async function loadMoreBrowse(gen = browseGen) {
@@ -326,8 +338,8 @@
     }
   }
 
-  async function checkExtensionHealth(ext: Extension) {
-    if (!ext.installed || checkingHealthIds.has(ext.id)) return;
+  async function checkExtensionHealth(ext: Extension, fromScan = false): Promise<boolean> {
+    if (!ext.installed || !ext.enabled || (healthScanRunning && !fromScan) || checkingHealthIds.has(ext.id)) return false;
     checkingHealthIds = new Set(checkingHealthIds).add(ext.id);
     let record: ExtensionHealthRecord;
     try {
@@ -348,7 +360,55 @@
       next.delete(ext.id);
       checkingHealthIds = next;
     }
-    updateSettings({ extensionHealth: { ...healthRecords, [ext.id]: record } });
+    const currentHealth = settingsState.settings.extensionHealth ?? {};
+    updateSettings({ extensionHealth: { ...currentHealth, [ext.id]: record } });
+    return true;
+  }
+
+  async function scanInstalledExtensionHealth() {
+    if (healthScanRunning) return;
+    const targets = installedExts.filter((extension) =>
+      extension.installed && extension.enabled && !checkingHealthIds.has(extension.id)
+    );
+    if (targets.length === 0) {
+      addToast({ kind: "info", title: t("extensions.health.scanEmpty") });
+      return;
+    }
+
+    healthScanRunning = true;
+    healthScanStopRequested = false;
+    healthScanProgress = { completed: 0, total: targets.length };
+    let cursor = 0;
+    let completed = 0;
+
+    const worker = async () => {
+      while (!healthScanStopRequested) {
+        const index = cursor++;
+        if (index >= targets.length) return;
+        await checkExtensionHealth(targets[index], true);
+        completed += 1;
+        healthScanProgress = { completed, total: targets.length };
+      }
+    };
+
+    try {
+      await Promise.all(Array.from({ length: Math.min(2, targets.length) }, () => worker()));
+    } finally {
+      healthScanRunning = false;
+    }
+
+    const stopped = healthScanStopRequested;
+    healthScanStopRequested = false;
+    addToast({
+      kind: stopped ? "info" : "success",
+      title: t(stopped ? "extensions.health.scanStopped" : "extensions.health.scanComplete"),
+      body: t("extensions.health.scanResult", { completed, total: targets.length }),
+    });
+  }
+
+  function closeHealthPanel() {
+    if (healthScanRunning) healthScanStopRequested = true;
+    healthOpen = false;
   }
 
   function reviewBeforeUninstall() {
@@ -540,7 +600,26 @@
       onPanel={openPanel}
       onRefresh={fetchFromRepo}
       onUpdateAll={updateAll}
+      {healthOpen}
+      healthIssueCount={healthSummary.issues}
+      healthUncheckedCount={healthSummary.unchecked}
+      onToggleHealth={() => healthOpen = !healthOpen}
     />
+
+    {#if healthOpen}
+      <ExtensionHealthPanel
+        extensions={installedExts}
+        {healthRecords}
+        libraryCounts={libCountByPkg}
+        checkingIds={checkingHealthIds}
+        scanning={healthScanRunning}
+        progress={healthScanProgress}
+        onCheck={(extension) => void checkExtensionHealth(extension)}
+        onScan={() => void scanInstalledExtensionHealth()}
+        onStopScan={() => healthScanStopRequested = true}
+        onClose={closeHealthPanel}
+      />
+    {/if}
 
     {#if panel === "apk"}
       <div class="ext-panel" class:ext-panel-anim={anims}>
@@ -634,7 +713,8 @@
             libraryCount={libCountByPkg[primary.packageName] ?? 0}
             {healthRecords}
             {checkingHealthIds}
-            onCheckHealth={checkExtensionHealth}
+            healthScanRunning={healthScanRunning}
+            onCheckHealth={(extension) => void checkExtensionHealth(extension)}
             expanded={expanded.has(base)}
             onToggle={toggleExpand}
             onMutate={mutate}

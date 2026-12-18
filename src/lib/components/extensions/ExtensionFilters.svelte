@@ -22,6 +22,10 @@
     onPanel:        (p: Panel) => void;
     onRefresh:      () => void;
     onUpdateAll:    () => void;
+    healthOpen: boolean;
+    healthIssueCount: number;
+    healthUncheckedCount: number;
+    onToggleHealth: () => void;
   }
 
   let {
@@ -30,6 +34,7 @@
     anims, tabIndicator,
     tabsEl = $bindable(),
     onFilter, onSearch, onLang, onPanel, onRefresh, onUpdateAll,
+    healthOpen, healthIssueCount, healthUncheckedCount, onToggleHealth,
   }: Props = $props();
 </script>
 
@@ -75,6 +80,15 @@
         <ArrowCircleUp size={14} weight="fill" class={updatingAll ? "anim-spin" : ""} />
       </button>
     {/if}
+    <button class="icon-btn health-toggle" class:active={healthOpen} type="button"
+      onclick={onToggleHealth} title={t("extensions.health.open")} aria-label={t("extensions.health.open")}>
+      <CheckCircle size={14} weight="regular" />
+      {#if healthIssueCount > 0}
+        <span class="health-count health-count-error">{healthIssueCount > 9 ? "9+" : healthIssueCount}</span>
+      {:else if healthUncheckedCount > 0}
+        <span class="health-count">{healthUncheckedCount > 9 ? "9+" : healthUncheckedCount}</span>
+      {/if}
+    </button>
   </div>
 </div>
 
@@ -97,6 +111,9 @@
   .icon-btn:hover:not(:disabled) { color: var(--text-primary); border-color: var(--border-strong); }
   .icon-btn:disabled { opacity: 0.4; }
   .icon-btn.active { color: var(--accent-fg); background: var(--accent-muted); }
+  .health-toggle { position: relative; }
+  .health-count { position: absolute; top: -5px; right: -5px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: var(--bg-overlay); color: var(--text-muted); border: 1px solid var(--border-dim); font-family: var(--font-ui); font-size: 8px; line-height: 1; }
+  .health-count-error { background: var(--color-error-bg); border-color: color-mix(in srgb, var(--color-error) 45%, var(--border-dim)); color: var(--color-error); }
   .tabs { display: flex; gap: 2px; background: var(--bg-raised); border: 1px solid var(--border-dim); border-radius: var(--radius-md); padding: 2px; position: relative; }
   .tab-slide-indicator { position: absolute; top: 2px; bottom: 2px; left: 0; border-radius: var(--radius-sm); background: var(--accent-muted); border: 1px solid var(--accent-dim); pointer-events: none; z-index: 0; transition: transform 0.22s cubic-bezier(0.16,1,0.3,1), width 0.22s cubic-bezier(0.16,1,0.3,1); }
   .tab { position: relative; z-index: 1; display: flex; align-items: center; gap: 5px; font-family: var(--font-ui); font-size: var(--text-2xs); letter-spacing: var(--tracking-wide); text-transform: uppercase; padding: 4px 10px; border-radius: var(--radius-sm); color: var(--text-faint); white-space: nowrap; transition: background var(--t-base), color var(--t-base); }

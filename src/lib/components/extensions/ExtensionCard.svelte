@@ -26,13 +26,14 @@
     libraryCount: number;
     healthRecords: Record<string, ExtensionHealthRecord>;
     checkingHealthIds: Set<string>;
+    healthScanRunning: boolean;
     onCheckHealth: (extension: Extension) => void;
     onToggle:     (base: string) => void;
     onMutate:     (pkgName: string, op: "install" | "update" | "uninstall") => void;
     onLibrary:    (pkgName: string, extensionName: string, iconUrl: string) => void;
   }
 
-  let { base, primary, variants, expanded, working, anims, sources, libraryCount, healthRecords, checkingHealthIds, onCheckHealth, onToggle, onMutate, onLibrary }: Props = $props();
+  let { base, primary, variants, expanded, working, anims, sources, libraryCount, healthRecords, checkingHealthIds, healthScanRunning, onCheckHealth, onToggle, onMutate, onLibrary }: Props = $props();
 
   const clickable = $derived(primary.installed);
 
@@ -61,7 +62,7 @@
           </span>
         {/if}
         v{primary.version}
-        {#if primaryHealth}
+        {#if primaryHealth && primary.enabled}
           <span class="health-pill" class:health-pill-error={primaryHealth.status === "error"}
             title={t("extensions.health.lastCheck", { time: healthTime(primaryHealth) })}>
             {#if primaryHealth.status === "ok"}
@@ -77,8 +78,8 @@
       </span>
     </div>
 
-    {#if primary.installed}
-      <button class="health-check-btn" disabled={checkingHealthIds.has(primary.id)}
+    {#if primary.installed && primary.enabled}
+      <button class="health-check-btn" disabled={healthScanRunning || checkingHealthIds.has(primary.id)}
         onclick={(event) => { event.stopPropagation(); onCheckHealth(primary); }}
         title={t("extensions.health.check")}>
         {#if checkingHealthIds.has(primary.id)}
@@ -127,14 +128,14 @@
           <span class="lang-tag">{langBadge(v.lang)}</span>
           <span class="variant-name">{v.name}</span>
           <span class="variant-version">v{v.version}</span>
-          {#if variantHealth}
+          {#if variantHealth && v.enabled}
             <span class="health-pill" class:health-pill-error={variantHealth.status === "error"}
               title={t("extensions.health.lastCheck", { time: healthTime(variantHealth) })}>
               {variantHealth.status === "ok" ? t("extensions.health.operational", { count: variantHealth.resultCount ?? 0 }) : (variantHealth.message ?? t("extensions.health.unknownIssue"))}
             </span>
           {/if}
-          {#if v.installed}
-            <button class="health-check-btn" disabled={checkingHealthIds.has(v.id)}
+          {#if v.installed && v.enabled}
+            <button class="health-check-btn" disabled={healthScanRunning || checkingHealthIds.has(v.id)}
               onclick={(event) => { event.stopPropagation(); onCheckHealth(v); }}
               title={t("extensions.health.check")}>
               {#if checkingHealthIds.has(v.id)}<CircleNotch size={12} weight="light" class="anim-spin" />{:else}↻{/if}
