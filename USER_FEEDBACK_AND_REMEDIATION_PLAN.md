@@ -169,7 +169,16 @@ A implementação atual conta lacunas inteiras, ignora especiais/decimais e dupl
 - Deixar claro quando o dado é indisponível ou a checagem é inconclusiva.
 - Reutilizar o mesmo inventário no cartão global, detalhe e migração.
 
-**Aceite:** sequência 1,2,3,7,8 mostra quatro ausentes entre 3 e 7; sequência 3,34,35,36,37,38 mostra 30 entre 3 e 34 se a regra de numeração confirmar a continuidade; total no topo igual à soma de intervalos; números especiais não geram lacunas falsas.
+**Aceite:** sequência 1,2,3,7,8 mostra três ausentes (4–6) entre 3 e 7; sequência 3,34,35,36,37,38 mostra 30 entre 3 e 34 quando a regra de numeração confirma a continuidade; total no topo igual à soma dos intervalos; números especiais não geram lacunas falsas.
+
+**Status em 18/12/2026 — implementado no Moku (`6f7465da7b89355bbaceaa49b92b2740e7914edb`):**
+- `analyzeMissingChapterNumbers()` agora devolve os intervalos completos (`after`, `before`, `missingCount`, `firstMissing`, `lastMissing`); o total é calculado pela soma desses intervalos.
+- A regra conservadora foi mantida: números decimais/especiais são ignorados, cópias de scanlators são deduplicadas, e saltos sem nenhum passo unitário observado permanecem inconclusivos.
+- O número original da fonte é preservado em `sourceChapterNumber`, separado do número que o Moku pode inferir do título; a checagem não usa números inventados a partir do texto do capítulo.
+- A lista de capítulos mostra o resumo e os intervalos no detalhe; no modo lista há um marcador na divisória da faixa e no modo grade há um indicador acessível. Marcadores só aparecem quando as duas extremidades estão visíveis e a ordenação é por número; filtros/ordenações não numéricas não colocam separadores em posições enganosas.
+- Busca global e migração continuam compartilhando o cache limitado de `chapterInventory.ts`; o detalhe analisa o inventário de capítulos que o Moku já sincronizou no carregamento normal, usando o mesmo helper, sem disparar uma segunda sincronização remota paralela.
+- Testes cobrem as sequências de referência, intervalos múltiplos, scanlators duplicados, decimais/especiais, sequências inconclusivas e posicionamento do marcador com ordenação ascendente/descendente e filtros.
+- Moku Actions #230 / run `50398962870`: **success** em diagnóstico Svelte/TypeScript, checagem de interface, testes unitários e build de produção.
 
 ### 4.2. Resultado e capa primeiro, capítulos em segundo plano (P0)
 

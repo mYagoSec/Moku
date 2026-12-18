@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 18/12/2026  
-**Estado atual:** biblioteca real validada em perfil de teste isolado (453 obras; backup auditado com 67.185 capítulos, 820 históricos e 423 capas em cache); biblioteca original do Suwayomi permanece intacta. As implementações recentes incluem diagnóstico consolidado de saúde das extensões, ajuste estrutural da Home em zoom geral e persistência/recuperação da migração em lote. O bloco mais recente adiciona retry individual de itens FAILED/SKIPPED e retry de carryover de bookmarks incompleto: Moku commit funcional `f70f59432e170d329c128f5d6eac90e255a7fd6a`, Actions #228 e #229 **success**; Tsunagu commits `0bd6cd093e67603e87b6253235c9023a99f23484`, `082291869f9b1141a0b7cb6448fa8e8980e79b83`, `55ec76cb87a164edc7a13345d53d9ed1f9cbbdd2` e teste ampliado `b9d4abdfcaba197db115bfae653e9c9d2151488d`; Actions #190 push em fila e #191 PR em andamento na última consulta. Os checks #188/#189 ainda estavam em andamento no commit pai `55ec76c`. Os dois forks continuam trabalhando somente em `work/windows-desktop`; validação manual integrada no Moku Test/Windows segue pendente. PR #1 do Tsunagu permanece draft e não deve ser mesclado. Nenhum instalador foi gerado e nenhuma instalação/dado original do Suwayomi foi alterado.  
+**Estado atual:** biblioteca real validada em perfil de teste isolado (453 obras; backup auditado com 67.185 capítulos, 820 históricos e 423 capas em cache); biblioteca original do Suwayomi permanece intacta. As implementações recentes incluem diagnóstico de saúde das extensões, Home responsiva ao zoom, persistência/recuperação de migração em lote, retry individual de FAILED/SKIPPED e análise detalhada de intervalos de capítulos ausentes. Moku: retry de migração em `f70f594`, intervalos de capítulos em `6f7465d`; Actions #228, #229 e #230 **success**. Tsunagu: retry seguro em `b9d4abd`; Actions #188–#191 com #190/#191 **success** no head final. Os dois forks continuam somente em `work/windows-desktop`; validação manual integrada no Moku Test/Windows segue pendente. PR #1 do Tsunagu permanece draft e não deve ser mesclado. Nenhum instalador foi gerado e nenhum dado original do Suwayomi foi alterado.  
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -2855,13 +2855,40 @@ Nenhum repositório upstream, branch `main`, dado original do Suwayomi ou instal
 - Adicionadas traduções para inglês e chinês simplificado.
 
 ### CI, validação e limites
-- Moku Actions #228 / run `50394444891`, no commit `f70f594`: **success** — Svelte/TypeScript diagnostics, interface translation checks, unit tests e production frontend build.
-- Tsunagu Actions #190 / run `50395337030` (push, queued) e #191 / run `50395345108` (PR, in progress), no head `b9d4abd`: aguardando/concluindo backend build/vet/test, cross-compile e sandbox Gradle tests. Os runs #188/#189 ainda estavam em andamento no commit pai `55ec76c`; os runs #183–#186 foram tentativas anteriores que falharam durante o desenvolvimento do novo teste, antes das correções de fixture.
+- Moku Actions #228 / run `50394444891`, no commit `f70f594`: **success** — Svelte/TypeScript diagnostics, interface translation checks, unit tests e production frontend build. Moku Actions #229 / run `50394824489`, no commit documental de sincronização: **success**.
+- Tsunagu Actions #190 / run `50395337030` (push) e #191 / run `50395345108` (PR), ambos no head `b9d4abd`: **success**, incluindo backend build/vet/test, cross-compile e sandbox Gradle tests. Os runs #188/#189 no commit pai `55ec76c` também terminaram com **success**. Os runs #183–#187 foram tentativas anteriores que falharam durante o desenvolvimento/ajuste do teste; não representam o estado final.
 - Nenhuma validação manual no Windows foi feita nesta etapa. O CI não substitui o teste no perfil isolado Moku Test, especialmente de retry real de falha/cancelamento e de bookmarks parcialmente transferidos.
 - Nenhum instalador foi gerado. Nenhum dado da biblioteca original do Suwayomi foi lido ou alterado nesta implementação; os testes usam banco temporário.
 
 ### Próxima etapa
 - Fazer a rodada consolidada de validação manual no Moku Test/Windows para migração em lote: falha de destino, cancelamento individual/global, retry de FAILED/SKIPPED, encerramento/reabertura do aplicativo, preservação da revisão e retry de bookmarks/carryover. Confirmar também que itens já migrados nunca são repetidos e que o snapshot só desaparece quando todos os itens e carryovers relevantes estiverem resolvidos.
 - Incluir na mesma rodada integrada os recursos que já estão aguardando validação visual/operacional: variantes de idioma, filtros nativos, pesquisa, painel de saúde das extensões, Home em zoom e FlareSolverr.
+
+Nenhum repositório upstream, branch `main`, PR #1, instalação normal ou dado original do Suwayomi foi alterado.
+
+
+## 73. Detalhamento dos intervalos de capítulos ausentes — 18/12/2026
+
+### Análise e dados
+- Commit funcional Moku: `6f7465da7b89355bbaceaa49b92b2740e7914edb` — `feat(series): show confirmed missing chapter ranges`.
+- `chapterGaps.ts` agora retorna `ChapterGapAnalysis`, com o total e as faixas `after`, `before`, `missingCount`, `firstMissing`, `lastMissing`. O total é sempre derivado da soma das faixas; a API antiga `countMissingChapterNumbers()` permanece compatível.
+- A análise continua conservadora: exige pelo menos um passo unitário observado para confirmar uma numeração que tenha saltos; deduplica releases de scanlators; ignora capítulos decimais/especiais, valores inválidos e números não positivos. Sequências esparsas sem evidência de numeração unitária ficam como inconclusivas.
+- `Chapter.sourceChapterNumber` guarda o número original entregue pela fonte e fica separado de `chapterNumber`, que também pode ser inferido do título. A análise usa somente o número original, evitando produzir lacunas a partir de heurísticas de nome.
+- `chapterInventory.ts` agora guarda tanto o total como as faixas e expõe o helper de análise comum. Cartões de busca e migração continuam compartilhando o cache temporário limitado; o detalhe usa a lista de capítulos já sincronizada pelo carregamento normal da obra e o mesmo helper, sem iniciar outra sincronização remota em paralelo.
+
+### Interface
+- A página de detalhes mostra o estado de verificação, indisponibilidade ou inconclusividade; quando há resultado confiável, mostra o total e todas as faixas explicadas (por exemplo, `4–33 missing (between 3 and 34)`).
+- Na ordenação numérica, o modo lista coloca um marcador na divisória da faixa e o modo grade apresenta um indicador acessível com o intervalo no tooltip. Marcadores só aparecem quando as duas extremidades continuam visíveis; filtros que escondem um dos limites não colocam um divisor enganoso. Ordenações por fonte/data mantêm o resumo, sem inventar posição na lista.
+
+### Testes, CI e validação
+- `chapterGaps.test.ts` cobre sequências contínuas, a sequência `1,2,3,7,8` (3 ausentes), a faixa longa `3,34,35,36,37,38` (30 ausentes entre 3 e 34), múltiplas faixas, duplicatas de scanlator, decimais/especiais, sequência inconclusiva, entradas inválidas e posicionamento do marcador ascendente/descendente com limites ocultos por filtros.
+- Moku Actions #230 / run `50398962870`, no commit `6f7465d`: **success**. Passaram Svelte/TypeScript diagnostics, interface translation checks, unit tests e production frontend build.
+- Tsunagu não recebeu alteração funcional neste bloco. Os checks #190 push e #191 PR continuam **success** no head `b9d4abd`; PR #1 permanece aberto como draft e não deve ser mesclado.
+- Ainda falta validação visual/manual no Windows para conferir as divisórias em listas longas, grade, ordenação ascendente/descendente e diferentes filtros. Isso fica junto da rodada integrada no perfil isolado Moku Test; não é necessário instalar uma build para cada pequena alteração.
+- Nenhum instalador foi gerado. Nenhum dado da biblioteca original do Suwayomi foi lido ou alterado nesta etapa.
+
+### Próxima tarefa
+- Próximo P0 do plano: auditar e corrigir o Quick Add da busca Source. Confirmar a identidade real do `SearchResult` versus o `mediaId` interno; resolver por `extensionId + sourceEntryId` antes de salvar; abrir um seletor de pasta real antes de adicionar; Cancel deve deixar a biblioteca intacta; só atualizar estado e toast após confirmação do servidor.
+- A validação integrada dos blocos pendentes segue consolidada no Moku Test/Windows, sem recorrer à biblioteca original do Suwayomi.
 
 Nenhum repositório upstream, branch `main`, PR #1, instalação normal ou dado original do Suwayomi foi alterado.
