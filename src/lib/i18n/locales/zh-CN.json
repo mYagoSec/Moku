@@ -1191,7 +1191,11 @@
       "refreshNotInLibrary": "未入库的作品会自动刷新章节。",
       "removeFailed": "移除失败",
       "removedFromLibrary": "已移出库",
-      "unknownError": "未知错误"
+      "unknownError": "未知错误",
+      "folderAddedTitle": "已添加到文件夹",
+      "folderAddedBody": "{{title}} 已添加到 {{folder}}。",
+      "folderRemovedTitle": "已从文件夹移除",
+      "folderRemovedBody": "{{title}} 已从 {{folder}} 移除。"
     },
     "errors": {
       "cloudflare": "此源受 Cloudflare 防护。"

@@ -1458,7 +1458,11 @@
       "markUnreadFailed": "Couldn't mark as unread",
       "deleteFailed_one": "Couldn't delete {{count}} download",
       "deleteFailed_other": "Couldn't delete {{count}} downloads",
-      "folderFailed": "Couldn't update folders"
+      "folderFailed": "Couldn't update folders",
+      "folderAddedTitle": "Added to folder",
+      "folderAddedBody": "{{title}} was added to {{folder}}.",
+      "folderRemovedTitle": "Removed from folder",
+      "folderRemovedBody": "{{title}} was removed from {{folder}}."
     },
     "menu": {
       "markRead": "Mark as read",

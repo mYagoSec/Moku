@@ -26,6 +26,7 @@
   import type { Manga } from "#lib/types/index.ts";
   import type { Folder as TsunaguFolder } from "#lib/server-adapters/types.ts";
   import ModalBlur from '#lib/components/shared/ui/ModalBlur.svelte';
+  import { selectPortal } from "#lib/core/ui/selectPortal.ts";
   import { t, type MessageKey } from "#lib/i18n/index.svelte.ts";
 
   const STATUS_LABELS: Record<string, MessageKey> = {
@@ -48,6 +49,9 @@
   let queueingAll                 = $state(false);
   let fetchError: MessageKey | null = $state(null);
   let folderRef: HTMLDivElement   = $state() as HTMLDivElement;
+  let folderTrigger: HTMLButtonElement | undefined = $state();
+  let folderMenuRef: HTMLDivElement | undefined = $state();
+  let folderBusyIds: Set<string> = $state(new Set());
 
   let linkPickerOpen           = $state(false);
   let coverPickerOpen          = $state(false);
@@ -184,11 +188,25 @@
   }
 
   async function toggleFolder(folder: TsunaguFolder) {
-    if (!mangaId) return;
+    if (!mangaId || folderBusyIds.has(folder.id)) return;
+    const wasIn = mangaFolders.some((f) => f.id === folder.id);
+    const busy = new Set(folderBusyIds);
+    busy.add(folder.id);
+    folderBusyIds = busy;
     try {
-      await setInFolder(mangaId, folder.id, !mangaFolders.some((f) => f.id === folder.id));
+      await setInFolder(mangaId, folder.id, !wasIn);
+      const title = displayManga?.title ?? t("common.unknown");
+      addToast({
+        kind: "success",
+        title: t(wasIn ? "series.detail.folderRemovedTitle" : "series.detail.folderAddedTitle"),
+        body: t(wasIn ? "series.detail.folderRemovedBody" : "series.detail.folderAddedBody", { title, folder: folder.name }),
+      });
     } catch (e) {
       addToast({ kind: "error", title: t("series.detail.folderFailed"), body: errorMessage(e) });
+    } finally {
+      const next = new Set(folderBusyIds);
+      next.delete(folder.id);
+      folderBusyIds = next;
     }
   }
 
@@ -198,6 +216,12 @@
     try {
       const folder = await createFolder(name);
       await setInFolder(mangaId, folder.id, true);
+      const title = displayManga?.title ?? t("common.unknown");
+      addToast({
+        kind: "success",
+        title: t("series.detail.folderAddedTitle"),
+        body: t("series.detail.folderAddedBody", { title, folder: folder.name }),
+      });
     } catch (e) {
       addToast({ kind: "error", title: t("series.detail.folderFailed"), body: errorMessage(e) });
     }
@@ -205,7 +229,10 @@
   }
 
   function handleFolderOutside(e: MouseEvent) {
-    if (folderRef && !folderRef.contains(e.target as Node)) {
+    const target = e.target as Node;
+    const insideTrigger = !!folderRef?.contains(target);
+    const insidePortal = !!folderMenuRef?.contains(target);
+    if (!insideTrigger && !insidePortal) {
       folderOpen = false; creatingFolder = false; newFolderName = "";
     }
   }
@@ -270,6 +297,7 @@
           <button
             class="action-btn"
             class:active={mangaFolders.length > 0}
+            bind:this={folderTrigger}
             onclick={() => folderOpen = !folderOpen}
           >
             <span class="action-icon">
@@ -281,7 +309,7 @@
           </button>
 
           {#if folderOpen}
-            <div class="folder-menu">
+            <div bind:this={folderMenuRef} use:selectPortal={folderTrigger} class="folder-menu">
               {#if libraryState.loading}
                 <p class="folder-empty">{t("common.loading")}</p>
               {:else if libraryState.folders.length === 0 && !creatingFolder}
@@ -291,7 +319,7 @@
                 <div class="folder-list">
                   {#each libraryState.folders as folder}
                     {@const isIn = mangaFolders.some((f) => f.id === folder.id)}
-                    <button class="folder-item" class:folder-item-on={isIn} onclick={() => toggleFolder(folder)}>
+                    <button class="folder-item" class:folder-item-on={isIn} disabled={folderBusyIds.has(folder.id)} onclick={() => void toggleFolder(folder)}>
                       <Folder size={12} weight={isIn ? "fill" : "light"} />
                       {isIn ? "✓ " : ""}{folder.name}
                     </button>
@@ -601,13 +629,13 @@
 
   .folder-wrap { position: relative; width: 100%; }
   .folder-menu {
-    position: absolute; top: calc(100% + 4px); left: 0; right: 0;
+    position: fixed; width: min(280px, calc(100vw - 16px)); max-height: min(70vh, 360px); overflow-y: auto;
     background: var(--bg-raised);
     border: 1px solid var(--border-base); border-radius: var(--radius-md);
     padding: var(--sp-1);
     display: flex; flex-direction: column; gap: 1px;
     box-shadow: 0 8px 24px rgba(0,0,0,0.5);
-    z-index: 10;
+    z-index: var(--z-popover);
     animation: scaleIn 0.1s ease both;
     transform-origin: top center;
   }
