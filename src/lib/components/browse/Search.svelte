@@ -189,17 +189,23 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
         const page = getPopularNextPage(popular_nextPageBySource, src.id);
         if (!page) return;
 
+        const finishSource = startPerformanceSpan(`browse.popular.source:${src.displayName}`);
+        let sourceStatus: PerformanceSampleStatus = "success";
         try {
           const result = await tsunagu.popularManga(src.id, page, signal);
-          if (signal.aborted) return;
+          if (signal.aborted) { sourceStatus = "cancelled"; return; }
           setPopularPageResult(popular_nextPageBySource, src.id, page, result.hasNextPage);
           resultsBySource.set(
             src.id,
             result.results.map((r) => toBrowseManga(r, src.id, undefined, src.contentType)),
           );
+          sourceStatus = result.results.length > 0 ? "success" : "empty";
         } catch {
+          sourceStatus = signal.aborted ? "cancelled" : "error";
           // Keep the current page for a later load-more attempt, not this same round.
           failedSourceIds.add(src.id);
+        } finally {
+          finishSource(sourceStatus);
         }
       }, signal);
 

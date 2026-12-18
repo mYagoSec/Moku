@@ -295,17 +295,24 @@
     popFirstCoverFinish = null;
     const ctrl = new AbortController();
     kw_abortCtrl = ctrl;
+    const finishFirstResponse = startPerformanceSpan("browse.keyword.first_response");
     const finishFirstResult = startPerformanceSpan("browse.keyword.first_result");
     const finishFirstPage = startPerformanceSpan("browse.keyword.first_page_complete");
     const finishFirstCover = startPerformanceSpan("browse.keyword.first_cover");
     kwFirstCoverFinish = finishFirstCover;
     let firstResponseRecorded = false;
+    let firstResultRecorded = false;
     let successfulResponses = 0;
     let resultCount = 0;
 
     const recordFirstResponse = (status: PerformanceSampleStatus) => {
       if (firstResponseRecorded) return;
       firstResponseRecorded = true;
+      finishFirstResponse(status);
+    };
+    const recordFirstResult = (status: PerformanceSampleStatus) => {
+      if (firstResultRecorded) return;
+      firstResultRecorded = true;
       finishFirstResult(status);
     };
 
@@ -315,31 +322,41 @@
 
     await Promise.allSettled(visible.map(async (src) => {
       const idx = idxOf.get(src.id)!;
+      const finishSource = startPerformanceSpan(`browse.keyword.source:${src.displayName}`);
+      let sourceStatus: PerformanceSampleStatus = "success";
       try {
         const pkgName = src.id;
         const result = await tsunagu.search(pkgName, trimmed, 1, undefined, ctrl.signal);
-        if (ctrl.signal.aborted) return;
+        if (ctrl.signal.aborted) { sourceStatus = "cancelled"; return; }
         const mangas = rankSearchResultsByTitle(
           result.results.map((r) => toBrowseManga(r, pkgName, src.id, src.contentType)),
           trimmed,
         );
         successfulResponses++;
         resultCount += mangas.length;
-        recordFirstResponse(mangas.length > 0 ? "success" : "empty");
+        sourceStatus = mangas.length > 0 ? "success" : "empty";
+        recordFirstResponse(sourceStatus);
+        if (mangas.length > 0) recordFirstResult("success");
         kw_results[idx] = { ...kw_results[idx], mangas, loading: false, page: 1, hasMore: !!result.hasNextPage };
       } catch (e: any) {
-        if (ctrl.signal.aborted || e?.name === "AbortError") return;
+        if (ctrl.signal.aborted || e?.name === "AbortError") { sourceStatus = "cancelled"; return; }
         const info = sourceErrorInfo(e);
-        recordFirstResponse(info?.code === "SOURCE_NOT_FOUND" ? "empty" : "error");
+        sourceStatus = info?.code === "SOURCE_NOT_FOUND" ? "empty" : "error";
+        recordFirstResponse(sourceStatus);
         if (info?.code === "SOURCE_NOT_FOUND") {
           kw_results[idx] = { ...kw_results[idx], loading: false, error: null };
         } else {
           kw_results[idx] = { ...kw_results[idx], loading: false, error: info?.label ?? e.message ?? t("common.error") };
         }
+      } finally {
+        finishSource(sourceStatus);
       }
     }));
 
     if (!firstResponseRecorded) recordFirstResponse(ctrl.signal.aborted ? "cancelled" : "empty");
+    if (!firstResultRecorded) {
+      recordFirstResult(ctrl.signal.aborted ? "cancelled" : resultCount > 0 ? "success" : successfulResponses > 0 ? "empty" : "error");
+    }
     finishFirstPage(ctrl.signal.aborted ? "cancelled" : resultCount > 0 ? "success" : successfulResponses > 0 ? "empty" : "error");
     if (kwFirstCoverFinish === finishFirstCover && resultCount === 0) {
       finishFirstCover(ctrl.signal.aborted ? "cancelled" : successfulResponses > 0 ? "empty" : "error");
