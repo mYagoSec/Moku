@@ -2718,3 +2718,38 @@ Tsunagu:
 7. Depois desses testes, retomar importação do backup e medição da performance de carregamento inicial.
 
 Nenhum instalador foi gerado. Nenhum repositório upstream/original, branch main ou dado original do Suwayomi foi alterado.
+
+## 69. Diagnóstico consolidado da saúde das extensões — 18/12/2026
+
+### Auditoria do que já existia
+- O Moku já classificava erros de fontes em `src/lib/core/sourceErrors.ts`, separando Cloudflare, fonte não encontrada, indisponibilidade, limitação de taxa, falha de rede/timeout, parsing e erro interno.
+- `Extensions.svelte` já oferecia uma verificação individual leve por extensão instalada, usando uma página de Latest ou Popular e guardando `checkedAt`, estado, quantidade de resultados e eventual código/mensagem de erro em `Settings.extensionHealth`.
+- `ExtensionCard.svelte` já exibia o último estado verificado, e o fluxo de remoção já alertava quando havia obras vinculadas à extensão.
+- A lacuna real era não existir uma visão consolidada nem uma verificação manual em lote; era necessário abrir cada extensão para descobrir o estado. Também não havia limpeza dos registros persistidos de extensões posteriormente removidas.
+- O Tsunagu já classifica as falhas de execução das fontes no sandbox (`sandbox/src/main/kotlin/tsunagu/grpc/SourceErrors.kt`). Não era necessário criar uma segunda implementação no backend.
+
+### Implementação no Moku
+- Commit funcional `ba7f013468bfa211d8b6cf9f72d04852311059f9` — `feat(extensions): add consolidated source health diagnostics`.
+- Novo painel `ExtensionHealthPanel.svelte`, acessível pelo botão de saúde na barra da página Extensions.
+- Resumo e filtros para todas, respondendo, com problemas, ainda não verificadas e desativadas.
+- A lista mostra variante/idioma, package name, versão, estado, último horário de verificação, código de erro e quantidade de obras vinculadas.
+- A checagem individual continua disponível para extensões instaladas e habilitadas; extensões desativadas não são consultadas nem apresentadas como falhas recentes.
+- Botão para verificar todas as extensões instaladas e habilitadas, com no máximo duas consultas simultâneas. Cada checagem requisita somente uma página de Latest ou Popular.
+- A fila mostra progresso e pode ser parada. Parar/fechar o painel impede o despacho de novas consultas, mas permite que as consultas já iniciadas terminem com segurança.
+- O estado é persistido nas configurações locais já existentes. Ao recarregar a lista de extensões instaladas, registros inválidos e registros de extensões removidas são descartados; registros de extensões instaladas porém desativadas são preservados.
+- Novos helpers puros e testes em `extensionHealth.ts` e `extensionHealth.test.ts`.
+- O painel informa explicitamente que uma resposta positiva significa que a fonte respondeu à consulta de teste; não garante que todos os capítulos ou páginas do site estejam acessíveis.
+- Nenhum código funcional do Tsunagu foi alterado nesta etapa.
+
+### CI e validação
+- Moku Actions #211 / run `50375031335`, commit `ba7f013468bfa211d8b6cf9f72d04852311059f9`: **success**.
+- Passaram Svelte/TypeScript diagnostics, interface translation checks, unit tests e production frontend build.
+- A validação é automatizada. Ainda não houve instalação/execução visual no Windows; esta funcionalidade entra na próxima rodada consolidada de teste, em vez de pedir ao usuário uma instalação para cada alteração pequena.
+- Nenhum instalador foi gerado nesta etapa.
+- Tsunagu permanece no head documental `730ad4890fc93acb22cd9158b7dead107ce92637`; CI #174 / `50371752131` terminou com **success** (sandbox e backend). PR #1 continua draft e sem merge.
+
+### Próxima tarefa do roadmap
+- Próximo bloco funcional: auditar e corrigir o encaixe da Home em zoom geral acima/abaixo de 100%, preservando exatamente a organização e a posição relativa dos componentes; não fazer redesign nem misturar o zoom geral com o zoom do leitor.
+- A validação manual integrada de saúde das fontes, idiomas, pesquisa, filtros, ficha/leitura, FlareSolverr, migração e backup fica reservada para uma build consolidada futura do Moku Test.
+
+Nenhum repositório upstream, branch `main`, dado original do Suwayomi ou instalação normal foi alterado.
