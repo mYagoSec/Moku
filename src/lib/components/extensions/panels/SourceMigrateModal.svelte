@@ -89,8 +89,8 @@
       previousJobId,
       reviewedItems: activeReviewedItems.map(item => ({ ...item })),
       reviewDraft: reviewDraftForJob,
-      originSourceName,
-      originSourceIconUrl,
+      originSourceName: originalSourceName,
+      originSourceIconUrl: originalSourceIconUrl,
       carriedMediaIds: carryover.snapshot(),
       oldChaptersByMediaId: Object.fromEntries(
         [...oldChapters].map(([mediaId, chapters]) => [mediaId, chapters.map(({ id, number }) => ({ id, number }))]),
