@@ -2604,14 +2604,14 @@ Validação final: Moku Desktop Validation #193, run `50364781697`, concluído c
 Moku:
 - Branch de desenvolvimento: `work/windows-desktop`.
 - Último commit funcional (código): `5eab2a331d32385bbf5417d3d3f6dbbf1fe3577b`, validado pelo Moku Desktop Validation #208. O HEAD posterior da branch pode incluir commits exclusivamente documentais.
-- Último CI: #193 / `50364781697`, sucesso.
+- Último CI de código: #208 / `50371205778`, sucesso (diagnósticos, traduções, testes unitários e build de produção). O run #209 é apenas a validação do commit documental.
 - Sem instalador gerado para estas alterações pequenas.
 - Alterações desta sessão limitadas aos arquivos do frontend Moku listados acima e aos testes/traduções correspondentes.
 
 Tsunagu:
 - Branch de desenvolvimento: `work/windows-desktop`.
 - Último commit funcional (código): `ee31876aefe5c8d3c833b31c70ba03585326d823`; commits posteriores nesta sessão atualizaram apenas o PROJECT_CONTEXT.md. Nenhum código do Tsunagu foi alterado: o conflito GraphQL estava na consulta do Moku e as correções de abertura identificadas também estavam no frontend.
-- CI mais recente observado: #170 / `50272720835`, evento pull_request, sucesso em `ee31876`. Os runs #168 / `50271015631` (push) e #169 / `50271021978` (pull_request) também passaram em `f109c685`.
+- CI: #170 / `50272720835` passou no código `ee31876`; #171 / `50365175573` e #172 / `50366190023` também concluíram com sucesso, incluindo build/vet/test, cross-compile e sandbox Gradle.
 - PR #1 continua como draft/validação; não foi mesclado nem alterado nesta sessão.
 
 Os dois arquivos `PROJECT_CONTEXT.md` devem permanecer byte a byte idênticos. Esta atualização está sendo gravada com o mesmo texto nos dois forks.
@@ -2621,7 +2621,7 @@ Os dois arquivos `PROJECT_CONTEXT.md` devem permanecer byte a byte idênticos. E
 1. Retestar primeiro os bloqueios com o perfil de teste existente e somente as duas fontes All e PT-BR: abrir a fonte PT-BR e validar seus filtros; abrir Tags e validar filtros nativos; fazer uma busca global e alternar entre mostrar/ocultar fontes vazias; abrir uma obra e confirmar capa, detalhes e capítulos. Não é necessário importar backup para esse primeiro teste.
 2. Se a obra continuar falhando, coletar a mensagem completa da resposta GraphQL e as linhas correspondentes de `%APPDATA%\\io.github.MokuProject.Moku.Test\\Tsunagu\\tsunagu.log`. A consulta `mangaInfo/resolveMedia` e a consulta `libraryEntry/media` devem ser diferenciadas no log para identificar se a falha ocorre ao buscar detalhes, sincronizar capítulos ou carregar a ficha armazenada. Não apagar dados para coletar o log.
 3. Verificar FlareSolverr de ponta a ponta: estado reportado pelo backend, conexão/health-check, configuração do usuário e uma fonte realmente protegida por Cloudflare. A existência da consulta GraphQL de status, sozinha, não comprova que a resolução está operacional.
-4. Implementar a configuração de idioma por fonte e simplificar a lista de idiomas apresentada na busca global, preservando a semântica de All para não esconder conteúdo japonês ou outras variantes. Não restringir a descoberta de variantes no backend apenas para reduzir a lista visual.
+4. Preferências globais All/EN/PT-BR, ordem global e exibição independente das variantes foram implementadas no Moku; ver seções 65–68. Falta reteste manual no Windows.
 5. Só depois de os fluxos de instalação limpa, filtros e abertura estarem estáveis, retomar os testes de importação/backup e as melhorias de performance de carregamento inicial.
 
 Nenhum repositório original/upstream, branch `main` ou dado original do Suwayomi foi alterado. Nenhuma instalação normal do Suwayomi foi usada como ambiente de teste.
@@ -2641,10 +2641,10 @@ O Tsunagu não exigiu alteração de código: já fornece a query raiz chapters(
 
 ## 63. CI e continuidade após a separação de capítulos
 
-- Moku: o código funcional mais recente nesta etapa é 9bdd23f39d1677a0d68c564c789121666b591f57, validado pelo run #195 (50365844354) com sucesso. O commit documental Moku anterior, run #194 (50365151058), também concluiu com sucesso.
-- Tsunagu: o código funcional permanece em ee31876aefe5c8d3c833b31c70ba03585326d823. O run #171 (50365175573) foi disparado pela sincronização documental; backend build / vet / test e sandbox gradle test passaram. Na última consulta, o job de cross-compile ainda estava em andamento. O último CI concluído para o código funcional antes dessa execução documental foi #170 (50272720835), sucesso.
+- Moku: o código funcional atual é `5eab2a331d32385bbf5417d3d3f6dbbf1fe3577b`, validado pelo run #208 (`50371205778`) com sucesso.
+- Tsunagu: o código funcional permanece em `ee31876aefe5c8d3c833b31c70ba03585326d823`. Os runs #170 (`50272720835`), #171 (`50365175573`) e #172 (`50366190023`) terminaram com sucesso; #171/#172 também concluíram cross-compile e sandbox Gradle tests.
 - A última alteração de código foi somente no Moku. O Tsunagu permaneceu sem alterações de código.
-- Os arquivos PROJECT_CONTEXT.md nos dois forks foram novamente atualizados com o mesmo conteúdo integral. A igualdade do blob SHA deve ser conferida após os dois commits documentais desta atualização.
+- Os dois arquivos PROJECT_CONTEXT.md foram confirmados byte a byte idênticos, com blob SHA `afc0b8b7a00cf60749417531bd00e81749621a95`.
 
 ## 64. Próximas verificações prioritárias
 
