@@ -4,6 +4,7 @@ import {
   createInstalledExtensionsCache,
   type InstalledExtensionMutation,
 } from "#lib/core/installedExtensionsCache.ts";
+import { startPerformanceSpan } from "#lib/core/performance/performanceMetrics.ts";
 
 const cache = createInstalledExtensionsCache<Extension>(() => tsunagu.installedExtensions(), 30_000);
 
@@ -16,12 +17,16 @@ export const installedExtensionsState = $state({
 });
 
 export async function loadInstalledExtensions(force = false): Promise<Extension[]> {
-  if (!force && cache.isFresh()) {
+  const cacheHit = !force && cache.isFresh();
+  const finish = startPerformanceSpan("extensions.installed_catalog");
+
+  if (cacheHit) {
     const cached = cache.peek() ?? [];
     installedExtensionsState.items = [...cached];
     installedExtensionsState.loaded = true;
     installedExtensionsState.updatedAt = cache.updatedAt();
     installedExtensionsState.error = null;
+    finish("cache_hit");
     return cached;
   }
 
@@ -33,9 +38,11 @@ export async function loadInstalledExtensions(force = false): Promise<Extension[
     installedExtensionsState.items = [...current];
     installedExtensionsState.loaded = true;
     installedExtensionsState.updatedAt = cache.updatedAt();
+    finish("success");
     return current;
   } catch (error: unknown) {
     installedExtensionsState.error = String((error as Error)?.message ?? error);
+    finish("error");
     throw error;
   } finally {
     if (!cache.isLoading()) installedExtensionsState.loading = false;

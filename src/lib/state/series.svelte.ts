@@ -14,6 +14,7 @@ import { sourceErrorInfo }                            from '#lib/core/sourceErro
 import { loadBookmarks, saveBookmarks }           from '#lib/core/persistence/persist.ts'
 import { goto }                                       from '$app/navigation'
 import { t }                                          from '#lib/i18n/index.svelte.ts'
+import { recordPerformanceSample, startPerformanceSpan } from '#lib/core/performance/performanceMetrics.ts'
 
 const CHAPTER_TTL_MS = 2 * 60 * 1000
 const SERIES_TTL_MS  = 5 * 60 * 1000
@@ -132,7 +133,13 @@ class SeriesStore {
   chapterError(mediaId: string)           { return this.#errors.get(mediaId) ?? null }
 
   async loadChapters(mediaId: string, force = false): Promise<void> {
-    if (!force && this.#isFresh(mediaId)) return
+    if (!force && this.#isFresh(mediaId)) {
+      recordPerformanceSample('series.chapter_inventory', 0, 'cache_hit')
+      return
+    }
+
+    const finishMeasurement = startPerformanceSpan('series.chapter_inventory')
+    let measurementStatus: 'success' | 'error' | 'cancelled' | 'partial' = 'success'
 
     this.#abortCtrls.get(mediaId)?.abort()
     const ctrl = new AbortController()
@@ -145,7 +152,7 @@ class SeriesStore {
     try {
       // Fetch title metadata/progress without asking Media.chapters to sync the source.
       const entry = await tsunagu.libraryEntry(mediaId)
-      if (ctrl.signal.aborted) return
+      if (ctrl.signal.aborted) { measurementStatus = 'cancelled'; return }
       if (!entry) throw new Error(`Media ${mediaId} not found`)
 
       let chapters: TsunaguChapter[]
@@ -156,8 +163,9 @@ class SeriesStore {
           // source error cannot invalidate the title's metadata response.
           chapters = await tsunagu.syncChapters(mediaId)
         } catch (error) {
-          if (ctrl.signal.aborted) return
+          if (ctrl.signal.aborted) { measurementStatus = 'cancelled'; return }
           syncError = error
+          measurementStatus = 'partial'
           // Show any previously stored chapters even when the source is unavailable.
           chapters = await tsunagu.chapters(mediaId).catch(() => [])
         }
@@ -165,7 +173,7 @@ class SeriesStore {
         // Local titles and titles whose extension was removed use their stored rows.
         chapters = await tsunagu.chapters(mediaId)
       }
-      if (ctrl.signal.aborted) return
+      if (ctrl.signal.aborted) { measurementStatus = 'cancelled'; return }
 
       this.#setChapters(mediaId, applyProgress(chapters.map((c, i) => mapChapter(c, mediaId, i)), entry.readingProgress))
       void this.#loadResumePoint(mediaId)
@@ -178,13 +186,15 @@ class SeriesStore {
         this.#errors = new Map(this.#errors).set(mediaId, msg)
       }
     } catch (e: unknown) {
-      if ((e as { name?: string }).name === 'AbortError') return
+      if ((e as { name?: string }).name === 'AbortError') { measurementStatus = 'cancelled'; return }
+      measurementStatus = 'error'
       const info = sourceErrorInfo(e)
       const msg = info
         ? (info.cloudflare ? t('series.errors.cloudflare') : `${info.label} — ${info.message}`)
         : (e instanceof Error ? e.message : String(e))
       this.#errors = new Map(this.#errors).set(mediaId, msg)
     } finally {
+      finishMeasurement(measurementStatus)
       if (!ctrl.signal.aborted) {
         const next = new Set(this.#loading)
         next.delete(mediaId)
@@ -354,18 +364,27 @@ type SeriesRef = Pick<Manga, 'id' | 'extensionId' | 'sourceEntryId'> & { inLibra
 export async function loadSeriesMetadata(m: SeriesRef, force = false): Promise<Manga> {
   const key = CACHE_KEYS.MANGA(m.id)
   if (force) cache.clear(key)
-  return cache.get(key, async () => {
-    // Resolve unconfirmed source membership without requesting chapters.
-    if (m.inLibrary !== true && m.extensionId && m.sourceEntryId) {
-      await tsunagu.mangaInfo(m.extensionId, m.sourceEntryId, false).catch(e => console.warn('series: source details failed', e))
-    }
-    const entry = await tsunagu.libraryEntry(m.id)
-    if (!entry) throw new Error(`Media ${m.id} not found`)
-    if (entry.extensionId) adoptLegacyKeys([[ `${entry.extensionId}:${entry.externalId}`, entry.id ]])
-    if (force) seriesState.invalidateChapters(m.id)
-    seriesState.ingestEntry(entry)
-    return mapEntryToManga(entry)
-  }, SERIES_TTL_MS)
+  const cacheHit = !force && cache.ageOf(key) !== undefined
+  const finishMeasurement = startPerformanceSpan("series.metadata")
+  try {
+    const manga = await cache.get(key, async () => {
+      // Resolve unconfirmed source membership without requesting chapters.
+      if (m.inLibrary !== true && m.extensionId && m.sourceEntryId) {
+        await tsunagu.mangaInfo(m.extensionId, m.sourceEntryId, false).catch(e => console.warn('series: source details failed', e))
+      }
+      const entry = await tsunagu.libraryEntry(m.id)
+      if (!entry) throw new Error(`Media ${m.id} not found`)
+      if (entry.extensionId) adoptLegacyKeys([[ `${entry.extensionId}:${entry.externalId}`, entry.id ]])
+      if (force) seriesState.invalidateChapters(m.id)
+      seriesState.ingestEntry(entry)
+      return mapEntryToManga(entry)
+    }, SERIES_TTL_MS)
+    finishMeasurement(cacheHit ? "cache_hit" : "success")
+    return manga
+  } catch (error) {
+    finishMeasurement("error")
+    throw error
+  }
 }
 
 // Reader and full series-page callers keep the original contract: metadata and chapters are ready on return.

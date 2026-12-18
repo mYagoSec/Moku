@@ -23,6 +23,7 @@
   import { langBadge } from "#lib/core/lang.ts";
   import { filterEnabledSources, setSourceEnabled } from "#lib/components/browse/lib/sourceParticipation.ts";
   import { t, tSplit } from "#lib/i18n/index.svelte.ts";
+  import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/performance/performanceMetrics.ts";
 
   interface Props {
     allSources:        Source[];
@@ -64,6 +65,8 @@
   let kw_pending        = $state(false);
   let kw_resultsEl: HTMLDivElement | undefined = $state();
   let kw_restoreScrollTop = $state<number | null>(restoredKeywordSearch?.scrollTop ?? null);
+  let kwFirstCoverFinish: ((status?: PerformanceSampleStatus) => void) | null = null;
+  let popFirstCoverFinish: ((status?: PerformanceSampleStatus) => void) | null = null;
 
   const kw_recentSearches = $derived(settingsState.settings.searchHistory ?? []);
 
@@ -253,6 +256,28 @@
     );
   });
 
+  function kwRecordFirstCover() {
+    if (kw_localQuery.trim() && kwFirstCoverFinish) {
+      kwFirstCoverFinish("success");
+      kwFirstCoverFinish = null;
+    } else if (!kw_localQuery.trim() && popFirstCoverFinish) {
+      popFirstCoverFinish("success");
+      popFirstCoverFinish = null;
+    }
+  }
+
+  $effect(() => {
+    const loading = popularLoading;
+    const hasResults = popularResults.length > 0;
+    const isPopularView = !kw_localQuery.trim();
+    if (isPopularView && loading && !hasResults && !popFirstCoverFinish) {
+      popFirstCoverFinish = startPerformanceSpan("browse.popular.first_cover");
+    } else if (isPopularView && !loading && !hasResults && popFirstCoverFinish) {
+      popFirstCoverFinish("empty");
+      popFirstCoverFinish = null;
+    }
+  });
+
   async function kwDoSearch(q: string) {
     const trimmed = q.trim();
     if (!trimmed) return;
@@ -264,8 +289,25 @@
     }
 
     kw_abortCtrl?.abort();
+    kwFirstCoverFinish?.("cancelled");
+    kwFirstCoverFinish = null;
+    popFirstCoverFinish?.("cancelled");
+    popFirstCoverFinish = null;
     const ctrl = new AbortController();
     kw_abortCtrl = ctrl;
+    const finishFirstResult = startPerformanceSpan("browse.keyword.first_result");
+    const finishFirstPage = startPerformanceSpan("browse.keyword.first_page_complete");
+    const finishFirstCover = startPerformanceSpan("browse.keyword.first_cover");
+    kwFirstCoverFinish = finishFirstCover;
+    let firstResponseRecorded = false;
+    let successfulResponses = 0;
+    let resultCount = 0;
+
+    const recordFirstResponse = (status: PerformanceSampleStatus) => {
+      if (firstResponseRecorded) return;
+      firstResponseRecorded = true;
+      finishFirstResult(status);
+    };
 
     kw_results = visible.map((src) => ({ source: src, mangas: [], loading: true, error: null, page: 1, hasMore: false }));
     kw_renderCount = GROUP_RENDER_PAGE;
@@ -281,10 +323,14 @@
           result.results.map((r) => toBrowseManga(r, pkgName, src.id, src.contentType)),
           trimmed,
         );
+        successfulResponses++;
+        resultCount += mangas.length;
+        recordFirstResponse(mangas.length > 0 ? "success" : "empty");
         kw_results[idx] = { ...kw_results[idx], mangas, loading: false, page: 1, hasMore: !!result.hasNextPage };
       } catch (e: any) {
         if (ctrl.signal.aborted || e?.name === "AbortError") return;
         const info = sourceErrorInfo(e);
+        recordFirstResponse(info?.code === "SOURCE_NOT_FOUND" ? "empty" : "error");
         if (info?.code === "SOURCE_NOT_FOUND") {
           kw_results[idx] = { ...kw_results[idx], loading: false, error: null };
         } else {
@@ -292,6 +338,13 @@
         }
       }
     }));
+
+    if (!firstResponseRecorded) recordFirstResponse(ctrl.signal.aborted ? "cancelled" : "empty");
+    finishFirstPage(ctrl.signal.aborted ? "cancelled" : resultCount > 0 ? "success" : successfulResponses > 0 ? "empty" : "error");
+    if (kwFirstCoverFinish === finishFirstCover && resultCount === 0) {
+      finishFirstCover(ctrl.signal.aborted ? "cancelled" : successfulResponses > 0 ? "empty" : "error");
+      kwFirstCoverFinish = null;
+    }
   }
 
   async function kwLoadMore() {
@@ -485,6 +538,10 @@
   });
 
   onDestroy(() => {
+    kwFirstCoverFinish?.("cancelled");
+    kwFirstCoverFinish = null;
+    popFirstCoverFinish?.("cancelled");
+    popFirstCoverFinish = null;
     if (
       !kw_pending &&
       kw_localQuery.trim() &&
@@ -659,7 +716,7 @@
       {#each pop_renderedResults as m (`${m.extensionId}-${m.sourceEntryId}`)}
         <button class="srchCard" onclick={() => onPreview(m)}>
           <div class="srchCoverWrap">
-            <Thumbnail src={resolvedCover(m.id, m.thumbnailUrl)} fallbackSrc={m.metadata?.coverUrl} alt={m.title} class="cover" priority={m._priority} id={m.id} contentType={m.contentType} />
+            <Thumbnail src={resolvedCover(m.id, m.thumbnailUrl)} fallbackSrc={m.metadata?.coverUrl} alt={m.title} class="cover" priority={m._priority} id={m.id} contentType={m.contentType} onload={kwRecordFirstCover} />
             <div class="srchGradient"></div>
             {#if isInLibrary(m)}<span class="inLibBadge">{t("browse.common.saved")}</span>{/if}
             <div class="srchFooter">
@@ -730,7 +787,7 @@
               {#each group.rendered as m (`${m.extensionId}-${m.sourceEntryId}`)}
                 <button class="srchCard" onclick={() => onPreview(m)}>
                   <div class="srchCoverWrap">
-                    <Thumbnail src={resolvedCover(m.id, m.thumbnailUrl)} fallbackSrc={m.metadata?.coverUrl} alt={m.title} class="cover" priority={m._priority} id={m.id} contentType={m.contentType} />
+                    <Thumbnail src={resolvedCover(m.id, m.thumbnailUrl)} fallbackSrc={m.metadata?.coverUrl} alt={m.title} class="cover" priority={m._priority} id={m.id} contentType={m.contentType} onload={kwRecordFirstCover} />
                     <div class="srchGradient"></div>
                     {#if isInLibrary(m)}<span class="inLibBadge">{t("browse.common.saved")}</span>{/if}
                     <div class="srchFooter">

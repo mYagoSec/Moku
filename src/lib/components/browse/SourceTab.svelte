@@ -20,6 +20,7 @@
   import { langBadge, LANG_ALL } from "#lib/core/lang.ts";
   import { longPress } from "#lib/core/ui/touchscreen.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
+  import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/performance/performanceMetrics.ts";
   import { readSourceBrowseSnapshot, saveSourceBrowseSnapshot, clearSourceBrowseSnapshot } from "#lib/components/browse/lib/searchTabSessions.ts";
   import { compatibleQuickAddFolders, matchesResolvedSourceIdentity, quickAddFolderPath, sourceResultKey } from "#lib/components/browse/lib/quickAdd.ts";
 
@@ -70,6 +71,7 @@
   let src_restoreResultsScrollTop = $state<number | null>(restoredSourceBrowse?.resultScrollTop ?? null);
   let src_restoreSidebarScrollTop = $state<number | null>(restoredSourceBrowse?.sidebarScrollTop ?? null);
   let src_restoreFilterScrollTop = $state<number | null>(restoredSourceBrowse?.filterPanelScrollTop ?? null);
+  let srcFirstCoverFinish: ((status?: PerformanceSampleStatus) => void) | null = null;
 
   let ctx_x      = $state(0);
   let ctx_y      = $state(0);
@@ -466,6 +468,12 @@
       : String((error as any)?.message ?? t("browse.source.loadFailed"));
   }
 
+  function srcRecordFirstCover() {
+    if (!srcFirstCoverFinish) return;
+    srcFirstCoverFinish("success");
+    srcFirstCoverFinish = null;
+  }
+
   async function srcFetchBrowse(src: Source, type: "POPULAR" | "LATEST" | "SEARCH", q?: string, page = 1, filters: FilterInput[] = []) {
     const query = type === "SEARCH" ? (q ?? "").trim() : "";
     if (page === 1 && query) {
@@ -477,12 +485,16 @@
         ),
       });
     }
+    let thisFirstCoverFinish: ((status?: PerformanceSampleStatus) => void) | null = null;
     if (page > 1) {
       if (src_loadingBrowse || src_loadingMore || !src_hasNextPage || src_activeSource?.id !== src.id || src_submitted !== query) return;
       src_loadingMore = true;
       src_loadMoreError = null;
     } else {
       src_abortCtrl?.abort();
+      srcFirstCoverFinish?.("cancelled");
+      thisFirstCoverFinish = startPerformanceSpan("browse.source.first_cover");
+      srcFirstCoverFinish = thisFirstCoverFinish;
       src_loadingBrowse = true;
       src_loadingMore = false;
       src_loadMoreError = null;
@@ -492,6 +504,9 @@
       src_browseType = type;
     }
 
+    const finishPage = startPerformanceSpan(page === 1 ? "browse.source.first_page" : "browse.source.next_page");
+    const finishFirstResult = page === 1 ? startPerformanceSpan("browse.source.first_result") : null;
+    let requestStatus: PerformanceSampleStatus = "success";
     const ctrl = new AbortController();
     src_abortCtrl = ctrl;
     const sourceId = src.id;
@@ -509,11 +524,21 @@
         ctrl.signal.aborted ||
         src_activeSource?.id !== sourceId ||
         src_submitted !== query
-      ) return;
+      ) {
+        requestStatus = "cancelled";
+        return;
+      }
 
       const incoming = result.results.map((item) => toBrowseManga(item, pkgName, src.id, src.contentType));
+      requestStatus = incoming.length > 0 ? "success" : "empty";
       if (page === 1) {
         src_browseResults = coverFirst(incoming);
+        const resultStatus: PerformanceSampleStatus = incoming.length > 0 ? "success" : "empty";
+        finishFirstResult?.(resultStatus);
+        if (!incoming.length && srcFirstCoverFinish === thisFirstCoverFinish && thisFirstCoverFinish) {
+          thisFirstCoverFinish("empty");
+          srcFirstCoverFinish = null;
+        }
       } else {
         const seen = new Set(src_browseResults.map((item) => `${item.extensionId ?? item.sourceId ?? src.id}-${item.sourceEntryId ?? item.id}`));
         const appended = incoming.filter((item) => {
@@ -527,10 +552,12 @@
       src_hasNextPage = result.hasNextPage;
       src_currentPage = page;
     } catch (error: unknown) {
+      requestStatus = ctrl.signal.aborted ? "cancelled" : "error";
       if (!ctrl.signal.aborted) {
         console.error(error);
         const info = sourceErrorInfo(error);
         if (info?.code === "SOURCE_NOT_FOUND") {
+          requestStatus = "empty";
           if (page === 1) src_browseError = null;
           else {
             src_hasNextPage = false;
@@ -543,6 +570,12 @@
         }
       }
     } finally {
+      finishPage(requestStatus);
+      finishFirstResult?.(requestStatus);
+      if (page === 1 && requestStatus !== "success" && thisFirstCoverFinish && srcFirstCoverFinish === thisFirstCoverFinish) {
+        thisFirstCoverFinish(requestStatus);
+        srcFirstCoverFinish = null;
+      }
       if (!ctrl.signal.aborted && src_abortCtrl === ctrl) {
         if (page === 1) src_loadingBrowse = false;
         else src_loadingMore = false;
@@ -689,6 +722,8 @@
   });
 
   onDestroy(() => {
+    srcFirstCoverFinish?.("cancelled");
+    srcFirstCoverFinish = null;
     if (src_activeSource) {
       saveSourceBrowseSnapshot({
         source: src_activeSource,
@@ -951,7 +986,7 @@
             <div class="cardShell">
               <button class="card" onclick={() => onPreview(m)}>
                 <div class="coverWrap">
-                  <Thumbnail src={resolvedCover(m.id, m.thumbnailUrl)} fallbackSrc={m.metadata?.coverUrl} alt={m.title} class="cover" priority={i < 12 ? 12 - i : 0} id={m.id} contentType={m.contentType} />
+                  <Thumbnail src={resolvedCover(m.id, m.thumbnailUrl)} fallbackSrc={m.metadata?.coverUrl} alt={m.title} class="cover" priority={i < 12 ? 12 - i : 0} id={m.id} contentType={m.contentType} onload={srcRecordFirstCover} />
                   {#if isInLibrary(m)}<span class="inLibBadge">{t("browse.common.saved")}</span>{/if}
                 </div>
                 <p class="cardTitle">{m.title}</p>

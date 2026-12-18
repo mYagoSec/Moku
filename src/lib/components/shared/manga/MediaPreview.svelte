@@ -28,6 +28,7 @@
   import ModalBlur from '#lib/components/shared/ui/ModalBlur.svelte';
   import { selectPortal } from "#lib/core/ui/selectPortal.ts";
   import { t, type MessageKey } from "#lib/i18n/index.svelte.ts";
+import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/performance/performanceMetrics.ts";
 
   const STATUS_LABELS: Record<string, MessageKey> = {
     ONGOING:             "series.status.ongoing",
@@ -136,17 +137,21 @@
     manga = focal;
     descExpanded = false; fetchError = null;
     loadingDetail = true;
+    const finishMeasurement = startPerformanceSpan("preview.metadata");
+    let measurementStatus: PerformanceSampleStatus = "success";
     try {
       // Render basic title metadata first; chapter synchronization is a secondary task.
       const full = await loadSeriesMetadata(focal);
-      if (openedFor !== focal.id) return;
+      if (openedFor !== focal.id) { measurementStatus = "cancelled"; return; }
       manga = { ...full, contentType: full.contentType ?? focal.contentType };
       void seriesState.loadChapters(focal.id);
     } catch (e) {
-      if (openedFor !== focal.id) return;
+      if (openedFor !== focal.id) { measurementStatus = "cancelled"; return; }
+      measurementStatus = "error";
       console.error("preview: load failed", e);
       fetchError = "shared.preview.detailsFailed";
     } finally {
+      finishMeasurement(measurementStatus);
       if (openedFor === focal.id) loadingDetail = false;
     }
   }

@@ -462,12 +462,19 @@ export async function setInLibrary(mediaId: string, inLibrary: boolean): Promise
 
 // Filing a title in a folder adds it to the library on the server.
 export async function setManyInFolder(mediaIds: readonly string[], folderId: string, inFolder: boolean): Promise<BulkResult<string>> {
-  const result = await runBulk(mediaIds, id => inFolder ? tsunagu.addEntryToFolder(id, folderId) : tsunagu.removeEntryFromFolder(id, folderId));
-  patchFolder(folderId, result.ok, inFolder);
-  if (!inFolder) { afterWrite(result.ok); return result; }
-  if (result.ok.length) libraryState.bumpFolderFrecency(folderId);
-  markMembership(result.ok, true);
-  return result;
+  const finishMeasurement = startPerformanceSpan("library.folder_mutation");
+  try {
+    const result = await runBulk(mediaIds, id => inFolder ? tsunagu.addEntryToFolder(id, folderId) : tsunagu.removeEntryFromFolder(id, folderId));
+    patchFolder(folderId, result.ok, inFolder);
+    if (!inFolder) { afterWrite(result.ok); finishMeasurement(result.failed.length ? "partial" : "success"); return result; }
+    if (result.ok.length) libraryState.bumpFolderFrecency(folderId);
+    markMembership(result.ok, true);
+    finishMeasurement(result.failed.length ? "partial" : "success");
+    return result;
+  } catch (error) {
+    finishMeasurement("error");
+    throw error;
+  }
 }
 
 export async function setInFolder(mediaId: string, folderId: string, inFolder: boolean): Promise<void> {

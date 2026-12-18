@@ -1,6 +1,7 @@
 <script lang="ts">
   import { settingsState, updateSettings } from '#lib/state/settings.svelte.ts'
   import { cache } from '#lib/core/cache/queryCache.ts'
+  import { clearPerformanceMetrics, getPerformanceMetricsSnapshot } from '#lib/core/performance/performanceMetrics.ts'
   import { t } from '#lib/i18n/index.svelte.ts'
 
   interface PerfSnapshot {
@@ -11,8 +12,34 @@
   }
 
   let perfSnapshot = $state<PerfSnapshot | null>(null)
+  let activitySnapshot = $state(getPerformanceMetricsSnapshot())
   let clearing     = $state(false)
   let cleared      = $state(false)
+
+  function refreshActivityMetrics() {
+    activitySnapshot = getPerformanceMetricsSnapshot()
+  }
+
+  function clearActivityMetrics() {
+    clearPerformanceMetrics()
+    refreshActivityMetrics()
+  }
+
+  function formatDuration(durationMs: number): string {
+    return `${Math.round(durationMs)} ms`
+  }
+
+  function performanceStatusLabel(status: string): string {
+    switch (status) {
+      case 'success': return t('settings.performance.statusSuccess')
+      case 'error': return t('settings.performance.statusError')
+      case 'cancelled': return t('settings.performance.statusCancelled')
+      case 'empty': return t('settings.performance.statusEmpty')
+      case 'partial': return t('settings.performance.statusPartial')
+      case 'cache_hit': return t('settings.performance.statusCacheHit')
+      default: return status
+    }
+  }
 
   function refreshPerfMetrics() {
     let entries = 0, oldest: number | null = null, newest: number | null = null
@@ -32,6 +59,7 @@
      'Isekai','Supernatural','Historical','Psychological','Sports','Mystery','Mecha',
      'Slice of Life','School Life','Martial Arts','Magic','Military'].forEach(g => checkKey(`genre:${g}`))
     perfSnapshot = { cacheEntries: entries, cacheKeys: foundKeys, oldestEntryMs: oldest, newestEntryMs: newest }
+    refreshActivityMetrics()
   }
 
   function fmtAge(ts: number | null): string {
@@ -148,6 +176,64 @@
   </div>
 
   <div class="s-section">
+    <p class="s-section-title">{t('settings.performance.measurementsTitle')}</p>
+    <div class="s-section-body">
+      <p class="s-desc metrics-local-note">{t('settings.performance.measurementsLocalOnly')}</p>
+      <p class="s-desc metrics-local-note">{t('settings.performance.measurementOverlapNote')}</p>
+      <div class="s-row">
+        <div class="s-row-info">
+          <span class="s-label">{t('settings.performance.requestStats')}</span>
+          <span class="s-desc">{t('settings.performance.requestStatsDesc')}</span>
+        </div>
+        <div class="metrics-summary">
+          <strong>{activitySnapshot.totalRequests}</strong>
+          <small>{t('settings.performance.requestFailures', { count: activitySnapshot.failedRequests })}</small>
+        </div>
+      </div>
+
+      {#if activitySnapshot.operations.length > 0}
+        <div class="metrics-list">
+          {#each activitySnapshot.operations as operation (operation.operation)}
+            <div class="metrics-line">
+              <span class="metrics-operation">{operation.operation}</span>
+              <small>{t('settings.performance.requestMetric', {
+                count: operation.count,
+                average: Math.round(operation.averageDurationMs),
+                max: Math.round(operation.maxDurationMs),
+                failures: operation.failures
+              })}</small>
+            </div>
+          {/each}
+        </div>
+      {/if}
+
+      <div class="s-row">
+        <div class="s-row-info">
+          <span class="s-label">{t('settings.performance.recentMeasurements')}</span>
+          <span class="s-desc">{t('settings.performance.recentMeasurementsDesc')}</span>
+        </div>
+        <div class="s-btn-row">
+          <button class="s-btn-icon" onclick={refreshActivityMetrics} title={t('common.refresh')}>↺</button>
+          <button class="s-btn" onclick={clearActivityMetrics} disabled={activitySnapshot.samples.length === 0 && activitySnapshot.totalRequests === 0}>{t('settings.performance.clearMeasurements')}</button>
+        </div>
+      </div>
+
+      {#if activitySnapshot.samples.length > 0}
+        <div class="metrics-list">
+          {#each activitySnapshot.samples as sample (sample.id)}
+            <div class="metrics-line">
+              <span class="metrics-operation">{sample.name}</span>
+              <small>{formatDuration(sample.durationMs)} · {t('settings.performance.measurementRequests', { count: sample.requestCount })} · {performanceStatusLabel(sample.status)}</small>
+            </div>
+          {/each}
+        </div>
+      {:else}
+        <p class="s-desc metrics-empty">{t('settings.performance.noMeasurements')}</p>
+      {/if}
+    </div>
+  </div>
+
+  <div class="s-section">
     <p class="s-section-title">{t('settings.performance.cacheTitle')}</p>
     <div class="s-section-body">
       <div class="s-row">
@@ -160,3 +246,15 @@
   </div>
 
 </div>
+
+<style>
+  .metrics-local-note { margin: 0 0 var(--sp-2); }
+  .metrics-summary { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+  .metrics-summary strong { color: var(--text-primary); font-size: var(--text-md); font-variant-numeric: tabular-nums; }
+  .metrics-summary small, .metrics-line small { color: var(--text-faint); font-size: var(--text-2xs); text-align: right; }
+  .metrics-list { display: flex; flex-direction: column; gap: 3px; margin: 0 0 var(--sp-3); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border-dim); border-radius: var(--radius-md); background: var(--bg-raised); }
+  .metrics-line { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); min-width: 0; padding: 4px 0; }
+  .metrics-line + .metrics-line { border-top: 1px solid var(--border-dim); }
+  .metrics-operation { min-width: 0; overflow: hidden; color: var(--text-secondary); font-family: var(--font-mono, monospace); font-size: var(--text-2xs); text-overflow: ellipsis; white-space: nowrap; }
+  .metrics-empty { margin: var(--sp-2) 0 0; }
+</style>

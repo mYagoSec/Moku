@@ -20,6 +20,7 @@
   import ExtensionLibrary       from "#lib/components/extensions/ExtensionLibrary.svelte";
   import ExtensionHealthPanel from "#lib/components/extensions/panels/ExtensionHealthPanel.svelte";
   import { pruneExtensionHealthRecords, summarizeExtensionHealth } from "#lib/components/extensions/lib/extensionHealth.ts";
+  import { startPerformanceSpan } from "#lib/core/performance/performanceMetrics.ts";
 
   const anims      = $derived(settingsState.settings.qolAnimations ?? true);
   const cropCovers  = $derived(settingsState.settings.libraryCropCovers ?? true);
@@ -183,7 +184,12 @@
   async function load(forceInstalled = false) {
     // Extension cards can appear as soon as their own query finishes. Library counts
     // are secondary metadata and must not hold the entire Extensions screen behind it.
-    const libraryEntriesPromise = tsunagu.library().catch((e) => {
+    const finishLibraryCounts = startPerformanceSpan("extensions.library_counts");
+    const libraryEntriesPromise = tsunagu.library().then((entries) => {
+      finishLibraryCounts(entries.length ? "success" : "empty");
+      return entries;
+    }).catch((e) => {
+      finishLibraryCounts("error");
       console.error(e);
       libCountByPkg = {};
       return null;

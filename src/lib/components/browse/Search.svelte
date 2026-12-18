@@ -13,6 +13,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   import { readPopularResultsSnapshot, savePopularResultsSnapshot, clearPopularResultsSnapshot } from "#lib/components/browse/lib/searchTabSessions.ts";
   import { filterEnabledSources, filterSourcesByGlobalLanguages, normalizeGlobalSourceLanguageSettings, orderSourcesByGlobalLanguage } from "#lib/components/browse/lib/sourceParticipation.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
+  import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/performance/performanceMetrics.ts";
 
   import KeywordTab from "#lib/components/browse/KeywordTab.svelte";
   import TagTab     from "#lib/components/browse/TagTab.svelte";
@@ -143,6 +144,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   let popular_batchInFlight = false;
   let popular_batchStartCursor = popular_sourceCursor;
   let popular_batchStartPages = new Map(popular_nextPageBySource);
+  let popularFirstPageFinish: ((status?: PerformanceSampleStatus) => void) | null = null;
 
   const POPULAR_CEILING = 3000;
 
@@ -206,6 +208,14 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
         sourceId: source.id,
         items: coverFirst(resultsBySource.get(source.id) ?? []),
       }))));
+      if (request === 0 && popularFirstPageFinish) {
+        const firstPageCount = [...resultsBySource.values()].reduce((sum, items) => sum + items.length, 0);
+        const firstPageStatus: PerformanceSampleStatus = firstPageCount > 0
+          ? (failedSourceIds.size > 0 ? "partial" : "success")
+          : (failedSourceIds.size === batch.length ? "error" : "empty");
+        popularFirstPageFinish(firstPageStatus);
+        popularFirstPageFinish = null;
+      }
     }
     popular_sourceCursor += batch.length;
     popular_batchInFlight = false;
@@ -226,6 +236,8 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   function resetPopularState() {
     popular_abortCtrl?.abort();
     popular_abortCtrl = null;
+    popularFirstPageFinish?.("cancelled");
+    popularFirstPageFinish = null;
     popular_raw = [];
     popular_sourcePool = [];
     popular_sourceCursor = 0;
@@ -275,7 +287,10 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
     // A changed source pool invalidates its interleaved results and per-source cursors.
     clearPopularResultsSnapshot();
     resetPopularState();
+    popularFirstPageFinish = startPerformanceSpan("browse.popular.first_page");
     if (sources.length === 0) {
+      popularFirstPageFinish("empty");
+      popularFirstPageFinish = null;
       // Do not leave stale cards or a retry button when every Popular source is disabled.
       popular_exhausted = true;
       return;
@@ -525,6 +540,8 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
       clearPopularResultsSnapshot();
     }
     popular_abortCtrl?.abort();
+    popularFirstPageFinish?.("cancelled");
+    popularFirstPageFinish = null;
     sourceCacheAbort?.abort();
   });
 </script>
