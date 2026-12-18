@@ -24,6 +24,7 @@
   import { filterEnabledSources, setSourceEnabled } from "#lib/components/browse/lib/sourceParticipation.ts";
   import { t, tSplit } from "#lib/i18n/index.svelte.ts";
   import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/performance/performanceMetrics.ts";
+  import { horizontalRailScrollLeft, shouldShowKeywordSource, shouldStartHorizontalRailDrag, type HorizontalRailPointerState } from "#lib/components/browse/lib/searchRails.ts";
 
   interface Props {
     allSources:        Source[];
@@ -64,6 +65,56 @@
   let kw_localQuery     = $state(restoredKeywordSearch?.localQuery ?? "");
   let kw_pending        = $state(false);
   let kw_resultsEl: HTMLDivElement | undefined = $state();
+  const sourceRailPointers = new WeakMap<HTMLElement, HorizontalRailPointerState>();
+
+  function sourceRailPointerDown(event: PointerEvent) {
+    if (event.button !== 0) return;
+    const rail = event.currentTarget as HTMLElement;
+    sourceRailPointers.set(rail, {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startScrollLeft: rail.scrollLeft,
+      dragged: false,
+    });
+    try { rail.setPointerCapture(event.pointerId); } catch { /* The rail may have been removed during navigation. */ }
+  }
+
+  function sourceRailPointerMove(event: PointerEvent) {
+    const rail = event.currentTarget as HTMLElement;
+    const state = sourceRailPointers.get(rail);
+    if (!state || state.pointerId !== event.pointerId) return;
+    if (!state.dragged && !shouldStartHorizontalRailDrag(state.startX, event.clientX)) return;
+    state.dragged = true;
+    rail.classList.add("sourceGroupGridDragging");
+    rail.scrollLeft = horizontalRailScrollLeft(state.startScrollLeft, state.startX, event.clientX);
+    if (event.cancelable) event.preventDefault();
+  }
+
+  function sourceRailPointerUp(event: PointerEvent, suppressClick = true) {
+    const rail = event.currentTarget as HTMLElement;
+    const state = sourceRailPointers.get(rail);
+    if (!state || state.pointerId !== event.pointerId) return;
+    sourceRailPointers.delete(rail);
+    rail.classList.remove("sourceGroupGridDragging");
+    if (state.dragged && suppressClick) {
+      rail.dataset.suppressNextCardClick = "true";
+      setTimeout(() => { delete rail.dataset.suppressNextCardClick; }, 0);
+    }
+    try {
+      if (rail.hasPointerCapture(event.pointerId)) rail.releasePointerCapture(event.pointerId);
+    } catch { /* Pointer capture may already have been released by the browser. */ }
+  }
+
+  function sourceRailCardClick(event: MouseEvent, manga: Manga) {
+    const rail = (event.currentTarget as HTMLElement).closest<HTMLElement>(".sourceGroupGrid");
+    if (rail?.dataset.suppressNextCardClick === "true") {
+      delete rail.dataset.suppressNextCardClick;
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    onPreview(manga);
+  }
   let kw_restoreScrollTop = $state<number | null>(restoredKeywordSearch?.scrollTop ?? null);
   let kwFirstCoverFinish: ((status?: PerformanceSampleStatus) => void) | null = null;
   let popFirstCoverFinish: ((status?: PerformanceSampleStatus) => void) | null = null;
@@ -459,7 +510,7 @@
         _priority: index < 12 ? 12 - index : 0,
       })),
     })));
-    return groups.filter((row) => !kw_showOnlyResults || row.mangas.length > 0 || row.loading || !!row.error);
+    return groups.filter((row) => shouldShowKeywordSource(kw_showOnlyResults, row.mangas.length, row.loading));
   });
   const pop_orderedResults = $derived.by(() => {
     if (!pop_isShuffled) return popularResults;
@@ -800,9 +851,15 @@
             <span class="sourceGroupOpen">{t("browse.keyword.openSourceSearch")} →</span>
           </button>
           {#if group.rendered.length > 0}
-            <div class="sourceGroupGrid">
+            <div
+              class="sourceGroupGrid"
+              onpointerdown={sourceRailPointerDown}
+              onpointermove={sourceRailPointerMove}
+              onpointerup={sourceRailPointerUp}
+              onpointercancel={(event) => sourceRailPointerUp(event, false)}
+            >
               {#each group.rendered as m (`${m.extensionId}-${m.sourceEntryId}`)}
-                <button class="srchCard" onclick={() => onPreview(m)}>
+                <button class="srchCard" onclick={(event) => sourceRailCardClick(event, m)}>
                   <div class="srchCoverWrap">
                     <Thumbnail src={resolvedCover(m.id, m.thumbnailUrl)} fallbackSrc={m.metadata?.coverUrl} alt={m.title} class="cover" priority={m._priority} id={m.id} contentType={m.contentType} onload={kwRecordFirstCover} />
                     <div class="srchGradient"></div>
@@ -917,8 +974,8 @@
   .popularShuffleButton { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border: 1px solid var(--border-dim); border-radius: var(--radius-md); background: var(--bg-raised); color: var(--text-faint); font-family: var(--font-ui); font-size: var(--text-2xs); letter-spacing: var(--tracking-wide); cursor: pointer; transition: color var(--t-base), border-color var(--t-base), background var(--t-base); }
   .popularShuffleButton:hover { color: var(--accent-fg); border-color: var(--accent-dim); background: var(--accent-muted); }
   .searchGrid    { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(90px, 11vw, 130px), 1fr)); gap: var(--sp-2); padding: var(--sp-2) var(--sp-4) var(--sp-6); overflow-y: auto; flex: 1; align-content: start; }
-  .groupedSearchResults { flex: 1; overflow-y: auto; padding: 0 var(--sp-4) var(--sp-6); }
-  .sourceResultGroup { padding: var(--sp-3) 0 var(--sp-4); border-bottom: 1px solid var(--border-dim); }
+  .groupedSearchResults { flex: 1; min-width: 0; width: 100%; overflow-y: auto; padding: 0 var(--sp-4) var(--sp-6); }
+  .sourceResultGroup { min-width: 0; width: 100%; padding: var(--sp-3) 0 var(--sp-4); border-bottom: 1px solid var(--border-dim); }
   .sourceGroupHeader { display: flex; align-items: center; gap: var(--sp-2); width: 100%; padding: 5px 0 9px; background: none; border: 0; text-align: left; cursor: pointer; }
   .sourceGroupIdentity { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
   .sourceGroupIdentity strong { color: var(--text-secondary); font-family: var(--font-ui); font-size: var(--text-sm); font-weight: var(--weight-medium); }
@@ -927,6 +984,8 @@
   .sourceGroupHeader:hover .sourceGroupOpen { opacity: 1; }
   .sourceGroupGrid {
     display: flex;
+    width: 100%; min-width: 0; box-sizing: border-box;
+    cursor: grab; user-select: none; touch-action: pan-y;
     align-items: stretch;
     gap: var(--sp-2);
     overflow-x: auto;
@@ -936,6 +995,8 @@
     scroll-snap-type: x proximity;
     scrollbar-width: thin;
   }
+  .sourceGroupGridDragging { cursor: grabbing; scroll-snap-type: none; }
+  .sourceGroupGrid .srchCard { user-select: none; -webkit-user-drag: none; }
   .sourceGroupGrid .srchCard {
     flex: 0 0 clamp(90px, 11vw, 130px);
     width: clamp(90px, 11vw, 130px);
