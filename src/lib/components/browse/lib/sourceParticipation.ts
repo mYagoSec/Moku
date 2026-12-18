@@ -74,3 +74,76 @@ export function filterEnabledSources<T extends { id: string }>(
   const disabled = new Set(normalizeSourceIds(disabledIds));
   return sources.filter((source) => !disabled.has(source.id));
 }
+
+
+export const SUPPORTED_SOURCE_LANGUAGES = [LANG_ALL, "en", "pt-br"] as const;
+export const DEFAULT_ENABLED_SOURCE_LANGUAGES = [LANG_ALL, "en", "pt-br"] as const;
+export const DEFAULT_SOURCE_LANGUAGE_ORDER = ["pt-br", "en", LANG_ALL] as const;
+
+export interface GlobalSourceLanguageSettings {
+  enabledExtensionLangs: string[];
+  extensionLanguageOrder: string[];
+}
+
+function normalizeSupportedLanguages(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const allowed = new Set<string>(SUPPORTED_SOURCE_LANGUAGES);
+  const seen = new Set<string>();
+  for (const item of value) {
+    if (typeof item !== "string") continue;
+    const lang = canonicalLang(item);
+    if (allowed.has(lang)) seen.add(lang);
+  }
+  return [...seen];
+}
+
+/**
+ * Normalize the global source-language selector. All is a real, independently
+ * enabled multi-language variant; it does not implicitly enable EN or PT-BR.
+ */
+export function normalizeGlobalSourceLanguageSettings(
+  enabledValue: unknown,
+  orderValue: unknown,
+): GlobalSourceLanguageSettings {
+  const requested = normalizeSupportedLanguages(enabledValue);
+  const enabled = requested.length > 0
+    ? new Set(requested)
+    : new Set<string>(DEFAULT_ENABLED_SOURCE_LANGUAGES);
+  const requestedOrder = normalizeSupportedLanguages(orderValue);
+  const order = [
+    ...requestedOrder,
+    ...DEFAULT_SOURCE_LANGUAGE_ORDER.filter((lang) => !requestedOrder.includes(lang)),
+  ];
+
+  return {
+    enabledExtensionLangs: order.filter((lang) => enabled.has(lang)),
+    extensionLanguageOrder: order,
+  };
+}
+
+/** Retain only variants whose exact language is enabled globally. */
+export function filterSourcesByGlobalLanguages<T extends { lang: string }>(
+  sources: readonly T[],
+  enabledLanguages: readonly string[],
+): T[] {
+  const enabled = new Set(normalizeSupportedLanguages(enabledLanguages));
+  return sources.filter((source) => enabled.has(canonicalLang(source.lang)));
+}
+
+/** Stable sort by the user's configured global source-language priority. */
+export function orderSourcesByGlobalLanguage<T extends { lang: string }>(
+  sources: readonly T[],
+  languageOrder: readonly string[],
+): T[] {
+  const ranks = new Map(
+    normalizeSupportedLanguages(languageOrder).map((lang, index) => [lang, index]),
+  );
+  return sources
+    .map((source, index) => ({
+      source,
+      index,
+      rank: ranks.get(canonicalLang(source.lang)) ?? Number.MAX_SAFE_INTEGER,
+    }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map(({ source }) => source);
+}

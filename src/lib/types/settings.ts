@@ -193,6 +193,8 @@ export interface Settings {
 	serverAuthUser: string
 	serverAuthPass: string
 	preferredExtensionLang: string
+	enabledExtensionLangs: string[]
+	extensionLanguageOrder: string[]
 	uiLocale: string
 	keybinds: Keybinds
 	idleTimeoutMin?: number
@@ -304,6 +306,8 @@ export const DEFAULT_SETTINGS: Settings = {
 	serverUrl: 'http://localhost:6007',
 	serverAutoStart: true,
 	preferredExtensionLang: 'all',
+	enabledExtensionLangs: ['all', 'en', 'pt-br'],
+	extensionLanguageOrder: ['pt-br', 'en', 'all'],
 	uiLocale: 'system',
 	keybinds: DEFAULT_KEYBINDS,
 	idleTimeoutMin: 5,

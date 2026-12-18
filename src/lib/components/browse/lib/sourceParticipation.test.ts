@@ -104,3 +104,56 @@ test("Popular keeps ALL-only source pools for any concrete language preference",
   const sources = [{ id: "all-a", lang: "multi" }, { id: "all-b", lang: "ALL" }];
   assert.deepEqual(filterSourcesByPreferredLanguage(sources, "pt").map((source) => source.id), ["all-a", "all-b"]);
 });
+
+
+test("global language defaults enable All, English and PT-BR in PT-BR-first order", () => {
+  const settings = normalizeGlobalSourceLanguageSettings(undefined, undefined);
+  assert.deepEqual(settings.enabledExtensionLangs, ["pt-br", "en", "all"]);
+  assert.deepEqual(settings.extensionLanguageOrder, ["pt-br", "en", "all"]);
+});
+
+test("global language settings normalize aliases and keep a complete priority order", () => {
+  const settings = normalizeGlobalSourceLanguageSettings(
+    ["ALL", "EN", "pt_BR", "ja", "en"],
+    ["en", "pt_BR"],
+  );
+  assert.deepEqual(settings.enabledExtensionLangs, ["en", "pt-br", "all"]);
+  assert.deepEqual(settings.extensionLanguageOrder, ["en", "pt-br", "all"]);
+});
+
+test("invalid or empty language preferences fall back to supported defaults", () => {
+  const settings = normalizeGlobalSourceLanguageSettings(["ja", "fr"], ["ja"]);
+  assert.deepEqual(settings.enabledExtensionLangs, ["pt-br", "en", "all"]);
+  assert.deepEqual(settings.extensionLanguageOrder, ["pt-br", "en", "all"]);
+});
+
+test("global source filtering retains separately enabled variants and hides other languages", () => {
+  const sources = [
+    { id: "xcomic-all", lang: "ALL" },
+    { id: "xcomic-en", lang: "en" },
+    { id: "xcomic-pt", lang: "pt_BR" },
+    { id: "xcomic-ja", lang: "ja" },
+  ];
+  const settings = normalizeGlobalSourceLanguageSettings(
+    ["all", "en", "pt-br"],
+    ["pt-br", "en", "all"],
+  );
+  const filtered = filterSourcesByGlobalLanguages(sources, settings.enabledExtensionLangs);
+  assert.deepEqual(filtered.map((source) => source.id), ["xcomic-all", "xcomic-en", "xcomic-pt"]);
+  assert.deepEqual(
+    orderSourcesByGlobalLanguage(filtered, settings.extensionLanguageOrder).map((source) => source.id),
+    ["xcomic-pt", "xcomic-en", "xcomic-all"],
+  );
+});
+
+test("All does not act as a wildcard for individually enabled variants", () => {
+  const sources = [
+    { id: "all", lang: "all" },
+    { id: "en", lang: "en" },
+    { id: "pt", lang: "pt-br" },
+  ];
+  assert.deepEqual(
+    filterSourcesByGlobalLanguages(sources, ["all", "pt-br"]).map((source) => source.id),
+    ["all", "pt"],
+  );
+});
