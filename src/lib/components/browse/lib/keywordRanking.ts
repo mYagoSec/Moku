@@ -97,8 +97,8 @@ export function orderKeywordSources<T extends { id: string; lang: string; displa
       languageRank: languageOrder.get(canonicalLang(source.lang)) ?? Number.MAX_SAFE_INTEGER,
     }))
     .sort((a, b) =>
-      a.pinnedRank - b.pinnedRank ||
       a.languageRank - b.languageRank ||
+      a.pinnedRank - b.pinnedRank ||
       a.source.displayName.localeCompare(b.source.displayName) ||
       a.index - b.index
     )
