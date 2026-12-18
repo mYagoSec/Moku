@@ -2753,3 +2753,36 @@ Nenhum instalador foi gerado. Nenhum repositório upstream/original, branch main
 - A validação manual integrada de saúde das fontes, idiomas, pesquisa, filtros, ficha/leitura, FlareSolverr, migração e backup fica reservada para uma build consolidada futura do Moku Test.
 
 Nenhum repositório upstream, branch `main`, dado original do Suwayomi ou instalação normal foi alterado.
+
+## 70. Ajuste responsivo da Home em níveis de zoom — 18/12/2026
+
+### Auditoria e critérios preservados
+- A Home não deve ser redesenhada nem reordenada. A composição original continua sendo: HeroStage no topo; ActivityFeed e ActivityHeatmap na coluna esquerda; StatsGrid na coluna direita, com o mesmo divisor e proporção de colunas.
+- O HeroStage usava altura fixa de 374 px e capa fixa de 256 × 374 px. A Home mantinha uma rolagem vertical inferior e outra rolagem independente dentro de `.right-col`; o ActivityFeed impunha min-height de 188 px e o painel de atividade 220 px. O heatmap calculava suas células a partir de `clientWidth/clientHeight`, sem usar a geometria visual ampliada.
+- O zoom geral é aplicado por `document.documentElement.style.zoom` e também publica `--ui-zoom-factor`. O zoom específico do leitor permanece separado.
+- Critério desta etapa: conservar a composição e as proporções; compactar espaçamentos e dimensões estruturais quando o zoom aumenta, mantendo texto/ícones legíveis; evitar scroll aninhado; deixar rolagem somente quando a janela física realmente não comportar todo o conteúdo. Em zoom menor, não compensar para cima.
+
+### Implementação no Moku
+- Commit funcional `d46a9e9952a5e4e6cfa4b90dbd48cae17ca1b117` — `fix(home): keep the dashboard fitted across UI zoom levels`.
+- `Home.svelte` passa a definir `--home-zoom-compensation` com base no zoom geral. A coluna de estatísticas deixa de manter uma barra de rolagem própria; o contêiner inferior é a única região verticalmente rolável. A ordem dos três blocos e o grid 1.4:1 permanecem.
+- `HeroStage.svelte` passa a limitar sua altura ao espaço útil da janela (374 px no tamanho original quando há espaço, com limite responsivo para janelas menores) e compensa essa altura em zoom-in. A capa mantém a proporção original 256:374 e acompanha a altura do Hero. Espaçamentos de detalhes, tags, botões, navegação e lista de capítulos são compactados estruturalmente durante o zoom-in, sem reduzir o texto.
+- `ActivityFeed.svelte` compensa min-height, miniaturas e espaçamentos estruturais para que o histórico continue no mesmo painel sem forçar altura excessiva.
+- `StatsGrid.svelte` mantém o gráfico donut e cartões na mesma disposição, ajustando suas dimensões estruturais e espaços em zoom-in.
+- `ActivityHeatmap.svelte` agora calcula células, gutter, intervalos e padding a partir de `getBoundingClientRect()`, via ResizeObserver, e acompanha mudanças no setting de zoom. Isso evita depender de medidas não escaladas para compor a grade.
+- Novo helper puro `src/lib/components/home/homeZoom.ts` normaliza o fator de zoom, calcula a compensação estrutural e calcula o tamanho do heatmap.
+- Novo teste `src/lib/components/home/homeZoom.test.ts` cobre valores inválidos/limites, estabilidade física das células/espaçamentos durante zoom-in e ausência de compensação reversa em zoom-out.
+- Nenhuma alteração no Tsunagu foi necessária; nenhum ajuste ao zoom do leitor foi feito.
+
+### CI e validação
+- Moku Actions #213 / run `50376699351`, no commit `d46a9e9952a5e4e6cfa4b90dbd48cae17ca1b117`: **success**.
+- Passaram Svelte/TypeScript diagnostics, interface translation checks, unit tests e production frontend build.
+- Moku Actions #211 / run `50375031335`, commit `ba7f013468bfa211d8b6cf9f72d04852311059f9`, também **success** para o painel consolidado de saúde das extensões.
+- Tsunagu CI #175 / run `50375317602`: **success**; não houve mudança funcional no backend.
+- Essas validações são automatizadas. O encaixe real em Windows continua reservado para a build consolidada de teste. Ainda será necessário observar a Home em 100%, 125%, 150% e 200%, em resolução/tamanho de janela diferentes, verificando Hero, capa, texto longo, lista de capítulos, heatmap, estatísticas e rolagem. Não declarar o comportamento visual totalmente validado antes dessa rodada.
+- Nenhum instalador foi gerado nesta etapa.
+
+### Próxima tarefa do roadmap
+- Próximo bloco: reforçar persistência e recuperação da migração em lote depois do fechamento completo do aplicativo, preservando escolhas manuais, exclusões e transferência única de bookmarks; auditar retry individual e limites por fonte antes de alterar o volume de consultas.
+- A validação integrada das duas melhorias concluídas (painel de saúde e Home/zoom), junto com idiomas, pesquisa, filtros, ficha/leitura, FlareSolverr, migração e backup, fica reservada para uma build consolidada futura do Moku Test.
+
+Nenhum repositório upstream, branch `main`, dado original do Suwayomi ou instalação normal foi alterado.
