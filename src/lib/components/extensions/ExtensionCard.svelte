@@ -140,18 +140,20 @@
               {#if checkingHealthIds.has(v.id)}<CircleNotch size={12} weight="light" class="anim-spin" />{:else}↻{/if}
             </button>
           {/if}
-          {#if v.needsUpdate}<span class="update-badge-small">↑</span>{/if}
-          <div class="variant-actions">
-            {#if working.has(v.packageName)}
-              <CircleNotch size={14} weight="light" class="anim-spin" style="color:var(--text-faint)" />
-            {:else if v.needsUpdate}
-              <button class="action-btn" onclick={() => onMutate(v.packageName, "update")}>{t("common.update")}</button>
-            {:else if v.installed}
-              <button class="action-btn-dim" onclick={() => onMutate(v.packageName, "uninstall")}>{t("common.remove")}</button>
-            {:else}
-              <button class="action-btn" onclick={() => onMutate(v.packageName, "install")}>{t("common.install")}</button>
-            {/if}
-          </div>
+          {#if v.packageName !== primary.packageName}
+            {#if v.needsUpdate}<span class="update-badge-small">↑</span>{/if}
+            <div class="variant-actions">
+              {#if working.has(v.packageName)}
+                <CircleNotch size={14} weight="light" class="anim-spin" style="color:var(--text-faint)" />
+              {:else if v.needsUpdate}
+                <button class="action-btn" onclick={() => onMutate(v.packageName, "update")}>{t("common.update")}</button>
+              {:else if v.installed}
+                <button class="action-btn-dim" onclick={() => onMutate(v.packageName, "uninstall")}>{t("common.remove")}</button>
+              {:else}
+                <button class="action-btn" onclick={() => onMutate(v.packageName, "install")}>{t("common.install")}</button>
+              {/if}
+            </div>
+          {/if}
         </div>
       {/each}
     </div>
