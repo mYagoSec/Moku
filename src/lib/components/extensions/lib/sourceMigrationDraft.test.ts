@@ -8,7 +8,9 @@ import {
   isSourceMigrationDraftFor,
   revalidateSourceMigrationDraft,
   sourceMigrationTaskKey,
+  sourceMigrationJobMatchesResume,
   type SourceMigrationDraft,
+  type SourceMigrationJobResume,
 } from "#lib/components/extensions/lib/sourceMigrationDraft.ts";
 import type { Manga, Source } from "#lib/types/index.ts";
 
@@ -92,20 +94,29 @@ test("a legacy client-driven batch cannot be closed before it finishes", () => {
 
 
 test("server job resume is bound to the exact source and library group", () => {
-  const resume = {
-    version: 1 as const,
+  const resume: SourceMigrationJobResume = {
+    version: 1,
     sourceId: "original",
     mangaIds: ["one", "two"],
     jobId: "17",
+    previousJobId: "16",
+    reviewedItems: [
+      { mediaId: "one", toExtensionId: "b", toExternalId: "/one-b" },
+      { mediaId: "two", toExtensionId: "a", toExternalId: "/two-a" },
+    ],
+    reviewDraft: makeDraft(),
     carriedMediaIds: ["two"],
     oldChaptersByMediaId: { one: [{ id: "chapter-1", number: 1 }] },
   };
   assert.equal(isSourceMigrationJobResumeFor(resume, "original", ["two", "one"]), true);
+  assert.equal(isSourceMigrationJobResumeFor({ ...resume, jobId: null }, "original", ["two", "one"]), true);
+  assert.equal(isSourceMigrationJobResumeFor({ ...resume, reviewedItems: [] }, "original", ["two", "one"]), false);
   assert.equal(isSourceMigrationJobResumeFor(resume, "other", ["one", "two"]), false);
   assert.equal(isSourceMigrationJobResumeFor(resume, "original", ["one"]), false);
   assert.equal(isSourceMigrationJobResumeFor(resume, "original", ["one", "two", "three"]), false);
   assert.equal(isSourceMigrationJobResumeFor({ ...resume, oldChaptersByMediaId: { unrelated: [] } }, "original", ["one", "two"]), false);
   assert.equal(isSourceMigrationJobResumeFor({ ...resume, carriedMediaIds: ["unrelated"] }, "original", ["one", "two"]), false);
+  assert.equal(isSourceMigrationJobResumeFor({ ...resume, reviewedItems: [{ ...resume.reviewedItems[0], toExternalId: "" }, resume.reviewedItems[1]] }, "original", ["one", "two"]), false);
 });
 
 
@@ -143,4 +154,20 @@ test("carryover snapshots include only successfully completed work", () => {
   assert.equal(failedAttempt.begin("retry-me"), true);
   const retry = createSourceMigrationCarryoverTracker(failedAttempt.snapshot());
   assert.equal(retry.begin("retry-me"), true);
+});
+
+test("recovered jobs must match every reviewed destination in the original order", () => {
+  const resume: SourceMigrationJobResume = {
+    version: 1, sourceId: "original", mangaIds: ["one", "two"], jobId: "17", previousJobId: "16",
+    reviewedItems: [
+      { mediaId: "one", toExtensionId: "b", toExternalId: "/one-b" },
+      { mediaId: "two", toExtensionId: "a", toExternalId: "/two-a" },
+    ],
+    reviewDraft: makeDraft(), carriedMediaIds: [], oldChaptersByMediaId: {},
+  };
+  assert.equal(sourceMigrationJobMatchesResume(resume.reviewedItems, resume), true);
+  assert.equal(sourceMigrationJobMatchesResume([...resume.reviewedItems].reverse(), resume), false);
+  assert.equal(sourceMigrationJobMatchesResume(
+    [{ ...resume.reviewedItems[0], toExternalId: "/different" }, resume.reviewedItems[1]], resume,
+  ), false);
 });

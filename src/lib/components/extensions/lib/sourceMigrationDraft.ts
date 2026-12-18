@@ -29,11 +29,20 @@ export interface SourceMigrationChapterSnapshot {
 }
 
 /** In-memory handoff used to reattach to the same server job after closing the modal. */
+export interface SourceMigrationReviewedItem {
+  mediaId: string;
+  toExtensionId: string;
+  toExternalId: string;
+}
+
 export interface SourceMigrationJobResume {
   version: 1;
   sourceId: string;
   mangaIds: string[];
-  jobId: string;
+  jobId: string | null;
+  previousJobId: string | null;
+  reviewedItems: SourceMigrationReviewedItem[];
+  reviewDraft: SourceMigrationDraft;
   carriedMediaIds: string[];
   oldChaptersByMediaId: Record<string, SourceMigrationChapterSnapshot[]>;
 }
@@ -50,10 +59,33 @@ export function isSourceMigrationJobResumeFor(
   sourceId: string,
   mangaIds: readonly string[],
 ): resume is SourceMigrationJobResume {
-  return !!resume && resume.version === 1 && !!resume.jobId && resume.sourceId === sourceId &&
-    hasExactMangaIdSet(mangaIds, resume.mangaIds) &&
-    resume.carriedMediaIds.every(id => resume.mangaIds.includes(id)) &&
-    Object.keys(resume.oldChaptersByMediaId).every(id => resume.mangaIds.includes(id));
+  if (!resume || resume.version !== 1 || resume.sourceId !== sourceId ||
+    (resume.jobId !== null && (typeof resume.jobId !== "string" || !resume.jobId)) ||
+    (resume.previousJobId !== null && (typeof resume.previousJobId !== "string" || !resume.previousJobId)) ||
+    !hasExactMangaIdSet(mangaIds, resume.mangaIds) ||
+    !resume.reviewedItems.length ||
+    !hasExactMangaIdSet(resume.mangaIds, resume.reviewedItems.map(item => item.mediaId)) ||
+    !isSourceMigrationDraftFor(resume.reviewDraft, sourceId, resume.mangaIds) ||
+    !resume.carriedMediaIds.every(id => resume.mangaIds.includes(id)) ||
+    !Object.keys(resume.oldChaptersByMediaId).every(id => resume.mangaIds.includes(id))) return false;
+
+  return resume.reviewedItems.every(item =>
+    typeof item.toExtensionId === "string" && item.toExtensionId.length > 0 &&
+    typeof item.toExternalId === "string" && item.toExternalId.length > 0,
+  );
+}
+
+export function sourceMigrationJobMatchesResume(
+  jobItems: readonly { mediaId: string; toExtensionId: string; toExternalId: string }[],
+  resume: SourceMigrationJobResume,
+): boolean {
+  return jobItems.length === resume.reviewedItems.length &&
+    jobItems.every((item, index) => {
+      const expected = resume.reviewedItems[index];
+      return item.mediaId === expected.mediaId &&
+        item.toExtensionId === expected.toExtensionId &&
+        item.toExternalId === expected.toExternalId;
+    });
 }
 
 export function sourceMigrationTaskKey(mediaId: string, sourceId: string): string {
