@@ -106,6 +106,8 @@ test("server job resume is bound to the exact source and library group", () => {
       { mediaId: "two", toExtensionId: "a", toExternalId: "/two-a" },
     ],
     reviewDraft: makeDraft(),
+    originSourceName: "Original source",
+    originSourceIconUrl: "https://example.invalid/original.png",
     carriedMediaIds: ["two"],
     oldChaptersByMediaId: { one: [{ id: "chapter-1", number: 1 }] },
   };

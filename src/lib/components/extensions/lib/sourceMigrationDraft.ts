@@ -43,6 +43,8 @@ export interface SourceMigrationJobResume {
   previousJobId: string | null;
   reviewedItems: SourceMigrationReviewedItem[];
   reviewDraft: SourceMigrationDraft;
+  originSourceName?: string;
+  originSourceIconUrl?: string;
   carriedMediaIds: string[];
   oldChaptersByMediaId: Record<string, SourceMigrationChapterSnapshot[]>;
 }
@@ -133,6 +135,8 @@ function isValidSourceMigrationJobResume(
       item.toExternalId.trim().length > 0) ||
     !hasUniqueMangaIdSubset(resume.mangaIds, resume.reviewedItems.map(item => item.mediaId as string)) ||
     !isSourceMigrationDraftFor(resume.reviewDraft as SourceMigrationDraft, resume.sourceId, resume.mangaIds) ||
+    (resume.originSourceName !== undefined && typeof resume.originSourceName !== "string") ||
+    (resume.originSourceIconUrl !== undefined && typeof resume.originSourceIconUrl !== "string") ||
     !isStringArray(resume.carriedMediaIds) ||
     new Set(resume.carriedMediaIds).size !== resume.carriedMediaIds.length ||
     !resume.carriedMediaIds.every(id => resume.mangaIds.includes(id)) ||

@@ -1898,7 +1898,9 @@
       "bookmarkSnapshotTitle": "Could not prepare bookmark transfer",
       "bookmarkSnapshotFailed": "Could not read the old chapter list for {{title}}. The migration was not started, so its bookmarks remain untouched.",
       "bookmarkPartialTitle": "Some bookmarks were left on the original title",
-      "bookmarkPartialBody": "Moved {{moved}} bookmarks; {{remaining}} could not be matched for {{title}} and were preserved instead of deleted."
+      "bookmarkPartialBody": "Moved {{moved}} bookmarks; {{remaining}} could not be matched for {{title}} and were preserved instead of deleted.",
+      "otherSnapshotTitle": "Another migration review is still saved",
+      "otherSnapshotBody": "Open the source group belonging to the saved migration and finish its recovery before starting a different batch. This protects its exact destinations and bookmark snapshots."
     }
   },
   "browse": {

@@ -12,7 +12,7 @@
   import { t, type MessageKey } from "#lib/i18n/index.svelte.ts";
 
   import { libraryByExtension, type LibraryManga, type SourceNode, type SourceLibrary } from "#lib/components/extensions/lib/extensionLibrary.ts";
-  import { isSourceMigrationDraftFor, isSourceMigrationJobResumeFor, type SourceMigrationDraft, type SourceMigrationJobResume } from "#lib/components/extensions/lib/sourceMigrationDraft.ts";
+  import { isSourceMigrationDraftFor, isSourceMigrationJobResumeFor, sourceMigrationResumeGroupMediaIds, type SourceMigrationDraft, type SourceMigrationJobResume } from "#lib/components/extensions/lib/sourceMigrationDraft.ts";
   import { baseUrl } from "#lib/server-adapters/tsunagu/gql.ts";
   import { loadSourceMigrationPersistence, saveSourceMigrationPersistence } from "#lib/core/persistence/sourceMigration.ts";
   import SourceMigrateModal  from "#lib/components/extensions/panels/SourceMigrateModal.svelte";
@@ -53,7 +53,7 @@
 
   const hasActiveFilters = $derived(Object.values(activeFilters).some(Boolean));
 
-  let migrateTarget: { sourceId: string; sourceName: string; iconUrl: string; contentType: string | null; manga: LibraryManga[] } | null = $state(null);
+  let migrateTarget: { sourceId: string; sourceName: string; iconUrl: string; contentType: string | null; manga: LibraryManga[]; blockedByOtherSnapshot: boolean } | null = $state(null);
   let migrateDraft: SourceMigrationDraft | null = $state(null);
   let migrateJobResume: SourceMigrationJobResume | null = $state(null);
 
@@ -94,6 +94,25 @@
       .then(() => saveSourceMigrationPersistence(serverUrl, draft, jobResume))
       .catch(error => console.warn("Could not persist source migration review", error));
     return migrationPersistenceWrites;
+  }
+
+  function persistMigrationStateForTarget(
+    sourceId: string,
+    mangaIds: readonly string[],
+    draft: SourceMigrationDraft | null,
+    jobResume: SourceMigrationJobResume | null,
+  ): Promise<void> {
+    const matchesDraft = !!migrateDraft && isSourceMigrationDraftFor(migrateDraft, sourceId, mangaIds);
+    const matchesResume = !!migrateJobResume &&
+      sourceMigrationResumeGroupMediaIds(migrateJobResume, sourceId, mangaIds) !== null;
+    const hasStoredState = !!migrateDraft || !!migrateJobResume;
+    const currentStateBelongsHere = matchesDraft || matchesResume;
+
+    if (draft && !isSourceMigrationDraftFor(draft, sourceId, mangaIds)) return Promise.resolve();
+    if (jobResume && sourceMigrationResumeGroupMediaIds(jobResume, sourceId, mangaIds) === null) return Promise.resolve();
+    if (hasStoredState && !currentStateBelongsHere) return Promise.resolve();
+    if (!draft && !jobResume && !currentStateBelongsHere) return Promise.resolve();
+    return persistMigrationState(draft, jobResume);
   }
   const allManga = $derived(isLocal ? localItems : groups.flatMap(g => g.manga));
 
@@ -286,18 +305,20 @@
       console.warn("Could not restore source migration review", error);
     }
     const node = sourceNodes.find(s => s.id === group.sourceId);
-    const mangaIds = group.manga.map(item => item.id);
-    const draft = isSourceMigrationDraftFor(migrateDraft, group.sourceId, mangaIds) ? migrateDraft : null;
-    const resume = isSourceMigrationJobResumeFor(migrateJobResume, group.sourceId, mangaIds) ? migrateJobResume : null;
-    if (draft !== migrateDraft || resume !== migrateJobResume) {
-      void persistMigrationState(draft, resume);
-    }
+    const groupIds = group.manga.map(item => item.id);
+    const resumeIds = migrateJobResume
+      ? sourceMigrationResumeGroupMediaIds(migrateJobResume, group.sourceId, groupIds)
+      : null;
+    const draft = isSourceMigrationDraftFor(migrateDraft, group.sourceId, groupIds) ? migrateDraft : null;
+    const resume = resumeIds ? migrateJobResume : null;
+    const blockedByOtherSnapshot = (!!migrateDraft || !!migrateJobResume) && !draft && !resume;
     migrateTarget = {
-      sourceId:   group.sourceId,
+      sourceId: group.sourceId,
       sourceName: group.displayName,
-      iconUrl:    (node as any)?.iconUrl ?? iconUrl,
+      iconUrl: (node as any)?.iconUrl ?? iconUrl,
       contentType: group.manga[0]?.contentType ?? null,
-      manga:      group.manga,
+      manga: resumeIds ? group.manga.filter(item => resumeIds.includes(item.id)) : group.manga,
+      blockedByOtherSnapshot,
     };
   }
 
@@ -584,11 +605,12 @@
     sourceIconUrl={migrateTarget.iconUrl}
     contentType={migrateTarget.contentType}
     manga={migrateTarget.manga}
-    initialDraft={migrateDraft}
-    initialJobResume={migrateJobResume}
-    onPersistState={persistMigrationState}
-    onClose={(draft, jobResume) => { void persistMigrationState(draft, jobResume); migrateTarget = null; }}
-    onDone={() => { void persistMigrationState(null, migrateJobResume); migrateTarget = null; load(); }}
+    initialDraft={migrateTarget.blockedByOtherSnapshot ? null : (isSourceMigrationDraftFor(migrateDraft, migrateTarget.sourceId, migrateTarget.manga.map(item => item.id)) ? migrateDraft : null)}
+    initialJobResume={migrateTarget.blockedByOtherSnapshot ? null : (sourceMigrationResumeGroupMediaIds(migrateJobResume, migrateTarget.sourceId, migrateTarget.manga.map(item => item.id)) ? migrateJobResume : null)}
+    blockedByOtherSnapshot={migrateTarget.blockedByOtherSnapshot}
+    onPersistState={(draft, jobResume) => persistMigrationStateForTarget(migrateTarget!.sourceId, migrateTarget!.manga.map(item => item.id), draft, jobResume)}
+    onClose={(draft, jobResume) => { void persistMigrationStateForTarget(migrateTarget!.sourceId, migrateTarget!.manga.map(item => item.id), draft, jobResume); migrateTarget = null; }}
+    onDone={() => { migrateTarget = null; load(); }}
   />
 {/if}
 
