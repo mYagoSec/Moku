@@ -76,6 +76,41 @@ jobs:
             throw 'The forked Tsunagu executable was not produced.'
           }
 
+      - name: Install Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.4'
+
+      - name: Build sandbox JAR from this Tsunagu fork
+        shell: pwsh
+        run: |
+          $sandboxSource = Join-Path $env:GITHUB_WORKSPACE 'tsunagu-src/sandbox'
+          $resourceDir = Join-Path $env:GITHUB_WORKSPACE 'src-tauri/resources/sandbox'
+          New-Item -ItemType Directory -Force -Path $resourceDir | Out-Null
+          Push-Location $sandboxSource
+          try {
+            gradle shadowJar -x test --no-daemon -Dorg.gradle.internal.repository.max.tentatives=6 -Dorg.gradle.internal.repository.initial.backoff=2000
+            $jarPath = Get-ChildItem (Join-Path $sandboxSource 'build/libs') -Filter '*-all.jar' -File |
+              Sort-Object LastWriteTime -Descending |
+              Select-Object -First 1
+            if (-not $jarPath) { throw 'The forked sandbox shadow JAR was not produced.' }
+            Copy-Item $jarPath.FullName (Join-Path $resourceDir 'sandbox.jar') -Force
+            $hash = (Get-FileHash (Join-Path $resourceDir 'sandbox.jar') -Algorithm SHA256).Hash
+            Write-Host "Fork sandbox JAR SHA-256: $hash"
+          }
+          finally {
+            Pop-Location
+          }
+          if (-not (Test-Path (Join-Path $resourceDir 'sandbox.jar'))) {
+            throw 'The forked sandbox JAR is missing from Tauri resources.'
+          }
+
       - name: Download and verify sandbox runtime
         shell: pwsh
         env:
@@ -83,19 +118,19 @@ jobs:
         run: |
           $downloadDir = Join-Path $env:GITHUB_WORKSPACE 'tsunagu-runtime'
           New-Item -ItemType Directory -Force -Path $downloadDir | Out-Null
-          gh release download v0.9.0 --repo moku-project/Tsunagu --pattern 'sandbox.jar' --pattern 'runtime-windows-amd64.zip' --pattern 'sha256sums.txt' --dir $downloadDir --clobber
-          foreach ($name in @('sandbox.jar', 'runtime-windows-amd64.zip')) {
-            $line = Get-Content (Join-Path $downloadDir 'sha256sums.txt') |
-              Where-Object { $_ -match "\s+$([regex]::Escape($name))$" } |
-              Select-Object -First 1
-            if (-not $line) { throw "No SHA-256 entry found for $name." }
-            $expected = ($line.Trim() -split '\s+')[0].ToLowerInvariant()
-            $actual = (Get-FileHash (Join-Path $downloadDir $name) -Algorithm SHA256).Hash.ToLowerInvariant()
-            if ($actual -ne $expected) { throw "SHA-256 verification failed for $name." }
-          }
+          # Only the Java runtime is reused from the upstream release. The sandbox.jar
+          # is compiled above from the same fork revision as the Go backend.
+          gh release download v0.9.0 --repo moku-project/Tsunagu --pattern 'runtime-windows-amd64.zip' --pattern 'sha256sums.txt' --dir $downloadDir --clobber
+          $name = 'runtime-windows-amd64.zip'
+          $line = Get-Content (Join-Path $downloadDir 'sha256sums.txt') |
+            Where-Object { $_ -match "\s+$([regex]::Escape($name))$" } |
+            Select-Object -First 1
+          if (-not $line) { throw "No SHA-256 entry found for $name." }
+          $expected = ($line.Trim() -split '\s+')[0].ToLowerInvariant()
+          $actual = (Get-FileHash (Join-Path $downloadDir $name) -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) { throw "SHA-256 verification failed for $name." }
           $sandboxDir = Join-Path $env:GITHUB_WORKSPACE 'src-tauri/resources/sandbox'
           New-Item -ItemType Directory -Force -Path $sandboxDir | Out-Null
-          Copy-Item (Join-Path $downloadDir 'sandbox.jar') $sandboxDir
           Expand-Archive -LiteralPath (Join-Path $downloadDir 'runtime-windows-amd64.zip') -DestinationPath $sandboxDir -Force
           foreach ($required in @('runtime/bin/java.exe', 'runtime/lib/modules', 'sandbox.jar')) {
             if (-not (Test-Path (Join-Path $sandboxDir $required))) {

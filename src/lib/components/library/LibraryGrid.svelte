@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { untrack } from 'svelte'
   import { CheckSquare, Trash, Folder, FolderPlus, FolderMinus, ImageSquare, BookOpenText, FilmSlate } from 'phosphor-svelte'
   import { pressOnKey } from '#lib/core/ui/pressable.ts'
   import Thumbnail from '#lib/components/shared/manga/Thumbnail.svelte'
@@ -55,37 +54,7 @@
     !settingsState.settings.contentTypeFilter || settingsState.settings.contentTypeFilter === 'all',
   )
 
-  const PAGE = 48
-  let visibleCount = $state(PAGE)
-  let sentinel: HTMLDivElement | undefined = $state()
-  let observer: IntersectionObserver | null = null
-
-  const renderedItems = $derived(items.slice(0, visibleCount))
-  const hasMore       = $derived(visibleCount < items.length)
-
-  // A new tab starts from the top; a reload keeps the depth so the scroll position holds.
-  $effect(() => {
-    tab
-    visibleCount = PAGE
-  })
-  $effect(() => {
-    const len = items.length
-    if (len < untrack(() => visibleCount)) visibleCount = Math.max(PAGE, len)
-  })
-
-  $effect(() => {
-    // An observer only reports changes, so it is re-armed after each batch in case the sentinel is still on screen.
-    visibleCount
-    observer?.disconnect()
-    if (!sentinel) return
-    observer = new IntersectionObserver((entries) => {
-      if (entries[0]?.isIntersecting && hasMore) {
-        visibleCount = Math.min(visibleCount + PAGE, items.length)
-      }
-    }, { rootMargin: '200px' })
-    observer.observe(sentinel)
-    return () => observer?.disconnect()
-  })
+  // Render every loaded title together; off-screen covers stay browser-lazy.
 
   function onDocDown(e: MouseEvent) {
     if (!(e.target as HTMLElement).closest('.move-wrap')) movePanelOpen = false
@@ -189,7 +158,7 @@
 
   {:else if viewMode === 'list'}
     <div class="list">
-    {#each renderedItems as m (m.id)}
+    {#each items as m, i (m.id)}
       {@const isSelected  = selected.has(m.id)}
       {@const isCompleted = m.status === 'COMPLETED' || (!m.unreadCount && (m.chapters?.totalCount ?? 0) > 0)}
         <div role="button" tabindex="0"
@@ -201,7 +170,7 @@
           oncontextmenu={(e) => onCardContextMenu(e, m)}
         >
           <div class="thumb" class:cover-contain={!cropCovers}>
-            <Thumbnail src={resolvedCover(m.id, m.thumbnailUrl)} fallbackSrc={m.metadata?.coverUrl} alt={m.title} class="thumb-img" id={m.id} contentType={m.contentType} loading="eager" />
+            <Thumbnail src={resolvedCover(m.id, m.thumbnailUrl)} fallbackSrc={m.metadata?.coverUrl} alt={m.title} class="thumb-img" id={m.id} contentType={m.contentType} loading={i < 12 ? 'eager' : 'lazy'} priority={i < 12 ? 1 : 0} />
           </div>
           <div class="info">
             <span class="row-title">{m.title}</span>
@@ -233,12 +202,9 @@
         </div>
       {/each}
     </div>
-    {#if hasMore}
-      <div bind:this={sentinel} class="sentinel" aria-hidden="true"></div>
-    {/if}
   {:else}
     <div class="grid">
-    {#each renderedItems as m (m.id)}
+    {#each items as m, i (m.id)}
       {@const isSelected  = selected.has(m.id)}
       {@const isCompleted = m.status === 'COMPLETED' || (!m.unreadCount && (m.chapters?.totalCount ?? 0) > 0)}
         <div role="button" tabindex="0"
@@ -251,7 +217,7 @@
           oncontextmenu={(e) => onCardContextMenu(e, m)}
         >
           <div class="cover-wrap" class:completed={isCompleted} class:cover-contain={!cropCovers}>
-            <Thumbnail src={resolvedCover(m.id, m.thumbnailUrl)} fallbackSrc={m.metadata?.coverUrl} alt={m.title} class="cover" id={m.id} contentType={m.contentType} loading="eager" />
+            <Thumbnail src={resolvedCover(m.id, m.thumbnailUrl)} fallbackSrc={m.metadata?.coverUrl} alt={m.title} class="cover" id={m.id} contentType={m.contentType} loading={i < 12 ? 'eager' : 'lazy'} priority={i < 12 ? 1 : 0} />
             {#if showTypeTag && m.contentType}
               <span class="type-tag" title={m.contentType}>
                 {#if m.contentType === 'ANIME'}<FilmSlate size={12} weight="fill" />
@@ -298,9 +264,6 @@
         </div>
       {/each}
     </div>
-    {#if hasMore}
-      <div bind:this={sentinel} class="sentinel" aria-hidden="true"></div>
-    {/if}
   {/if}
 </div>
 
@@ -316,10 +279,21 @@
 
 <style>
   .content {
-    flex: 1; overflow-y: auto;
+    flex: 1; overflow-y: scroll;
     padding: var(--sp-5) var(--sp-6) var(--sp-6);
     -webkit-overflow-scrolling: touch;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: var(--text-faint) var(--bg-raised);
   }
+  .content::-webkit-scrollbar { width: 10px; }
+  .content::-webkit-scrollbar-track { background: var(--bg-raised); }
+  .content::-webkit-scrollbar-thumb {
+    background: var(--text-faint);
+    border: 2px solid var(--bg-raised);
+    border-radius: 999px;
+  }
+  .content::-webkit-scrollbar-thumb:hover { background: var(--text-secondary); }
 
   .select-bar {
     display: flex; align-items: center; gap: var(--sp-2);

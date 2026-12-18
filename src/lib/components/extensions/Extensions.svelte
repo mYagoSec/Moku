@@ -148,12 +148,14 @@
   }
 
   async function load() {
+    // Extension cards can appear as soon as their own query finishes. Library counts
+    // are secondary metadata and must not hold the entire Extensions screen behind it.
+    const libraryEntriesPromise = tsunagu.library();
     try { await loadInstalled(); } catch (e) { console.error(e); }
     rebuildSources();
 
-    const pkgNameOf = (sourceId: string) => installedExts.find((e) => e.id === sourceId)?.packageName;
-    try {
-      const libraryEntries = await tsunagu.library();
+    void libraryEntriesPromise.then((libraryEntries) => {
+      const pkgNameOf = (sourceId: string) => installedExts.find((e) => e.id === sourceId)?.packageName;
       const mapped: LibraryManga[] = libraryEntries.map((entry) => ({
         id:            entry.id,
         title:         entry.title,
@@ -163,10 +165,10 @@
         source:        entry.source ? { id: entry.source.id, displayName: entry.source.displayName } : null,
       }));
       libCountByPkg = libraryCountByPkg(mapped, pkgNameOf);
-    } catch (e) {
+    }).catch((e) => {
       console.error(e);
       libCountByPkg = {};
-    }
+    });
   }
 
   async function loadLocalManga() {
