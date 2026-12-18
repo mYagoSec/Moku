@@ -1755,7 +1755,10 @@
     "card": {
       "languages_one": "{{count}} language",
       "languages_other": "{{count}} languages",
-      "savedWorksCaution": "{{count}} saved works are linked to this source. Migrate them before removing it."
+      "savedWorksCaution": "{{count}} saved works are linked to this source. Migrate them before removing it.",
+      "possibleSetup": "Possible setup",
+      "requiredSetup": "Setup needed",
+      "setupHint": "Inferred from source preference labels. This is not a check that authentication succeeded."
     },
     "health": {
       "check": "Check source health",
@@ -1883,7 +1886,18 @@
       "nextSource": "Next source",
       "chooseSource": "Choose a source",
       "empty": "No configurable settings.",
-      "resetToDefault": "Reset to default"
+      "resetToDefault": "Reset to default",
+      "credentialField": "Credential",
+      "requiredField": "Required",
+      "possibleSetupField": "May need setup",
+      "requiredNoticeTitle": "This source says a credential is required",
+      "possibleNoticeTitle": "This source may need configuration",
+      "setupNoticeBody": "{{count}} credential-like setting(s) appear blank. This is inferred from preference labels and does not confirm login status.",
+      "secretSaved": "Saved value (hidden)",
+      "secretReplacePlaceholder": "Enter a new value to replace the saved one",
+      "secretSavedHint": "Leave blank to keep the saved value. Reset to default to clear it.",
+      "hiddenValue": "hidden value",
+      "secretSaveFailed": "Couldn't save the sensitive setting."
     },
     "migrate": {
       "toastComplete": "Migration complete",

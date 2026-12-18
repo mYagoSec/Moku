@@ -5,7 +5,7 @@
   import { platformService } from "#lib/platform-service/index.ts";
   import { addToast }      from "#lib/state/notifications.svelte.ts";
   import { settingsState, updateSettings } from "#lib/state/settings.svelte.ts";
-  import type { Extension } from "#lib/server-adapters/types.ts";
+  import type { Extension, SourcePreference } from "#lib/server-adapters/types.ts";
   import { loadInstalledExtensions, applyInstalledExtensionMutation, peekInstalledExtensions } from "#lib/state/installedExtensions.svelte.ts";
   import { matchesFilter, groupExtensions, validateUrl, type Filter, type Panel } from "#lib/components/extensions/lib/extensionHelpers.ts";
   import { libraryCountByPkg, type LibraryManga } from "#lib/components/extensions/lib/extensionLibrary.ts";
@@ -21,6 +21,7 @@
   import ExtensionHealthPanel from "#lib/components/extensions/panels/ExtensionHealthPanel.svelte";
   import { pruneExtensionHealthRecords, summarizeExtensionHealth } from "#lib/components/extensions/lib/extensionHealth.ts";
   import { startPerformanceSpan } from "#lib/core/performance/performanceMetrics.ts";
+  import { assessExtensionPreferences, type ExtensionSetupAssessment } from "#lib/components/extensions/lib/extensionCredentialHints.ts";
 
   const anims      = $derived(settingsState.settings.qolAnimations ?? true);
   const cropCovers  = $derived(settingsState.settings.libraryCropCovers ?? true);
@@ -82,6 +83,27 @@
   let libraryTarget  = $state<LibraryTarget | null>(null);
   let sourcesByPkg   = $state<Record<string, SourceEntry[]>>({});
   let libCountByPkg  = $state<Record<string, number>>({});
+  let preferenceAssessments = $state<Record<string, ExtensionSetupAssessment>>({});
+
+  function onPreferencesLoaded(extensionId: string, preferences: SourcePreference[]) {
+    preferenceAssessments = {
+      ...preferenceAssessments,
+      [extensionId]: assessExtensionPreferences(preferences),
+    };
+  }
+
+  function invalidatePreferenceAssessments(packageName: string, changedId?: string) {
+    const affectedIds = new Set([
+      ...installedExts.filter((extension) => extension.packageName === packageName).map((extension) => extension.id),
+      ...browse.filter((extension) => extension.packageName === packageName).map((extension) => extension.id),
+      ...(sourcesByPkg[packageName] ?? []).map((source) => source.id),
+      ...(changedId ? [changedId] : []),
+    ]);
+    if (affectedIds.size === 0) return;
+    const next = { ...preferenceAssessments };
+    affectedIds.forEach((id) => delete next[id]);
+    preferenceAssessments = next;
+  }
   let checkingHealthIds = $state(new Set<string>());
   const healthRecords = $derived(settingsState.settings.extensionHealth ?? {});
   const healthSummary = $derived(summarizeExtensionHealth(installedExts, healthRecords));
@@ -332,6 +354,7 @@
         : op === "update"
           ? await tsunagu.updateExtension(pkgName)
           : await tsunagu.uninstallExtension(pkgName);
+      invalidatePreferenceAssessments(pkgName, changed.id);
       applyInstalledExtensionMutation(changed, op);
       syncInstalledFromSharedCache();
       if (reload) await refreshAfterMutate();
@@ -726,6 +749,7 @@
             {base} {primary} {variants} {working} {anims}
             sources={sourcesByPkg[primary.packageName] ?? []}
             libraryCount={libCountByPkg[primary.packageName] ?? 0}
+            {preferenceAssessments}
             {healthRecords}
             {checkingHealthIds}
             healthScanRunning={healthScanRunning}
@@ -768,6 +792,7 @@
     extensionName={settingsTarget.extensionName}
     iconUrl={settingsTarget.iconUrl}
     sources={settingsTarget.sources}
+    onPreferencesLoaded={onPreferencesLoaded}
     onClose={() => settingsTarget = null}
   />
 {/if}

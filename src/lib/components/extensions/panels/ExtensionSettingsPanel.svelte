@@ -6,6 +6,7 @@
   import { addToast } from "#lib/state/notifications.svelte.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
   import type { SourcePreference } from "#lib/server-adapters/types.ts";
+  import { assessExtensionPreferences, assessSourcePreference } from "#lib/components/extensions/lib/extensionCredentialHints.ts";
 
   export type SourceEntry = { id: string; displayName: string };
 
@@ -14,9 +15,10 @@
     iconUrl:       string;
     sources:       SourceEntry[];
     onClose:       () => void;
+    onPreferencesLoaded?: (extensionId: string, preferences: SourcePreference[]) => void;
   }
 
-  let { extensionName, iconUrl, sources, onClose }: Props = $props();
+  let { extensionName, iconUrl, sources, onClose, onPreferencesLoaded }: Props = $props();
 
   let activeIndex = $state(untrack(() => sources.length === 1 ? 0 : -1));
   let prefs        = $state<SourcePreference[]>([]);
@@ -30,6 +32,7 @@
 
   const activeSource = $derived(activeIndex >= 0 ? sources[activeIndex] : null);
   const inPicker     = $derived(sources.length > 1 && activeIndex < 0);
+  const setupAssessment = $derived(assessExtensionPreferences(prefs));
 
   $effect(() => {
     const src = activeSource;
@@ -40,10 +43,12 @@
     loading   = true;
     loadError = null;
     prefs     = [];
-    editKey   = null;
+    cancelEdit();
     listOpen  = null;
     try {
-      prefs = await tsunagu.sourcePreferences(extensionId);
+      const loaded = await tsunagu.sourcePreferences(extensionId);
+      prefs = loaded;
+      onPreferencesLoaded?.(extensionId, loaded);
     } catch (e: any) {
       loadError = e?.message ?? t("extensions.sourceSettings.loadFailed");
     } finally {
@@ -56,9 +61,13 @@
     if (!src || saving) return;
     saving = key;
     try {
-      prefs = await tsunagu.setSourcePreference(src.id, key, value);
+      const updated = await tsunagu.setSourcePreference(src.id, key, value);
+      prefs = updated;
+      onPreferencesLoaded?.(src.id, updated);
     } catch (e: any) {
-      addToast({ kind: "error", title: t("extensions.sourceSettings.saveFailed"), body: e?.message ?? "" });
+      const preference = prefs.find((item) => item.key === key);
+      const hiddenSecret = preference ? assessSourcePreference(preference).masksValue : false;
+      addToast({ kind: "error", title: t("extensions.sourceSettings.saveFailed"), body: hiddenSecret ? t("extensions.sourceSettings.secretSaveFailed") : (e?.message ?? "") });
     } finally {
       saving = null;
     }
@@ -68,6 +77,7 @@
     const s = (p.summary ?? "").trim();
     if (!s) return null;
     if (!s.includes("%s")) return s;
+    if (assessSourcePreference(p).masksValue) return s.replace(/%s/g, t("extensions.sourceSettings.hiddenValue"));
     return s.replace(/%s/g, listLabel(p, p.currentValue));
   }
 
@@ -93,14 +103,25 @@
 
   function openEdit(p: SourcePreference) {
     editKey   = p.key;
-    editValue = p.currentValue ?? "";
+    editValue = assessSourcePreference(p).masksValue ? "" : (p.currentValue ?? "");
   }
-  function submitEdit(key: string) {
-    send(key, editValue);
+  function cancelEdit() {
     editKey = null;
+    editValue = "";
+  }
+
+  function submitEdit(p: SourcePreference) {
+    const value = editValue;
+    if (assessSourcePreference(p).masksValue && !value.trim()) {
+      cancelEdit();
+      return;
+    }
+    send(p.key, value);
+    cancelEdit();
   }
 
   function resetPref(p: SourcePreference) {
+    if (editKey === p.key) cancelEdit();
     send(p.key, p.defaultValue ?? "");
   }
   function isDefault(p: SourcePreference): boolean {
@@ -117,13 +138,14 @@
   function nextSource() { if (activeIndex < sources.length - 1) activeIndex++; }
 
   function dismiss() {
+    cancelEdit();
     closing = true;
     setTimeout(onClose, 200);
   }
 
   function onKeydown(e: KeyboardEvent) {
     if (e.key === "Escape") {
-      if (editKey)  { editKey = null; return; }
+      if (editKey)  { cancelEdit(); return; }
       if (listOpen) { listOpen = null; return; }
       if (sources.length > 1 && activeIndex >= 0) { activeIndex = -1; return; }
       dismiss();
@@ -190,6 +212,12 @@
     {/if}
 
     {#if !inPicker}
+      {#if !loading && !loadError && setupAssessment.mayNeedSetup}
+        <div class="setup-notice" role="status">
+          <strong>{t(setupAssessment.explicitlyRequired ? "extensions.sourceSettings.requiredNoticeTitle" : "extensions.sourceSettings.possibleNoticeTitle")}</strong>
+          <span>{t("extensions.sourceSettings.setupNoticeBody", { count: setupAssessment.likelyNeedsSetupCount })}</span>
+        </div>
+      {/if}
       <div class="prefs-body">
         {#if loading}
           <div class="center-state">
@@ -203,6 +231,7 @@
           <ul class="pref-list">
             {#each prefs as pref (pref.key)}
               {@const summary  = cleanSummary(pref)}
+              {@const security = assessSourcePreference(pref)}
               {@const isSaving = saving === pref.key}
 
               {#if pref.type === "SWITCH"}
@@ -210,6 +239,8 @@
                 <li class="pref-row">
                   <div class="pref-text">
                     <span class="pref-title">{pref.title}</span>
+                      {#if security.isCredential}<span class="pref-field-tag">{t("extensions.sourceSettings.credentialField")}</span>{/if}
+                        {#if security.explicitlyRequired}<span class="pref-field-tag pref-field-required">{t("extensions.sourceSettings.requiredField")}</span>{:else if security.mayNeedConfiguration}<span class="pref-field-tag">{t("extensions.sourceSettings.possibleSetupField")}</span>{/if}
                     {#if summary}<span class="pref-summary">{summary}</span>{/if}
                   </div>
                   <button
@@ -231,6 +262,8 @@
                   <div class="pref-head">
                     <div class="pref-text">
                       <span class="pref-title">{pref.title}</span>
+                      {#if security.isCredential}<span class="pref-field-tag">{t("extensions.sourceSettings.credentialField")}</span>{/if}
+                        {#if security.explicitlyRequired}<span class="pref-field-tag pref-field-required">{t("extensions.sourceSettings.requiredField")}</span>{:else if security.mayNeedConfiguration}<span class="pref-field-tag">{t("extensions.sourceSettings.possibleSetupField")}</span>{/if}
                       {#if summary}<span class="pref-summary">{summary}</span>{/if}
                     </div>
                     {#if !isDefault(pref)}
@@ -274,13 +307,21 @@
                   <li class="pref-row pref-col edit-active">
                     <div class="pref-text">
                       <span class="pref-title">{pref.title}</span>
+                      {#if security.isCredential}<span class="pref-field-tag">{t("extensions.sourceSettings.credentialField")}</span>{/if}
+                        {#if security.explicitlyRequired}<span class="pref-field-tag pref-field-required">{t("extensions.sourceSettings.requiredField")}</span>{:else if security.mayNeedConfiguration}<span class="pref-field-tag">{t("extensions.sourceSettings.possibleSetupField")}</span>{/if}
                       {#if summary}<span class="pref-summary">{summary}</span>{/if}
                     </div>
                     <div class="edit-row">
-                      <input class="edit-input" bind:value={editValue} disabled={isSaving} {@attach (el) => el.focus()}
-                        onkeydown={(e) => { if (e.key === "Enter") submitEdit(pref.key); if (e.key === "Escape") editKey = null; }} />
-                      <button class="action-dim" onclick={() => editKey = null}>{t("common.cancel")}</button>
-                      <button class="action-btn" onclick={() => submitEdit(pref.key)} disabled={isSaving}>
+                      <input class="edit-input" type={security.masksValue ? "password" : "text"} autocomplete="off" placeholder={security.masksValue && security.isConfigured ? t("extensions.sourceSettings.secretReplacePlaceholder") : ""} bind:value={editValue} disabled={isSaving} {@attach (el) => el.focus()}
+                        onkeydown={(e) => { if (e.key === "Enter") submitEdit(pref); if (e.key === "Escape") cancelEdit(); }} />
+                      {#if security.masksValue && security.isConfigured}
+                        <small class="secret-hint">{t("extensions.sourceSettings.secretSavedHint")}</small>
+                      {/if}
+                      {#if !isDefault(pref)}
+                        <button class="reset-btn" title={t("extensions.sourceSettings.resetToDefault")} onclick={() => resetPref(pref)}><ArrowCounterClockwise size={11} weight="bold" /></button>
+                      {/if}
+                      <button class="action-dim" onclick={cancelEdit}>{t("common.cancel")}</button>
+                      <button class="action-btn" onclick={() => submitEdit(pref)} disabled={isSaving || (security.masksValue && !editValue.trim())}>
                         {#if isSaving}<CircleNotch size={10} weight="light" class="anim-spin" />{:else}{t("common.save")}{/if}
                       </button>
                     </div>
@@ -290,9 +331,11 @@
                     <button class="pref-row pref-row-btn" onclick={() => openEdit(pref)}>
                       <div class="pref-text">
                         <span class="pref-title">{pref.title}</span>
+                        {#if security.isCredential}<span class="pref-field-tag">{t("extensions.sourceSettings.credentialField")}</span>{/if}
+                        {#if security.explicitlyRequired}<span class="pref-field-tag pref-field-required">{t("extensions.sourceSettings.requiredField")}</span>{:else if security.mayNeedConfiguration}<span class="pref-field-tag">{t("extensions.sourceSettings.possibleSetupField")}</span>{/if}
                         {#if summary}<span class="pref-summary">{summary}</span>{/if}
                       </div>
-                      <span class="pref-value-hint">{pref.currentValue || "—"}</span>
+                      <span class="pref-value-hint">{security.masksValue ? (security.isConfigured ? t("extensions.sourceSettings.secretSaved") : "—") : (pref.currentValue || "—")}</span>
                     </button>
                   </li>
                 {/if}
@@ -303,6 +346,8 @@
                   <div class="pref-head">
                     <div class="pref-text">
                       <span class="pref-title">{pref.title}</span>
+                      {#if security.isCredential}<span class="pref-field-tag">{t("extensions.sourceSettings.credentialField")}</span>{/if}
+                        {#if security.explicitlyRequired}<span class="pref-field-tag pref-field-required">{t("extensions.sourceSettings.requiredField")}</span>{:else if security.mayNeedConfiguration}<span class="pref-field-tag">{t("extensions.sourceSettings.possibleSetupField")}</span>{/if}
                       {#if summary}<span class="pref-summary">{summary}</span>{/if}
                     </div>
                     {#if !isDefault(pref)}
@@ -465,6 +510,11 @@
 
   .pref-head { display: flex; align-items: flex-start; gap: var(--sp-3); }
   .pref-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+  .setup-notice { display: flex; flex-direction: column; gap: 4px; margin: var(--sp-3) var(--sp-4) 0; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--color-warning, #d6a45c) 40%, var(--border-dim)); border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-warning, #d6a45c) 8%, var(--bg-base)); color: var(--text-muted); font-size: var(--text-xs); line-height: 1.45; }
+  .setup-notice strong { color: var(--color-warning, #d6a45c); font-weight: var(--weight-semibold); }
+  .pref-field-tag { align-self: center; padding: 1px 5px; border: 1px solid var(--border-dim); border-radius: var(--radius-sm); color: var(--text-faint); font-family: var(--font-ui); font-size: 9px; line-height: 1.4; white-space: nowrap; }
+  .pref-field-required { color: var(--color-warning, #d6a45c); border-color: color-mix(in srgb, var(--color-warning, #d6a45c) 40%, var(--border-dim)); }
+  .secret-hint { flex: 1 0 100%; color: var(--text-faint); font-size: var(--text-2xs); }
   .pref-title { font-size: var(--text-sm); color: var(--text-secondary); font-weight: var(--weight-medium); }
   .pref-summary {
     font-family: var(--font-ui); font-size: var(--text-2xs);

@@ -313,7 +313,10 @@
     "card": {
       "languages_one": "{{count}} 种语言",
       "languages_other": "{{count}} 种语言",
-      "savedWorksCaution": "此来源关联了 {{count}} 部已收藏作品。移除扩展前请先迁移作品。"
+      "savedWorksCaution": "此来源关联了 {{count}} 部已收藏作品。移除扩展前请先迁移作品。",
+      "possibleSetup": "可能需要配置",
+      "requiredSetup": "需要配置",
+      "setupHint": "根据来源偏好名称推断；这并不代表已确认登录状态。"
     },
     "health": {
       "check": "检查来源状态",
@@ -446,7 +449,18 @@
       "previousSource": "上一个源",
       "resetToDefault": "恢复默认",
       "saveFailed": "设置保存失败",
-      "title": "源设置"
+      "title": "源设置",
+      "credentialField": "凭据",
+      "requiredField": "必填",
+      "possibleSetupField": "可能需要配置",
+      "requiredNoticeTitle": "此来源标明需要凭据",
+      "possibleNoticeTitle": "此来源可能需要配置",
+      "setupNoticeBody": "有 {{count}} 个类似凭据的设置似乎为空。此判断来自偏好名称，并不代表已确认登录状态。",
+      "secretSaved": "已保存（隐藏）",
+      "secretReplacePlaceholder": "输入新值以替换已保存的值",
+      "secretSavedHint": "留空则保留已保存的值。可通过恢复默认值来清除。",
+      "hiddenValue": "隐藏值",
+      "secretSaveFailed": "无法保存敏感设置。"
     },
     "toast": {
       "allUpdated": "全部扩展已更新",
