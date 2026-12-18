@@ -161,11 +161,15 @@ test("carryover snapshots include only successfully completed work", () => {
   assert.deepEqual(reopened.snapshot(), ["already-done", "in-flight"]);
   assert.equal(reopened.begin("in-flight"), false);
 
-  // A failed attempt is omitted from the snapshot and can be retried in a new modal.
+  // A failed attempt can be retried in the same modal; completed work is immutable.
   const failedAttempt = createSourceMigrationCarryoverTracker();
   assert.equal(failedAttempt.begin("retry-me"), true);
-  const retry = createSourceMigrationCarryoverTracker(failedAttempt.snapshot());
-  assert.equal(retry.begin("retry-me"), true);
+  assert.equal(failedAttempt.snapshot().includes("retry-me"), false);
+  assert.equal(failedAttempt.retry("retry-me"), true);
+  assert.equal(failedAttempt.begin("retry-me"), false);
+  failedAttempt.complete("retry-me");
+  assert.deepEqual(failedAttempt.snapshot(), ["retry-me"]);
+  assert.equal(failedAttempt.retry("retry-me"), false);
 });
 
 test("recovered jobs must match every reviewed destination in the original order", () => {

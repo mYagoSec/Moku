@@ -237,6 +237,8 @@ export function isSourceMigrationJobForGroup(
  */
 export interface SourceMigrationCarryoverTracker {
   begin(mediaId: string): boolean;
+  /** Reopens a failed carryover attempt, but never repeats completed work. */
+  retry(mediaId: string): boolean;
   complete(mediaId: string): void;
   snapshot(): string[];
 }
@@ -250,6 +252,12 @@ export function createSourceMigrationCarryoverTracker(
   return {
     begin(mediaId) {
       if (!mediaId || attempted.has(mediaId)) return false;
+      attempted.add(mediaId);
+      return true;
+    },
+    retry(mediaId) {
+      if (!mediaId || completed.has(mediaId)) return false;
+      attempted.delete(mediaId);
       attempted.add(mediaId);
       return true;
     },

@@ -150,6 +150,9 @@
   let searchProgress            = $state({ done: 0, total: 0 });
   let migrateProgress           = $state({ done: 0, total: 0, failed: 0, skipped: 0 });
   let cancellingItemIds          = $state<string[]>([]);
+  let retryingItemIds             = $state<string[]>([]);
+  let carryoverRunningIds         = $state<string[]>([]);
+  let carriedMediaIds             = $state<string[]>([...(initialJobResume?.carriedMediaIds ?? [])]);
   let completedSearchTaskKeys: string[] = [];
 
   const availableLangs = $derived.by(() => {
@@ -670,15 +673,7 @@
       skipped: job.items.filter(item => item.state === "SKIPPED").length,
     };
     for (const it of job.items) {
-      if (it.state === "MIGRATED" && it.newMediaId && carryover.begin(it.mediaId)) {
-        void carryOver(it)
-          .then(completed => {
-            if (completed) carryover.complete(it.mediaId);
-            else console.warn("Migration bookmark/preference carryover remains pending", it.mediaId);
-          })
-          .catch(error => console.warn("Migration bookmark/preference carryover failed", error))
-          .finally(() => persistOrClearMigrationResume(job));
-      }
+      if (it.state === "MIGRATED" && it.newMediaId) void runCarryover(it);
     }
     persistOrClearMigrationResume(job);
     if (job.running) {
@@ -725,6 +720,62 @@
       return false;
     }
     return true;
+  }
+
+  async function runCarryover(it: MigrationItem, retry = false): Promise<void> {
+    if (!it.newMediaId || carryoverRunningIds.includes(it.mediaId)) return;
+    const allowed = retry ? carryover.retry(it.mediaId) : carryover.begin(it.mediaId);
+    if (!allowed) return;
+
+    carryoverRunningIds = [...carryoverRunningIds, it.mediaId];
+    try {
+      const completed = await carryOver(it);
+      if (completed) {
+        carryover.complete(it.mediaId);
+        carriedMediaIds = carryover.snapshot();
+      } else {
+        console.warn("Migration bookmark/preference carryover remains pending", it.mediaId);
+      }
+    } catch (error) {
+      console.warn("Migration bookmark/preference carryover failed", error);
+    } finally {
+      carryoverRunningIds = carryoverRunningIds.filter(id => id !== it.mediaId);
+      if (latestMigrationJob) persistOrClearMigrationResume(latestMigrationJob);
+    }
+  }
+
+  function retryCarryover(mediaId: string): void {
+    const item = latestMigrationJob?.items.find(candidate =>
+      candidate.mediaId === mediaId && candidate.state === "MIGRATED" && !!candidate.newMediaId,
+    );
+    if (item) void runCarryover(item, true);
+  }
+
+  async function retryMigrationEntry(entry: EntryResult): Promise<void> {
+    const mediaId = entry.manga.id;
+    if (serverRun || phase !== "done" || retryingItemIds.includes(mediaId)) return;
+    const failedItem = latestMigrationJob?.items.find(item =>
+      item.mediaId === mediaId && (item.state === "FAILED" || item.state === "SKIPPED"),
+    );
+    const reviewedItem = activeReviewedItems.find(item => item.mediaId === mediaId);
+    if (!failedItem || !reviewedItem) return;
+
+    retryingItemIds = [...retryingItemIds, mediaId];
+    try {
+      const job = await tsunagu.startMigration([{ ...reviewedItem }]);
+      if (!job) {
+        throw new Error("The connected Tsunagu does not support retrying individual migration items.");
+      }
+      follow(job);
+    } catch (error) {
+      addToast({
+        kind: "error",
+        title: t("extensions.migrate.retryFailed"),
+        body: error instanceof Error ? error.message : String(error),
+      });
+    } finally {
+      retryingItemIds = retryingItemIds.filter(id => id !== mediaId);
+    }
   }
 
   async function cancelMigration() {
@@ -1006,6 +1057,27 @@
                   <span class="entry-done">{t("extensions.migrate.migrated")}</span>
                 {:else if entry.status === "failed"}
                   <span class="entry-fail">{entry.error ?? t("extensions.migrate.failed")}</span>
+                {/if}
+                {#if phase === "done" && (entry.status === "failed" || entry.status === "skipped")}
+                  <button
+                    class="entry-pick-btn"
+                    type="button"
+                    onclick={() => retryMigrationEntry(entry)}
+                    disabled={retryingItemIds.includes(entry.manga.id)}
+                  >
+                    {retryingItemIds.includes(entry.manga.id) ? t("common.loading") : t("extensions.migrate.retryThisTitle")}
+                  </button>
+                {:else if phase === "done" && entry.status === "migrated" &&
+                  latestMigrationJob?.items.some(item => item.mediaId === entry.manga.id && item.state === "MIGRATED" && !!item.newMediaId) &&
+                  !carriedMediaIds.includes(entry.manga.id)}
+                  <button
+                    class="entry-pick-btn"
+                    type="button"
+                    onclick={() => retryCarryover(entry.manga.id)}
+                    disabled={carryoverRunningIds.includes(entry.manga.id)}
+                  >
+                    {carryoverRunningIds.includes(entry.manga.id) ? t("common.loading") : t("extensions.migrate.retryBookmarks")}
+                  </button>
                 {/if}
                 {#if phase === "review" && entry.options.length > 0 && !entry.excluded}
                   <button class="entry-pick-btn" type="button" onclick={() => matchPickerIndex = matchPickerIndex === idx ? null : idx}>
