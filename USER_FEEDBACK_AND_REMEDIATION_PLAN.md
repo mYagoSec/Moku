@@ -267,18 +267,21 @@ O botão rápido pega m.id do resultado convertido e chama setInLibrary(id, true
 
 ### 6.2. Menu de pastas não pode ficar preso dentro do modal (P1)
 
-**Arquivo:** src/lib/components/shared/manga/MediaPreview.svelte.  
-O menu folder-menu está dentro do modal e pode ser cortado por overflow. toggleFolder só mostra toast em caso de erro; em sucesso o usuário espera pela atualização do estado para perceber o destino.
+**Arquivo:** `src/lib/components/shared/manga/MediaPreview.svelte`.
 
-**Correção proposta:**
-- Renderizar menu em portal/top layer/popover flutuante fora do contêiner que corta o modal.
-- Posicionar em relação ao botão, escolher abrir para cima/lado quando necessário e usar altura máxima com rolagem interna.
-- Fechar com clique externo/Escape e preservar teclado.
-- Atualização otimista da pasta e rollback se falhar.
-- Toast em sucesso com nome da obra e pasta, mantendo o check selecionado visível.
+**Status em 18/12/2026 — implementado no Moku; CI aprovado; validação visual pendente.**
+- Commit funcional: `c05f2267c69cdf3a0d3472f0404abada360418dc` — `fix(preview): portal folder menu and confirm updates`.
+- Reutiliza `src/lib/core/ui/selectPortal.ts`, que move o menu para `document.body`, usa posição fixa em relação ao botão e recalcula em scroll/redimensionamento, respeitando o zoom da aplicação.
+- O menu tem altura máxima e rolagem interna e usa a camada `z-popover`, escapando do `overflow:hidden` do modal.
+- O clique-fora agora reconhece tanto o botão quanto o nó portado; interação dentro do menu não o fecha. Escape fecha o menu.
+- Cada pasta fica ocupada/desabilitada durante a mutação, evitando cliques duplicados. Após confirmação do servidor, a UI recebe toast com título da obra e nome exato da pasta; criação de pasta também confirma o destino. Em erro, a seleção não é marcada como concluída.
+- A atualização visual ocorre após a resposta da mutação (sem estado otimista especulativo); o helper compartilhado aplica a mudança de membership e agenda a atualização da biblioteca. Isso evita precisar reverter visualmente um estado que o servidor não aceitou.
+- Novas traduções em inglês e chinês simplificado.
+- Moku Actions #232 / run `50401417746`, no commit `c05f226`: **success** — Svelte/TypeScript diagnostics, interface translation checks, unit tests e production frontend build.
 
-**Aceite:** lista longa acessível em qualquer posição; feedback imediato; erro reverte seleção; notificação confirma o destino.
+**Validação manual pendente no Moku Test/Windows:** abrir perto da borda inferior e conferir que o menu se posiciona acima quando necessário; testar lista grande, rolagem interna, zoom, redimensionamento, clique dentro/fora e Escape; adicionar/remover e criar pasta; confirmar o toast com o nome correto.
 
+**Aceite restante:** validação visual no Windows. Não gerar instalador separado para esta pequena alteração.
 ### 6.3. Diagnósticos mais fáceis de localizar (P1)
 
 LibraryDiagnostics.svelte já existe, mas a entrada não foi encontrada pelo usuário.

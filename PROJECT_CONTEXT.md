@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 18/12/2026  
-**Estado atual:** biblioteca real validada em perfil de teste isolado (453 obras; backup auditado com 67.185 capítulos, 820 históricos e 423 capas em cache); biblioteca original do Suwayomi permanece intacta. As implementações recentes incluem diagnóstico de saúde das extensões, Home responsiva ao zoom, migração em lote resiliente, intervalos de capítulos ausentes e Quick Add com seletor de pastas e resolução segura da identidade por extensão+obra. Moku: retry de migração em `f70f594`, intervalos de capítulos em `6f7465d`, Quick Add em `9e80c8c`; Actions #228–#231 **success**. Tsunagu: retry seguro em `b9d4abd`; Actions #188–#191 **success** no head final. Ambos os forks seguem apenas em `work/windows-desktop`; validação manual integrada no Moku Test/Windows segue pendente, incluindo a fonte que anteriormente retornou HTTP 404. PR #1 do Tsunagu permanece draft e não deve ser mesclado. Nenhum instalador foi gerado e nenhum dado original do Suwayomi foi alterado.  
+**Estado atual:** biblioteca real validada em perfil de teste isolado (453 obras; backup auditado com 67.185 capítulos, 820 históricos e 423 capas em cache); biblioteca original do Suwayomi permanece intacta. Implementações recentes: retry de migração em lote, intervalos de capítulos ausentes, Quick Add com identidade de origem e seleção de pasta, e menu Add to Folder do MediaPreview em portal fora do modal. Moku: commits `f70f594`, `6f7465d`, `9e80c8c` e `c05f226`; Actions #228–#232 **success**. Tsunagu: retry seguro em `b9d4abd`; Actions #188–#191 **success** no head final. Os dois forks seguem em `work/windows-desktop`; validação manual integrada no Moku Test/Windows permanece pendente (incluindo Quick Add da fonte que já retornou HTTP 404, visual de lacunas e menu portado). PR #1 do Tsunagu continua draft e não deve ser mesclado. Nenhum instalador foi gerado e nenhum dado original do Suwayomi foi alterado.  
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -2916,7 +2916,30 @@ Nenhum repositório upstream, branch `main`, PR #1, instalação normal ou dado 
 - Nenhum instalador foi gerado. Nenhum dado da biblioteca original do Suwayomi foi lido ou alterado nesta etapa.
 
 ### Próxima tarefa
-- Próximo P1: corrigir o menu `Add to Folder` de `MediaPreview.svelte`, removendo-o do contexto que é recortado pelo `overflow:hidden` do modal; adaptar posição/altura à janela e mostrar confirmação/toast com o nome exato da pasta após inclusão/remoção.
-- A validação visual dos capítulos ausentes e a validação integrada da migração permanecem consolidadas na mesma rodada do Moku Test/Windows.
+- O P1 do menu de pastas foi implementado no commit `c05f226`; detalhes, CI e validação manual pendente estão na seção 75.
+- A validação visual dos capítulos ausentes, Quick Add e migração permanece consolidada na mesma rodada do Moku Test/Windows.
+
+Nenhum repositório upstream, branch `main`, PR #1, instalação normal ou dado original do Suwayomi foi alterado.
+
+
+## 75. Menu Add to Folder do MediaPreview em portal — 18/12/2026
+
+### Implementação
+- Commit funcional Moku: `c05f2267c69cdf3a0d3472f0404abada360418dc` — `fix(preview): portal folder menu and confirm updates`.
+- Reutilizado o helper já existente `src/lib/core/ui/selectPortal.ts`: o menu é movido para `document.body`, usa posição fixa em relação ao botão e acompanha scroll/redimensionamento, incluindo o zoom aplicado pelo app.
+- O estilo do menu usa largura responsiva, altura máxima com rolagem interna e z-index `var(--z-popover)`, fora do recorte do modal.
+- O clique-fora testa tanto o contêiner original quanto o menu separado no portal; cliques dentro do menu não o fecham. Escape continua fechando o menu.
+- Há estado busy por pasta para impedir ações duplicadas. Após inclusão/remoção confirmada, um toast informa título da obra e nome exato da pasta. Criar uma pasta e atribuir a obra também informa o destino.
+- Não é feito update otimista especulativo: o membership visual muda após a resposta de sucesso da mutação, e falha não produz um check falso. O state helper agenda o reload normal da biblioteca.
+- Novas mensagens em inglês e chinês simplificado.
+
+### CI e validação
+- Moku Actions #232 / run `50401417746`, commit `c05f226`: **success** — Svelte/TypeScript diagnostics, interface translation checks, unit tests e production frontend build.
+- Validação visual/manual pendente: menu perto da borda inferior/superior; lista longa com scroll; zoom e redimensionamento; clique dentro/fora; Escape; adicionar/remover/criar pasta e verificar toast.
+- A validação será feita junto com Quick Add, intervalos de capítulos, migração e outros blocos pendentes no perfil isolado Moku Test/Windows. Nenhum instalador foi gerado e nenhum dado original do Suwayomi foi acessado/alterado nesta implementação.
+
+### Próxima tarefa
+- O próximo P1 do plano é tornar o acesso ao painel Library Diagnostics impossível de passar despercebido. O painel e a entrada já existem na toolbar, mas o acesso atual é apenas um ícone de estetoscópio com tooltip; tornar o rótulo “Diagnósticos” explícito, mantendo layout responsivo e acessibilidade. Não alterar o conteúdo read-only nem adicionar operações destrutivas.
+- Permanecem pendentes os testes integrados consolidados no Windows: retry de migração/carryover, Quick Add incluindo a fonte do antigo 404, intervalos e menu portado.
 
 Nenhum repositório upstream, branch `main`, PR #1, instalação normal ou dado original do Suwayomi foi alterado.
