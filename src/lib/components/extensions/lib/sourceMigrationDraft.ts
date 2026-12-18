@@ -122,32 +122,48 @@ function isChapterSnapshotRecord(value: unknown): value is SourceMigrationChapte
 function isValidSourceMigrationJobResume(
   resume: unknown,
 ): resume is SourceMigrationJobResume {
-  if (!isRecord(resume) || resume.version !== 1 ||
-    typeof resume.sourceId !== "string" || !resume.sourceId ||
-    !(resume.jobId === null || (typeof resume.jobId === "string" && resume.jobId.length > 0)) ||
-    !(resume.previousJobId === null || (typeof resume.previousJobId === "string" && resume.previousJobId.length > 0)) ||
-    !isStringArray(resume.mangaIds) || resume.mangaIds.length === 0 ||
-    new Set(resume.mangaIds).size !== resume.mangaIds.length ||
-    !Array.isArray(resume.reviewedItems) ||
-    !resume.reviewedItems.every(item => isRecord(item) &&
+  if (!isRecord(resume)) return false;
+
+  const sourceId = resume.sourceId;
+  const jobId = resume.jobId;
+  const previousJobId = resume.previousJobId;
+  const mangaIdsValue = resume.mangaIds;
+  const reviewedItemsValue = resume.reviewedItems;
+  const reviewDraft = resume.reviewDraft;
+  const carriedMediaIdsValue = resume.carriedMediaIds;
+  const oldChaptersByMediaId = resume.oldChaptersByMediaId;
+
+  if (resume.version !== 1 ||
+    typeof sourceId !== "string" || !sourceId ||
+    !(jobId === null || (typeof jobId === "string" && jobId.length > 0)) ||
+    !(previousJobId === null || (typeof previousJobId === "string" && previousJobId.length > 0)) ||
+    !isStringArray(mangaIdsValue) || mangaIdsValue.length === 0 ||
+    new Set(mangaIdsValue).size !== mangaIdsValue.length ||
+    !Array.isArray(reviewedItemsValue) || reviewedItemsValue.length === 0 ||
+    !reviewedItemsValue.every(item => isRecord(item) &&
       typeof item.mediaId === "string" && typeof item.toExtensionId === "string" &&
       item.toExtensionId.trim().length > 0 && typeof item.toExternalId === "string" &&
       item.toExternalId.trim().length > 0) ||
-    !hasUniqueMangaIdSubset(resume.mangaIds, resume.reviewedItems.map(item => item.mediaId as string)) ||
-    !isSourceMigrationDraftFor(resume.reviewDraft as SourceMigrationDraft, resume.sourceId, resume.mangaIds) ||
+    !isSourceMigrationDraftFor(reviewDraft as SourceMigrationDraft, sourceId, mangaIdsValue) ||
     (resume.originSourceName !== undefined && typeof resume.originSourceName !== "string") ||
     (resume.originSourceIconUrl !== undefined && typeof resume.originSourceIconUrl !== "string") ||
-    !isStringArray(resume.carriedMediaIds) ||
-    new Set(resume.carriedMediaIds).size !== resume.carriedMediaIds.length ||
-    !resume.carriedMediaIds.every(id => resume.mangaIds.includes(id)) ||
-    !isRecord(resume.oldChaptersByMediaId) ||
-    !Object.entries(resume.oldChaptersByMediaId).every(([id, chapters]) =>
-      resume.mangaIds.includes(id) && Array.isArray(chapters) && chapters.every(isChapterSnapshotRecord))) {
+    !isStringArray(carriedMediaIdsValue) ||
+    new Set(carriedMediaIdsValue).size !== carriedMediaIdsValue.length ||
+    !isRecord(oldChaptersByMediaId)) {
+    return false;
+  }
+
+  const reviewedItems = reviewedItemsValue as SourceMigrationReviewedItem[];
+  const mangaIds = mangaIdsValue;
+  const carriedMediaIds = carriedMediaIdsValue;
+  if (!hasUniqueMangaIdSubset(mangaIds, reviewedItems.map(item => item.mediaId)) ||
+    !carriedMediaIds.every(id => mangaIds.includes(id)) ||
+    !Object.entries(oldChaptersByMediaId).every(([id, chapters]) =>
+      mangaIds.includes(id) && Array.isArray(chapters) && chapters.every(isChapterSnapshotRecord))) {
     return false;
   }
   return true;
 }
-
 /**
  * Returns the migration-owned subset visible in a source group.
  * A batch can be reopened from the original source while items remain there,
