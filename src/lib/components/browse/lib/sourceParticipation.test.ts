@@ -5,6 +5,9 @@ import {
   filterSourcesByPreferredLanguage,
   normalizeSourceParticipationSettings,
   setSourceEnabled,
+  normalizeGlobalSourceLanguageSettings,
+  filterSourcesByGlobalLanguages,
+  orderSourcesByGlobalLanguage,
 } from "#lib/components/browse/lib/sourceParticipation.ts";
 
 test("legacy search exclusions remain search-only and Popular defaults to all enabled", () => {
