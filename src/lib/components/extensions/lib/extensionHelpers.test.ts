@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Extension } from "#lib/server-adapters/types.ts";
-import { groupExtensions } from "./extensionHelpers.ts";
+import { groupExtensions } from "./extensionGrouping.ts";
 
 function variant(id: string, lang: string): Extension {
   return {
