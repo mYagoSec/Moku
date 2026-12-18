@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 18/12/2026  
-**Estado atual:** biblioteca real validada em perfil de teste isolado (453 obras; backup auditado com 67.185 capítulos, 820 históricos e 423 capas em cache); biblioteca original do Suwayomi permanece intacta. Implementações recentes: retry de migração em lote, intervalos de capítulos ausentes, Quick Add com identidade de origem e seleção de pasta, e menu Add to Folder do MediaPreview em portal fora do modal. Moku: commits `f70f594`, `6f7465d`, `9e80c8c` e `c05f226`; Actions #228–#232 **success**. Tsunagu: retry seguro em `b9d4abd`; Actions #188–#191 **success** no head final. Os dois forks seguem em `work/windows-desktop`; validação manual integrada no Moku Test/Windows permanece pendente (incluindo Quick Add da fonte que já retornou HTTP 404, visual de lacunas e menu portado). PR #1 do Tsunagu continua draft e não deve ser mesclado. Nenhum instalador foi gerado e nenhum dado original do Suwayomi foi alterado.  
+**Estado atual:** biblioteca real validada em perfil de teste isolado (453 obras; backup auditado com 67.185 capítulos, 820 históricos e 423 capas em cache); biblioteca original do Suwayomi permanece intacta. Moku: retry de migração, intervalos de capítulos ausentes, Quick Add com identidade e seletor de pasta, menu Add to Folder portado, acesso textual a Diagnósticos e metadados rápidos antes do sync de capítulos; Actions #228–#234 **success**. Tsunagu: retry seguro em `b9d4abd`; Actions #188–#191 **success** no head final. Os dois forks seguem somente em `work/windows-desktop`; validação manual integrada no Moku Test/Windows permanece pendente (Quick Add do antigo HTTP 404, visual de lacunas/menu, botão de Diagnósticos e abertura com fontes rápidas/lentas). O carregamento das contagens de extensões em segundo plano já está parcialmente implementado; faltam cache compartilhado e atualização pontual pós-mutação. PR #1 do Tsunagu continua draft e não deve ser mesclado. Nenhum instalador foi gerado e nenhum dado original do Suwayomi foi alterado.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -2939,7 +2939,37 @@ Nenhum repositório upstream, branch `main`, PR #1, instalação normal ou dado 
 - A validação será feita junto com Quick Add, intervalos de capítulos, migração e outros blocos pendentes no perfil isolado Moku Test/Windows. Nenhum instalador foi gerado e nenhum dado original do Suwayomi foi acessado/alterado nesta implementação.
 
 ### Próxima tarefa
-- O próximo P1 do plano é tornar o acesso ao painel Library Diagnostics impossível de passar despercebido. O painel e a entrada já existem na toolbar, mas o acesso atual é apenas um ícone de estetoscópio com tooltip; tornar o rótulo “Diagnósticos” explícito, mantendo layout responsivo e acessibilidade. Não alterar o conteúdo read-only nem adicionar operações destrutivas.
-- Permanecem pendentes os testes integrados consolidados no Windows: retry de migração/carryover, Quick Add incluindo a fonte do antigo 404, intervalos e menu portado.
+- O rótulo de acesso a Library Diagnostics foi implementado no commit `05eb27c`; ver seção 76. A abertura rápida de metadados antes do sync de capítulos foi implementada no commit `01011c0`; ver seção 77.
+- Próximo bloco: concluir o restante do item 7.2, criando cache compartilhado de extensões instaladas e atualizando o cartão afetado após instalar/atualizar antes de recalcular as contagens globais.
+- Permanecem pendentes os testes integrados consolidados no Windows: retry de migração/carryover, Quick Add (inclusive fonte antiga do 404), intervalos, menu portado, botão de Diagnósticos e fontes lentas/rápidas.
 
 Nenhum repositório upstream, branch `main`, PR #1, instalação normal ou dado original do Suwayomi foi alterado.
+
+
+## 76. Acesso explícito ao Library Diagnostics — 18/12/2026
+
+- Commit funcional Moku: `05eb27cd6be347956536e8ff6d6ac107b7de05b7` — `ui(library): make diagnostics entry explicit`.
+- A toolbar da Biblioteca mostra ícone + rótulo “Diagnostics” e aria-label localizado; em largura abaixo de 1050 px, volta ao modo compacto apenas com ícone.
+- O painel existente permanece read-only. Nenhum conteúdo/algoritmo de diagnóstico foi alterado; nenhuma ação destrutiva foi criada.
+- Traduções em inglês e chinês simplificado.
+- Moku Actions #233 / run `50401876468`: **success** — Svelte/TypeScript, traduções, testes unitários e build de produção.
+- Falta validação visual no Windows em desktop e janela estreita, incluindo confirmar que abrir o painel não altera dados.
+
+## 77. Ficha de obra antes da sincronização de capítulos — 18/12/2026
+
+### Implementação
+- Commit funcional Moku: `01011c01f024bb521163a35636a01c6da14b6d96` — `perf(preview): render title before chapter sync`.
+- `loadSeriesMetadata(m, force)` foi separado de `loadSeries(m, force)`; ambos compartilham `CACHE_KEYS.MANGA`. O primeiro retorna metadados depois da resolução de fonte sem capítulo e de `libraryEntry`; o segundo preserva o contrato completo e aguarda o store de capítulos.
+- `MediaPreview` usa o helper rápido, mostra a ficha e aciona `seriesState.loadChapters` sem await. A lista/contagem de capítulos passa a ser trabalho secundário com indicador próprio.
+- A checagem de `openedFor` ocorre antes de iniciar o sync; resultado de metadata obsoleto não altera a ficha nem inicia sincronização. Sync já iniciado não é cancelado porque o store é compartilhado; pode concluir no cache por ID sem bloquear a navegação.
+- Leitor e página completa continuam usando `loadSeries()`, mantendo sincronização pronta antes de seguir.
+- Moku Actions #234 / run `50402177560`: **success** — Svelte/TypeScript, traduções, testes unitários e build de produção.
+- Validação manual pendente com cache frio/quente, fonte rápida/lenta/Cloudflare, fechar/abrir outra obra durante carregamento, conferir metadados antes dos capítulos e garantir que o leitor continua recebendo capítulos.
+- Tsunagu não recebeu alteração funcional neste bloco.
+
+### Nota da auditoria de extensões (item 7.2)
+- `Extensions.svelte` já inicia `tsunagu.library()` em paralelo com `loadInstalled()`; a lista instalada é liberada quando as extensões terminam e as contagens são atualizadas depois em background. Essa parte não deve ser implementada de novo.
+- Restam cache de extensões compartilhado entre Search/Source/Extensions e atualizar de imediato o cartão da extensão mutada antes da contagem global; isso será a próxima tarefa.
+- Nenhum teste automático de saúde é iniciado ao entrar na tela; verificações seguem acionadas explicitamente.
+
+Nenhum repositório upstream, branch `main`, PR #1, instalador ou dado original do Suwayomi foi alterado nesta etapa.

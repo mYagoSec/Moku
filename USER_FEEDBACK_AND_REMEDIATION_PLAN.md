@@ -284,30 +284,41 @@ O botão rápido pega m.id do resultado convertido e chama setInLibrary(id, true
 **Aceite restante:** validação visual no Windows. Não gerar instalador separado para esta pequena alteração.
 ### 6.3. Diagnósticos mais fáceis de localizar (P1)
 
-LibraryDiagnostics.svelte já existe, mas a entrada não foi encontrada pelo usuário.
+LibraryDiagnostics.svelte e o handler da Biblioteca já existiam; o problema era que a única entrada visual era um ícone de estetoscópio sem texto.
 
-**Correção proposta:** botão visível Diagnósticos na toolbar da Biblioteca, com ícone e contagem opcional; explicar duplicatas, capas ausentes, fontes removidas e capítulos faltantes; abrir obras afetadas. O painel deve ser somente leitura por padrão. Nada pode ser apagado/mesclado automaticamente.
+**Status em 18/12/2026 — implementado no Moku; CI aprovado.**
+- Commit funcional: `05eb27cd6be347956536e8ff6d6ac107b7de05b7` — `ui(library): make diagnostics entry explicit`.
+- A toolbar da Biblioteca agora mostra ícone + rótulo “Diagnostics”, com `aria-label` localizado. Em viewport abaixo de 1050 px, o rótulo some e a entrada volta ao botão compacto, para preservar a barra.
+- O painel e seu conteúdo read-only não foram alterados; nenhuma ação destrutiva, mesclagem ou exclusão foi adicionada.
+- Traduções novas em inglês e chinês simplificado.
+- Moku Actions #233 / run `50401876468`, commit `05eb27c`: **success** — Svelte/TypeScript, traduções, testes unitários e build de produção.
 
-**Aceite:** usuário encontra pela Biblioteca sem procurar Configurações; painel abre os itens; diagnóstico não altera dados sozinho.
+**Validação visual pendente:** conferir rótulo no desktop, modo compacto em janela estreita e que o painel permanece somente leitura.
 
 ## 7. Performance de detalhes, extensões e ações
 
 ### 7.1. Detalhes básicos não podem esperar sincronização completa de capítulos (P0)
 
-MediaPreview.loadDetail chama loadSeries(focal). Em series.svelte.ts, loadSeries pode executar mangaInfo(extensionId, sourceEntryId, true) antes da leitura de libraryEntry quando a obra não está na biblioteca. O modo true sincroniza inventário completo e pode bloquear a ficha.
+A auditoria confirmou que `mangaInfo(..., true)` já não era o bloqueio atual: o resolver usa `false`. O gargalo restante era `loadSeries()`, que aguardava `seriesState.loadChapters()` terminar antes de devolver metadados ao `MediaPreview`.
 
-**Correção proposta:**
-- Separar metadados básicos de sincronização de capítulos.
-- Carregar metadados rápidos/cache primeiro e mostrar título, capa, autor, status e descrição.
-- Carregar capítulos/contagens em segundo plano.
-- Reutilizar dados do cartão e cache, cancelar requisições obsoletas.
-- Não bloquear fechar/abrir outra obra.
+**Status em 18/12/2026 — separação implementada no Moku; CI aprovado; validação com fonte lenta pendente.**
+- Commit funcional: `01011c01f024bb521163a35636a01c6da14b6d96` — `perf(preview): render title before chapter sync`.
+- Novo `loadSeriesMetadata()` compartilha `CACHE_KEYS.MANGA` e retorna após resolver metadados + `libraryEntry`, sem esperar a sincronização de capítulos.
+- `MediaPreview.loadDetail()` usa o helper rápido, aplica os dados da ficha e dispara `seriesState.loadChapters()` em segundo plano; a lista de capítulos tem seu indicador próprio.
+- A sincronização secundária só inicia depois de conferir que a mesma obra continua aberta. Resultado de metadata obsoleto após fechar/substituir o preview não altera a ficha nem inicia um novo sync.
+- `loadSeries()` mantém o contrato anterior para leitor e página completa: chama `loadSeriesMetadata()`, aguarda `loadChapters()` e só então retorna.
+- Um sync já iniciado não é cancelado porque o store é compartilhado; pode concluir no cache da obra sem bloquear fechar/abrir outro preview.
+- Moku Actions #234 / run `50402177560`, commit `01011c0`: **success** — Svelte/TypeScript, traduções, testes unitários e build de produção.
+
+**Validação manual pendente:** abrir obra de fonte rápida e lenta/Cloudflare com cache frio; conferir ficha antes dos capítulos; fechar e abrir outra obra durante metadata/sync; confirmar que capítulos aparecem depois e que cache quente reabre mais rápido.
 
 ### 7.2. Lista de extensões deve aparecer antes das contagens da biblioteca (P1)
 
-Extensions.svelte carrega installedExts, reconstrói fontes e só depois chama tsunagu.library para contar obras por pacote. A tela fica em loading até terminar esse processo sequencial.
+**Auditoria em 18/12/2026:** o código atual já inicia `tsunagu.library()` em paralelo com `loadInstalled()`; `loading` termina assim que a lista instalada é montada, e as contagens por pacote são preenchidas depois. A parte mais urgente do problema original já está implementada.
 
-**Correção proposta:**
+**Status: parcial — liberar a lista antes das contagens está implementado; cache compartilhado e atualização pontual após mutação ainda faltam.**
+
+**Restante:**
 - Renderizar lista instalada assim que loadInstalled terminar.
 - Buscar contagens em segundo plano e preencher depois.
 - Paralelizar apenas chamadas sem dependência real.
