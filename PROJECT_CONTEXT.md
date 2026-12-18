@@ -2486,3 +2486,24 @@ A validação de CI após o revert está concluída (#162 push e #163 PR verdes)
 - Tsunagu Actions #162 e #163: **success** conforme acima.
 - As duas cópias deste arquivo devem permanecer byte a byte idênticas.
 - Próxima etapa: executar no Windows Desktop os testes manuais da seção 11 usando apenas o Moku Test isolado. Não gerar instalador por esta atualização de documentação; não tocar em dados originais do Suwayomi; manter o PR Tsunagu #1 aberto em draft, sem merge.
+
+
+## 54. Build do instalador Windows de teste — execução #12 (18/12/2026)
+
+### Build disparada
+- Commit Moku `8281c10880eb8ba9a791e4d96e57bf220d1b7c89`: `ci(windows): build revision-tagged isolated test installer`.
+- O arquivo `.github/workflows/windows-test-build.yml` foi atualizado somente para identificar o artefato com o SHA do commit que está sendo compilado; a mudança também disparou o gatilho automático de build.
+- GitHub Actions **Windows Test Installer #12**, run `50218059565`: https://github.com/mYagoSec/Moku/actions/runs/50218059565
+- Na última verificação, checkout Moku/Tsunagu, instalação Go/Rust/pnpm/Node, dependências, compilação do backend Tsunagu e download/verificação dos hashes do sandbox Java estavam **success**. A etapa `Build isolated Windows desktop app` ainda estava `in_progress`; upload do artefato ainda não executado. Nenhum instalador está disponível enquanto esse passo não terminar.
+- O CI frontend Moku #183 / run `50218059840` foi também iniciado pelo mesmo commit; não é o workflow de instalador e não publica o .exe.
+
+### Isolamento e instruções para o teste manual
+- O workflow compila Moku e Tsunagu das branches `work/windows-desktop` dos forks e cria um NSIS Installer chamado Moku Test.
+- `src-tauri/tauri.windows.conf.json` muda o Tauri identifier para `io.github.MokuProject.Moku.Test`; `MOKU_TEST_BUILD=1` direciona o banco Tsunagu à pasta de configuração específica do Moku Test, em vez da pasta compartilhada usada pela instalação normal.
+- Fechar o Moku normal antes de abrir o Moku Test para evitar conflito entre instâncias/portas locais. Não importar o backup real nem selecionar a pasta de dados original; usar somente a base isolada.
+- Quando a execução #12 terminar com sucesso, o download estará na seção **Artifacts** da página acima, com nome `Moku-Test-Windows-x64-<SHA>`. Extrair o ZIP e executar o instalador NSIS de dentro dele. O artefato terá retenção de 14 dias.
+- Esta build ainda não está aprovada funcionalmente pelo usuário; o instalador é necessário para iniciar a validação manual de FlareSolverr e busca global.
+
+### Próximo estado
+- Confirmar a conclusão da execução #12, verificar o artefato publicado e então registrar o resultado final.
+- Nenhum instalador de release foi criado; nenhum código upstream, branch `main` ou dado original do Suwayomi foi modificado.
