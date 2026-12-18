@@ -56,7 +56,7 @@ export interface LibraryEntry {
 	latestChapter?: { number: number | null; uploadedAt: string | null } | null
 	sourceName?: string
 	source: Extension | null
-	chapters: Chapter[]
+	chapters?: Chapter[]
 	readingProgress: ReadingProgress[]
 	tags: string[]
 	genres: string[]

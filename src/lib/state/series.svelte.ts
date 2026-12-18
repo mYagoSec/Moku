@@ -142,12 +142,40 @@ class SeriesStore {
     this.#errors.delete(mediaId)
 
     try {
+      // Fetch title metadata/progress without asking Media.chapters to sync the source.
       const entry = await tsunagu.libraryEntry(mediaId)
       if (ctrl.signal.aborted) return
       if (!entry) throw new Error(`Media ${mediaId} not found`)
 
-      this.#setChapters(mediaId, applyProgress(entry.chapters.map((c, i) => mapChapter(c, mediaId, i)), entry.readingProgress))
+      let chapters: TsunaguChapter[]
+      let syncError: unknown = null
+      if (entry.extensionId && !entry.extensionRemovedAt) {
+        try {
+          // Keep remote source synchronization in its own GraphQL operation so a
+          // source error cannot invalidate the title's metadata response.
+          chapters = await tsunagu.syncChapters(mediaId)
+        } catch (error) {
+          if (ctrl.signal.aborted) return
+          syncError = error
+          // Show any previously stored chapters even when the source is unavailable.
+          chapters = await tsunagu.chapters(mediaId).catch(() => [])
+        }
+      } else {
+        // Local titles and titles whose extension was removed use their stored rows.
+        chapters = await tsunagu.chapters(mediaId)
+      }
+      if (ctrl.signal.aborted) return
+
+      this.#setChapters(mediaId, applyProgress(chapters.map((c, i) => mapChapter(c, mediaId, i)), entry.readingProgress))
       void this.#loadResumePoint(mediaId)
+
+      if (syncError) {
+        const info = sourceErrorInfo(syncError)
+        const msg = info
+          ? (info.cloudflare ? t('series.errors.cloudflare') : `${info.label} — ${info.message}`)
+          : (syncError instanceof Error ? syncError.message : String(syncError))
+        this.#errors = new Map(this.#errors).set(mediaId, msg)
+      }
     } catch (e: unknown) {
       if ((e as { name?: string }).name === 'AbortError') return
       const info = sourceErrorInfo(e)
@@ -227,7 +255,9 @@ class SeriesStore {
   }
 
   ingestEntry(entry: LibraryEntry) {
-    if (this.#isFresh(entry.id)) return
+    // libraryEntry intentionally omits chapters; only ingest when a caller has
+    // supplied a chapter snapshot explicitly.
+    if (!entry.chapters || this.#isFresh(entry.id)) return
     this.#setChapters(entry.id, applyProgress(entry.chapters.map((c, i) => mapChapter(c, entry.id, i)), entry.readingProgress))
     void this.#loadResumePoint(entry.id)
   }
@@ -325,7 +355,7 @@ export async function loadSeries(m: SeriesRef, force = false): Promise<Manga> {
   const manga = await cache.get(key, async () => {
     // Only skip source resolution when library membership is confirmed; unknown membership must not rely on background hydration.
     if (m.inLibrary !== true && m.extensionId && m.sourceEntryId) {
-      await tsunagu.mangaInfo(m.extensionId, m.sourceEntryId, true).catch(e => console.warn('series: source sync failed', e))
+      await tsunagu.mangaInfo(m.extensionId, m.sourceEntryId, false).catch(e => console.warn('series: source details failed', e))
     }
     const entry = await tsunagu.libraryEntry(m.id)
     if (!entry) throw new Error(`Media ${m.id} not found`)

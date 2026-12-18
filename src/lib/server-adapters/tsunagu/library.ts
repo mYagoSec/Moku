@@ -165,9 +165,6 @@ export const library = {
 					thumbnailUrl hasCoverOverride description status author artist genres tags extensionRemovedAt addedAt sourceName
 					unreadCount downloadCount: downloadedCount downloadFolderPath
 					source { id repositoryId packageName name displayName version contentType lang iconUrl isNsfw supportsLatest apkUrl jarUrl jarPath installed enabled discoveredAt installedAt installedVersion needsUpdate }
-					chapters {
-						id mediaId externalId title number scanlator sourceOrder uploadedAt completed downloaded pageCount pdfSource
-					}
 					readingProgress {
 						id mediaId chapterId progress completed positionSeconds durationSeconds updatedAt
 					}
@@ -341,6 +338,24 @@ export const library = {
 			{ mediaId, otherMediaId },
 			baseUrl(),
 		)
+	},
+
+	/**
+	 * Reads the chapters already stored by Tsunagu without triggering source sync.
+	 * Keep this separate from media(id): the Media.chapters resolver can fail while
+	 * syncing an extension and GraphQL then rejects the whole non-null Media payload.
+	 */
+	async chapters(mediaId: string): Promise<Chapter[]> {
+		const data = await gql<{ chapters: Chapter[] }>(
+			`query Chapters($mediaId: ID!) {
+					chapters(mediaId: $mediaId) {
+						id mediaId externalId title number scanlator sourceOrder uploadedAt completed downloaded pageCount pdfSource
+					}
+				}`,
+			{ mediaId },
+			baseUrl()
+		)
+		return data.chapters
 	},
 
 	async syncChapters(libraryEntryId: string): Promise<Chapter[]> {
