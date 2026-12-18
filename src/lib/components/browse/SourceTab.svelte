@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { isInLibrary, setInLibrary, foldersOf, loadLibrary } from "#lib/state/library.svelte.ts";
+  import { isInLibrary, setInLibrary, setInFolder, foldersOf, loadLibrary, libraryState } from "#lib/state/library.svelte.ts";
   import { confirmLibraryRemoval } from "#lib/components/shared/manga/lib/confirmRemoval.ts";
   import { addToast } from "#lib/state/notifications.svelte.ts";
   import { onDestroy, untrack } from "svelte";
@@ -13,7 +13,7 @@
   import ContextMenu            from "#lib/components/shared/ui/ContextMenu.svelte";
   import { PushPin, PushPinSlash, ArrowRight } from "phosphor-svelte";
   import type { Manga, Source } from "#lib/types/index.ts";
-  import type { FilterInput, FilterNode } from "#lib/server-adapters/types.ts";
+  import type { FilterInput, FilterNode, Folder, MangaInfo } from "#lib/server-adapters/types.ts";
   import type { SavedSourceSearch } from "#lib/types/settings.ts";
   import { clearSourceSearchHistory, recordSourceSearchHistory, removeSourceSearchHistoryEntry } from "#lib/core/searchHistory.ts";
   import SourceFilters from "#lib/components/browse/SourceFilters.svelte";
@@ -21,6 +21,7 @@
   import { longPress } from "#lib/core/ui/touchscreen.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
   import { readSourceBrowseSnapshot, saveSourceBrowseSnapshot, clearSourceBrowseSnapshot } from "#lib/components/browse/lib/searchTabSessions.ts";
+  import { compatibleQuickAddFolders, matchesResolvedSourceIdentity, quickAddFolderPath, sourceResultKey } from "#lib/components/browse/lib/quickAdd.ts";
 
   interface Props {
     allSources:           Source[];
@@ -50,6 +51,12 @@
   let src_editingSavedSearchId: string | null = $state(restoredSourceBrowse?.editingSavedSearchId ?? null);
   let src_editingSavedSearchName = $state(restoredSourceBrowse?.editingSavedSearchName ?? "");
   let src_libraryBusy: Set<string> = $state(new Set());
+  let src_quickAddTarget: Manga | null = $state(null);
+  let src_quickAddFolders: Folder[] = $state([]);
+  let src_quickAddLoading = $state(false);
+  let src_quickAddBusy = $state(false);
+  let src_quickAddError: string | null = $state(null);
+  let src_quickAddLoadSeq = 0;
   let src_filterLoadSeq = 0;
   let src_browseQuery                 = $state(restoredSourceBrowse?.browseQuery ?? "");
   let src_submitted                   = $state(restoredSourceBrowse?.submittedQuery ?? "");
@@ -283,22 +290,133 @@
     void srcFetchBrowse(src_activeSource, type);
   }
 
-  async function srcToggleLibrary(m: Manga) {
-    const id = m.id;
-    if (!id || src_libraryBusy.has(id)) return;
-    const wasSaved = isInLibrary(m);
-    if (wasSaved) {
-      await loadLibrary();
-      if (!confirmLibraryRemoval(foldersOf(id))) return;
+  function srcSetLibraryBusy(key: string, busy: boolean) {
+    const next = new Set(src_libraryBusy);
+    if (busy) next.add(key);
+    else next.delete(key);
+    src_libraryBusy = next;
+  }
+
+  function srcPatchBrowseResult(m: Manga, mediaId: string, inLibrary: boolean) {
+    const key = sourceResultKey(m);
+    if (!key) return;
+    src_browseResults = src_browseResults.map((item) =>
+      sourceResultKey(item) === key ? { ...item, id: mediaId, inLibrary } : item
+    );
+  }
+
+  async function srcResolveSourceMedia(m: Manga): Promise<MangaInfo> {
+    const extensionId = m.extensionId?.trim();
+    const sourceEntryId = m.sourceEntryId?.trim();
+    if (!extensionId || !sourceEntryId) {
+      throw new Error(t("browse.source.quickAddIdentityUnavailable"));
     }
-    const busy = new Set(src_libraryBusy);
-    busy.add(id);
-    src_libraryBusy = busy;
+
+    const resolved = await tsunagu.mangaInfo(extensionId, sourceEntryId, false);
+    if (!matchesResolvedSourceIdentity({ extensionId, sourceEntryId }, resolved)) {
+      throw new Error(t("browse.source.quickAddIdentityMismatch"));
+    }
+    return resolved;
+  }
+
+  function srcCloseQuickAdd(force = false) {
+    if (src_quickAddBusy && !force) return;
+    src_quickAddLoadSeq++;
+    src_quickAddTarget = null;
+    src_quickAddFolders = [];
+    src_quickAddLoading = false;
+    src_quickAddError = null;
+  }
+
+  async function srcLoadQuickAddFolders() {
+    const target = src_quickAddTarget;
+    const key = target ? sourceResultKey(target) : null;
+    if (!target || !key || src_quickAddLoading || src_quickAddBusy) return;
+    const request = ++src_quickAddLoadSeq;
+    src_quickAddLoading = true;
+    src_quickAddError = null;
+    srcSetLibraryBusy(key, true);
     try {
-      await setInLibrary(id, !wasSaved);
+      await loadLibrary(true);
+      if (request !== src_quickAddLoadSeq || src_quickAddTarget !== target) return;
+      if (libraryState.error) throw new Error(libraryState.error);
+      src_quickAddFolders = compatibleQuickAddFolders(libraryState.folders, target.contentType) as Folder[];
+    } catch (error: unknown) {
+      if (request === src_quickAddLoadSeq && src_quickAddTarget === target) {
+        src_quickAddError = String((error as any)?.message ?? error);
+      }
+    } finally {
+      if (request === src_quickAddLoadSeq) src_quickAddLoading = false;
+      srcSetLibraryBusy(key, false);
+    }
+  }
+
+  function srcOpenQuickAdd(m: Manga) {
+    const key = sourceResultKey(m);
+    if (!key || src_libraryBusy.has(key) || src_quickAddTarget) return;
+    src_quickAddTarget = m;
+    src_quickAddFolders = [];
+    src_quickAddError = null;
+    void srcLoadQuickAddFolders();
+  }
+
+  async function srcSaveQuickAdd(destinationFolderId: string | null) {
+    const target = src_quickAddTarget;
+    const key = target ? sourceResultKey(target) : null;
+    if (!target || !key || src_quickAddBusy || src_quickAddLoading || src_libraryBusy.has(key)) return;
+
+    const folder = destinationFolderId
+      ? src_quickAddFolders.find((item) => item.id === destinationFolderId)
+      : null;
+    if (destinationFolderId && !folder) {
+      src_quickAddError = t("browse.source.quickAddFolderUnavailable");
+      return;
+    }
+
+    src_quickAddBusy = true;
+    src_quickAddError = null;
+    srcSetLibraryBusy(key, true);
+    try {
+      // Resolve by source identity immediately before writing; never trust the card's ID alone.
+      const resolved = await srcResolveSourceMedia(target);
+      if (folder) {
+        const stillAvailable = compatibleQuickAddFolders([folder], target.contentType)
+          .some((item) => item.id === folder.id);
+        if (!stillAvailable) throw new Error(t("browse.source.quickAddFolderUnavailable"));
+        await setInFolder(resolved.id, folder.id, true);
+      } else {
+        await setInLibrary(resolved.id, true);
+      }
+
+      srcPatchBrowseResult(target, resolved.id, true);
+      const destination = folder ? quickAddFolderPath(folder, src_quickAddFolders) : t("browse.source.quickAddSavedAll");
+      srcCloseQuickAdd(true);
       addToast({
         kind: "success",
-        title: wasSaved ? t("browse.source.removedFromLibrary") : t("browse.source.addedToLibrary"),
+        title: t("browse.source.quickAddSuccessTitle"),
+        body: t("browse.source.quickAddSuccessBody", { title: target.title, destination }),
+      });
+    } catch (error: unknown) {
+      src_quickAddError = String((error as any)?.message ?? error);
+    } finally {
+      src_quickAddBusy = false;
+      srcSetLibraryBusy(key, false);
+    }
+  }
+
+  async function srcRemoveFromLibrary(m: Manga, key: string) {
+    if (src_libraryBusy.has(key)) return;
+    srcSetLibraryBusy(key, true);
+    try {
+      const resolved = await srcResolveSourceMedia(m);
+      await loadLibrary(true);
+      if (libraryState.error) throw new Error(libraryState.error);
+      if (!confirmLibraryRemoval(foldersOf(resolved.id))) return;
+      await setInLibrary(resolved.id, false);
+      srcPatchBrowseResult(m, resolved.id, false);
+      addToast({
+        kind: "success",
+        title: t("browse.source.removedFromLibrary"),
       });
     } catch (error: unknown) {
       addToast({
@@ -307,9 +425,21 @@
         body: String((error as any)?.message ?? error),
       });
     } finally {
-      const next = new Set(src_libraryBusy);
-      next.delete(id);
-      src_libraryBusy = next;
+      srcSetLibraryBusy(key, false);
+    }
+  }
+
+  function srcToggleLibrary(m: Manga) {
+    const key = sourceResultKey(m);
+    if (!key) {
+      addToast({ kind: "error", title: t("browse.source.quickAddIdentityUnavailable") });
+      return;
+    }
+    if (src_libraryBusy.has(key) || src_quickAddTarget) return;
+    if (isInLibrary(m)) {
+      void srcRemoveFromLibrary(m, key);
+    } else {
+      srcOpenQuickAdd(m);
     }
   }
 
@@ -828,11 +958,11 @@
               </button>
               {#if src_activeSource.id !== localSource?.id}
                 <button class="cardLibraryAction" class:cardLibraryActionSaved={isInLibrary(m)}
-                  disabled={src_libraryBusy.has(m.id)}
-                  onclick={(event) => { event.stopPropagation(); void srcToggleLibrary(m); }}
+                  disabled={src_libraryBusy.has(sourceResultKey(m) ?? "")}
+                  onclick={(event) => { event.stopPropagation(); srcToggleLibrary(m); }}
                   title={isInLibrary(m) ? t("browse.source.removeFromLibrary") : t("browse.source.addToLibrary")}
                   aria-label={isInLibrary(m) ? t("browse.source.removeFromLibrary") : t("browse.source.addToLibrary")}>
-                  {#if src_libraryBusy.has(m.id)}<span class="cardActionSpinner"></span>
+                  {#if src_libraryBusy.has(sourceResultKey(m) ?? "")}<span class="cardActionSpinner"></span>
                   {:else if isInLibrary(m)}✓
                   {:else}+{/if}
                 </button>
@@ -880,6 +1010,67 @@
     {/if}
   </div>
 </div>
+
+{#if src_quickAddTarget}
+  <div class="quickAddBackdrop">
+    <section
+      class="quickAddDialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="source-quick-add-title"
+      tabindex="-1"
+      onkeydown={(event) => { if (event.key === "Escape" && !src_quickAddBusy) srcCloseQuickAdd(); }}
+    >
+      <header class="quickAddHeader">
+        <div class="quickAddHeading">
+          <h2 id="source-quick-add-title">{t("browse.source.quickAddTitle")}</h2>
+          <p>{t("browse.source.quickAddSubtitle", { title: src_quickAddTarget.title })}</p>
+        </div>
+        <button class="quickAddClose" type="button" disabled={src_quickAddBusy} onclick={() => srcCloseQuickAdd()} aria-label={t("common.cancel")}>×</button>
+      </header>
+
+      {#if src_quickAddLoading}
+        <div class="quickAddStatus"><span class="cardActionSpinner"></span>{t("common.loading")}</div>
+      {:else}
+        <div class="quickAddOptions">
+          <button class="quickAddOption quickAddSavedOption" type="button" disabled={src_quickAddBusy} onclick={() => void srcSaveQuickAdd(null)}>
+            <span class="quickAddOptionIcon">✓</span>
+            <span class="quickAddOptionText">
+              <strong>{t("browse.source.quickAddSavedAll")}</strong>
+              <small>{t("browse.source.quickAddSavedDescription")}</small>
+            </span>
+            {#if src_quickAddBusy}<span class="cardActionSpinner"></span>{:else}<span class="quickAddChevron">›</span>{/if}
+          </button>
+
+          <div class="quickAddFolderHeading">{t("browse.source.quickAddFolders")}</div>
+          {#if src_quickAddFolders.length}
+            {#each src_quickAddFolders as folder (folder.id)}
+              <button class="quickAddOption" type="button" disabled={src_quickAddBusy} onclick={() => void srcSaveQuickAdd(folder.id)}>
+                <span class="quickAddOptionIcon">▰</span>
+                <span class="quickAddOptionText">
+                  <strong>{quickAddFolderPath(folder, src_quickAddFolders)}</strong>
+                  <small>{t("browse.source.quickAddFolderDescription")}</small>
+                </span>
+                <span class="quickAddChevron">›</span>
+              </button>
+            {/each}
+          {:else}
+            <p class="quickAddNoFolders">{t("browse.source.quickAddNoFolders")}</p>
+          {/if}
+        </div>
+      {/if}
+
+      {#if src_quickAddError}
+        <p class="quickAddError" role="alert">{src_quickAddError}</p>
+        <button class="quickAddRetry" type="button" disabled={src_quickAddBusy || src_quickAddLoading} onclick={() => void srcLoadQuickAddFolders()}>{t("common.retry")}</button>
+      {/if}
+
+      <footer class="quickAddFooter">
+        <button class="quickAddCancel" type="button" disabled={src_quickAddBusy} onclick={() => srcCloseQuickAdd()}>{t("common.cancel")}</button>
+      </footer>
+    </section>
+  </div>
+{/if}
 
 {#if ctx_source}
   {@const isPinned = pinnedIds.includes(ctx_source.id)}
@@ -1015,4 +1206,30 @@
   .emptyHint          { font-family: var(--font-ui); font-size: var(--text-xs); color: var(--text-faint); letter-spacing: var(--tracking-wide); margin: 0; }
   @keyframes anim-spin { from { transform: rotate(0deg) } to { transform: rotate(360deg) } }
   .anim-spin          { animation: anim-spin 0.8s linear infinite; }
+  .quickAddBackdrop { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: var(--sp-4); background: #0009; }
+  .quickAddDialog { display: flex; flex-direction: column; width: min(460px, 100%); max-height: min(82vh, 640px); overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--bg-base); box-shadow: 0 18px 64px #0009; }
+  .quickAddHeader { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-4); border-bottom: 1px solid var(--border-dim); }
+  .quickAddHeading { min-width: 0; }
+  .quickAddHeading h2 { margin: 0; color: var(--text-primary); font-size: var(--text-md); font-weight: var(--weight-semibold); }
+  .quickAddHeading p { margin: 4px 0 0; color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-snug); overflow-wrap: anywhere; }
+  .quickAddClose { flex-shrink: 0; width: 28px; height: 28px; border: 1px solid var(--border-dim); border-radius: var(--radius-sm); background: var(--bg-raised); color: var(--text-muted); font-size: 19px; line-height: 1; cursor: pointer; }
+  .quickAddClose:disabled { opacity: .35; cursor: wait; }
+  .quickAddOptions { display: flex; flex-direction: column; gap: 6px; padding: var(--sp-4); overflow-y: auto; }
+  .quickAddOption { display: flex; align-items: center; gap: var(--sp-3); width: 100%; min-width: 0; padding: 10px 11px; border: 1px solid var(--border-dim); border-radius: var(--radius-md); background: var(--bg-raised); color: var(--text-primary); text-align: left; cursor: pointer; transition: background var(--t-base), border-color var(--t-base); }
+  .quickAddOption:hover:not(:disabled) { border-color: var(--border-strong); background: var(--bg-overlay); }
+  .quickAddOption:disabled { opacity: .45; cursor: wait; }
+  .quickAddSavedOption { border-color: var(--accent-dim); background: var(--accent-muted); }
+  .quickAddOptionIcon { display: grid; place-items: center; flex-shrink: 0; width: 30px; height: 30px; border-radius: var(--radius-sm); background: var(--bg-overlay); color: var(--accent-fg); font-size: var(--text-sm); }
+  .quickAddOptionText { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 2px; }
+  .quickAddOptionText strong { color: var(--text-primary); font-size: var(--text-sm); font-weight: var(--weight-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .quickAddOptionText small { color: var(--text-faint); font-size: var(--text-2xs); line-height: var(--leading-snug); }
+  .quickAddChevron { flex-shrink: 0; color: var(--text-faint); font-size: 21px; }
+  .quickAddFolderHeading { margin: var(--sp-2) 0 0; color: var(--text-faint); font-family: var(--font-ui); font-size: var(--text-2xs); letter-spacing: var(--tracking-wider); text-transform: uppercase; }
+  .quickAddNoFolders { margin: 0; padding: 8px 2px; color: var(--text-faint); font-size: var(--text-xs); }
+  .quickAddStatus { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-5); color: var(--text-muted); font-size: var(--text-xs); }
+  .quickAddError { margin: 0 var(--sp-4); padding: 9px 10px; border: 1px solid color-mix(in srgb, var(--color-error) 35%, var(--border-dim)); border-radius: var(--radius-sm); color: var(--color-error); background: color-mix(in srgb, var(--color-error) 7%, var(--bg-base)); font-size: var(--text-xs); overflow-wrap: anywhere; }
+  .quickAddRetry { align-self: flex-start; margin: 8px var(--sp-4) 0; padding: 5px 9px; border: 1px solid var(--border-dim); border-radius: var(--radius-sm); background: var(--bg-raised); color: var(--text-secondary); font-size: var(--text-xs); cursor: pointer; }
+  .quickAddFooter { display: flex; justify-content: flex-end; padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--border-dim); }
+  .quickAddCancel { padding: 7px 14px; border: 1px solid var(--border-dim); border-radius: var(--radius-md); background: var(--bg-raised); color: var(--text-secondary); font-size: var(--text-xs); cursor: pointer; }
+  .quickAddCancel:disabled { opacity: .4; cursor: wait; }
 </style>

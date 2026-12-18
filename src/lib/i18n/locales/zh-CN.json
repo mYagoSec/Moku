@@ -108,7 +108,19 @@
       "filterInclude": "包含",
       "filterExclude": "排除",
       "defaultSort": "默认",
-      "toggleSortDirection": "切换排序方向"
+      "toggleSortDirection": "切换排序方向",
+      "quickAddTitle": "加入书库",
+      "quickAddSubtitle": "选择将 {{title}} 保存到哪里。",
+      "quickAddSavedAll": "已保存 / 全部",
+      "quickAddSavedDescription": "添加到完整书库，不指定文件夹。",
+      "quickAddFolders": "你的文件夹",
+      "quickAddFolderDescription": "直接保存到此文件夹。",
+      "quickAddNoFolders": "此内容类型没有可用的自定义文件夹。",
+      "quickAddIdentityUnavailable": "此结果缺少来源标识，未添加任何内容。",
+      "quickAddIdentityMismatch": "来源返回了不同的作品，未添加任何内容。",
+      "quickAddFolderUnavailable": "该文件夹已不适用于此内容类型。",
+      "quickAddSuccessTitle": "已加入书库",
+      "quickAddSuccessBody": "{{title}} 已保存到 {{destination}}。"
     },
     "status": {
       "abandoned": "已断更",

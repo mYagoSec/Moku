@@ -2055,7 +2055,19 @@
       "toggleSortDirection": "Toggle sort direction",
       "recentSearches": "Recent searches",
       "clearRecentSearches": "Clear history",
-      "removeRecentSearch": "Remove recent search"
+      "removeRecentSearch": "Remove recent search",
+      "quickAddTitle": "Add to library",
+      "quickAddSubtitle": "Choose where to save {{title}}.",
+      "quickAddSavedAll": "Saved / All",
+      "quickAddSavedDescription": "Add to your full library without choosing a folder.",
+      "quickAddFolders": "Your folders",
+      "quickAddFolderDescription": "Save directly in this folder.",
+      "quickAddNoFolders": "No custom folders are available for this content type.",
+      "quickAddIdentityUnavailable": "This result is missing its source identity. Nothing was added.",
+      "quickAddIdentityMismatch": "The source returned a different title. Nothing was added.",
+      "quickAddFolderUnavailable": "That folder is no longer available for this content type.",
+      "quickAddSuccessTitle": "Added to library",
+      "quickAddSuccessBody": "{{title}} was saved to {{destination}}."
     }
   },
   "chrome": {
