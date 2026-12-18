@@ -95,7 +95,10 @@ jobs:
           New-Item -ItemType Directory -Force -Path $resourceDir | Out-Null
           Push-Location $sandboxSource
           try {
-            gradle shadowJar -x test --no-daemon -Dorg.gradle.internal.repository.max.tentatives=6 -Dorg.gradle.internal.repository.initial.backoff=2000
+            gradle shadowJar -x test --no-daemon
+            if ($LASTEXITCODE -ne 0) {
+              throw "Gradle sandbox build failed with exit code $LASTEXITCODE."
+            }
             $jarPath = Get-ChildItem (Join-Path $sandboxSource 'build/libs') -Filter '*-all.jar' -File |
               Sort-Object LastWriteTime -Descending |
               Select-Object -First 1
