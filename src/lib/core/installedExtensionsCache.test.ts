@@ -81,6 +81,24 @@ test("server-confirmed mutations update a fresh cache without another global req
   assert.equal(calls, 1);
 });
 
+test("does not renew an expired catalog from a single-item mutation", async () => {
+  let now = 1_000;
+  let calls = 0;
+  const cache = createInstalledExtensionsCache(async () => {
+    calls++;
+    return calls === 1
+      ? [ext("alpha")]
+      : [ext("alpha"), ext("beta")];
+  }, 100, () => now);
+
+  await cache.load();
+  now += 101;
+  assert.equal(cache.applyMutation(ext("gamma"), "install"), null);
+  assert.equal(cache.isFresh(), false);
+  assert.deepEqual(await cache.load(), [ext("alpha"), ext("beta")]);
+  assert.equal(calls, 2);
+});
+
 test("an obsolete in-flight response cannot replace a newer snapshot", async () => {
   const resolvers: Array<(items: TestExtension[]) => void> = [];
   let calls = 0;

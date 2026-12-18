@@ -70,7 +70,8 @@ export function createInstalledExtensionsCache<T extends InstalledExtensionRecor
   }
 
   function applyMutation(changed: T, operation: InstalledExtensionMutation): T[] | null {
-    if (snapshot === null) {
+    // A mutation cannot make an expired catalog complete again; force the next caller to reload it.
+    if (snapshot === null || now() >= expiresAt) {
       invalidate();
       return null;
     }
