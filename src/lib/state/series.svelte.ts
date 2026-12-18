@@ -349,23 +349,29 @@ export const seriesState = new SeriesStore()
 
 type SeriesRef = Pick<Manga, 'id' | 'extensionId' | 'sourceEntryId'> & { inLibrary?: boolean }
 
-// The series page, the preview and the reader load a title the same way and share one cached copy.
-export async function loadSeries(m: SeriesRef, force = false): Promise<Manga> {
+// Load fast title metadata independently from the remote chapter inventory.
+// Previews can render the title before a slow or protected source finishes syncing chapters.
+export async function loadSeriesMetadata(m: SeriesRef, force = false): Promise<Manga> {
   const key = CACHE_KEYS.MANGA(m.id)
   if (force) cache.clear(key)
-  const manga = await cache.get(key, async () => {
-    // Only skip source resolution when library membership is confirmed; unknown membership must not rely on background hydration.
+  return cache.get(key, async () => {
+    // Resolve unconfirmed source membership without requesting chapters.
     if (m.inLibrary !== true && m.extensionId && m.sourceEntryId) {
       await tsunagu.mangaInfo(m.extensionId, m.sourceEntryId, false).catch(e => console.warn('series: source details failed', e))
     }
     const entry = await tsunagu.libraryEntry(m.id)
     if (!entry) throw new Error(`Media ${m.id} not found`)
-    if (entry.extensionId) adoptLegacyKeys([[`${entry.extensionId}:${entry.externalId}`, entry.id]])
+    if (entry.extensionId) adoptLegacyKeys([[ `${entry.extensionId}:${entry.externalId}`, entry.id ]])
     if (force) seriesState.invalidateChapters(m.id)
     seriesState.ingestEntry(entry)
     return mapEntryToManga(entry)
   }, SERIES_TTL_MS)
-  // The title can come from the cache after its chapters were marked stale, as by a library update.
+}
+
+// Reader and full series-page callers keep the original contract: metadata and chapters are ready on return.
+export async function loadSeries(m: SeriesRef, force = false): Promise<Manga> {
+  const manga = await loadSeriesMetadata(m, force)
+  // Metadata may be cached even after the chapter inventory becomes stale.
   await seriesState.loadChapters(m.id)
   return manga
 }

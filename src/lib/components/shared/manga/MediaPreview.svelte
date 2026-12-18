@@ -21,7 +21,7 @@
   import { linksOf }           from "#lib/state/links.ts";
   import { addToast }          from "#lib/state/notifications.svelte.ts";
   import { downloadStore }     from "#lib/state/downloads.svelte.ts";
-  import { seriesState, seriesHref, loadSeries } from "#lib/state/series.svelte.ts";
+  import { seriesState, seriesHref, loadSeriesMetadata } from "#lib/state/series.svelte.ts";
   import { confirmLibraryRemoval } from "#lib/components/shared/manga/lib/confirmRemoval.ts";
   import type { Manga } from "#lib/types/index.ts";
   import type { Folder as TsunaguFolder } from "#lib/server-adapters/types.ts";
@@ -137,9 +137,11 @@
     descExpanded = false; fetchError = null;
     loadingDetail = true;
     try {
-      const full = await loadSeries(focal);
+      // Render basic title metadata first; chapter synchronization is a secondary task.
+      const full = await loadSeriesMetadata(focal);
       if (openedFor !== focal.id) return;
       manga = { ...full, contentType: full.contentType ?? focal.contentType };
+      void seriesState.loadChapters(focal.id);
     } catch (e) {
       if (openedFor !== focal.id) return;
       console.error("preview: load failed", e);
