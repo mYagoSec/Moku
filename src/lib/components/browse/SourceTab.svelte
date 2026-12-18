@@ -80,9 +80,7 @@
     src_hideSavedResults ? src_browseResults.filter((m) => !isInLibrary(m)) : src_browseResults
   );
   const pinnedSources = $derived(
-    pinnedIds
-      .map((id: string) => allSources.find((s) => s.id === id))
-      .filter((s: Source | undefined): s is Source => !!s)
+    allSources.filter((source) => pinnedIds.includes(source.id))
   );
 
   $effect(() => {
