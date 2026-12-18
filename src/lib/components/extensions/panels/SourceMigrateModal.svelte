@@ -27,11 +27,15 @@
     manga:         LibraryManga[];
     initialDraft?: SourceMigrationDraft | null;
     initialJobResume?: SourceMigrationJobResume | null;
+    blockedByOtherSnapshot?: boolean;
     onPersistState: (draft: SourceMigrationDraft | null, jobResume: SourceMigrationJobResume | null) => void | Promise<void>;
     onClose:       (draft: SourceMigrationDraft | null, jobResume: SourceMigrationJobResume | null) => void;
     onDone:        () => void;
   }
-  let { sourceId, sourceName, sourceIconUrl, contentType = null, manga, initialDraft = null, initialJobResume = null, onPersistState, onClose, onDone }: Props = $props();
+  let { sourceId, sourceName, sourceIconUrl, contentType = null, manga, initialDraft = null, initialJobResume = null, blockedByOtherSnapshot = false, onPersistState, onClose, onDone }: Props = $props();
+  const originalSourceId = initialJobResume?.sourceId ?? sourceId;
+  const originalSourceName = initialJobResume?.originSourceName ?? sourceName;
+  const originalSourceIconUrl = initialJobResume?.originSourceIconUrl ?? sourceIconUrl;
 
   type Phase = "pick-target" | "review" | "migrating" | "done";
 
@@ -51,10 +55,10 @@
 
   function buildDraft(): SourceMigrationDraft | null {
     // Once a server job has started, the backend is the source of truth for progress.
-    if (phase === "migrating" || phase === "done") return null;
+    if (phase === "migrating" || phase === "done" || reviewDraftForJob || interruptedJob) return null;
     return {
       version: 1,
-      sourceId,
+      sourceId: originalSourceId,
       mangaIds: manga.map(item => item.id),
       phase,
       selectedTargetIds: [...selectedTargetIds],
@@ -79,12 +83,14 @@
     if (!activeReviewedItems.length || !reviewDraftForJob) return null;
     return {
       version: 1,
-      sourceId,
-      mangaIds: manga.map(item => item.id),
+      sourceId: reviewDraftForJob.sourceId,
+      mangaIds: [...reviewDraftForJob.mangaIds],
       jobId: serverJobId,
       previousJobId,
       reviewedItems: activeReviewedItems.map(item => ({ ...item })),
       reviewDraft: reviewDraftForJob,
+      originSourceName,
+      originSourceIconUrl,
       carriedMediaIds: carryover.snapshot(),
       oldChaptersByMediaId: Object.fromEntries(
         [...oldChapters].map(([mediaId, chapters]) => [mediaId, chapters.map(({ id, number }) => ({ id, number }))]),
@@ -93,7 +99,7 @@
   }
 
   function publishPersistence(): Promise<void> {
-    const draft = phase === "review" || phase === "pick-target" ? buildDraft() : null;
+    const draft = !reviewDraftForJob && !interruptedJob && (phase === "review" || phase === "pick-target") ? buildDraft() : null;
     return Promise.resolve(onPersistState(draft, buildJobResume())).catch(error => {
       console.warn("Could not persist source migration state", error);
     });
@@ -492,6 +498,7 @@
   }
 
   let serverRun = $state(false);
+  let latestMigrationJob: MigrationJob | null = null;
   const carryover = createSourceMigrationCarryoverTracker(initialJobResume?.carriedMediaIds ?? []);
   let destroyed = false;
   let pollTimer: ReturnType<typeof setTimeout> | null = null;
@@ -512,6 +519,10 @@
           toExternalId: entry.match!.sourceEntryId!,
         }));
 
+    if (blockedByOtherSnapshot) {
+      addToast({ kind: "info", title: t("extensions.migrate.otherSnapshotTitle"), body: t("extensions.migrate.otherSnapshotBody") });
+      return;
+    }
     if (resumeConflict) {
       addToast({ kind: "error", title: t("extensions.migrate.resumeConflictTitle"), body: t("extensions.migrate.resumeConflictBody") });
       return;
@@ -588,7 +599,30 @@
     follow(job);
   }
 
+  function persistOrClearMigrationResume(job: MigrationJob): void {
+    const hasUnfinishedItems = job.running || job.items.some(item =>
+      item.state === "PENDING" || item.state === "MIGRATING",
+    );
+    if (hasUnfinishedItems) {
+      void publishPersistence();
+      return;
+    }
+    const migratedIds = job.items.filter(item => item.state === "MIGRATED").map(item => item.mediaId);
+    if (migratedIds.every(id => carryover.snapshot().includes(id))) {
+      activeReviewedItems = [];
+      reviewDraftForJob = null;
+      serverJobId = null;
+      previousJobId = null;
+      void Promise.resolve(onPersistState(null, null)).catch(error =>
+        console.warn("Could not clear completed migration snapshot", error),
+      );
+    } else {
+      void publishPersistence();
+    }
+  }
+
   function follow(job: MigrationJob, notify = true) {
+    latestMigrationJob = job;
     serverJobId = job.id;
     previousJobId = job.id;
     if (!activeReviewedItems.length) {
@@ -633,11 +667,12 @@
             else console.warn("Migration bookmark/preference carryover remains pending", it.mediaId);
           })
           .catch(error => console.warn("Migration bookmark/preference carryover failed", error))
-          .finally(() => publishPersistence());
+          .finally(() => persistOrClearMigrationResume(job));
       }
     }
-    publishPersistence();
+    persistOrClearMigrationResume(job);
     if (job.running) {
+      phase = "migrating";
       pollTimer = setTimeout(async () => {
         if (destroyed) return;
         const next = await tsunagu.migrationJob().catch(() => job);
@@ -734,13 +769,6 @@
     tsunagu.migrationJob().then(job => {
       if (!job || destroyed) return;
       const sameGroup = isSourceMigrationJobForGroup(job.items.map(item => item.mediaId), sourceId, manga);
-      if (!sameGroup) {
-        if (isSourceMigrationJobResumeFor(initialJobResume, sourceId, manga.map(item => item.id))) {
-          resumeConflict = true;
-        }
-        return;
-      }
-
       const savedResume = isSourceMigrationJobResumeFor(initialJobResume, sourceId, manga.map(item => item.id))
         ? initialJobResume
         : null;
@@ -755,6 +783,7 @@
         resumeConflict = true;
         return;
       }
+      if (!sameGroup && !matchesSavedReview) return;
 
       if (matchesSavedReview && savedResume) {
         activeReviewedItems = savedResume.reviewedItems.map(item => ({ ...item }));
@@ -807,11 +836,11 @@
     <div class="modal-header">
       <div class="source-context">
         <div class="source-icon-wrap">
-          <ExtensionIcon src={sourceIconUrl} alt={sourceName} class="src-icon" size={36} />
+          <ExtensionIcon src={originalSourceIconUrl} alt={originalSourceName} class="src-icon" size={36} />
         </div>
         <div class="source-context-info">
           <span class="modal-eyebrow">{t("extensions.migrate.eyebrow")}</span>
-          <span class="modal-title">{sourceName}</span>
+          <span class="modal-title">{originalSourceName}</span>
           <span class="modal-sub">{t("extensions.migrate.titlesInLibrary", { count: manga.length })}</span>
         </div>
       </div>
@@ -890,9 +919,9 @@
           <div class="review-route">
             <div class="review-source">
               <div class="source-icon-wrap small">
-                <ExtensionIcon src={sourceIconUrl} alt={sourceName} class="source-icon" size={20} />
+                <ExtensionIcon src={originalSourceIconUrl} alt={originalSourceName} class="source-icon" size={20} />
               </div>
-              <span class="review-source-name">{sourceName}</span>
+              <span class="review-source-name">{originalSourceName}</span>
             </div>
             <ArrowRight size={14} weight="light" style="color:var(--text-faint);flex-shrink:0" />
             {#if targetSources.length > 0}
@@ -1030,7 +1059,7 @@
         {#if phase === "review" && searchProgress.done === searchProgress.total}
           <div class="review-actions">
             <button class="back-btn" onclick={changeTargetSources}>{t("extensions.migrate.changeSource")}</button>
-            <button class="migrate-btn" onclick={startMigration} disabled={resumeConflict || (interruptedJob ? activeReviewedItems.length === 0 : foundCount === 0)}>
+            <button class="migrate-btn" onclick={startMigration} disabled={blockedByOtherSnapshot || resumeConflict || (interruptedJob ? activeReviewedItems.length === 0 : foundCount === 0)}>
               <Swap size={13} weight="bold" />
               {interruptedJob
                 ? t("extensions.migrate.resumeInterrupted", { count: activeReviewedItems.length })
@@ -1039,6 +1068,8 @@
           </div>
           {#if interruptedJob}
             <p class="hint resume-hint">{t("extensions.migrate.interruptedHint")}</p>
+          {:else if blockedByOtherSnapshot}
+            <p class="hint resume-hint">{t("extensions.migrate.otherSnapshotBody")}</p>
           {:else if resumeConflict}
             <p class="hint resume-hint">{t("extensions.migrate.resumeConflictBody")}</p>
           {/if}
@@ -1046,7 +1077,7 @@
 
         {#if phase === "done"}
           <div class="review-actions">
-            <button class="migrate-btn" onclick={onDone}><Check size={13} weight="bold" /> {t("common.done")}</button>
+            <button class="migrate-btn" onclick={() => { if (latestMigrationJob) persistOrClearMigrationResume(latestMigrationJob); else publishPersistence(); onDone(); }}><Check size={13} weight="bold" /> {t("common.done")}</button>
           </div>
         {/if}
       {/if}
