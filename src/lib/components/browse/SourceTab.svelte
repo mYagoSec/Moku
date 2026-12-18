@@ -17,26 +17,23 @@
   import type { SavedSourceSearch } from "#lib/types/settings.ts";
   import { clearSourceSearchHistory, recordSourceSearchHistory, removeSourceSearchHistoryEntry } from "#lib/core/searchHistory.ts";
   import SourceFilters from "#lib/components/browse/SourceFilters.svelte";
-  import { canonicalLang, langBadge, LANG_ALL } from "#lib/core/lang.ts";
+  import { langBadge, LANG_ALL } from "#lib/core/lang.ts";
   import { longPress } from "#lib/core/ui/touchscreen.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
   import { readSourceBrowseSnapshot, saveSourceBrowseSnapshot, clearSourceBrowseSnapshot } from "#lib/components/browse/lib/searchTabSessions.ts";
 
   interface Props {
     allSources:           Source[];
-    availableLangs:       string[];
     loadingSources:       boolean;
     localSource:          Source | null;
     onPreview:            (m: Manga) => void;
     preselectedSourceId?: string;
     preselectedQuery?: string;
   }
-  let { allSources, availableLangs, loadingSources, localSource, onPreview, preselectedSourceId, preselectedQuery = "" }: Props = $props();
+  let { allSources, loadingSources, localSource, onPreview, preselectedSourceId, preselectedQuery = "" }: Props = $props();
 
-  const preferredLang = $derived(canonicalLang(settingsState.settings.preferredExtensionLang ?? LANG_ALL));
   const restoredSourceBrowse = readSourceBrowseSnapshot(preselectedSourceId ?? "", preselectedQuery);
   let src_restorePending = $state(restoredSourceBrowse !== null);
-  let src_selectedLang  = $state(restoredSourceBrowse?.selectedLang ?? LANG_ALL);
   let src_activeSource: Source | null = $state(restoredSourceBrowse?.source ?? null);
   let src_activeSourceId = $state(restoredSourceBrowse?.source.id ?? "");
   let src_browseResults: Manga[]      = $state(restoredSourceBrowse?.results ?? []);
@@ -155,38 +152,7 @@
     }
   });
 
-  let src_langInitialized = restoredSourceBrowse !== null;
-
-  $effect(() => {
-    if (!allSources.length) return;
-    const langs = new Set(allSources.map((s) => s.lang));
-    untrack(() => {
-      if (!src_langInitialized) {
-        src_langInitialized = true;
-        if (src_selectedLang === LANG_ALL && preferredLang !== LANG_ALL && langs.has(preferredLang)) {
-          src_selectedLang = preferredLang;
-        }
-      } else if (src_selectedLang !== LANG_ALL && !langs.has(src_selectedLang)) {
-        src_selectedLang = langs.has(preferredLang) ? preferredLang : LANG_ALL;
-      }
-    });
-  });
-
-  const src_visibleSources = $derived.by(() => {
-    if (src_selectedLang !== LANG_ALL) {
-      return allSources.filter((s) => s.lang === src_selectedLang);
-    }
-    const map = new Map<string, Source>();
-    for (const s of allSources) {
-      const existing = map.get(s.name);
-      if (!existing) { map.set(s.name, s); continue; }
-      const existingPref = existing.lang === preferredLang;
-      const newPref      = s.lang === preferredLang;
-      if (newPref && !existingPref) map.set(s.name, s);
-      else if (!existingPref && !newPref && s.lang < existing.lang) map.set(s.name, s);
-    }
-    return Array.from(map.values());
-  });
+  const src_visibleSources = $derived(allSources);
 
   function toFilterInputs(nodes: FilterNode[]): FilterInput[] {
     const out: FilterInput[] = [];
@@ -596,7 +562,7 @@
     if (src_activeSource) {
       saveSourceBrowseSnapshot({
         source: src_activeSource,
-        selectedLang: src_selectedLang,
+        selectedLang: LANG_ALL,
         results: src_browseResults,
         browseType: src_browseType,
         browseQuery: src_browseQuery,
@@ -628,16 +594,6 @@
 
 <div class="splitRoot">
   <div class="splitSidebar">
-    <div class="srcLangRow">
-      <span class="langPocketLabel">{t("browse.source.language")}</span>
-      <select class="langSelect" bind:value={src_selectedLang}>
-        <option value={LANG_ALL}>{t("common.all")}</option>
-        {#each availableLangs.filter((l) => l !== LANG_ALL) as lang (lang)}
-          <option value={lang}>{langBadge(lang)}{lang === preferredLang ? " ★" : ""}</option>
-        {/each}
-      </select>
-    </div>
-
     {#if loadingSources}
       <div class="splitLoading">
         <svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor" class="anim-spin" style="color:var(--text-faint)" aria-hidden="true">
@@ -676,6 +632,7 @@
             >
               <ExtensionIcon src={src.iconUrl} alt="" size={20} class="splitSourceIcon" />
               <span class="splitItemLabel">{src.name}</span>
+              <span class="sourceLang">{langBadge(src.lang)}</span>
               <span class="pinIndicator" title={t("browse.source.pinned")}>
                 <PushPin size={9} weight="fill" />
               </span>
@@ -696,9 +653,7 @@
           >
             <ExtensionIcon src={src.iconUrl} alt="" size={20} class="splitSourceIcon" />
             <span class="splitItemLabel">{src.name}</span>
-            {#if src_selectedLang === LANG_ALL}
-              <span class="sourceLang">{langBadge(src.lang)}</span>
-            {/if}
+            <span class="sourceLang">{langBadge(src.lang)}</span>
             {#if src.isNsfw}<span class="nsfwBadge">18+</span>{/if}
           </button>
         {/each}
