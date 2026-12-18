@@ -760,7 +760,7 @@ A primeira execução do Go CI revelou que o helper de importação passava um `
 - Testes unitários novos cobrem planos AND/OR, tags repetidas/vazias, navegação só por status e autoridade dos filtros nativos.
 - Moku CI #49944689377 passou em diagnóstico, verificação de interface, 36 testes unitários e build estático. O resultado automatizado não substitui teste visual/manual nas fontes reais.
 
-**Próxima tarefa exata:** concluir primeiro a validação automatizada do estado final do Tsunagu após reverter o schema duplicado. Actions #160 / run `50175707129` e #161 / run `50175716191` falharam porque o commit experimental `9acaa470ad3c9702f52ed29e3a299cba9741fd38` declarou novamente `TitleName`, já definido em `names.graphqls` (log: `Cannot redeclare type TitleName`). A definição duplicada foi removida ao restaurar `backend/internal/api/graph/schema.graphqls` no commit `873771768598d186f43c8c0154a49af2a20d18ba`. Na última consulta, Actions #162 / run `50176704864` (push) e #163 / run `50176711381` (PR) estavam em andamento. Confirmar sucesso desses dois workflows antes de considerar o ciclo finalizado.
+**Próxima tarefa exata:** a validação automatizada corretiva foi concluída. Actions #160 / run `50175707129` e #161 / run `50175716191` falharam porque o commit experimental `9acaa470ad3c9702f52ed29e3a299cba9741fd38` declarou novamente `TitleName`, já definido em `names.graphqls` (log: `Cannot redeclare type TitleName`). A definição duplicada foi removida ao restaurar `backend/internal/api/graph/schema.graphqls` no commit `873771768598d186f43c8c0154a49af2a20d18ba`. Os workflows corretivos Actions #162 / run `50176704864` (push) e #163 / run `50176711381` (PR) concluíram com **success**, incluindo backend build/vet/test, cross-compile e sandbox Gradle. O código está validado pelo CI; ainda falta a confirmação funcional no Windows Desktop.
 
 Depois, fazer a validação manual no Windows 10/11 exclusivamente no Moku Test isolado:
 1. Na primeira instalação do FlareSolverr, iniciar uma busca global numa extensão que exija Cloudflare enquanto o download ainda está em andamento; confirmar que a requisição aguarda o download e o health-check, sem erro prematuro. Depois confirmar RUNNING e abrir um capítulo.
@@ -2460,8 +2460,29 @@ Executar a sequência de validação Windows descrita em `## 11. Estado atual e 
 - Moku Actions #181 / run `50174992752`, commit `5e17426cada8682789adc4b469924e419e815380`: **success** nas mesmas quatro etapas.
 - Moku Actions #182 / run `50175826540`, commit `7c7710c13618272d6df02f0b99aa8e818bc8e653`: **success** em diagnóstico Svelte/TypeScript, traduções, testes unitários e build estático.
 - Tsunagu Actions #160 / run `50175707129` (push) e #161 / run `50175716191` (PR), commit `9acaa470ad3c9702f52ed29e3a299cba9741fd38`: **failure** nos dois por `Cannot redeclare type TitleName` em `schema.graphqls`; sandbox Gradle passou, backend falhou e cross-compile foi skipped. A causa foi a declaração duplicada descrita acima, não o resolver/DataLoader existente.
-- Commit corretivo Tsunagu `873771768598d186f43c8c0154a49af2a20d18ba` restaura apenas `backend/internal/api/graph/schema.graphqls`; Actions #162 / run `50176704864` (push) e #163 / run `50176711381` (PR) estavam **in progress** na última consulta; validar antes de declarar o revert aprovado.
+- Commit corretivo Tsunagu `873771768598d186f43c8c0154a49af2a20d18ba` restaura apenas `backend/internal/api/graph/schema.graphqls`; Actions #162 / run `50176704864` (push) e #163 / run `50176711381` (PR) concluíram com **success**, incluindo backend build/vet/test, cross-compile e sandbox Gradle.
 - Nenhum instalador foi gerado. Nenhum repo original, branch `main`, banco Suwayomi, backup ou dado da biblioteca foi modificado. A validação manual no Windows continua pendente.
 
 ### Próxima tarefa
-Confirmar CI #160/#161. Depois executar a validação manual descrita na seção 11: aliases fonte/metadados na busca global, prioridade de fonte fixada, idiomas/ALL, faixas horizontais, paginação e preservação de duplicatas entre extensões. Manter FlareSolverr always-on e fazer a validação manual específica do ciclo de vida, sem tocar na biblioteca original.
+A validação de CI após o revert está concluída (#162 push e #163 PR verdes). A próxima etapa é a validação manual descrita na seção 11: aliases fonte/metadados na busca global, prioridade de fonte fixada, idiomas/ALL, faixas horizontais, paginação e preservação de duplicatas entre extensões. Manter FlareSolverr always-on e validar seu ciclo de vida completo, sem tocar na biblioteca original.
+
+
+## 53. CI corretivo verde e revisão estática da busca global (18/12/2026)
+
+### Verificação do Tsunagu
+- Actions #162 / run `50176704864` (push) e #163 / run `50176711381` (pull request) concluíram com **success** no commit corretivo `873771768598d186f43c8c0154a49af2a20d18ba`.
+- Os dois workflows validaram backend build, vet, testes, cross-compile e sandbox Gradle. A falha #160/#161 permanece registrada como tentativa intermediária causada pela declaração duplicada de `TitleName`; a correção não alterou o resolver ou o arquivo `names.graphqls`, que já continham a implementação correta.
+- O head atual inclui somente commits de documentação depois do commit testado; não houve mudança funcional após os dois CI verdes.
+
+### Revisão estática dos caminhos Moku
+- `Search.svelte`: o idioma preferido, o fallback e as fontes `ALL` são aplicados em `popularSources`; as fontes desativadas para Popular são removidas antes de `popularStart`, que reinicia resultados e cursores quando o conjunto muda.
+- `KeywordTab.svelte`: fontes desativadas e idiomas selecionados são filtrados antes da ordenação por fontes fixadas, prioridade de idioma e nome. A ordenação não reintroduz fontes filtradas.
+- A query keyword em `discovery.ts` solicita `names { name origin kind }`; `toBrowseManga` propaga `names` para a UI; o ranking considera aliases sem substituir a relevância do título principal.
+- A paginação mantém resultados separados por extensão e deduplica IDs repetidos apenas dentro da própria fonte. Títulos iguais vindos de extensões diferentes continuam representados separadamente.
+- Não foi encontrada regressão evidente nesses trechos na revisão estática. Isso não substitui a validação visual/funcional no Windows nem uma execução local independente dos testes.
+
+### Estado e próxima etapa
+- Moku Actions #182 / run `50175826540`: **success** em Svelte/TypeScript, traduções, testes unitários e build estático.
+- Tsunagu Actions #162 e #163: **success** conforme acima.
+- As duas cópias deste arquivo devem permanecer byte a byte idênticas.
+- Próxima etapa: executar no Windows Desktop os testes manuais da seção 11 usando apenas o Moku Test isolado. Não gerar instalador por esta atualização de documentação; não tocar em dados originais do Suwayomi; manter o PR Tsunagu #1 aberto em draft, sem merge.
