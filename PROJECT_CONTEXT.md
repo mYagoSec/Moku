@@ -2507,3 +2507,42 @@ A validação de CI após o revert está concluída (#162 push e #163 PR verdes)
 ### Próximo estado
 - Confirmar a conclusão da execução #12, verificar o artefato publicado e então registrar o resultado final.
 - Nenhum instalador de release foi criado; nenhum código upstream, branch `main` ou dado original do Suwayomi foi modificado.
+
+
+## 55. Diagnóstico do teste Windows: incompatibilidade sandbox/backend e desempenho (18/12/2026)
+
+### Sintomas relatados pelo usuário
+- Depois de reinstalar o Moku Test e importar o backup anterior, a biblioteca demora a abrir e carregar capas; o usuário observou aproximadamente 20% de CPU.
+- A biblioteca revelava os cartões progressivamente em lotes de 48 ao rolar, sem uma barra lateral de rolagem explícita.
+- A tela de extensões demorava a mostrar as extensões instaladas.
+- A busca global mostrava zero fontes e a abertura de qualquer obra falhava com `Could not load series. Internal system error.`; não era possível testar leitura.
+- O usuário já havia reinstalado de forma limpa e importado o próprio backup. Não atribuir esses sintomas à necessidade de desinstalar primeiro nem mandar apagar dados/importar novamente.
+
+### Causa de empacotamento confirmada
+- O instalador #12 compilava o backend Go do fork, mas baixava `sandbox.jar` da release upstream `moku-project/Tsunagu v0.9.0`.
+- O sandbox da release upstream não continha as alterações recentes do fork para registrar e resolver as variantes de fonte por `Source ID`/idioma. O Go backend e o sandbox, portanto, não eram da mesma revisão.
+- O problema é uma falha real do workflow de build, não uma ação incorreta do usuário. É uma causa forte para a perda de resolução das fontes importadas e a ausência de capítulos, mas o erro de abertura ainda precisa ser confirmado na retestagem Windows depois da correção.
+- A migração `0036_relink_imported_language_sources.sql` possui triggers que relinkam `media_sources` importadas quando as variantes com Source ID são persistidas. Isso torna a descoberta correta de variantes especialmente importante para backups Mihon/Suwayomi.
+
+### Correções no Moku
+- Commit `005031e36e2082e0fe0b88eaa6372a80801638e8`: workflow compila `sandbox.jar` diretamente do checkout do fork com Java 21/Gradle; só o runtime Java é baixado da release upstream e tem seu SHA-256 verificado. A biblioteca renderiza todos os itens que já vieram da consulta; prioriza as primeiras 12 capas e deixa as demais com carregamento lazy, evitando um burst de centenas de imagens. Foi adicionada barra de rolagem visível.
+- Commit `9fc2503df1d51480be38cd20aebb08b50ab16f4e`: corrigida a chamada Gradle no PowerShell e adicionada validação explícita do exit code.
+- Commit `f4685d78588f3205d5c0f6219c609b732c444714`: consulta auxiliar de contagens da biblioteca não bloqueia a exibição das extensões e falhas dessa consulta são tratadas.
+- Commit `93f656e20261e8049386f7c1436400cac90b16b5`: workflow fixa o checkout do Tsunagu em `f109c685c1061ca31050ae8b3800f36501ca70b4`, garantindo que backend e sandbox sejam compilados do mesmo SHA.
+
+### Correções no Tsunagu
+- Commit `1b8825f0849994b04d4b3faa38568edbe2dcde1a`: descoberta de variantes em uma chamada batch ao sandbox, em vez de uma chamada gRPC por extensão.
+- Commit `29a3144875509369a454f9782b07901b9f588657`: descoberta/carga inicial de variantes mantida em cache thread-safe por processo; instalações e atualizações continuam podendo atualizar o catálogo; falha global permite retry.
+- Commit `f109c685c1061ca31050ae8b3800f36501ca70b4`: ordenação de imports do teste, revisão exata fixada pelo instalador #15.
+
+### Validação CI e artefatos
+- Moku frontend CI #184 (`50268635017`), #185 (`50269281533`), #186 (`50270465038`) e #187 (`50271817072`) concluídos com sucesso.
+- Tsunagu CI #165 (`50269580071`) passou no backend e sandbox para a revisão batch anterior. Para a revisão final `f109c685`, os runs #168 (`50271015631`) e #169 (`50271021978`) passaram em `go build`, `go vet`, `go test` e testes Kotlin; cross-compile estava em andamento na última verificação.
+- Windows Test Installer #14, run `50269281490`, concluído com sucesso. Artefato `Moku-Test-Windows-x64-9fc2503df1d51480be38cd20aebb08b50ab16f4e`, ID `17214173466`, SHA-256 `bc2c7263cb8a35a42e81a8a043ef57cafcd51c5b37212e1a28b6f1a6b4617d3c`, expira em 01/01/2027. Este artefato já contém o sandbox compatível e as mudanças de biblioteca, mas seu checkout Tsunagu era `1274ba651520a145c7bb98233e45568f7eae822f`; ainda não contém o cache de descoberta por processo.
+- Windows Test Installer #15, run `50271816979`, disparado pelo commit `93f656e20261e8049386f7c1436400cac90b16b5` e fixa o Tsunagu exato `f109c685c1061ca31050ae8b3800f36501ca70b4`. Na última verificação, checkout, compilação Go do backend e preparação Java/Gradle estavam concluídos; build do sandbox JAR ainda estava em andamento. Não registrar o #15 como disponível até o upload terminar.
+
+### Reteste manual pendente
+- Não foi possível confirmar visualmente no Windows a abertura das obras, o relink dos itens do backup, o número de fontes, o tempo das capas ou o uso de CPU. CI verde não substitui esse teste.
+- Quando houver novo teste, instalar o Moku Test atualizado por cima da versão Moku Test existente; não é necessário desinstalar, apagar perfil ou importar o backup outra vez. Preservar os dados normais do Suwayomi e não usar/alterar a instalação normal do Moku.
+- Se a ficha de uma obra ainda falhar, coletar as últimas linhas de `%APPDATA%\\io.github.MokuProject.Moku.Test\\Tsunagu\\tsunagu.log` antes de qualquer limpeza de dados.
+- Nenhuma release foi publicada, nenhum código upstream ou branch `main` foi alterado e nenhum dado original do Suwayomi foi tocado.
