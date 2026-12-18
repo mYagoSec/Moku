@@ -2603,14 +2603,14 @@ Validação final: Moku Desktop Validation #193, run `50364781697`, concluído c
 
 Moku:
 - Branch de desenvolvimento: `work/windows-desktop`.
-- HEAD atual: `78bb8f53a876ab662c5b5ed0639925905f719ecd`.
+- Último commit funcional (código): `9bdd23f39d1677a0d68c564c789121666b591f57`. O HEAD posterior da branch inclui atualizações documentais do PROJECT_CONTEXT.md.
 - Último CI: #193 / `50364781697`, sucesso.
 - Sem instalador gerado para estas alterações pequenas.
 - Alterações desta sessão limitadas aos arquivos do frontend Moku listados acima e aos testes/traduções correspondentes.
 
 Tsunagu:
 - Branch de desenvolvimento: `work/windows-desktop`.
-- HEAD permanece `ee31876aefe5c8d3c833b31c70ba03585326d823`; nenhum código do Tsunagu foi alterado nesta etapa, pois o conflito GraphQL estava na consulta do Moku e as correções de abertura identificadas também estavam no frontend.
+- Último commit funcional (código): `ee31876aefe5c8d3c833b31c70ba03585326d823`; commits posteriores nesta sessão atualizaram apenas o PROJECT_CONTEXT.md. Nenhum código do Tsunagu foi alterado: o conflito GraphQL estava na consulta do Moku e as correções de abertura identificadas também estavam no frontend.
 - CI mais recente observado: #170 / `50272720835`, evento pull_request, sucesso em `ee31876`. Os runs #168 / `50271015631` (push) e #169 / `50271021978` (pull_request) também passaram em `f109c685`.
 - PR #1 continua como draft/validação; não foi mesclado nem alterado nesta sessão.
 
@@ -2625,4 +2625,33 @@ Os dois arquivos `PROJECT_CONTEXT.md` devem permanecer byte a byte idênticos. E
 5. Só depois de os fluxos de instalação limpa, filtros e abertura estarem estáveis, retomar os testes de importação/backup e as melhorias de performance de carregamento inicial.
 
 Nenhum repositório original/upstream, branch `main` ou dado original do Suwayomi foi alterado. Nenhuma instalação normal do Suwayomi foi usada como ambiente de teste.
+## 62. Isolamento da consulta de detalhes e sincronização de capítulos — 18/12/2026
 
+Commit Moku 9bdd23f39d1677a0d68c564c789121666b591f57 (fix(series): isolate chapter sync from title details), branch work/windows-desktop:
+- A consulta libraryEntry/media deixou de solicitar o campo Media.chapters. No Tsunagu, esse resolver pode disparar uma sincronização remota e devolver erro. Como o campo no schema é não-nulo ([Chapter!]!), uma falha nessa resolução podia invalidar a resposta inteira do objeto Media, não apenas a lista de capítulos.
+- Foi adicionada ao adaptador Moku a query raiz chapters(mediaId), que lê os capítulos já armazenados sem iniciar outra sincronização.
+- O carregamento de capítulos usa a mutation existente syncChapters(mediaId) em uma operação GraphQL separada. Se a sincronização falhar, tenta carregar os capítulos armazenados; a falha continua registrada no estado de capítulos, em vez de derrubar os detalhes da obra.
+- Obras locais e títulos cuja extensão foi removida usam diretamente a leitura dos capítulos armazenados.
+- LibraryEntry.chapters passou a ser opcional porque a consulta de detalhes não traz mais capítulos. ingestEntry só ingere capítulos quando um chamador realmente os fornece.
+- A resolução explícita de detalhes via mangaInfo passou a usar includeChapters: false; o carregamento de capítulos fica isolado no fluxo próprio.
+
+Validação: Moku Desktop Validation #195, run 50365844354, concluído com sucesso em 9bdd23f. Diagnósticos Svelte/TypeScript, checagem de traduções, testes unitários e build de produção passaram.
+
+O Tsunagu não exigiu alteração de código: já fornece a query raiz chapters(mediaId) e a mutation syncChapters(mediaId). A mudança do Moku passou a utilizá-las sem alterar schema, sincronização de banco ou dados originais.
+
+## 63. CI e continuidade após a separação de capítulos
+
+- Moku: o código funcional mais recente nesta etapa é 9bdd23f39d1677a0d68c564c789121666b591f57, validado pelo run #195 (50365844354) com sucesso. O commit documental Moku anterior, run #194 (50365151058), também concluiu com sucesso.
+- Tsunagu: o código funcional permanece em ee31876aefe5c8d3c833b31c70ba03585326d823. O run #171 (50365175573) foi disparado pela sincronização documental; backend build / vet / test e sandbox gradle test passaram. Na última consulta, o job de cross-compile ainda estava em andamento. O último CI concluído para o código funcional antes dessa execução documental foi #170 (50272720835), sucesso.
+- A última alteração de código foi somente no Moku. O Tsunagu permaneceu sem alterações de código.
+- Os arquivos PROJECT_CONTEXT.md nos dois forks foram novamente atualizados com o mesmo conteúdo integral. A igualdade do blob SHA deve ser conferida após os dois commits documentais desta atualização.
+
+## 64. Próximas verificações prioritárias
+
+1. Testar em Windows com as fontes All e PT-BR: filtros da fonte, aba Tags, abertura da obra, presença de capa/detalhes e lista de capítulos. Confirmar também que uma falha de sincronização de capítulos deixa a ficha visível e apresenta o erro somente na seção de capítulos.
+2. Se a ficha ainda falhar, coletar a resposta GraphQL e o trecho de %APPDATA%/io.github.MokuProject.Moku.Test/Tsunagu/tsunagu.log, sem limpar o perfil.
+3. Verificar operacionalmente FlareSolverr (conexão, health-check, estado exibido e uma fonte protegida por Cloudflare); a mera existência dos campos/consultas GraphQL não prova que a resolução está funcionando.
+4. Retomar a simplificação dos idiomas exibidos e a preferência de idioma por fonte, preservando All como acesso a fontes/variantes de idiomas que não estejam na lista curta. Essa etapa ainda não foi implementada.
+5. Só depois de confirmar os fluxos limpos, filtros e leitura, voltar a testes de importação do backup e desempenho.
+
+Nenhum instalador foi gerado. Nenhum repositório original/upstream, branch main ou dado original do Suwayomi foi alterado.
