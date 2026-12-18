@@ -323,8 +323,8 @@ export async function loadSeries(m: SeriesRef, force = false): Promise<Manga> {
   const key = CACHE_KEYS.MANGA(m.id)
   if (force) cache.clear(key)
   const manga = await cache.get(key, async () => {
-    // A browsed title has no chapters until its source is read once; the stored copy still opens if the source is down.
-    if (m.inLibrary === false && m.extensionId && m.sourceEntryId) {
+    // Only skip source resolution when library membership is confirmed; unknown membership must not rely on background hydration.
+    if (m.inLibrary !== true && m.extensionId && m.sourceEntryId) {
       await tsunagu.mangaInfo(m.extensionId, m.sourceEntryId, true).catch(e => console.warn('series: source sync failed', e))
     }
     const entry = await tsunagu.libraryEntry(m.id)
