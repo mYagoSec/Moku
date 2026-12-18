@@ -2546,3 +2546,83 @@ A validação de CI após o revert está concluída (#162 push e #163 PR verdes)
 - Quando houver novo teste, instalar o Moku Test atualizado por cima da versão Moku Test existente; não é necessário desinstalar, apagar perfil ou importar o backup outra vez. Preservar os dados normais do Suwayomi e não usar/alterar a instalação normal do Moku.
 - Se a ficha de uma obra ainda falhar, coletar as últimas linhas de `%APPDATA%\\io.github.MokuProject.Moku.Test\\Tsunagu\\tsunagu.log` antes de qualquer limpeza de dados.
 - Nenhuma release foi publicada, nenhum código upstream ou branch `main` foi alterado e nenhum dado original do Suwayomi foi tocado.
+
+## 56. Reteste limpo reportado pelo usuário — 18/12/2026
+
+O usuário informou que fez uma instalação limpa de teste: desinstalou a versão anterior, apagou os dados do perfil de teste, adicionou novamente o repositório e instalou apenas duas fontes/variantes para isolar o problema: uma `All` e outra `PT-BR` (BTBR). Não importou o backup e não testou uma instalação por cima nessa reprodução. Portanto, os erros abaixo não podem ser atribuídos somente à importação do backup nem à atualização sobre dados antigos.
+
+Problemas reproduzidos pelo usuário:
+- Filtros da fonte PT-BR falham com o erro GraphQL: `Fields "state" conflict because they return conflicting types "Int!" and "String!". Use different aliases on the fields to fetch both if this was intentional.`
+- Abertura de uma obra mostra `Could not load full details — showing cached data`; a página Series Details não carrega capa/detalhes/capítulos e mostra `Could not load series — Internal system error`.
+- A aba Tags, ao tentar um filtro como Comedy, mostra `couldn't load native filters from SQLite source`.
+- O usuário não conseguiu confirmar se FlareSolverr está funcionando.
+- O seletor de idiomas apresenta idiomas que o usuário não pretende usar. Ele quer uma apresentação simplificada (principalmente All, English e PT-BR), sem impedir que fontes com conteúdo em outros idiomas continuem acessíveis por All.
+- A busca global precisa permitir alternar entre mostrar apenas fontes com resultados e mostrar também fontes sem resultados, deixando estas últimas abaixo das que encontraram resultados.
+- O usuário também quer uma preferência de idioma configurável por fonte, semelhante ao controle que conhece do Suwayomi.
+
+## 57. Correção Moku — conflito GraphQL dos filtros
+
+Commit `6d3230866630af96e2c7941e9c0e9e2e1b7c62c9` (`fix(filters): alias GraphQL union state fields`) na branch `work/windows-desktop`:
+- A consulta de filtros agora usa aliases GraphQL distintos para os campos de estado com tipos incompatíveis: `selectState`, `textState`, `checkboxState` e `triState`.
+- A camada de descoberta normaliza esses aliases de volta à propriedade comum `state` esperada pelos controles da interface, incluindo filtros em grupos aninhados.
+- Foram adicionados testes para os aliases, normalização dos quatro tipos, dados inválidos e profundidade dos grupos.
+- O schema GraphQL do Tsunagu foi mantido intacto: os diferentes tipos de `state` no schema são intencionais; o erro estava na seleção GraphQL do frontend Moku. A mesma consulta alimenta os filtros nativos das fontes e da aba Tags.
+
+Validação: Moku Desktop Validation #189, run `50363143598`, concluído com sucesso em `6d32308`. Passaram os diagnósticos Svelte/TypeScript, checagem de traduções, testes unitários e build de produção.
+
+## 58. Correções Moku — resolução de obra com biblioteca vazia/estado desconhecido
+
+Foram feitas duas correções pequenas e separadas no caminho de abertura de obras encontradas em fontes:
+- Commit `ad6c41c1390b4d5b32f09241304d04aa26139e04` (`fix(series): sync source for empty libraries`): `SeriesDetail` passou a distinguir uma biblioteca vazia já carregada de uma biblioteca ainda em carregamento. Antes, `items.length === 0` deixava a associação indefinida e podia impedir a sincronização explícita da fonte.
+- Commit `2b0ab906d137093c1f837cc4ae002cd7abbc0a50` (`fix(series): resolve source when library state is unknown`): `loadSeries` agora solicita a resolução explícita na fonte sempre que a obra não está comprovadamente salva na biblioteca (`inLibrary !== true`). Só pula essa resolução quando a associação à biblioteca é confirmada.
+
+Validações:
+- Moku Desktop Validation #190, run `50363595477`, passou integralmente em `ad6c41c`.
+- Moku Desktop Validation #191, run `50363940354`, passou integralmente em `2b0ab90`.
+
+Limitação importante: essas correções removem um caminho conhecido que podia deixar a obra apenas com os dados provisórios do resultado de busca. Elas ainda precisam de reteste manual com as fontes All e PT-BR. Não há evidência de execução real no Windows nesta etapa que permita afirmar que todo o erro `Internal system error` foi eliminado. Se continuar, o próximo diagnóstico deve partir do erro GraphQL/servidor real e do log, sem apagar perfil ou banco de dados.
+
+## 59. Busca global — visibilidade e ordenação das fontes
+
+Commits:
+- `114895fd065faf96ae2769c1648919b08d3c6f08` (`feat(search): toggle empty source groups`).
+- `78bb8f53a876ab662c5b5ed0639925905f719ecd` (`fix(search): correct empty state icon path`).
+
+Comportamento implementado em `KeywordTab.svelte`:
+- A busca continua consultando todas as fontes instaladas que estejam habilitadas e dentro dos idiomas selecionados; não foi reduzida para apenas uma fonte.
+- Fontes com resultados aparecem primeiro.
+- Fontes ainda carregando ou que retornaram erro ficam depois dos resultados.
+- Fontes que terminaram sem resultados ficam por último.
+- Por padrão, as fontes sem resultados ficam ocultas. O botão `Show all sources` permite exibi-las; o botão alterna para `Only sources with results`.
+- Quando o usuário mostra todas as fontes, cada fonte vazia recebe a mensagem de ausência de resultados.
+- Foram adicionadas traduções para inglês e chinês e testes unitários para a ordenação estável dos grupos.
+
+Validação final: Moku Desktop Validation #193, run `50364781697`, concluído com sucesso no commit `78bb8f5`. Passaram diagnósticos Svelte/TypeScript, checagem de traduções, testes unitários e build de produção. O run #192, associado ao commit intermediário `114895f`, foi cancelado quando a correção visual seguinte atualizou a branch; não foi uma falha de teste. O run #193 validou o estado final.
+
+## 60. Estado atual dos dois forks e Actions
+
+Moku:
+- Branch de desenvolvimento: `work/windows-desktop`.
+- HEAD atual: `78bb8f53a876ab662c5b5ed0639925905f719ecd`.
+- Último CI: #193 / `50364781697`, sucesso.
+- Sem instalador gerado para estas alterações pequenas.
+- Alterações desta sessão limitadas aos arquivos do frontend Moku listados acima e aos testes/traduções correspondentes.
+
+Tsunagu:
+- Branch de desenvolvimento: `work/windows-desktop`.
+- HEAD permanece `ee31876aefe5c8d3c833b31c70ba03585326d823`; nenhum código do Tsunagu foi alterado nesta etapa, pois o conflito GraphQL estava na consulta do Moku e as correções de abertura identificadas também estavam no frontend.
+- CI mais recente observado: #170 / `50272720835`, evento pull_request, sucesso em `ee31876`. Os runs #168 / `50271015631` (push) e #169 / `50271021978` (pull_request) também passaram em `f109c685`.
+- PR #1 continua como draft/validação; não foi mesclado nem alterado nesta sessão.
+
+Os dois arquivos `PROJECT_CONTEXT.md` devem permanecer byte a byte idênticos. Esta atualização está sendo gravada com o mesmo texto nos dois forks.
+
+## 61. Pendências e ordem de trabalho
+
+1. Retestar primeiro os bloqueios com o perfil de teste existente e somente as duas fontes All e PT-BR: abrir a fonte PT-BR e validar seus filtros; abrir Tags e validar filtros nativos; fazer uma busca global e alternar entre mostrar/ocultar fontes vazias; abrir uma obra e confirmar capa, detalhes e capítulos. Não é necessário importar backup para esse primeiro teste.
+2. Se a obra continuar falhando, coletar a mensagem completa da resposta GraphQL e as linhas correspondentes de `%APPDATA%\\io.github.MokuProject.Moku.Test\\Tsunagu\\tsunagu.log`. A consulta `mangaInfo/resolveMedia` e a consulta `libraryEntry/media` devem ser diferenciadas no log para identificar se a falha ocorre ao buscar detalhes, sincronizar capítulos ou carregar a ficha armazenada. Não apagar dados para coletar o log.
+3. Verificar FlareSolverr de ponta a ponta: estado reportado pelo backend, conexão/health-check, configuração do usuário e uma fonte realmente protegida por Cloudflare. A existência da consulta GraphQL de status, sozinha, não comprova que a resolução está operacional.
+4. Implementar a configuração de idioma por fonte e simplificar a lista de idiomas apresentada na busca global, preservando a semântica de All para não esconder conteúdo japonês ou outras variantes. Não restringir a descoberta de variantes no backend apenas para reduzir a lista visual.
+5. Só depois de os fluxos de instalação limpa, filtros e abertura estarem estáveis, retomar os testes de importação/backup e as melhorias de performance de carregamento inicial.
+
+Nenhum repositório original/upstream, branch `main` ou dado original do Suwayomi foi alterado. Nenhuma instalação normal do Suwayomi foi usada como ambiente de teste.
+
