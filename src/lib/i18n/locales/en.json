@@ -1543,7 +1543,8 @@
       "sources": "Sources",
       "sourcesCount": "Sources ({{count}})",
       "mergeTitles": "Merge titles",
-      "searchByCreator": "Search works by {{name}}"
+      "searchByCreator": "Search works by {{name}}",
+      "migrate": "Migrate"
     },
     "metadataMatch": {
       "linkedToast": "Metadata linked",

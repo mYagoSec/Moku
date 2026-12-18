@@ -1245,7 +1245,8 @@
       "switchSource": "切换源",
       "tracking": "追踪",
       "trackingCount": "追踪（{{count}}）",
-      "watchAgain": "重新观看"
+      "watchAgain": "重新观看",
+      "migrate": "迁移"
     },
     "menu": {
       "deleteDownload": "删除下载",

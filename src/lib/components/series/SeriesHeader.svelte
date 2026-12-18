@@ -211,6 +211,18 @@
         <BookmarkSimple size={13} weight={inLibrary ? 'fill' : 'light'} />
         {inLibrary ? t('series.header.inLibrary') : t('series.header.addToLibrary')}
       </button>
+      {#if !isLocal}
+        <button
+          class="migrate-action-btn"
+          type="button"
+          onclick={onMigrateOpen}
+          disabled={loadingManga}
+          title={t('series.header.migrate')}
+        >
+          <ArrowsClockwise size={13} weight="bold" />
+          {t('series.header.migrate')}
+        </button>
+      {/if}
       {#if httpUrl(manga?.realUrl)}
         <a href={httpUrl(manga?.realUrl)} target="_blank" rel="noreferrer" class="external-link">
           <ArrowSquareOut size={13} weight="light" />
@@ -242,10 +254,6 @@
               <button class="detail-action-btn" class:detail-action-active={manga.sources.length > 1} onclick={onSourcesOpen}>
                 <ArrowsClockwise size={12} weight={manga.sources.length > 1 ? 'fill' : 'light'} />
                 {manga.sources.length > 1 ? t('series.header.sourcesCount', { count: manga.sources.length }) : t('series.header.sources')}
-              </button>
-            {:else if !isLocal}
-              <button class="detail-action-btn" onclick={onMigrateOpen}>
-                <ArrowsClockwise size={12} weight="light" /> {t('series.header.switchSource')}
               </button>
             {/if}
             <button class="detail-action-btn" class:detail-action-active={linkedIds.length > 0} onclick={onLinkPickerOpen}>
@@ -416,6 +424,15 @@
   .library-btn:hover { border-color: var(--accent); color: var(--accent-fg); }
   .library-btn.active { background: var(--accent-muted); border-color: var(--accent-dim); color: var(--accent-fg); }
   .library-btn:disabled { opacity: 0.4; cursor: default; }
+  .migrate-action-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px; flex-shrink: 0;
+    min-width: 0; padding: 5px 8px; border: 1px solid var(--accent-dim); border-radius: var(--radius-md);
+    background: var(--accent-muted); color: var(--accent-fg); font-family: var(--font-ui);
+    font-size: var(--text-2xs); letter-spacing: var(--tracking-wide); white-space: nowrap; cursor: pointer;
+    transition: border-color var(--t-base), background var(--t-base), opacity var(--t-base);
+  }
+  .migrate-action-btn:hover:not(:disabled) { border-color: var(--accent); background: color-mix(in srgb, var(--accent-muted) 80%, var(--accent) 20%); }
+  .migrate-action-btn:disabled { opacity: .4; cursor: default; }
 
   .external-link {
     display: flex; align-items: center; justify-content: center;

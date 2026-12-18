@@ -598,6 +598,7 @@
     currentChapters={seriesState.chaptersFor(manga.id)}
     sourceRouteExtensionId={extensionId}
     sourceRouteEntryId={sourceEntryId}
+    initialGlobalSearch
     onShowEntry={(destination) => { migrateOpen = false; goto(seriesHref(destination)) }}
     onClose={() => { migrateOpen = false; clearMigrationSession() }}
     onMigrated={(newManga) => { migrateOpen = false; seriesState.migrationSession = null; goto(seriesHref(newManga), { replaceState: true, invalidateAll: true }) }}

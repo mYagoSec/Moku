@@ -26,8 +26,9 @@
     mode?:           "switch" | "add";
     sourceRouteExtensionId?: string;
     sourceRouteEntryId?: string;
+    initialGlobalSearch?: boolean;
   }
-  let { manga, currentChapters, onClose, onMigrated, onShowEntry, mode = "switch", sourceRouteExtensionId, sourceRouteEntryId }: Props = $props();
+  let { manga, currentChapters, onClose, onMigrated, onShowEntry, mode = "switch", sourceRouteExtensionId, sourceRouteEntryId, initialGlobalSearch = false }: Props = $props();
 
   // Servers with title sources keep the old source attached when switching.
   const keepsOldSource = $derived(!!manga.sources);
@@ -210,12 +211,19 @@
         extensions = filtered;
         const langs = new Set(filtered.map(e => e.lang));
         if (savedMigrationSession) {
+          // Returning from Show entry restores the exact search/review state instead of restarting globally.
           selectedLang = savedMigrationSession.selectedLang;
           selectedExtension = savedMigrationSession.selectedExtensionId
             ? filtered.find((extension) => extension.id === savedMigrationSession.selectedExtensionId)
               ?? savedMigrationSession.results.find((hit) => hit.extension.id === savedMigrationSession.selectedExtensionId)?.extension
               ?? null
             : null;
+        } else if (initialGlobalSearch && mode === "switch" && filtered.length > 0) {
+          // Start with the current title across every compatible installed source.
+          selectedLang = "all";
+          selectedExtension = null;
+          step = "search";
+          void searchSources(filtered, manga.title);
         } else {
           const prefLang = (libraryState as any).preferredExtensionLang ?? "";
           if (prefLang && langs.has(prefLang) && langs.size > 1) selectedLang = prefLang;
