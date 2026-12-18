@@ -36,7 +36,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: mYagoSec/Tsunagu
-          ref: work/windows-desktop
+          # Pin backend and sandbox to the same reviewed source revision.
+          ref: f109c685c1061ca31050ae8b3800f36501ca70b4
           path: tsunagu-src
 
       - name: Install Go
