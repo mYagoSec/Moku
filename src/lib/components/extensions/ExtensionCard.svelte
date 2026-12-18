@@ -3,7 +3,7 @@
   import ExtensionIcon from "#lib/components/extensions/ExtensionIcon.svelte";
   import type { Extension } from "#lib/server-adapters/types.ts";
   import type { ExtensionHealthRecord } from "#lib/types/settings.ts";
-import type { ExtensionSetupAssessment } from "#lib/components/extensions/lib/extensionCredentialHints.ts";
+  import type { ExtensionSetupAssessment } from "#lib/components/extensions/lib/extensionCredentialHints.ts";
   import { langBadge } from "#lib/core/lang.ts";
   import { pressOnKey } from "#lib/core/ui/pressable.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
@@ -138,8 +138,8 @@ import type { ExtensionSetupAssessment } from "#lib/components/extensions/lib/ex
     <div class="variants" class:variants-anim={anims}>
       {#each variants as v}
         {@const variantHealth = healthRecords[v.id] ?? null}
+        {@const variantSetup = preferenceAssessments[v.id]}
         <div class="variant-row">
-          {@const variantSetup = preferenceAssessments[v.id]}
           <span class="lang-tag">{langBadge(v.lang)}</span>
           {#if variantSetup?.mayNeedSetup}
             <span class="credential-setup-pill" class:credential-setup-required={variantSetup.explicitlyRequired} title={t("extensions.card.setupHint")}>{t(variantSetup.explicitlyRequired ? "extensions.card.requiredSetup" : "extensions.card.possibleSetup")}</span>

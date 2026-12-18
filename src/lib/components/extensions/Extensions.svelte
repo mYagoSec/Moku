@@ -21,7 +21,7 @@
   import ExtensionHealthPanel from "#lib/components/extensions/panels/ExtensionHealthPanel.svelte";
   import { pruneExtensionHealthRecords, summarizeExtensionHealth } from "#lib/components/extensions/lib/extensionHealth.ts";
   import { startPerformanceSpan } from "#lib/core/performance/performanceMetrics.ts";
-  import { assessExtensionPreferences, type ExtensionSetupAssessment } from "#lib/components/extensions/lib/extensionCredentialHints.ts";
+    import { assessExtensionPreferences, type ExtensionSetupAssessment } from "#lib/components/extensions/lib/extensionCredentialHints.ts";
 
   const anims      = $derived(settingsState.settings.qolAnimations ?? true);
   const cropCovers  = $derived(settingsState.settings.libraryCropCovers ?? true);
