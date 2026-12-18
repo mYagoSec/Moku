@@ -10,7 +10,7 @@
   import ExtensionIcon          from "#lib/components/extensions/ExtensionIcon.svelte";
   import type { Manga, Source } from "#lib/types/index.ts";
   import { toBrowseManga } from "#lib/components/browse/lib/searchFilter.ts";
-  import { orderKeywordSources, rankSearchResultsByTitle } from "#lib/components/browse/lib/keywordRanking.ts";
+  import { orderKeywordResultGroups, orderKeywordSources, rankSearchResultsByTitle } from "#lib/components/browse/lib/keywordRanking.ts";
   import { reconcileShuffledOrder, shuffleItems } from "#lib/components/browse/lib/shuffle.ts";
   import { recordSearchHistory } from "#lib/core/searchHistory.ts";
   import { readPopularViewSnapshot, savePopularViewSnapshot, clearPopularViewSnapshot } from "#lib/components/browse/lib/searchTabSessions.ts";
@@ -56,6 +56,7 @@
 
   let kw_results:       SourceResult[] = $state(restoredKeywordSearch?.results ?? []);
   let kw_showAdvanced   = $state(restoredKeywordSearch?.showAdvanced ?? false);
+  let kw_showOnlyResults = $state(true);
   let kw_selectedLangs: Set<string> = $state(new Set(restoredKeywordSearch?.selectedLangs ?? []));
   let kw_inputEl:       HTMLInputElement | null = $state(null);
   let kw_abortCtrl:     AbortController | null = null;
@@ -390,17 +391,16 @@
   // Keep each extension's matches separate. Duplicate titles across sources are valid discoveries.
   const kw_flatResults = $derived(kw_results.flatMap((row) => row.mangas));
   const kw_hasUnrenderedResults = $derived(kw_results.some((row) => row.mangas.length > kw_renderCount));
-  const kw_renderedGroups = $derived.by(() =>
-    kw_results
-      .map((row) => ({
-        ...row,
-        rendered: row.mangas.slice(0, kw_renderCount).map((m, index) => ({
-          ...m,
-          _priority: index < 12 ? 12 - index : 0,
-        })),
-      }))
-      .filter((row) => row.rendered.length > 0 || row.loading || !!row.error)
-  );
+  const kw_renderedGroups = $derived.by(() => {
+    const groups = orderKeywordResultGroups(kw_results.map((row) => ({
+      ...row,
+      rendered: row.mangas.slice(0, kw_renderCount).map((m, index) => ({
+        ...m,
+        _priority: index < 12 ? 12 - index : 0,
+      })),
+    })));
+    return groups.filter((row) => !kw_showOnlyResults || row.mangas.length > 0 || row.loading || !!row.error);
+  });
   const pop_orderedResults = $derived.by(() => {
     if (!pop_isShuffled) return popularResults;
     const byId = new Map(popularResults.map((manga) => [manga.id, manga]));
@@ -711,11 +711,19 @@
   <div class="searchGrid">
     {#each Array(12) as _, i (i)}<div class="skCard"><div class="skeleton skCover"></div></div>{/each}
   </div>
-{:else}
-  {#if kw_flatResults.length > 0 || kw_anyLoading || kw_results.some((row) => !!row.error)}
-    <div class="searchHeader">
-      <span class="searchLabel">{t("browse.keyword.resultsFor", { count: kw_flatResults.length, query: kw_localQuery.trim() })}</span>
-    </div>
+{:else if kw_results.length > 0}
+  <div class="searchHeader">
+    <span class="searchLabel">{t("browse.keyword.resultsFor", { count: kw_flatResults.length, query: kw_localQuery.trim() })}</span>
+    <button
+      class="sourceVisibilityToggle"
+      type="button"
+      aria-pressed={!kw_showOnlyResults}
+      onclick={() => (kw_showOnlyResults = !kw_showOnlyResults)}
+    >
+      {kw_showOnlyResults ? t("browse.keyword.showAllSources") : t("browse.keyword.onlyWithResults")}
+    </button>
+  </div>
+  {#if kw_renderedGroups.length > 0}
     <div class="groupedSearchResults" bind:this={kw_resultsEl}>
       {#each kw_renderedGroups as group (group.source.id)}
         <section class="sourceResultGroup">
@@ -753,6 +761,8 @@
             </div>
           {:else if group.loading}
             <div class="sourceGroupLoading">{t("common.loading")}</div>
+          {:else if group.mangas.length === 0}
+            <div class="sourceNoResults">{t("browse.keyword.sourceNoResults")}</div>
           {/if}
         </section>
       {/each}
@@ -773,12 +783,24 @@
   {:else if kw_allDone && !kw_hasResults}
     <div class="empty">
       <svg width="36" height="36" viewBox="0 0 256 256" fill="currentColor" class="emptyIcon" aria-hidden="true">
-        <path d="M229.66,218.34a8,8,0,0,0-11.32-11.31L40,112a72,72,0,1,1 72,72A72.08,72.08,0,0,1 40,112Z"/>
+        <path d="M229.66,218.34a8,8,0,0,0-11.32-11.31L40,112a72,72,0,1,1 72-72A72.08,72.08,0,0,0 40,112Z"/>
       </svg>
       <p class="emptyText">{t("browse.keyword.noResults", { query: kw_localQuery.trim() })}</p>
       <p class="emptyHint">{t("browse.keyword.noResultsHint")}</p>
     </div>
   {/if}
+{:else if kw_anyLoading}
+  <div class="searchGrid">
+    {#each Array(12) as _, i (i)}<div class="skCard"><div class="skeleton skCover"></div></div>{/each}
+  </div>
+{:else if kw_allDone && !kw_hasResults}
+  <div class="empty">
+    <svg width="36" height="36" viewBox="0 0 256 256" fill="currentColor" class="emptyIcon" aria-hidden="true">
+      <path d="M229.66,218.34a8,8,0,0,0-11.32-11.31L40,112a72,72,0,1,1 72-72A72.08,72.08,0 40,112Z"/>
+    </svg>
+    <p class="emptyText">{t("browse.keyword.noResults", { query: kw_localQuery.trim() })}</p>
+    <p class="emptyHint">{t("browse.keyword.noResultsHint")}</p>
+  </div>
 {/if}
 
 <style>
@@ -825,6 +847,9 @@
   .advancedFooter { font-family: var(--font-ui); font-size: var(--text-xs); color: var(--text-faint); }
   .searchHeader  { display: flex; align-items: center; justify-content: space-between; padding: var(--sp-3) var(--sp-4) var(--sp-1); flex-shrink: 0; }
   .searchLabel   { font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); letter-spacing: var(--tracking-wider); text-transform: uppercase; }
+  .sourceVisibilityToggle { border: 1px solid var(--border-dim); border-radius: var(--radius-md); padding: 4px 8px; background: var(--bg-raised); color: var(--accent-fg); font-family: var(--font-ui); font-size: var(--text-2xs); cursor: pointer; }
+  .sourceVisibilityToggle:hover { border-color: var(--accent-dim); background: var(--accent-muted); }
+  .sourceNoResults { padding: 7px 0 2px; color: var(--text-faint); font-family: var(--font-ui); font-size: var(--text-xs); }
   .popularShuffleButton { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border: 1px solid var(--border-dim); border-radius: var(--radius-md); background: var(--bg-raised); color: var(--text-faint); font-family: var(--font-ui); font-size: var(--text-2xs); letter-spacing: var(--tracking-wide); cursor: pointer; transition: color var(--t-base), border-color var(--t-base), background var(--t-base); }
   .popularShuffleButton:hover { color: var(--accent-fg); border-color: var(--accent-dim); background: var(--accent-muted); }
   .searchGrid    { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(90px, 11vw, 130px), 1fr)); gap: var(--sp-2); padding: var(--sp-2) var(--sp-4) var(--sp-6); overflow-y: auto; flex: 1; align-content: start; }

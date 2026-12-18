@@ -104,3 +104,24 @@ export function orderKeywordSources<T extends { id: string; lang: string; displa
     )
     .map(({ source }) => source);
 }
+
+/**
+ * Keep sources with matches first, in-flight/error sources next, and completed
+ * empty sources last. The original order is stable within each section.
+ */
+export function orderKeywordResultGroups<T extends {
+  mangas: readonly unknown[];
+  loading?: boolean;
+  error?: unknown;
+}>(groups: readonly T[]): T[] {
+  const category = (group: T): number => {
+    if (group.mangas.length > 0) return 0;
+    if (group.loading || group.error != null) return 1;
+    return 2;
+  };
+
+  return groups
+    .map((group, index) => ({ group, index, category: category(group) }))
+    .sort((a, b) => a.category - b.category || a.index - b.index)
+    .map(({ group }) => group);
+}
