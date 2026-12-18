@@ -20,7 +20,7 @@
     clearKeywordSearchSnapshot,
     type KeywordSearchRow,
   } from "#lib/components/browse/lib/keywordSearchSession.ts";
-  import { canonicalLang, langBadge, LANG_ALL } from "#lib/core/lang.ts";
+  import { langBadge } from "#lib/core/lang.ts";
   import { filterEnabledSources, setSourceEnabled } from "#lib/components/browse/lib/sourceParticipation.ts";
   import { t, tSplit } from "#lib/i18n/index.svelte.ts";
 
@@ -49,7 +49,6 @@
     onPrefillConsumed, onPreview, onOpenSource,
   }: Props = $props();
 
-  const preferredLang = $derived(canonicalLang(settingsState.settings.preferredExtensionLang ?? LANG_ALL));
   const restoredPopularView = query.trim() ? null : readPopularViewSnapshot();
   const restoredKeywordSearch = readKeywordSearchSnapshot(query);
   let restoringKeywordSearch = restoredKeywordSearch !== null;
@@ -107,13 +106,7 @@
 
   $effect(() => {
     if (!allSources.length || restoringKeywordSearch) return;
-    const available = new Set(allSources.map((s) => s.lang));
-    kw_selectedLangs =
-      preferredLang === LANG_ALL
-        ? new Set(availableLangs)
-        : available.has(preferredLang)
-          ? new Set([preferredLang])
-          : new Set(availableLangs.slice(0, 1));
+    kw_selectedLangs = new Set(availableLangs);
   });
 
   $effect(() => {
@@ -244,18 +237,15 @@
   const kw_disabledSearchSourceIds = $derived(new Set(settingsState.settings.disabledSearchSourceIds ?? []));
   const kw_enabledPopularSourceCount = $derived(filterEnabledSources(allSources, [...kw_disabledPopularSourceIds]).length);
   const kw_languagePriority = $derived.by(() => {
-    const saved = settingsState.settings.searchLanguageOrder ?? [];
+    const saved = settingsState.settings.extensionLanguageOrder ?? [];
     const valid = [...new Set(saved.filter((lang) => availableLangs.includes(lang)))];
-    const fallback = preferredLang === LANG_ALL
-      ? availableLangs
-      : [preferredLang, ...availableLangs.filter((lang) => lang !== preferredLang)];
-    return [...valid, ...fallback.filter((lang) => !valid.includes(lang))];
+    return [...valid, ...availableLangs.filter((lang) => !valid.includes(lang))];
   });
 
   const kw_visibleSources = $derived.by(() => {
     let srcs = filterEnabledSources(allSources, [...kw_disabledSearchSourceIds]);
     if (kw_selectedLangs.size > 0)
-      srcs = srcs.filter((source) => source.lang === LANG_ALL || kw_selectedLangs.has(source.lang));
+      srcs = srcs.filter((source) => kw_selectedLangs.has(source.lang));
     return orderKeywordSources(
       srcs,
       settingsState.settings.pinnedSourceIds ?? [],
@@ -374,12 +364,12 @@
   }
 
   function kwMoveLanguage(lang: string, delta: number) {
-    const order = [...kw_languagePriority];
+    const order = [...(settingsState.settings.extensionLanguageOrder ?? ["pt-br", "en", "all"])];
     const index = order.indexOf(lang);
     const nextIndex = index + delta;
     if (index < 0 || nextIndex < 0 || nextIndex >= order.length) return;
     [order[index], order[nextIndex]] = [order[nextIndex], order[index]];
-    updateSettings({ searchLanguageOrder: order });
+    updateSettings({ extensionLanguageOrder: order });
   }
 
   const kw_visibleCount = $derived(kw_visibleSources.length);
@@ -583,14 +573,14 @@
         <span class="advancedTitle">{t("browse.keyword.languages")}</span>
         <div class="advancedActions">
           <button class="advancedLink" onclick={() => (kw_selectedLangs = new Set(availableLangs))}>{t("common.all")}</button>
-          <button class="advancedLink" onclick={() => (kw_selectedLangs = preferredLang === LANG_ALL ? new Set(availableLangs) : new Set([preferredLang]))}>{t("common.reset")}</button>
+          <button class="advancedLink" onclick={() => (kw_selectedLangs = new Set(availableLangs))}>{t("common.reset")}</button>
         </div>
       </div>
       <div class="langGrid">
         {#each kw_languagePriority as lang, index (lang)}
           <div class="langPriorityRow">
             <button class="langChip" class:langChipActive={kw_selectedLangs.has(lang)} onclick={() => kwToggleLang(lang)}>
-              {lang === preferredLang ? `${langBadge(lang)} ★` : langBadge(lang)}
+              {langBadge(lang)}
             </button>
             <button class="priorityArrow" disabled={index === 0} onclick={() => kwMoveLanguage(lang, -1)} title={t("browse.keyword.moveLanguageUp")}>↑</button>
             <button class="priorityArrow" disabled={index === kw_languagePriority.length - 1} onclick={() => kwMoveLanguage(lang, 1)} title={t("browse.keyword.moveLanguageDown")}>↓</button>

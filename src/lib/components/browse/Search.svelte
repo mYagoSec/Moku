@@ -7,11 +7,10 @@
   import { seriesState }    from "#lib/state/series.svelte.ts";
   import { toCachedManga, toBrowseManga, toSource, runConcurrent, takeFairSourceTasks, type CachedManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
   import type { Manga, Source } from "#lib/types/index.ts";
-  import { canonicalLang, LANG_ALL } from "#lib/core/lang.ts";
   import { normalizeTitle }     from "#lib/core/titles.ts";
   import { createPopularPageStates, getPopularNextPage, setPopularPageResult, hasPopularPagesRemaining, interleavePopularResults } from "#lib/components/browse/lib/popularPagination.ts";
   import { readPopularResultsSnapshot, savePopularResultsSnapshot, clearPopularResultsSnapshot } from "#lib/components/browse/lib/searchTabSessions.ts";
-  import { filterEnabledSources, filterSourcesByPreferredLanguage } from "#lib/components/browse/lib/sourceParticipation.ts";
+  import { filterEnabledSources, filterSourcesByGlobalLanguages, normalizeGlobalSourceLanguageSettings, orderSourcesByGlobalLanguage } from "#lib/components/browse/lib/sourceParticipation.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
 
   import KeywordTab from "#lib/components/browse/KeywordTab.svelte";
@@ -78,17 +77,21 @@
   let loadingSources             = $state(false);
 
   const contentTypeFilter = $derived(settingsState.settings.contentTypeFilter ?? "all");
-  const preferredLang = $derived(canonicalLang(settingsState.settings.preferredExtensionLang ?? LANG_ALL));
-  const allSources = $derived(
-    contentTypeFilter === "all"
-      ? allSourcesRaw
-      : allSourcesRaw.filter((s) => s.contentType === contentTypeFilter)
-  );
+  const globalSourceLanguages = $derived(normalizeGlobalSourceLanguageSettings(
+    settingsState.settings.enabledExtensionLangs,
+    settingsState.settings.extensionLanguageOrder,
+  ));
+  const allSources = $derived(orderSourcesByGlobalLanguage(
+    filterSourcesByGlobalLanguages(
+      contentTypeFilter === "all"
+        ? allSourcesRaw
+        : allSourcesRaw.filter((s) => s.contentType === contentTypeFilter),
+      globalSourceLanguages.enabledExtensionLangs,
+    ),
+    globalSourceLanguages.extensionLanguageOrder,
+  ));
   const popularSources = $derived(
-    filterEnabledSources(
-      filterSourcesByPreferredLanguage(allSources, preferredLang),
-      settingsState.settings.disabledPopularSourceIds,
-    )
+    filterEnabledSources(allSources, settingsState.settings.disabledPopularSourceIds)
   );
 
   const restoredPopularSession = urlTab === "keyword" && !urlQuery.trim()
@@ -96,7 +99,7 @@
     : null;
   let popular_restoring = restoredPopularSession !== null;
 
-  const availableLangs   = $derived(Array.from(new Set<string>(allSources.map((s) => s.lang))).sort());
+  const availableLangs   = $derived(globalSourceLanguages.extensionLanguageOrder.filter((lang) => allSources.some((source) => source.lang === lang)));
   const hasMultipleLangs = $derived(availableLangs.length > 1);
 
   let sourcesAbort: AbortController | null = null;
@@ -468,14 +471,14 @@
       });
   }
 
-  let prevContentType = untrack(() => contentTypeFilter);
+  let previousSourcePoolKey = untrack(() => allSources.map((source) => source.id).join("|"));
   $effect(() => {
-    const ct = contentTypeFilter;
-    if (ct === prevContentType) return;
-    prevContentType = ct;
+    const sourcePoolKey = allSources.map((source) => source.id).join("|");
+    if (sourcePoolKey === previousSourcePoolKey) return;
+    previousSourcePoolKey = sourcePoolKey;
     untrack(() => {
-      // Clear the source-pool identity too, so the next Popular effect rebuilds
-      // even when every remaining source has the newly selected content type.
+      // Language and content-type changes produce a different set of source variants.
+      // Invalidate Popular cursors and rebuild the tag cache from the same global pool.
       resetPopularState();
       sourceCacheAbort?.abort();
       sourceCache.clear();
@@ -588,7 +591,6 @@
   {:else}
     <SourceTab
       {allSources}
-      {availableLangs}
       {loadingSources}
       {localSource}
       preselectedSourceId={urlSourceId || preselectedSourceId}
