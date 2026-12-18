@@ -92,33 +92,33 @@ kw_visibleSources filtra a lista usando disabledSearchSourceIds, e o controle do
 
 ### 2.4. Fontes sem resultados: opção de ocultar (P1)
 
-O cabeçalho já mostra “Results for …”, mas falta o controle estilo Suwayomi solicitado pelo usuário.
+**Status em 18/12/2026 — implementado no Moku; CI aprovado; teste visual pendente.**
 
-**Correção proposta:**
-- Adicionar ao lado de Results for um toggle “Mostrar somente fontes com resultados”.
-- Ligado: mostrar apenas fontes cuja consulta terminou com pelo menos um resultado.
-- Desligado: mostrar também fontes vazias e erros, de modo que o usuário entenda que elas foram consultadas.
-- Uma fonte ainda carregando não deve ser confundida com uma fonte vazia.
-- Erro/Cloudflare não é resultado; no modo ligado, a fonte sai da lista principal depois de concluir a falha, mas a falha pode aparecer num resumo de diagnósticos.
-- O toggle controla apresentação, não a participação da fonte na pesquisa.
+- O toggle “Somente fontes com resultados” já existia, mas a regra anterior mantinha erros visíveis mesmo ligado. Agora, com o filtro ligado, fontes continuam visíveis enquanto carregam, desaparecem depois de concluir vazias ou com erro, e permanecem visíveis quando retornam ao menos um resultado.
+- Desligado, todas as fontes consultadas continuam listadas, incluindo vazias e falhas. O toggle é puramente de apresentação: alternar não dispara consultas nem muda a participação das fontes.
+- Commit funcional: `f2ba9ef815fadb57f66d8605c4f65a5033a8197e` — `feat(search): filter empty sources and drag result rails`.
+- Testes em `searchRails.test.ts` cobrem fontes carregando, vazias, com resultados e modo mostrar todas.
+- A validação automática do commit #243 / run `50407851532` passou. A correção de acessibilidade posterior está no commit `bfc9f690c658f360e867949cfb06056d47890b63`; Actions #244 / run `50408269294` também **success**.
+- A fonte permanece oculta apenas na apresentação; resultados/erros não são apagados do estado nem as consultas são refeitas.
 
-**Aceite:** alternar o toggle não dispara novas consultas nem altera quais fontes são pesquisadas.
+**Validação manual pendente:** alternar o filtro com fontes vazias, em carregamento, com resultado parcial e com erro/Cloudflare no perfil Moku Test/Windows.
+
 
 ## 3. Pesquisa global: largura, idiomas e prioridade
 
 ### 3.1. Trilhos horizontais full-width por fonte (P1)
 
-O agrupamento atual por fonte deve ser mantido. O usuário usa monitor ultrawide e não quer um limite fixo de largura.
+**Status em 18/12/2026 — implementado no Moku; CI aprovado; validação visual pendente.**
 
-**Correção proposta:**
-- Cada fonte recebe uma linha horizontal própria de cartões.
-- O trilho usa toda a largura efetivamente disponível: width 100%, min-width 0 e dimensões do contêiner/janela; sem max-width fixo em pixels.
-- Arrastar com o mouse permite percorrer resultados à esquerda/direita, no estilo Suwayomi. Trackpad, barra de rolagem e teclado também devem funcionar.
-- A rolagem horizontal de um grupo não move outros grupos nem a rolagem vertical da página.
-- Arraste não deve abrir cartão por acidente; clique comum continua abrindo detalhes.
-- O último cartão deve poder alcançar a extremidade direita do espaço útil da janela.
+- A pesquisa por palavra-chave agrupa os resultados por fonte e agora mostra um trilho horizontal independente por grupo, usando a largura disponível sem limite fixo em pixels.
+- Cada trilho funciona com trackpad, barra de rolagem e teclado; também permite arraste direto com o mouse. O estado de pointer/scroll é isolado em cada elemento, e o movimento acima do limiar de arraste suprime o clique do cartão para evitar abrir uma obra por acidente.
+- Os trilhos têm região acessível, nome baseado na fonte e `tabindex=0`; `aria-pressed` do toggle representa o estado real.
+- Commits funcionais: `f2ba9ef815fadb57f66d8605c4f65a5033a8197e` e `bfc9f690c658f360e867949cfb06056d47890b63`.
+- `searchRails.ts` e `searchRails.test.ts` testam filtro de fontes, limiar do arraste, cálculo independente de scroll e limite esquerdo.
+- Moku Actions #243 / run `50407851532` e #244 / run `50408269294`: **success**, incluindo diagnósticos, traduções, testes e build.
 
-**Aceite:** funciona em 1920×1080, 2560×1080 e janela redimensionada; cada grupo rola independentemente; nenhum cartão fica inacessível por limite arbitrário.
+**Validação manual pendente:** 1920×1080, 2560×1080, janela estreita/restaurada; arraste de cada trilho, trackpad, barra, foco/teclas, clique após arraste e rolagem independente; confirmar que o último cartão alcança a extremidade direita.
+
 
 ### 3.2. Extensões com idioma All (P0)
 
@@ -358,63 +358,59 @@ Commits Moku:
 **Aceite restante:** executar a rodada integrada com fontes reais e confirmar que operações secundárias não bloqueiam a tela e que cache quente reduz chamadas/tempo. Não introduzir concorrência maior até ter esses dados.
 ## 8. Configuração de extensões que exigem credenciais (P1)
 
-**Arquivos:** src/lib/components/extensions/panels/ExtensionSettingsPanel.svelte, src/lib/server-adapters/tsunagu/discovery.ts, src/lib/server-adapters/types.ts.
+**Status em 18/12/2026 — heurística e máscara implementadas no Moku; CI aprovado; validação real pendente.**
 
-SourcePreference tem key, title, summary, type, entries, entryValues, currentValue e defaultValue, mas o contrato atual não marca explicitamente quais campos são sensíveis ou obrigatórios.
+**Limitação descoberta no sandbox:**
+- O protobuf/Kotlin de `SourcePreference` só expõe key, title, summary, type, entries, entryValues, currentValue e defaultValue. Não existem flags nativas `required` ou `sensitive` nos contratos inspecionados.
+- Portanto, o cliente não deve afirmar que uma extensão exige login nem que uma autenticação falhou. As classificações são inferências a partir do texto dos campos.
 
-**Correção proposta:**
-- Investigar metadata que o sandbox consegue obter das preferências.
-- Quando possível, expor flags required/sensitive sem expor o segredo.
-- Para extensões antigas, usar heurística conservadora por nome/título/resumo (username, email, password, token, API key, cookie/login e equivalentes).
-- Mostrar indicador “Configuração necessária” no cartão/lista da extensão e atalho para configuração.
-- Marcar campos sensíveis e mascarar valores em logs/diagnósticos.
-- Distinguir “provavelmente requer conta” de autenticação efetivamente confirmada.
-- Evitar falsos positivos de campos opcionais.
+**Implementação:**
+- Novo `extensionCredentialHints.ts` normaliza chave/título/resumo e reconhece padrões conservadores de username, e-mail, login, senha, token, API key, client secret, cookie e equivalentes em português/inglês.
+- Termos explícitos de obrigatório permitem a categoria “obrigatório segundo o texto da extensão”; um campo secreto vazio sem indicação de opcionalidade recebe apenas “pode precisar de configuração”. Campos explicitamente opcionais não geram aviso.
+- O cartão só é sinalizado depois que as preferências daquela extensão/variante foram efetivamente abertas e analisadas; a tela Extensions não dispara consultas a todas as extensões automaticamente.
+- O selo oferece um atalho Configure para abrir as configurações do grupo/variante.
+- Campos EDIT_TEXT classificados como segredo não mostram o valor na lista nem ecoam o valor antigo ao abrir o editor; usam input password e permitem substituir o segredo. Campo vazio ao salvar não envia valor vazio nem apaga o segredo existente. Cancelar, Escape, trocar de fonte, fechar painel e restaurar padrão limpam o texto temporário.
+- Mensagens de erro de gravação de segredo não exibem o valor digitado. Testes cobrem padrões, camelCase, campos opcionais, placeholders padrão, valores configurados e agregação de estado.
+- Commits funcionais: `8df80e2e9ada923a75d955d8b04d40d82d9d64e9`, `496c1dff3de21b885d2f060197c80f32da30ee0c` e `b4712e2fa29d46e3585dce3aa16adeb2960c211c`.
+- Moku Actions #241 / run `50406890657` e #242 / run `50407166919`: **success**.
 
-**Aceite:** extensão com credenciais obrigatórias é sinalizada e leva às configurações; valores não aparecem em texto aberto/log; extensões que não exigem conta não recebem aviso.
+**Limite de segurança importante:** a máscara é na interface. O GraphQL atual ainda entrega `currentValue` ao cliente Moku para permitir a configuração; portanto, essa mudança não protege contra inspeção da resposta na rede/devtools e não equivale a armazenamento ou transporte secreto. O Moku não adiciona logs/telemetria de valores sensíveis, mas uma proteção de transporte exigiria um contrato backend próprio.
+
+**Validação manual pendente:** abrir configurações de fontes com senha/token/API key, validar falsos positivos de campos opcionais e IDs de conta, salvar/substituir/reabrir/restaurar, confirmar que badges aparecem somente após inspeção e que Configure abre o grupo correto. Não confundir o selo com autenticação confirmada.
+
 
 ## 9. Home responsiva com zoom e maximização (P1)
 
-**Arquivos:** src/lib/components/home/Home.svelte e src/lib/components/home/HeroStage.svelte.
+**Status em 18/12/2026 — implementação no Moku registrada na seção 70 do PROJECT_CONTEXT; validação visual pendente.**
 
-A hero stage usa altura fixa (374 px) e a coluna de capa largura fixa (256 px), em conjunto com uma grade dividida entre atividade e estatísticas.
+- Commit funcional já existente: `d46a9e9952a5e4e6cfa4b90dbd48cae17ca1b117` — `fix(home): keep the dashboard fitted across UI zoom levels`.
+- A implementação preserva a composição e ordem do HeroStage, ActivityFeed/Heatmap e StatsGrid, compensa dimensões estruturais no zoom-in sem reduzir texto, remove rolagem aninhada desnecessária e recalcula a grade do heatmap com geometria visual real.
+- Moku Actions #213 / run `50376699351`: **success** (conforme a seção 70 do contexto).
 
-**Requisito:**
-- Maximizado: Home deve encaixar-se no espaço útil, sem scroll geral inesperado ou scroll aninhado que pareça uma página web quando zoom >100%.
-- Janela restaurada/menor: conteúdo pode reduzir proporcionalmente, mantendo texto legível e hierarquia.
-- Usar largura/altura real do contêiner, sem limite fixo que prejudique ultrawide.
-- Preservar apenas áreas de rolagem intencionais.
+**Validação manual pendente:** 100%, 125%, 150% e 200%; janela maximizada/restaurada/pequena; 1920×1080 e 2560×1080; texto longo, Hero/capa, heatmap, estatísticas e scroll. Não declarar encaixe visual concluído antes da rodada Windows.
 
-**Correção proposta:** rever alturas fixas com clamp(), minmax(0,...), min-height:0 e container queries; definir regiões fixas e roláveis; testar 100%, 125%, 150%, maximizado/restaurado, 1920×1080, 2560×1080 e janela pequena.
-
-**Aceite:** Home não salta verticalmente em zoom maior; janelas menores compactam com equilíbrio; ultrawide usa a largura disponível.
 
 ## 10. Prioridades de implementação
 
-### P0 — primeiro
-1. Corrigir fragmento GraphQL e recuperar filtros Source/Tag.
-2. Separar fontes do Popular e fontes da pesquisa global.
-3. Corrigir idioma All com consultas por idioma real.
-4. Corrigir total e intervalos de capítulos ausentes.
-5. Corrigir Quick Add: resolver identidade e pedir pasta.
-6. Tornar Migrar individual visível e iniciar pesquisa global pelo título.
-7. Remover limite de seis resultados iniciais e reduzir debounce.
+### P0 — restante
+1. Tornar a migração individual fácil de encontrar e iniciar pesquisa global pelo título, sem seleção inicial obrigatória de extensão. Preservar a sessão de retorno do Show entry, seleção manual, progresso e carryover.
+2. Remover/confirmar limite de seis resultados iniciais e reduzir debounce da pesquisa sem disparar consultas excessivas.
 
-### P1 — depois
-8. Toggle para mostrar somente fontes com resultados.
-9. Trilhos por fonte horizontais, arrastáveis, full-width.
-10. Carregamento de detalhes e capítulos em segundo plano.
-11. Extensões instaladas renderizadas antes de estatísticas.
-12. Menus de pasta fora do recorte, atualização otimista e toast.
-13. Painel Diagnósticos acessível.
-14. Indicadores de credenciais.
-15. Home responsiva ao zoom/tamanho da janela.
+### P1 — implementado, com validação integrada pendente
+3. Toggle “Somente fontes com resultados” — Moku #243/#244 success; validação de estados vazios/erros/carregamento no Windows.
+4. Trilhos por fonte horizontais, full-width e arrastáveis — Moku #243/#244 success; validar ultrawide, janela restaurada, trackpad, teclado e isolamento de scroll.
+5. Detalhes/metadados antes da sincronização de capítulos — Moku #234 success; validar fontes lentas/Cloudflare.
+6. Lista instalada antes das estatísticas e catálogo compartilhado — Moku #235/#236 success; validar comportamento frio/quente e pós-instalação.
+7. Menu de pastas fora do recorte — Moku #232 success; validar bordas, zoom, Escape e toast.
+8. Diagnósticos acessíveis — Moku #233 success; validar desktop e viewport estreito.
+9. Indicadores heurísticos de credenciais e máscara de segredos — Moku #241/#242 success; validar fontes reais e falsos positivos.
+10. Home responsiva ao zoom — Moku #213 success; validar janela/zoom/resoluções no Windows.
+11. Metas de desempenho e medição — instrumentação local Moku #239 success; medir fontes reais antes de definir metas ou aumentar concorrência.
 
-### P2 — refinamento
-16. Ajustar alinhamento e tamanho dos ícones Plus/Check.
-17. Melhorar feedback de carregamento/erros parciais.
-18. Instrumentar requests e tempos para medir antes/depois.
-19. Polir acessibilidade de arraste, menus flutuantes e toggles.
+### P2 — refinamento após os P0 e validação
+12. Ajustar alinhamento e tamanho dos ícones Plus/Check.
+13. Melhorar feedback de carregamento/erros parciais.
+14. Polir acessibilidade de arraste, menus flutuantes e toggles (parte feita nos trilhos #244; concluir pela validação integrada)..
 
 ## 11. Matriz mínima de testes e aceite
 

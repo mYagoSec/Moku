@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 18/12/2026  
-**Estado atual:** biblioteca real validada em perfil de teste isolado (453 obras; backup auditado com 67.185 capítulos, 820 históricos e 423 capas em cache); biblioteca original do Suwayomi permanece intacta. Moku: retry de migração, intervalos detalhados de capítulos ausentes, Quick Add seguro, menu de pastas em portal, acesso explícito a Diagnósticos, ficha rápida antes do sync de capítulos, catálogo de extensões compartilhado e instrumentação local de desempenho. Commits funcionais recentes `a65d560`, `8c9b1e1` e correção `b5512ba`; Actions #239 **success** (#237 falhou por import ausente corrigido no commit final; #238 foi cancelado ao entrar a correção). Os blocos anteriores continuam com Actions #228–#236 **success**. Tsunagu: retry seguro em `b9d4abd`; Actions #188–#191 **success** no head final. Os dois forks seguem apenas em `work/windows-desktop`; validação manual integrada no Moku Test/Windows continua pendente (Quick Add do antigo HTTP 404, visual de lacunas/menu, Diagnostics responsivo, cache frio/quente e fontes rápidas/lentas/Cloudflare). Cache/atualização do catálogo de extensões está implementado; as contagens são atualizadas separadamente. PR #1 do Tsunagu permanece draft e não deve ser mesclado. Nenhum instalador foi gerado e nenhum dado original do Suwayomi foi alterado.
+**Estado atual:** biblioteca real validada em perfil de teste isolado (453 obras; backup auditado com 67.185 capítulos, 820 históricos e 423 capas em cache); biblioteca original do Suwayomi permanece intacta. Moku: retry de migração, intervalos de capítulos ausentes, Quick Add seguro, menu de pastas em portal, Diagnósticos acessíveis, ficha rápida antes do sync, catálogo de extensões compartilhado, instrumentação local de desempenho, heurística de credenciais com máscara de valores e trilhos de busca full-width com filtro/arraste/teclado. Actions #241/#242 e #243/#244 **success** para os dois últimos blocos; ações #228–#239 também aprovadas no estado final. Tsunagu: retry seguro em `b9d4abd`; Actions #188–#191 **success**. Ambos os forks seguem apenas em `work/windows-desktop`; validação manual integrada no Moku Test/Windows continua pendente (migração individual/retorno Show entry, Quick Add do antigo HTTP 404, visual de lacunas/menu, Diagnostics responsivo, credenciais, busca arrastável em ultrawide, cache frio/quente e fontes rápidas/lentas/Cloudflare). PR #1 do Tsunagu continua draft e não deve ser mesclado. Nenhum instalador foi gerado e nenhum dado original do Suwayomi foi alterado.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -3034,7 +3034,52 @@ Nenhum repositório upstream, branch `main`, PR #1, instalador ou dado original 
 - Nenhum instalador foi gerado. Nenhum dado original do Suwayomi foi acessado ou alterado nesta implementação.
 
 ### Próxima tarefa
-- Próximo P1 do plano: investigar como as extensões expõem metadados de preferências obrigatórias/sensíveis e, quando não houver metadados confiáveis, aplicar heurística conservadora sem ler nem exibir segredos. Exibir “Configuração necessária” somente quando houver evidência suficiente e mascarar valores em logs/diagnósticos. Distinguir sinal provável de autenticação confirmada.
-- A rodada integrada no Windows continua consolidada para validação dos blocos pendentes: migração/carryover, Quick Add (incluindo fonte do antigo 404), capítulos ausentes, menu de pastas, Diagnostics responsivo e desempenho real.
+- O P1 de credenciais está implementado no Moku e documentado na seção 80; foi necessário manter uma heurística porque o sandbox não fornece flags nativas required/sensitive.
+- O próximo P0 a auditar/implementar é a migração individual: ação “Migrar” visível fora do menu Manage e pesquisa global pelo título sem exigir seleção inicial de extensão, preservando Show entry/retorno e revisão manual.
+- A validação integrada no Windows permanece consolidada: migração/carryover, Quick Add (incluindo a fonte do antigo 404), capítulos ausentes, menu de pastas, Diagnostics, credenciais, filtro/trilhos de busca e desempenho real.
 
 Nenhum repositório upstream, branch `main`, PR #1, instalação normal ou dado original do Suwayomi foi alterado.
+
+
+## 80. Indicadores heurísticos de credenciais e máscara de valores sensíveis — 18/12/2026
+
+### Descoberta do contrato do sandbox
+- Inspecionados protobuf, Kotlin e GraphQL do Tsunagu: `SourcePreference` só expõe key, title, summary, type, entries, entryValues, currentValue e defaultValue. Não existem flags nativas `required`/`sensitive`.
+- Por isso, o Moku não inventa metadados no backend nem afirma que uma autenticação falhou. A análise é heurística pelo texto da preferência e diferencia “obrigatório segundo o texto” de “pode precisar de configuração”.
+
+### Implementação no Moku
+- Commits funcionais: `8df80e2e9ada923a75d955d8b04d40d82d9d64e9` (analisador, painel e máscara), `496c1dff3de21b885d2f060197c80f32da30ee0c` (correção de bloco/import), `b4712e2fa29d46e3585dce3aa16adeb2960c211c` (atalho Configure).
+- Novo `extensionCredentialHints.ts` normaliza chave, título e resumo, inclusive camelCase e equivalentes em português/inglês; identifica credenciais/segredos, termos explícitos de obrigatoriedade e descrições de opcionalidade.
+- Os cartões só recebem selo depois que as preferências da fonte/variante foram abertas e analisadas. Não há varredura automática de todas as fontes ao entrar na página de extensões.
+- O selo diferencia indicação explícita de possível configuração e inclui Configure para abrir o painel das fontes do pacote.
+- Valores EDIT_TEXT classificados como sensíveis são ocultados na exibição, editor em password, sem eco do valor anterior. Salvar sem digitar não sobrescreve o segredo. Cancelar, Escape, troca de fonte, fechar o painel, salvar e restaurar padrão limpam o campo temporário.
+- Testes cobrem password/API key/token/cookie/client secret/senha, camelCase, username como identificador não secreto, linguagem required, campos opcionais, placeholders padrão e resumo da extensão.
+- Moku Actions #241 / run `50406890657` e #242 / run `50407166919`: **success** — diagnósticos, traduções, testes unitários e build.
+
+### Limites de segurança e validação pendente
+- A máscara é de interface. O GraphQL atual ainda entrega `currentValue` ao cliente Moku para permitir configuração; portanto, um usuário técnico ainda pode inspecionar a resposta em devtools/rede. Não é transporte secreto nem armazenamento protegido. A mudança evita exibir/logar o valor no painel/toasts, mas não substitui um contrato backend de segredos.
+- Nenhum selo comprova autenticação; campos opcionais podem ainda ter falsos positivos, razão pela qual os rótulos são probabilísticos.
+- Validar no perfil Moku Test/Windows: fontes com senha/token/API key, preferências opcionais, username/e-mail, salvar/substituir/reabrir/resetar e Configure para pacote com variantes.
+
+Nenhum código funcional do Tsunagu foi alterado neste bloco.
+
+
+## 81. Filtro de fontes sem resultados e trilhos full-width arrastáveis — 18/12/2026
+
+### Filtro “somente fontes com resultados”
+- Commit funcional: `f2ba9ef815fadb57f66d8605c4f65a5033a8197e`.
+- Ligado: mantém uma fonte enquanto carrega, depois oculta fontes concluídas vazias ou com erro e mantém fontes que trouxeram pelo menos um resultado. Desligado: mostra todas as consultadas.
+- A mudança só altera apresentação e não dispara nova consulta; erro/Cloudflare não conta como resultado.
+
+### Trilhos horizontais
+- Commit funcional: `f2ba9ef815fadb57f66d8605c4f65a5033a8197e`; acessibilidade/correção final em `bfc9f690c658f360e867949cfb06056d47890b63`.
+- Um trilho horizontal independente por fonte, usando largura disponível sem max-width fixo. Trackpad, scrollbar, teclado e arraste do mouse; pointer/scroll isolado por trilho.
+- Limiar de movimento evita confundir clique com arraste e suprime abertura acidental do cartão depois de arrastar.
+- Cada trilho tem região focável/nomeada por fonte; `aria-pressed` do filtro representa seu estado real.
+- `searchRails.ts`/`.test.ts` cobrem visibilidade das fontes, estado de carregamento, limiar de arraste e cálculo de scroll.
+
+### CI e validação
+- Moku Actions #243 / run `50407851532` e #244 / run `50408269294`: **success** — Svelte/TypeScript, traduções, testes unitários e build de produção.
+- Validação manual pendente no perfil Moku Test/Windows: 1920×1080, 2560×1080 e janela menor; arraste, trackpad, barra, teclado, click pós-arraste, scroll isolado e reach do último cartão na borda direita.
+
+Nenhum código funcional do Tsunagu foi alterado neste bloco.
