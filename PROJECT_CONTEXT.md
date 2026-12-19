@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 19/12/2026  
-**Estado atual:** Moku: catálogo de extensões independente do idioma global, busca Keyword com concorrência/cancelamento, inventário secundário/priorizado, abertura antecipada de metadados, recuperação de Tags, retry de capítulos, filtros reposicionados, medição de instalação e diagnóstico seguro de falhas GraphQL; último CI funcional Moku #303 / run `50439059246` passou. Tsunagu: telemetria de instalação padrão, URL externa e arquivo local concluída no commit `988d5e9d1e359e990d92bade3dc195b8ef66732c`; push #206 / run `50439390591` e PR #207 / run `50439394887` passaram em backend build/vet/test, cross-compile e sandbox Gradle. Documentação #305 Moku / run `50439716385` e #208 Tsunagu / run `50439724549` também passou. Os dois PROJECT_CONTEXT.md permanecem byte a byte idênticos. A causa dos erros de abertura e o gargalo real de instalação ainda dependem de métricas/logs de execução no Moku Windows; nenhum instalador foi gerado nesta rodada, nenhum teste manual Windows foi alegado e os dados originais do Suwayomi permanecem intactos.  
+**Estado atual:** Moku: catálogo de extensões independente do idioma global, busca Keyword com concorrência/cancelamento, inventário secundário/priorizado, abertura antecipada de metadados, recuperação de Tags, retry de capítulos, filtros reposicionados, telemetria de instalação, diagnóstico GraphQL seguro e publicação da biblioteca principal antes das consultas auxiliares; commit da melhoria de biblioteca `687bec96d3fe74ffc80e1ec5e708220c37b337ca`, CI #309 / run `50447778358` **success** (diagnósticos, i18n, testes e build). Tsunagu: telemetria de instalação padrão, URL externa e arquivo local no commit `988d5e9d1e359e990d92bade3dc195b8ef66732c`; push #206 / run `50439390591` e PR #207 / run `50439394887` passaram em backend, cross-compile e sandbox. Documentação Moku #305 / run `50439716385`, Tsunagu #208 / run `50439724549` e validação documental mais recente Tsunagu PR #? / run `50447231071` concluídas com sucesso. Os dois PROJECT_CONTEXT.md permanecem byte a byte idênticos. A causa real dos erros de abertura e o gargalo de instalação ainda dependem de métricas/logs numa execução integrada do Moku Windows. Nenhum instalador foi gerado nesta rodada, nenhum teste manual Windows foi alegado e os dados originais do Suwayomi permanecem intactos.  
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -3565,3 +3565,28 @@ Nenhum dado original do Suwayomi foi alterado; nenhuma obra ou backup foi import
 2. Abrir uma obra que apresentou erro e verificar `series.resolve_media_id`, `graphql.failure.*`, `series.metadata` e `series.chapter_inventory`.
 3. Corrigir somente a etapa/resolver/adapter apontado pelos dados reais; não inferir a causa a partir de mensagens genéricas.
 4. Manter o próximo pacote de teste para uma rodada integrada maior, em vez de gerar instalador para cada ajuste pequeno.
+
+
+## 98. Décima primeira rodada — biblioteca principal visível antes das consultas auxiliares (19/12/2026)
+
+### Moku — abertura progressiva da biblioteca
+- Antes, `loadLibrary()` aguardava `library()`, `orphanedDownloads()` e `folders()` em um único `Promise.all` antes de publicar qualquer item. A lista principal podia ficar parada mesmo depois de a consulta principal terminar, aguardando dados auxiliares.
+- Agora, quando a consulta principal de obras conclui, o Moku publica a biblioteca e atualiza membership/folders conhecidos sem esperar os downloads órfãos e a consulta de pastas terminar. As informações auxiliares são aplicadas assim que o conjunto auxiliar termina.
+- Chamadores que aguardam `loadLibrary()` continuam recebendo a conclusão do carregamento completo; somente a publicação visual da lista principal acontece mais cedo.
+- Preservados: migração de chaves antigas de preferências via `adoptLegacyKeys`, deduplicação dos mesmos objetos para limitar rerenders, downloads órfãos já visíveis durante refresh, associação de pastas e o tratamento de erro/TTL. A falha de pastas agora deixa os itens principais disponíveis e mantém erro explícito para permitir retry na próxima carga.
+- Novos spans locais: `library.load`, `library.load.primary` e `library.load.auxiliary`; aparecem em Configurações → Desempenho ao atualizar a lista de medições.
+- Helper puro `publishPrimaryBeforeAuxiliary` e testes verificam publicação antecipada, falha da consulta principal e falha auxiliar após a publicação principal.
+- Commits: `03a584c157685ccb2ef7560af3ba9413d5c0d64b` (implementação) e `687bec96d3fe74ffc80e1ec5e708220c37b337ca` (preserva explicitamente adoção das chaves antigas).
+- CI Moku #309 / run `50447778358`: **success** — diagnósticos Svelte/TypeScript, verificações i18n, testes unitários e build de produção.
+
+### Tsunagu, dados e limites
+- Nenhuma alteração no backend Tsunagu nesta rodada; a validação documental do commit `d0c556cdb93645e36a367074d09a444f17cd1bd1`, run #? / `50447231071`, concluiu com sucesso em backend, cross-compile e sandbox.
+- A melhoria reduz a espera causada pelas consultas auxiliares, mas não demonstra por si só que o tempo da consulta principal, do servidor ou da renderização foi resolvido. As medições agora distinguem esses estágios na instalação real.
+- Nenhum instalador gerado, nenhum teste manual Windows e nenhum dado original do Suwayomi alterado/importado.
+
+### Próximas etapas
+1. Na instalação de teste integrada, abrir a biblioteca e consultar Configurações → Desempenho: comparar `library.load.primary`, `library.load.auxiliary` e `library.load`.
+2. Se `primary` ainda estiver lento, investigar paginação/consulta `Library` e o tempo do Tsunagu; se `auxiliary` dominar, separar `folders` de `orphanedDownloads`; se os dois forem baixos mas o total alto, medir mapeamento/estado/renderização.
+3. Executar os três caminhos reais de instalação de extensão e capturar `extension_perf` no Backend Log.
+4. Reproduzir uma obra que falhou e correlacionar `series.resolve_media_id`, `graphql.failure.*`, `series.metadata` e `series.chapter_inventory`.
+5. Só então selecionar a próxima correção funcional, com base nas durações e categorias reais; manter a próxima validação em uma rodada integrada, sem gerar instalador para cada ajuste pequeno.
