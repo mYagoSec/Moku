@@ -12,7 +12,6 @@
   import { cache, CACHE_KEYS } from '#lib/core/cache/queryCache.ts'
   import LibraryToolbar  from '#lib/components/library/LibraryToolbar.svelte'
   import LibraryGrid     from '#lib/components/library/LibraryGrid.svelte'
-  import LibraryDiagnostics from '#lib/components/library/LibraryDiagnostics.svelte'
   import ContextMenu, { type MenuEntry } from '#lib/components/shared/ui/ContextMenu.svelte'
 
   import type { Manga } from '#lib/types/index.ts'
@@ -38,7 +37,6 @@
   let bulkWorking:     boolean      = $state(false)
   let sortPanelOpen:   boolean      = $state(false)
   let filterPanelOpen: boolean      = $state(false)
-  let diagnosticsOpen: boolean      = $state(false)
   let activeDragKind: 'tab' | null = $state(null)
   let dragInsertIdx                = $state(-1)
   let dragTabId:      string|null  = $state(null)
@@ -438,7 +436,6 @@
       onRefreshLibrary={runLibraryRefresh}
       onTabPointerDown={onTabPointerDown}
       onTabContextMenu={openTabCtx}
-      onDiagnosticsOpen={() => diagnosticsOpen = true}
     />
 
     <LibraryGrid
@@ -470,9 +467,6 @@
 {/if}
 {#if tabCtx}
   <ContextMenu x={tabCtx.x} y={tabCtx.y} items={buildTabCtxItems(tabCtx.id)} onClose={() => tabCtx = null} />
-{/if}
-{#if diagnosticsOpen}
-  <LibraryDiagnostics onClose={() => diagnosticsOpen = false} />
 {/if}
 
 <style>

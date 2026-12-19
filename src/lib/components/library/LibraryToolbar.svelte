@@ -1,7 +1,7 @@
 <script lang="ts">
   import {
     MagnifyingGlass, Books, DownloadSimple, Folder, ArrowsClockwise,
-    SortAscending, CaretUp, CaretDown, Star, X, CheckSquare, SquaresFour, Rows, Broadcast, Stethoscope,
+    SortAscending, CaretUp, CaretDown, Star, X, CheckSquare, SquaresFour, Rows, Broadcast,
   } from "phosphor-svelte";
   import LibraryFilters from "./LibraryFilters.svelte";
   import { t, type MessageKey } from "#lib/i18n/index.svelte.ts";
@@ -45,7 +45,6 @@
     onRefreshLibrary:    () => void;
     onTabPointerDown:    (e: PointerEvent, id: string, idx: number) => void;
     onTabContextMenu:    (e: MouseEvent, id: string) => void;
-    onDiagnosticsOpen:   () => void;
   }
 
   let {
@@ -57,7 +56,7 @@
     onSearchChange, onTabChange, onSortChange, onSortDirToggle, onStatusChange,
     onTrackerStatusChange, onFilterToggle, onFiltersClear, onSortPanelToggle, onFilterPanelToggle,
     onViewModeChange, refreshingLibrary, onRefreshLibrary,
-    onTabPointerDown, onTabContextMenu, onDiagnosticsOpen,
+    onTabPointerDown, onTabContextMenu,
   }: Props = $props();
 
   let wheelTimer: ReturnType<typeof setTimeout> | null = null
@@ -165,16 +164,6 @@
     </button>
 
     <button
-      class="icon-btn diagnostics-btn"
-      title={t("library.diagnostics.open")}
-      aria-label={t("library.toolbar.diagnostics")}
-      onclick={onDiagnosticsOpen}
-    >
-      <Stethoscope size={15} weight="bold" />
-      <span class="diagnostics-label">{t("library.toolbar.diagnostics")}</span>
-    </button>
-
-    <button
       class="icon-btn"
       class:icon-btn-active={!!tabFilters.tracked}
       title={tabFilters.tracked ? t("library.toolbar.showingTrackedOnly") : t("library.toolbar.showTrackedOnly")}
@@ -257,13 +246,6 @@
   .icon-btn { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: var(--radius-md); border: 1px solid var(--border-dim); background: var(--bg-raised); color: var(--text-faint); cursor: pointer; flex-shrink: 0; transition: color var(--t-base), border-color var(--t-base), background var(--t-base); }
   .icon-btn:hover { color: var(--text-primary); border-color: var(--border-strong); }
   .icon-btn-active { color: var(--accent-fg); border-color: var(--accent-dim); background: var(--accent-muted); }
-  .diagnostics-btn { width: auto; min-width: 30px; gap: 7px; padding: 0 9px; color: var(--text-secondary); }
-  .diagnostics-label { font-family: var(--font-ui); font-size: var(--text-2xs); font-weight: var(--weight-medium); letter-spacing: var(--tracking-wide); white-space: nowrap; }
-  @media (max-width: 1050px) {
-    .diagnostics-btn { width: 30px; padding: 0; }
-    .diagnostics-label { display: none; }
-  }
-
   .sort-panel-wrap { position: relative; }
   .dropdown-panel { position: absolute; top: calc(100% + 6px); right: 0; z-index: var(--z-dropdown); min-width: 220px; background: var(--bg-raised); border: 1px solid var(--border-base); border-radius: var(--radius-lg); padding: var(--sp-1); box-shadow: 0 8px 32px rgba(0,0,0,0.5); }
   .panel-label { font-family: var(--font-ui); font-size: var(--text-2xs); letter-spacing: var(--tracking-wider); text-transform: uppercase; color: var(--text-faint); padding: 4px 8px 8px; }
