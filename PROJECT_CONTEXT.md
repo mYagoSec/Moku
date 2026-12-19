@@ -4854,3 +4854,12 @@ A rodada se concentrou em reduzir trabalho concorrente especulativo, publicar re
 - Continua pendente a medição local no Windows: CPU/RAM por processo (WebView, backend Go e JVM), Biblioteca aberta e inativa, Downloads fechado/aberto com fila vazia, transição ativo/pausado, atualização de espaço livre/aviso e Auto Retry opt-in.
 - A inspeção estática e os workflows Linux/Nix não substituem essa medição no PC real. Não registrar ganhos de CPU/RAM antes de medir.
 - Nenhum instalador foi gerado. Nenhum banco, backup ou dado original do Suwayomi foi acessado, importado, modificado ou sobrescrito.
+
+
+## 59. Cadência ociosa do runner Moku Sync no backend (19/12/2026)
+
+- A continuação da auditoria em `backend/internal/server/server.go` e `backend/internal/mokusync/runner.go` confirmou a configuração de `syncEngine.Run(syncCtx, nil, 2*time.Second, 5*time.Minute)`.
+- Quando **não há dispositivos pareados**, o runner ajusta seu ticker para **5 minutos**. Cada passagem verifica mudanças locais pendentes por meio de um `SELECT EXISTS(SELECT 1 FROM sync_dirty)`, aplica operações pendentes e consulta a lista de peers; o código é intencionalmente uma varredura ociosa de baixa frequência.
+- Quando existem dispositivos pareados, a cadência base volta a 2 segundos e as conexões de observação mantêm trocas abertas; o runner também pode ser acordado imediatamente por `Wake()` quando o app retorna ao primeiro plano ou há uma alteração relevante.
+- A recuperação de inventários de fontes ausentes tem fallback de 10 minutos, mas alterações remotas podem acioná-la imediatamente. A compactação de tombstones também é limitada a uma execução a cada 10 minutos.
+- Esta revisão é estática: não houve medição de CPU/IO no Windows nem mudança no código do sync. Não reduzir a cadência sem validar latência de sincronização e os testes de mesh/convergência.
