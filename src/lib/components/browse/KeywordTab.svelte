@@ -24,7 +24,7 @@
   import { filterEnabledSources, setSourceEnabled } from "#lib/components/browse/lib/sourceParticipation.ts";
   import { t, tSplit } from "#lib/i18n/index.svelte.ts";
   import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/performance/performanceMetrics.ts";
-  import { KEYWORD_GROUP_RENDER_PAGE, KEYWORD_SEARCH_DEBOUNCE_MS, initialKeywordRenderCount, nextKeywordRenderCount } from "#lib/components/browse/lib/keywordSearchPolicy.ts";
+  import { KEYWORD_GROUP_RENDER_PAGE, KEYWORD_SEARCH_DEBOUNCE_MS, initialKeywordRenderCount, nextKeywordRenderCount, runKeywordTasks } from "#lib/components/browse/lib/keywordSearchPolicy.ts";
   import { horizontalRailScrollLeft, shouldShowKeywordSource, shouldStartHorizontalRailDrag, summarizeKeywordSourceStates, type HorizontalRailPointerState } from "#lib/components/browse/lib/searchRails.ts";
 
   interface Props {
@@ -289,11 +289,12 @@
       return;
     }
     kw_pending = true;
+    // Notify the parent immediately so Popular can stop competing for the sandbox.
+    onQueryChange(value);
     kw_debounceTimer = setTimeout(() => {
       kw_debounceTimer = null;
       if (kw_localQuery.trim() !== value.trim()) return;
       kw_pending = false;
-      onQueryChange(value);
       kwRecordSearch(value);
       void kwDoSearch(value);
     }, KEYWORD_SEARCH_DEBOUNCE_MS);
@@ -387,7 +388,7 @@
     kw_renderCount = KEYWORD_GROUP_RENDER_PAGE;
     const idxOf = new Map(visible.map((src, i) => [src.id, i]));
 
-    await Promise.allSettled(visible.map(async (src) => {
+    await runKeywordTasks(visible, async (src) => {
       const idx = idxOf.get(src.id)!;
       const finishSource = startPerformanceSpan(`browse.keyword.source:${src.displayName}`);
       let sourceStatus: PerformanceSampleStatus = "success";
@@ -418,7 +419,7 @@
       } finally {
         finishSource(sourceStatus);
       }
-    }));
+    }, ctrl.signal);
 
     if (!firstResponseRecorded) recordFirstResponse(ctrl.signal.aborted ? "cancelled" : "empty");
     if (!firstResultRecorded) {
