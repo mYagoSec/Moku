@@ -187,7 +187,8 @@
       manga = m
       seriesState.activeManga = m
       trackLinks = m.trackLinks ?? []
-      void seriesState.loadChapters(id)
+      const hasActiveSource = !!m.extensionId && !m.extensionRemovedAt
+      void seriesState.loadChapters(id, false, hasActiveSource ? 'if-empty' : 'never')
       void pullTracker(id)
       return m
     } catch (e: any) {
@@ -362,7 +363,7 @@
     refreshing = true
     try {
       // loadChapters already owns the sync + stored-chapter fallback; avoid syncing twice.
-      await seriesState.loadChapters(id, true)
+      await seriesState.loadChapters(id, true, manga?.extensionId && !manga.extensionRemovedAt ? 'force' : 'never')
       const syncError = seriesState.chapterError(id)
       if (syncError) throw new Error(syncError)
       addToast({ kind: 'success', title: t('series.detail.chaptersRefreshed'), body: t('series.detail.chaptersAvailable', { count: seriesState.chaptersFor(id).length }) })
@@ -375,7 +376,7 @@
 
   async function retryChapterLoad() {
     if (!mediaId || loadingChapters) return
-    await seriesState.loadChapters(mediaId, true)
+    await seriesState.loadChapters(mediaId, true, manga?.extensionId && !manga.extensionRemovedAt ? 'force' : 'never')
   }
 
   function buildCtxItems(ch: Chapter, idx: number): MenuEntry[] {

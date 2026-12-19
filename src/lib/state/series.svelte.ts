@@ -15,6 +15,7 @@ import { loadBookmarks, saveBookmarks }           from '#lib/core/persistence/pe
 import { goto }                                       from '$app/navigation'
 import { t }                                          from '#lib/i18n/index.svelte.ts'
 import { recordPerformanceSample, startPerformanceSpan } from '#lib/core/performance/performanceMetrics.ts'
+import { shouldSyncRemoteChapterInventory, type ChapterSyncMode } from '#lib/core/seriesChapterSync.ts'
 
 const CHAPTER_TTL_MS = 2 * 60 * 1000
 const SERIES_TTL_MS  = 5 * 60 * 1000
@@ -141,7 +142,7 @@ class SeriesStore {
   isLoadingChapters(mediaId: string)      { return this.#loading.has(mediaId) }
   chapterError(mediaId: string)           { return this.#errors.get(mediaId) ?? null }
 
-  async loadChapters(mediaId: string, force = false): Promise<void> {
+  async loadChapters(mediaId: string, force = false, syncMode: ChapterSyncMode = 'never'): Promise<void> {
     if (!force && this.#isFresh(mediaId)) {
       recordPerformanceSample('series.chapter_inventory', 0, 'cache_hit')
       return
@@ -159,32 +160,32 @@ class SeriesStore {
     this.#errors.delete(mediaId)
 
     try {
-      // Fetch title metadata/progress without asking Media.chapters to sync the source.
-      const entry = await tsunagu.libraryEntry(mediaId)
+      // Fetch stored chapters and reading progress locally. Opening a title must
+      // not download the remote chapter inventory when Tsunagu already has it.
+      const [storedChapters, readingProgress] = await Promise.all([
+        tsunagu.chapters(mediaId),
+        tsunagu.readingProgress(mediaId).catch(() => []),
+      ])
       if (ctrl.signal.aborted) { measurementStatus = 'cancelled'; return }
-      if (!entry) throw new Error(`Media ${mediaId} not found`)
 
-      let chapters: TsunaguChapter[]
+      let chapters = storedChapters
       let syncError: unknown = null
-      if (entry.extensionId && !entry.extensionRemovedAt) {
+      if (shouldSyncRemoteChapterInventory(syncMode, storedChapters.length)) {
         try {
-          // Keep remote source synchronization in its own GraphQL operation so a
-          // source error cannot invalidate the title's metadata response.
+          // Remote sync is needed only for the first empty inventory or an
+          // explicit user refresh/retry, never for routine local status refreshes.
           chapters = await tsunagu.syncChapters(mediaId)
         } catch (error) {
           if (ctrl.signal.aborted) { measurementStatus = 'cancelled'; return }
           syncError = error
           measurementStatus = 'partial'
-          // Show any previously stored chapters even when the source is unavailable.
-          chapters = await tsunagu.chapters(mediaId).catch(() => [])
+          // Preserve the local copy even when the remote source is unavailable.
+          chapters = storedChapters
         }
-      } else {
-        // Local titles and titles whose extension was removed use their stored rows.
-        chapters = await tsunagu.chapters(mediaId)
       }
       if (ctrl.signal.aborted) { measurementStatus = 'cancelled'; return }
 
-      this.#setChapters(mediaId, applyProgress(chapters.map((c, i) => mapChapter(c, mediaId, i)), entry.readingProgress))
+      this.#setChapters(mediaId, applyProgress(chapters.map((c, i) => mapChapter(c, mediaId, i)), readingProgress))
       void this.#loadResumePoint(mediaId)
 
       if (syncError) {
@@ -366,7 +367,7 @@ export function scanlatorPrefs(prefs: Partial<MangaPrefs>) {
 
 export const seriesState = new SeriesStore()
 
-type SeriesRef = Pick<Manga, 'id' | 'extensionId' | 'sourceEntryId'> & { inLibrary?: boolean }
+type SeriesRef = Pick<Manga, 'id' | 'extensionId' | 'sourceEntryId' | 'extensionRemovedAt'> & { inLibrary?: boolean }
 
 // Load fast title metadata independently from the remote chapter inventory.
 // Previews can render the title before a slow or protected source finishes syncing chapters.
@@ -400,6 +401,6 @@ export async function loadSeriesMetadata(m: SeriesRef, force = false): Promise<M
 export async function loadSeries(m: SeriesRef, force = false): Promise<Manga> {
   const manga = await loadSeriesMetadata(m, force)
   // Metadata may be cached even after the chapter inventory becomes stale.
-  await seriesState.loadChapters(m.id)
+  await seriesState.loadChapters(m.id, false, m.extensionId && !m.extensionRemovedAt ? 'if-empty' : 'never')
   return manga
 }
