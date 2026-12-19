@@ -4962,3 +4962,30 @@ A rodada se concentrou em reduzir trabalho concorrente especulativo, publicar re
 - O head funcional atual do Tsunagu é `c81a7ff33978f5cd4e411b987af1dfed696bde8f`. A PR CI #365 (`50546248472`) completou **success**, incluindo backend build/vet/test, cross-compile para seis combinações de SO/arquitetura e Gradle. O push CI #364 (`50546242318`), no mesmo SHA, já passou backend build/vet/test e Gradle; o cross-compile ainda estava terminando no último registro.
 - A PR #1 continua aberta, draft, com base em `main`, e **não deve ser mesclada**. Nenhum upstream, banco de dados real, backup ou cache Suwayomi foi alterado.
 - Continuam pendentes apenas validações que exigem o Windows do usuário: testar troca/realocação de diretório, iniciar lotes nos dois cenários de volume, confirmar avisos com pouco espaço e medir CPU/RAM por processo. Não declarar essas medições como concluídas sem capturá-las na máquina real.
+
+## 65. Revisão da capacidade do volume de Downloads e estado confirmado dos projetos (19/12/2026)
+
+### Auditoria técnica desta continuação
+
+- Foram relidos os dois `README.md` e os dois `PROJECT_CONTEXT.md` na branch `work/windows-desktop`. Os contextos estavam byte a byte idênticos antes desta atualização; esta seção é aplicada com o mesmo texto nos dois forks.
+- Tsunagu: revisão estática de `backend/internal/api/graph/storage.go`, `storage_test.go`, `storage_windows.go`, `storage_unix.go`, `download/manager.go` e `download/relocate.go`. A capacidade geral continua associada a `MediaDir`; `downloadsFreeBytes` é calculado para `Dm.DownloadsDir()`. Quando o diretório ainda não existe, `existingDirectoryAncestor` sobe até o diretório ancestral existente mais próximo, sem criar pastas; arquivo regular e symlink quebrado são rejeitados. No Windows, a função de disco usa `GetDiskFreeSpaceEx`.
+- Os testes atuais cobrem volumes distintos, caminhos iguais, diretório de Downloads aninhado ainda inexistente, erro de leitura do volume, arquivo no lugar de diretório e symlink quebrado. Não foi encontrada outra mudança funcional segura que justificasse ampliar o escopo sem a validação em runtime.
+- Moku: revisão estática de `src/lib/state/downloads.svelte.ts` e `src/lib/server-adapters/tsunagu/storage.ts`. A guarda usa `downloadsFreeBytes`, sincroniza uma leitura em andamento e invalida respostas de caminho/servidor obsoletas. Para Tsunagu antigo, o adaptador só reutiliza `freeBytes` quando os caminhos de Downloads e Media são equivalentes; quando não consegue comprovar o volume, retorna capacidade desconhecida e a fila não é autorizada silenciosamente.
+- Esta revisão foi de código e não substitui execução no Windows. Nenhuma medição local de CPU/RAM, troca de caminho, movimentação ou enfileiramento foi declarada como realizada.
+
+### Heads, comparação e GitHub Actions
+
+- Moku `work/windows-desktop`: HEAD documental `766c1883774c5c55be4ccc468ebbb5ab664b707d`; HEAD funcional imediatamente anterior `8523dee61a798ddfa67335762b39ad2df7948a1c). Comparação com `main`: **515 commits à frente / 0 atrás**; base/merge-base `e8b252e0890be2f6391604bee47e069190ad7607`.
+- Moku Desktop Validation #433 (run `50546388293`, SHA funcional `8523dee...`): **success**. Moku Desktop Validation #434 (run `50547078651`, HEAD documental `766c188...`): **success**, incluindo diagnósticos Svelte/TypeScript, verificações de tradução, testes unitários e build de produção.
+- Tsunagu `work/windows-desktop`: HEAD documental `8bd92c35aab195a788e8de663ac7d730d1893e6a`; HEAD funcional validado `c81a7ff33978f5cd4e411b987af1dfed696bde8f`. Comparação com `main`: **351 commits à frente / 0 atrás**; base/merge-base `0ff8d647c4ff88593045ee0fcbc123be2b468357`.
+- Tsunagu CI push #364 (run `50546242318`) e PR #365 (run `50546248472`), no SHA funcional `c81a7ff...`: **success**. Backend `build / vet / test`, cross-compile e sandbox `gradle test` passaram.
+- Tsunagu PR CI #366 (run `50547088197`), no HEAD documental `8bd92c3...`: **in progress** na última consulta. `build / vet / test` do backend e `gradle test` do sandbox passaram; o passo `cross-compile` ainda estava em execução. Não registrar o workflow como concluído até a confirmação final.
+- Tsunagu PR #1 permanece **aberta, draft, base `main`**. Não mesclar. Nenhum commit desta etapa foi direcionado a `main` ou aos upstreams.
+- Os dois `PROJECT_CONTEXT.md` continuam com conteúdo idêntico após a atualização. Os READMEs foram consultados e não exigiram alterações.
+
+### Próxima tarefa e limites
+
+- A próxima validação pendente continua sendo no Windows real: testar o caminho padrão e um caminho explícito, trocar/realocar Downloads, validar cenário em que Downloads e Media estão em volumes distintos, iniciar/repetir lotes, confirmar o aviso de pouco espaço e verificar que uma capacidade desconhecida bloqueia a fila até ser possível confirmar o volume.
+- Medir separadamente CPU/RAM do WebView, backend Go e JVM em repouso e durante atividade. Não inferir ganhos de CPU/RAM a partir de intervalos teóricos ou do CI.
+- Primeiro confirmar o encerramento do Tsunagu PR CI #366. Depois, executar a matriz manual no app já disponível, sem gerar um instalador apenas para mudanças pequenas. Não sobrescrever, importar ou modificar dados originais do Suwayomi.
+- Nesta continuação não houve alteração funcional nem geração de instalador; foi feita auditoria do código, conferência do estado dos workflows e atualização documental sincronizada.
