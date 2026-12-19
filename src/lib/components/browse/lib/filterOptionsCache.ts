@@ -37,6 +37,7 @@ export function loadCachedFilterOptions<T>(
   void promise.then(
     () => {
       if (cache.get(sourceId)?.promise !== promise) return;
+      cache.delete(sourceId);
       cache.set(sourceId, {
         promise,
         expiresAt: Date.now() + FILTER_OPTIONS_TTL_MS,
