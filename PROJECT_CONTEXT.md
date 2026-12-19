@@ -4657,3 +4657,35 @@ A rodada se concentrou em reduzir trabalho concorrente especulativo, publicar re
 - Conferir os resultados finais dos runs #321, #324, #326 e #327; corrigir qualquer falha antes de considerar a alteração concluída.
 - Prosseguir com a investigação da abertura de obras vinculadas a tracker, verificando a possível segunda consulta de capítulos sem atrasar a primeira publicação nem perder sincronização do progresso.
 - Manter foco em CPU/RAM baixos em repouso e em consultas locais rápidas. Não investir em novos recursos de download enquanto não houver necessidade; preservar suporte existente sem polling periódico.
+
+
+## 52. Otimização da abertura com tracker e fila de downloads orientada a eventos (19/12/2026)
+
+### Moku — evitar a segunda leitura de capítulos quando ela não muda a interface
+
+- Commit 42600e7df92d4a4336fb675f6669a0d11ab395a4 — perf(series): skip redundant tracker chapter reloads. A abertura continua iniciando a primeira carga da lista de capítulos e o PullTracker em paralelo. Depois da sincronização, a segunda consulta só é necessária quando existem capítulos numerados ainda não lidos dentro do maior lastChapterRead retornado pelos trackers.
+- O helper trackerSyncNeedsChapterRefresh usa sourceChapterNumber > 0 && sourceChapterNumber <= syncedThrough && !read, espelhando o critério SQL do Tsunagu (MarkChaptersReadUpToNumber). Capítulos sem número original ou acima do watermark não provocam recarga.
+- Foi adicionada uma salvaguarda de frescor: loadChapters agora retorna true quando realmente atualiza a lista a partir do backend e false em cache hit, falha ou cancelamento. Quando a primeira carga veio só do cache, a confirmação local antiga é mantida; assim não se esconde uma sincronização de capítulos que tenha ocorrido desde o preenchimento do cache.
+- Commits de refinamento: 9d8b43c2d6bdf608b2d08a0e08956c2a52a90eaa (distinguir cache de consulta real) e 2428eadc07448c5613eb1f7f687628456cdebdf9 (corrigir tipo Promise<boolean> em pullTracker e manter imports organizados).
+- Testes unitários cobrem lista já atualizada, capítulo não lido dentro do watermark, capítulo fora do watermark, capítulo sem número, múltiplos trackers, progresso fracionário e lista inicial vazia.
+- Actions: #388 (run 50534151050) passou nos testes do helper; #390 (run 50534402863) falhou no diagnóstico Svelte/TypeScript porque pullTracker ainda declarava Promise<void> após a mudança do retorno. O tipo foi corrigido no commit 2428ead; #391 (run 50534621982, HEAD 2428ead) concluiu success, incluindo diagnóstico Svelte/TypeScript, verificações de tradução, testes unitários e build de produção.
+- Esta otimização reduz a consulta extra em aberturas onde a primeira carga acabou de consultar o backend e o progresso já está refletido. Em cache hit, falha ou cancelamento, a consulta de confirmação permanece por segurança. Medição e validação funcional no Windows continuam pendentes.
+
+### Tsunagu — workers de download aguardam notificações em vez de consultar a fila periodicamente
+
+- Commit 6cbbdf0b300e1ca781f480a445f0200829fe9480 — perf(download): park idle workers until queue wake: remove o ticker de 30 segundos. Os dois workers consultam a fila no início, processam tarefas e depois bloqueiam em Wake() ou encerramento quando não há trabalho.
+- Commit 92ac1c2a1717d576a3749a43a0bab977861b8103 — test(download): verify idle workers wait for queue wake: adiciona teste com SQLite e contador de consultas, verificando duas checagens iniciais, nenhuma nova consulta sem sinal e retomada após Wake().
+- Os caminhos de criação identificados notificam o gerenciador: mutações GraphQL de enfileiramento e retry chamam Dm.Wake(); automação de pré-download chama dm.Wake(); Resume() também acorda os workers; após reivindicar uma tarefa, um worker acorda o irmão. Na inicialização, RequeueOrphanedDownloads recupera tarefas interrompidas antes de subir os workers.
+- Resultado de código: em fila vazia, deixam de ocorrer até quatro consultas SQL vazias por minuto (dois workers, cada um consultando a cada 30 s). Isso elimina trabalho recorrente desnecessário, mas não é uma medição de queda significativa de CPU/RAM no Windows.
+- Actions #324 (run 50534119653, push do worker), #325 (run 50534126418, PR do worker), #326 (run 50534138981, push do teste), #327 (run 50534143352, PR do teste) e #328 (run 50534261442, PR da sincronização documental) estavam in progress na última consulta; os jobs de sandbox já estavam success e os jobs backend/cross-compile ainda executavam. Não marcar esses runs como aprovados até estado terminal.
+- A configuração de timeout do sandbox também foi validada: default reduzido de 15 para 5 minutos; idle_timeout_minutes explicitamente configurado continua preservado. Runs #321 push (50533621549), #322 PR (50533625868) e #323 PR documental (50533772524) concluíram success. O teste original de valor explícito falhou nos runs #319/#320 por usar a sequência literal de escape em vez de um newline TOML real; o fixture foi corrigido no commit baeaca35a32c527d73fad9dba270318c66137a6f, e os runs #321/#322 passaram.
+- MetadataBackfill segue desligado por padrão, com opt-in explícito preservado e teste aprovado nos runs #313/#314.
+
+### Estado atual e próximas tarefas
+
+- Moku work/windows-desktop: HEAD de código 2428eadc07448c5613eb1f7f687628456cdebdf9; Actions #391 success. Moku #384 (pasta obrigatória), #385–#389 (validações e documentação) também passaram. O run #390 é falha histórica corrigida por #391.
+- Tsunagu work/windows-desktop: HEAD 63fef9a11c08b909ff0effeb7cfadb5463b2e866, incluindo o worker event-driven e seu teste. Actions #321–#323 passaram; #324–#328 ainda aguardam conclusão de backend/PR na última consulta.
+- As cópias PROJECT_CONTEXT.md devem continuar byte a byte idênticas; esta seção registra as duas alterações e seu estado atual.
+- Próximos passos: conferir o resultado terminal de #324–#328; testar no Windows o seletor obrigatório de pasta, migração, busca global, lacunas e abertura de capítulos; medir CPU/RAM com a Biblioteca parada, sem downloads e sem leitor; avaliar o primeiro carregamento após 5 minutos de idle do sandbox; comparar aberturas com e sem tracker para confirmar a redução de consultas.
+- A sincronização de tracker não foi removida nem adiada: progresso remoto continua sendo atualizado, e a primeira lista continua sendo solicitada sem aguardar o tracker. O estado de leitura é confirmado quando necessário.
+- Nenhum instalador foi gerado. Nenhum dado original do Suwayomi foi acessado, importado, modificado ou sobrescrito. Nenhuma alteração em main, upstream ou repositórios originais.
