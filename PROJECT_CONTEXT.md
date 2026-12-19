@@ -3396,3 +3396,27 @@ Nenhum dado original do Suwayomi foi alterado; nenhuma obra ou backup foi import
 2. Avaliar o pré-carregamento de gêneros/Tags: identificar se a hidratação global está competindo com navegação e busca, e só então alterar a política com testes.
 3. Instrumentar cada fase da instalação de extensões e reduzir o trabalho que roda antes de a interface estar utilizável.
 4. Validar alternância Keyword/Popular e restauração de sessão; depois mover filtros para a posição acordada junto de Popular/Recent.
+
+
+## 91. Quarta rodada — recuperação e contenção de carga da aba Tags (19/12/2026)
+
+### Moku — busca de Tags resiliente
+- Novo `filterOptionsCache.ts`: árvores de filtros nativos são compartilhadas entre montagens da aba e chamadas simultâneas, com TTL de 15 minutos e limite de 256 fontes. Falhas não entram no cache; a próxima tentativa volta a consultar a fonte. O cache atualiza sua ordem de uso ao receber/acessar uma entrada para remover primeiro as entradas resolvidas menos usadas.
+- `TagTab.svelte`: quando `filterOptions` falha para uma extensão, a fonte não é mais descartada. A busca tenta o endpoint textual da extensão e mantém a validação local de metadados. Falhas do endpoint de busca continuam marcadas como falha real da fonte.
+- Novo `concurrentTasks.ts`: worker pool puro, sem dependências de Svelte, com limite de concorrência configurável e padrão compatível de quatro tarefas. `searchFilter.ts` mantém a exportação de compatibilidade.
+- `Search.svelte`: montagem especulativa do cache Popular e enriquecimento secundário de gêneros usam duas tarefas concorrentes, preservando quatro para as buscas interativas. O primeiro lote automático de enriquecimento foi reduzido de 80 para 24 obras; o controle existente permite carregar os lotes seguintes manualmente.
+- Testes novos cobrem compartilhamento de chamadas simultâneas, cache de resultados bem-sucedidos, nova tentativa após falha e respeito ao limite menor do worker pool.
+- Commits relevantes: cache/fallback `4c7475f1fe94e399374b48799436a58eea7df3a7`, `c7b0a5c1243e081c9914fe8c633d9ecc595d4a40`, `ebe086a7b75b621ddcbe1fa5a6bac6f24781fcc3`, `98a128492fbcd75d3946cb9ac91c56e967aa896d`, `be45768a5f3158e029bf8dc8f1f83e40bc43bf04`; contenção de carga e worker pool `f22f29b927d6bc8cb0fe5779cd4178d5780e27e9`, `246fffc57ecfa13c3f385eb0130fc4b115f52fb4`, `380d20453e97ef7fc5716e5121593d3634486d17`, `6b5a4e1fdbac6cb6d7ab604102cb841f9995c499`, `9f4210c476e4f03fd66ea26b1c341c897787ac80`, `3a24715b8aca51f16591a844da5ff6f1e2396ac7`.
+- CI: #280 / run `50436189502` success para fallback/cache; #285 / `50436392554` detectou import incorreto do worker no teste; worker foi isolado em módulo puro e #288 / `50436497102` terminou com **success** em Svelte/TypeScript, checagens de idioma, testes unitários e build de produção. A branch Moku ficou em `3a24715b8aca51f16591a844da5ff6f1e2396ac7`.
+
+### Tsunagu, dados e estado do projeto
+- Nenhuma alteração funcional no Tsunagu nesta rodada. O backend e o sandbox não precisaram de mudanças para o fallback, que é tratado no cliente Moku.
+- O Actions #196 / run `50435735480` já tinha concluído com sucesso `build / vet / test`, `cross-compile` e `gradle test`; na última consulta, apenas ações de limpeza do cache do runner ainda apareciam em andamento.
+- Os dois `PROJECT_CONTEXT.md` foram conferidos byte a byte iguais e sincronizados.
+- Nenhum instalador foi gerado; não houve teste manual de runtime Windows; nenhum dado original do Suwayomi foi modificado ou importado.
+
+### Próximas etapas
+1. Tornar visível na tela da obra o erro real de sincronização de capítulos e oferecer retry claro, sem ocultar capítulos locais em cache.
+2. Capturar o erro GraphQL original da abertura e seguir a causa até o resolver/backend, em vez de presumir que seja falha da extensão.
+3. Instrumentar a instalação de extensões, distinguindo download, validação, instalação, refresh e leitura da lista.
+4. Revisar a posição dos filtros junto dos controles Popular/Recent e validar alternância Keyword/Popular, restauração de sessão e navegação rápida.
