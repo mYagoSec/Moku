@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 19/12/2026  
-**Estado atual:** Moku: catálogo de extensões independente do idioma global, busca Keyword com concorrência/cancelamento, inventário secundário/priorizado, abertura antecipada de metadados, recuperação de Tags, retry de capítulos, filtros reposicionados, telemetria de instalação, diagnóstico GraphQL seguro e publicação da biblioteca principal antes das consultas auxiliares; commit da melhoria de biblioteca `687bec96d3fe74ffc80e1ec5e708220c37b337ca`, CI #309 / run `50447778358` **success** (diagnósticos, i18n, testes e build). Tsunagu: telemetria de instalação padrão, URL externa e arquivo local no commit `988d5e9d1e359e990d92bade3dc195b8ef66732c`; push #206 / run `50439390591` e PR #207 / run `50439394887` passaram em backend, cross-compile e sandbox. Documentação Moku #305 / run `50439716385`, Tsunagu #208 / run `50439724549` e validação documental mais recente Tsunagu PR #209 / run `50447231071` concluídas com sucesso. Os dois PROJECT_CONTEXT.md permanecem byte a byte idênticos. A causa real dos erros de abertura e o gargalo de instalação ainda dependem de métricas/logs numa execução integrada do Moku Windows. Nenhum instalador foi gerado nesta rodada, nenhum teste manual Windows foi alegado e os dados originais do Suwayomi permanecem intactos.  
+**Estado atual:** Moku: catálogo de extensões independente do idioma global, busca Keyword com concorrência/cancelamento, inventário secundário/priorizado, abertura antecipada de metadados, recuperação de Tags, retry de capítulos, filtros reposicionados, telemetria de instalação, diagnóstico GraphQL seguro, publicação antecipada da biblioteca e medição granular das consultas auxiliares; commit mais recente `8835b690618b3ed6c745d4cb2e25a9160dbf92a3`, CI #313 / run `50448468663` **success** (Svelte/TypeScript, i18n, testes unitários e build de produção). Tsunagu: telemetria de instalação padrão, URL externa e arquivo local no commit `988d5e9d1e359e990d92bade3dc195b8ef66732c`; push #206 / run `50439390591` e PR #207 / run `50439394887` **success** em backend, cross-compile e sandbox; PR #211 / run `50448011724`: backend `build / vet / test`, cross-compile e sandbox `gradle test` concluídos com sucesso, execução ainda em encerramento do runner na última consulta. Documentação Moku #305 / run `50439716385`, Tsunagu #208 / run `50439724549` e Tsunagu PR #209 / run `50447231071` concluídas com sucesso. Os dois PROJECT_CONTEXT.md permanecem byte a byte idênticos. A causa real dos erros de abertura e o gargalo de instalação ainda dependem de métricas/logs numa execução integrada do Moku Windows. Nenhum instalador foi gerado nesta rodada, nenhum teste manual Windows foi alegado e os dados originais do Suwayomi permanecem intactos.  
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -3590,3 +3590,32 @@ Nenhum dado original do Suwayomi foi alterado; nenhuma obra ou backup foi import
 3. Executar os três caminhos reais de instalação de extensão e capturar `extension_perf` no Backend Log.
 4. Reproduzir uma obra que falhou e correlacionar `series.resolve_media_id`, `graphql.failure.*`, `series.metadata` e `series.chapter_inventory`.
 5. Só então selecionar a próxima correção funcional, com base nas durações e categorias reais; manter a próxima validação em uma rodada integrada, sem gerar instalador para cada ajuste pequeno.
+
+
+## 99. Décima segunda rodada — medição granular das consultas auxiliares da biblioteca (19/12/2026)
+
+### Moku — separação dos tempos de pastas e downloads órfãos
+- A medição anterior `library.load.auxiliary` mostrava a duração conjunta de `orphanedDownloads()` e `folders()`. Isso permitia perceber que a fase auxiliar era lenta, mas não identificar qual das duas consultas contribuía mais.
+- Novo helper `measurePerformanceAsync()` em `src/lib/core/performance/performanceMetrics.ts`: mede uma operação assíncrona, registra `success` ou `error`, mantém o valor de retorno e propaga o erro original sem gravar a mensagem/objeto de erro nas métricas.
+- `src/lib/state/library.svelte.ts` agora registra duas amostras adicionais: `library.load.orphaned_downloads` e `library.load.folders`. As amostras agrupadoras existentes `library.load`, `library.load.primary` e `library.load.auxiliary` foram preservadas.
+- O fluxo funcional, a publicação antecipada da lista principal, o fallback de downloads órfãos e o tratamento de erro das pastas continuam iguais; a mudança é apenas observabilidade local.
+- `performanceMetrics.test.ts` ganhou teste cobrindo retorno de sucesso, propagação de erro, status e contagem de requisições para as duas medições.
+- Commit Moku: `8835b690618b3ed6c745d4cb2e25a9160dbf92a3`.
+- CI Moku #313 / run `50448468663`: **success** em diagnósticos Svelte/TypeScript, verificações i18n, testes unitários, build de produção e limpeza das etapas do runner.
+
+### Tsunagu — estado e validação
+- Nenhuma alteração funcional no Tsunagu nesta rodada; o trabalho de medição está todo no frontend Moku e não exige mudança no contrato GraphQL/REST nem no banco.
+- PR #211 / run `50448011724`: backend `build / vet / test`, cross-compile e sandbox `gradle test` concluíram com sucesso. Na última consulta, o workflow ainda aparecia `in_progress` enquanto executava o encerramento do runner; não houve falha funcional reportada.
+- PR #1 permanece aberto como draft, base `main`, head `work/windows-desktop`; não foi mesclado.
+
+### Limites, segurança e distribuição
+- O novo código foi validado pelo CI do Moku, mas ainda não foi executado numa sessão integrada do Windows do usuário. Não declarar o gargalo de biblioteca resolvido sem observar as novas medições.
+- Nenhum instalador foi gerado; esta é uma alteração diagnóstica pequena e não requer pacote de teste separado.
+- Nenhum dado, backup ou banco original do Suwayomi foi alterado, importado ou sobrescrito. Nenhuma mudança foi feita em `main` ou nos repositórios upstream.
+- Os dois arquivos `PROJECT_CONTEXT.md` devem permanecer byte a byte idênticos após esta atualização.
+
+### Próxima etapa — uma única rodada integrada de validação
+1. Após a conclusão do CI atual do Tsunagu, executar no Moku Test/Windows uma abertura fria da Biblioteca e consultar Configurações → Desempenho. Comparar `library.load.primary`, `library.load.orphaned_downloads`, `library.load.folders`, `library.load.auxiliary` e `library.load`; isso separa demora de consulta principal, downloads órfãos, pastas e trabalho total.
+2. Na mesma sessão, testar instalação pelo catálogo, URL externa e arquivo local; correlacionar as amostras cliente em Configurações → Desempenho com linhas `extension_perf` do Backend Log.
+3. Reproduzir uma obra que apresentou erro e observar `series.resolve_media_id`, `graphql.failure.*`, `series.metadata` e `series.chapter_inventory`, sem compartilhar URLs, credenciais ou conteúdo privado.
+4. Só escolher a próxima correção funcional depois de comparar esses dados reais; não inferir a causa a partir de uma duração isolada ou de mensagens genéricas. Manter a validação agrupada, sem gerar instalador para cada ajuste pequeno.
