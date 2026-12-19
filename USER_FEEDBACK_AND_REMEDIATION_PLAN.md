@@ -410,7 +410,7 @@ Commits Moku:
 ### P2 — refinamentos recentes e restante integrado
 12. **Concluído:** Plus/Check substituídos por ícones Phosphor da mesma família, tamanho 14 e mesma caixa 27×27 px. Commit Moku `f7fcd2caa97c0de30996cfcbd772fa62533d5c4b`; Actions #247 **success**.
 13. **Concluído:** resumo de busca parcial separa fontes carregando, concluídas vazias, com resultados e com erro; mostra progresso e falhas durante a busca, e mantém um atalho para revelar fontes falhas quando “somente fontes com resultados” está ligado. Commit Moku `a736453d7d2b4667c6dff47dcb0e9580af348f0d`; Actions #248 **success**.
-14. **Restante:** concluir a auditoria de acessibilidade dos arrastes, menus flutuantes e toggles e fechar a validação integrada no Windows. Os trilhos já receberam navegação por teclado e estados acessíveis em #244; ainda falta conferir foco, Escape, fechamento e comportamento real em janelas estreitas/zoom.
+14. **Parcialmente concluído no código:** o ContextMenu compartilhado agora transfere foco real, oferece navegação circular por setas/Home/End, percorre submenus com ArrowRight/ArrowLeft, fecha com Escape, anuncia estado de submenu e devolve foco ao acionador; Quick Add e Configurações da extensão agora contêm Tab/Shift+Tab e restauram foco. Commits Moku `544b88be37e8db5c0358243f5b857a98a90db528` e `17feda8b5ffe93d1030a352a7c4eb96b5f7b2820`; Actions #249 e #250 **success**. Resta revisar os toggles/estados acessíveis e testar teclado, foco, Escape, fechamento, zoom e janelas estreitas no Windows.
 
 ## 11. Matriz mínima de testes e aceite
 
@@ -453,6 +453,13 @@ Commits Moku:
 - Extensions mostra instaladas sem aguardar contagens.
 - Extensão com senha/login/token e extensão sem credencial.
 - Diagnósticos é localizado e só lê dados.
+
+### Menus, diálogos e controles
+- ContextMenu aberto por mouse/context menu: foco inicial no primeiro item habilitado; setas percorrem somente itens ativos; Home/End; foco visível.
+- Submenus: ArrowRight entra, ArrowLeft volta ao item pai; Escape fecha o submenu e, novamente, o menu; foco retorna ao acionador ao encerrar.
+- Quick Add e Configurações da extensão: foco inicial, Tab/Shift+Tab em ciclo, foco externo contido, Escape/Cancelar/fechar e retorno ao acionador.
+- Toggles: verificar nome acessível, estado on/off anunciado, teclado Space/Enter apropriado e foco visível.
+- Repetir com opções desabilitadas, listas vazias, erro de carregamento, zoom 125%/150% e viewport estreito.
 
 ### Home
 - Maximizado/restaurado; zoom 100%, 125%, 150%; resolução normal, ultrawide e janela pequena.

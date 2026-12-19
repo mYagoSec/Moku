@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 18/12/2026  
-**Estado atual:** biblioteca real validada em perfil de teste isolado (453 obras; backup auditado com 67.185 capítulos, 820 históricos e 423 capas em cache); biblioteca original do Suwayomi permanece intacta. Moku: retry de migração, lacunas de capítulos, Quick Add seguro, menu de pastas em portal, Diagnósticos acessíveis, ficha rápida, catálogo compartilhado, instrumentação de desempenho, heurística de credenciais, busca full-width, migração individual com pesquisa global pelo título, 12 resultados iniciais por fonte, debounce 450 ms, ícones Plus/Check alinhados e feedback de fontes com falhas parciais. Commits recentes `ecb034a`, `151617e`, `f7fcd2c` e `a736453`; Moku Actions #245–#248 **success**. Blocos anteriores #228–#244 também aprovados no estado final. Tsunagu: retry seguro em `b9d4abd`; Actions #188–#191 **success**; nenhum código funcional alterado nos blocos mais recentes. Ambos os forks permanecem em `work/windows-desktop`; a validação integrada no Moku Test/Windows continua pendente (migração e retorno Show entry, Quick Add do antigo HTTP 404, lacunas/menu, Diagnostics, credenciais, busca/arraste em ultrawide, cache frio/quente, fontes rápidas/lentas/Cloudflare, foco/teclado/menus). PR #1 do Tsunagu continua draft e não deve ser mesclado. Nenhum instalador foi gerado e nenhum dado original do Suwayomi foi alterado.
+**Estado atual:** biblioteca real validada em perfil de teste isolado (453 obras; backup auditado com 67.185 capítulos, 820 históricos e 423 capas em cache); biblioteca original do Suwayomi permanece intacta. Moku: migração individual global, 12 resultados iniciais por fonte/debounce 450 ms, feedback de busca parcial, ícones Plus/Check alinhados, ContextMenu com foco/teclado/submenus e focus trap em Quick Add/Configurações da extensão. Commits desta sequência `ecb034a`, `151617e`, `f7fcd2c`, `a736453`, `544b88b` e `17feda8`; Actions #245–#250 **success**. Blocos anteriores #228–#244 também aprovados no estado final. P1s anteriores incluem Quick Add seguro, menu de pastas em portal, Diagnostics, ficha rápida, catálogo compartilhado, medição local de desempenho e heurística de credenciais. Tsunagu: retry seguro em `b9d4abd`; Actions #188–#191 **success**; nenhum código funcional alterado nesta sequência. Ambos os forks permanecem em `work/windows-desktop`; validação manual no Moku Test/Windows continua pendente (migração/retorno Show entry, Quick Add do antigo HTTP 404, lacunas/menu, Diagnostics, credenciais, busca/arraste em ultrawide, cache frio/quente, fontes rápidas/lentas/Cloudflare e foco/teclado/toggles). PR #1 do Tsunagu continua draft e não deve ser mesclado. Nenhum instalador foi gerado e nenhum dado original do Suwayomi foi alterado.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -3117,8 +3117,39 @@ Nenhum código funcional do Tsunagu foi alterado neste bloco.
 - Nenhum instalador foi gerado. Nenhuma instalação normal ou dado original do Suwayomi foi tocado.
 
 ### Próxima tarefa
-- Auditar acessibilidade de trilhos, menus flutuantes e toggles: foco visível, navegação por teclado, Escape, foco inicial/retorno e fechamento sem bloquear o usuário. Implementar apenas lacunas objetivas encontradas no código, com testes e CI.
-- Depois concluir a validação integrada no Windows dos blocos pendentes (migrar/carryover, Quick Add do antigo HTTP 404, lacunas, pastas, Diagnostics, credenciais, rails, cache e desempenho).
+- Continuar a auditoria dos toggles e estados acessíveis: confirmar nome/label, `role="switch"` + `aria-checked`, operação por Space, foco visível e consistência de estados desabilitados. Corrigir apenas lacunas objetivas e cobrir com testes/CI.
+- Fazer a validação integrada no Windows dos blocos pendentes: migrar/carryover, Quick Add do antigo HTTP 404, lacunas, pastas, Diagnostics, credenciais, rails, cache/desempenho, ContextMenu e focus trap dos diálogos.
 - Preservar a regra de não alterar upstream, `main`, PR #1 draft ou dados da instalação original.
 
 Nenhum código funcional do Tsunagu foi alterado neste bloco.
+
+
+## 83. Acessibilidade de menus contextuais e contenção de foco em diálogos — 19/12/2026
+
+### ContextMenu compartilhado
+- Commit Moku `544b88be37e8db5c0358243f5b857a98a90db528` — corrige a diferença entre o índice destacado e o foco real do navegador. Ao abrir, o primeiro item habilitado recebe foco; setas/Home/End percorrem os itens habilitados e ignoram separadores/desabilitados.
+- ArrowRight abre submenu e transfere foco para sua primeira ação; ArrowLeft/Escape retornam ao item pai. Escape fecha o menu principal quando não há submenu aberto. Ao fechar por Escape/ação, o foco retorna ao elemento que abriu o menu; quando o usuário move foco para fora ou clica fora, o menu fecha sem interromper o novo destino.
+- Itens usam `role="menuitem"`, pai de submenu anuncia `aria-haspopup`/`aria-expanded`, o submenu recebe rótulo derivado do pai e o foco de teclado tem contorno visível.
+- Novo `src/lib/core/ui/menuNavigation.ts` e testes para navegação circular, itens desabilitados/separadores e listas vazias.
+- Moku Actions #249 / run `50415084589`: **success** — Svelte/TypeScript diagnostics, translation checks, unit tests e production frontend build.
+
+### Contenção de foco nos diálogos
+- Commit Moku `17feda8b5ffe93d1030a352a7c4eb96b5f7b2820` — novo Svelte action `src/lib/core/ui/focusTrap.ts`.
+- Aplicado ao diálogo Quick Add em SourceTab e ao painel/modal Configurações da extensão.
+- Ao abrir, move foco ao primeiro controle visível habilitado; Tab/Shift+Tab circulam dentro do diálogo; foco programático/tentativa de sair é devolvido ao diálogo; ao desmontar, o foco retorna ao elemento que acionou a abertura quando ele ainda está conectado.
+- Quick Add já impede Escape durante a gravação; o focus trap não altera a ação de salvar/cancelar nem as regras de identidade/pasta.
+- Novo `focusTrap.test.ts` cobre movimento direto/inverso, wrap nas duas extremidades e diálogo vazio/sem índice atual.
+- Moku Actions #250 / run `50415444047`: **success** — Svelte/TypeScript diagnostics, translation checks, unit tests e production frontend build.
+
+### Validação e limites
+- Esses checks são de compilação/testes automatizados e não substituem testar o comportamento real de foco no WebView do Windows.
+- Validar mouse/teclado: abrir menu contextual, navegar por itens/submenus, Escape passo a passo, Tab saindo do menu, retorno de foco e foco visível; verificar item desabilitado e submenu próximo às bordas da janela.
+- Validar Quick Add e Configurações da extensão com Tab/Shift+Tab, foco inicial, tentativas de foco fora, fechar por Escape/Cancelar/backdrop e restauração do acionador. Repetir durante carregamento e com erro.
+- Ainda falta auditar a semântica dos toggles (nome acessível, `role="switch"`, `aria-checked`, Space, estados disabled e foco visível) e executar a rodada manual no Moku Test/Windows.
+- Nenhum código funcional do Tsunagu foi alterado. Nenhum instalador foi gerado e nenhum dado da instalação original do Suwayomi foi tocado.
+
+### Próxima tarefa
+- Auditar toggles e preferências interativas para confirmar nomes/labels, estado acessível e operação por teclado; corrigir lacunas reproduzíveis com testes.
+- Depois terminar a validação integrada do Moku Test/Windows para todos os blocos pendentes de migração, busca, Quick Add, capítulos, pastas, Diagnostics, credenciais, desempenho e acessibilidade.
+
+Nenhum repositório upstream, branch `main`, PR #1 draft, instalação normal ou dado original do Suwayomi foi alterado.
