@@ -362,4 +362,17 @@ test("adds only safe GraphQL field paths to generic failure categories", () => {
     ],
   });
   assert.equal(graphQLFailureCategory(laterPath), "REQUEST_ERROR_PATH_media_sources_chapters");
+
+  // A syntactically valid GraphQL alias can still contain user-provided text.
+  const aliasedField = Object.assign(new Error("private detail"), {
+    name: "GraphQLError",
+    errors: [{ path: ["media", "sources", 0, "PrivateSourceTitle_987", "chapters"] }],
+  });
+  assert.equal(graphQLFailureCategory(aliasedField), "REQUEST_ERROR_PATH_media_sources");
+
+  const aliasedRoot = Object.assign(new Error("private detail"), {
+    name: "GraphQLError",
+    errors: [{ path: ["PrivateSeriesTitle_987", "chapters"] }],
+  });
+  assert.equal(graphQLFailureCategory(aliasedRoot), "REQUEST_ERROR");
 });
