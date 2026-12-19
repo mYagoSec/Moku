@@ -41,7 +41,8 @@ class DownloadStore {
   storageWarning                       = $state(false);
   drawerOpen                           = $state(false);
 
-  private downloadsFreeBytes: number | null = null;\n  private storageInfoError: string | null = null;
+  private downloadsFreeBytes: number | null = null;
+  private storageInfoError: string | null = null;
   private lastStoragePath = "";
   private lastStorageCheckAt = 0;
   private storageInfoGeneration = 0;
