@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 19/12/2026  
-**Estado atual:** Moku: catálogo de extensões independente do idioma global, busca Keyword com concorrência/cancelamento, inventário secundário/priorizado, abertura antecipada de metadados, recuperação de Tags, retry de capítulos, filtros reposicionados, telemetria de instalação, diagnóstico GraphQL seguro, publicação antecipada da biblioteca, medição granular das consultas auxiliares e exportação JSON segura das métricas; commit mais recente `06c613633d6f6913ae56476ba0a8421198ceaf5a`; CI #315 / run `50449641828` foi cancelado quando a sincronização documental disparou uma execução mais nova. CI #316 / run `50449686752` estava **in_progress** na última consulta. Tsunagu: telemetria de instalação padrão, URL externa e arquivo local no commit `988d5e9d1e359e990d92bade3dc195b8ef66732c`; push #206 / run `50439390591` e PR #207 / run `50439394887` **success** em backend, cross-compile e sandbox; PR #211 / run `50448011724`: backend `build / vet / test`, cross-compile e sandbox `gradle test` concluídos com sucesso, execução ainda em encerramento do runner na última consulta. Documentação Moku #305 / run `50439716385`, Tsunagu #208 / run `50439724549` e Tsunagu PR #209 / run `50447231071` concluídas com sucesso. Os dois PROJECT_CONTEXT.md permanecem byte a byte idênticos. A causa real dos erros de abertura e o gargalo de instalação ainda dependem de métricas/logs numa execução integrada do Moku Windows. Nenhum instalador foi gerado nesta rodada, nenhum teste manual Windows foi alegado e os dados originais do Suwayomi permanecem intactos.  
+**Estado atual:** Moku: catálogo de extensões independente do idioma global, busca Keyword com concorrência/cancelamento, inventário secundário/priorizado, abertura antecipada de metadados, recuperação de Tags, retry de capítulos, filtros reposicionados, telemetria de instalação, diagnóstico GraphQL seguro, biblioteca progressiva, medição granular das consultas auxiliares, exportação JSON segura das métricas do cliente e exportação filtrada das fases `extension_perf` no Backend Log; commits de código mais recentes `ffb7d6209ce5d064a070cafb518309318a154574` e correção `87b9a8c8ff8d088806a1091702d97e6bcba6324f`; CI #319 / run `50450284965` **success** em diagnósticos Svelte/TypeScript, traduções, testes unitários e build de produção. Tsunagu: sem alteração funcional nesta rodada; telemetria de instalação pelo catálogo, URL externa e arquivo local mantida no commit `988d5e9d1e359e990d92bade3dc195b8ef66732c`; CI #214 / run `50449780800` estava em andamento na última consulta, com backend `build / vet / test` e sandbox `gradle test` concluídos com sucesso e cross-compile em execução. Os dois PROJECT_CONTEXT.md permanecem byte a byte idênticos. A causa real da demora da biblioteca e o erro da obra ainda dependem de métricas/logs numa sessão integrada do Moku Windows. Nenhum instalador foi gerado, nenhum teste manual Windows foi alegado e os dados originais do Suwayomi permanecem intactos.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -3644,3 +3644,33 @@ Nenhum dado original do Suwayomi foi alterado; nenhuma obra ou backup foi import
 2. No Moku Test/Windows, abrir Biblioteca após inicialização fria, aguardar as chamadas auxiliares e copiar o relatório em Configurações → Desempenho. Comparar `library.load.primary`, `library.load.orphaned_downloads`, `library.load.folders`, `library.load.auxiliary` e `library.load`.
 3. Na mesma sessão, testar instalação por catálogo, URL externa e arquivo local; usar o relatório JSON para métricas do cliente e o Backend Log para linhas `extension_perf`.
 4. Reproduzir uma obra problemática e observar `series.resolve_media_id`, `graphql.failure.*`, `series.metadata` e `series.chapter_inventory`. Corrigir somente a causa apontada pelos dados reais, sem tocar na biblioteca original do Suwayomi.
+
+## 101. Décima quarta rodada — exportação filtrada das métricas de instalação no Backend Log (19/12/2026)
+
+### Moku — cópia segura dos eventos `extension_perf`
+- O painel **Backend Log** recebeu uma segunda ação de cópia, separada de **Copy all**, para exportar somente os eventos de desempenho emitidos pelo Tsunagu.
+- Novo helper em `src/lib/core/performance/performanceMetrics.ts`: `isExtensionPerformanceEvent()` identifica linhas válidas e `buildExtensionPerformanceReport()` constrói o JSON sem transportar as linhas originais.
+- A extração aceita apenas combinações conhecidas de operação/etapa para `install`, `update`, `uninstall`, `install_external`, `sideload`, `artifact` e `install_file`; os únicos estados aceitos são `success`, `error`, `cache_hit` e `downloaded`. Linhas ou etapas desconhecidas são descartadas.
+- O relatório inclui somente `schemaVersion`, origem, horário de geração, quantidade e eventos com `operation`, `stage`, `durationMs` e `status`. O limite é de 500 eventos recentes. Nomes de pacotes/fontes, URLs, caminhos, nomes de arquivos, mensagens, conteúdo e outros campos do log não são copiados.
+- O botão fica desabilitado quando o buffer não contém eventos reconhecidos, acompanha a entrada/saída de linhas do buffer e mostra estado de cópia ou erro. **Copy all** continua disponível e sem alteração.
+- Traduções adicionadas em `src/lib/i18n/locales/en.json` e `zh-CN.json`.
+- Testes novos cobrem reconhecimento de prefixos, allowlist de operação/etapa/status, remoção de campos privados, limite de 500 eventos e ausência de dados.
+- Commits Moku: `ffb7d6209ce5d064a070cafb518309318a154574` (implementação) e `87b9a8c8ff8d088806a1091702d97e6bcba6324f` (correção da expressão de parsing).
+- CI Moku #318 / run `50450275317` foi cancelado pela correção enviada logo depois. CI #319 / run `50450284965`: **success** em Svelte/TypeScript, i18n, testes unitários, build de produção e encerramento do runner.
+
+### Tsunagu — instrumentação existente, sem mudança de backend
+- Nenhuma alteração funcional no Tsunagu nesta rodada. A nova exportação Moku consome exclusivamente as linhas `extension_perf` já implementadas e validadas em rodadas anteriores.
+- A allowlist foi conferida contra os pontos reais de emissão em `backend/internal/sync/sync.go`, `backend/internal/repository/client.go`, `backend/internal/api/graph/schema.resolvers.go` e `backend/internal/api/rest/extension_upload.go`; inclui instalação pelo catálogo, atualização, remoção, URL externa, instalação local e sideload.
+- CI Tsunagu #214 / run `50449780800`: na última consulta, backend `build / vet / test` e sandbox `gradle test` estavam concluídos com sucesso; cross-compile ainda estava em andamento. Nenhum código backend foi alterado nesta etapa.
+
+### Estado dos forks, limites e segurança
+- Comparação com `main`: Moku **395 commits à frente / 0 atrás**; Tsunagu **240 à frente / 0 atrás**. A branch utilizada continua sendo `work/windows-desktop`; `main` e os repositórios upstream não foram modificados.
+- Os dois `PROJECT_CONTEXT.md` foram sincronizados com o mesmo conteúdo.
+- Não foi gerado instalador nem alegado teste manual do Moku no Windows. O CI valida código, mas não substitui a sessão integrada do usuário.
+- Nenhum dado, backup ou banco original do Suwayomi foi modificado, importado, sobrescrito ou removido.
+
+### Próxima etapa — uma sessão integrada de medição
+1. No Moku Test/Windows, abrir a Biblioteca após inicialização fria e usar **Configurações → Desempenho → Copy JSON** para coletar `library.load.primary`, `library.load.orphaned_downloads`, `library.load.folders`, `library.load.auxiliary` e `library.load`.
+2. Na mesma sessão, testar instalação pelo catálogo, URL externa e arquivo local; depois abrir **Backend Log → Copy extension timings**. Comparar essas fases do servidor com `extensions.*.server_mutation` e `extensions.catalog_refresh` do relatório do cliente.
+3. Reproduzir a obra que apresentou erro e conferir `series.resolve_media_id`, `graphql.failure.*`, `series.metadata` e `series.chapter_inventory`.
+4. Compartilhar somente os dois JSONs filtrados. Com esses dados, escolher a correção seguinte baseada na etapa realmente lenta, sem adivinhar e sem compartilhar o log bruto, URLs, credenciais ou dados da biblioteca.
