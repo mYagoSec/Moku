@@ -392,34 +392,36 @@ Commits Moku:
 
 ## 10. Prioridades de implementação
 
-### P0 — restante
-1. Tornar a migração individual fácil de encontrar e iniciar pesquisa global pelo título, sem seleção inicial obrigatória de extensão. Preservar a sessão de retorno do Show entry, seleção manual, progresso e carryover.
-2. Remover/confirmar limite de seis resultados iniciais e reduzir debounce da pesquisa sem disparar consultas excessivas.
+### P0 — concluído no código e aprovado no CI; validação manual pendente
+1. **Migração individual e pesquisa global pelo título:** commit Moku `ecb034a2ace9fbd145d2c73e590c0c7d8d25d6c5`; Actions #245 **success**. O botão Migrar ficou visível na ficha; no modo de troca, o modal inicia a pesquisa pelo título em todas as fontes compatíveis, idioma All e sem selecionar uma extensão. Sessão salva do Show entry continua tendo prioridade e restaura a pesquisa anterior.
+2. **Primeira leva da Keyword Search e debounce:** commit Moku `151617e4346a77b85a66169d2aebdad783f32d56`; Actions #246 **success**. O primeiro lote visual passa de 6 para 12 resultados por fonte, a expansão incremental também avança em 12, snapshots antigos com 6 são atualizados para 12 sem perder listas já expandidas, e o debounce cai de 2.000 ms para 450 ms. Cada nova tecla aborta imediatamente a consulta anterior e deixa apenas um novo debounce pendente.
 
 ### P1 — implementado, com validação integrada pendente
-3. Toggle “Somente fontes com resultados” — Moku #243/#244 success; validação de estados vazios/erros/carregamento no Windows.
-4. Trilhos por fonte horizontais, full-width e arrastáveis — Moku #243/#244 success; validar ultrawide, janela restaurada, trackpad, teclado e isolamento de scroll.
-5. Detalhes/metadados antes da sincronização de capítulos — Moku #234 success; validar fontes lentas/Cloudflare.
-6. Lista instalada antes das estatísticas e catálogo compartilhado — Moku #235/#236 success; validar comportamento frio/quente e pós-instalação.
-7. Menu de pastas fora do recorte — Moku #232 success; validar bordas, zoom, Escape e toast.
-8. Diagnósticos acessíveis — Moku #233 success; validar desktop e viewport estreito.
-9. Indicadores heurísticos de credenciais e máscara de segredos — Moku #241/#242 success; validar fontes reais e falsos positivos.
-10. Home responsiva ao zoom — Moku #213 success; validar janela/zoom/resoluções no Windows.
-11. Metas de desempenho e medição — instrumentação local Moku #239 success; medir fontes reais antes de definir metas ou aumentar concorrência.
+3. Toggle “Somente fontes com resultados” — Moku #243/#244 **success**; validar estados vazios/erros/carregamento no Windows.
+4. Trilhos por fonte horizontais, full-width e arrastáveis — Moku #243/#244 **success**; validar ultrawide, janela restaurada, trackpad, teclado e isolamento de scroll.
+5. Detalhes/metadados antes da sincronização de capítulos — Moku #234 **success**; validar fontes lentas/Cloudflare.
+6. Lista instalada antes das estatísticas e catálogo compartilhado — Moku #235/#236 **success**; validar comportamento frio/quente e pós-instalação.
+7. Menu de pastas fora do recorte — Moku #232 **success**; validar bordas, zoom, Escape e toast.
+8. Diagnósticos acessíveis — Moku #233 **success**; validar desktop e viewport estreito.
+9. Indicadores heurísticos de credenciais e máscara de segredos — Moku #241/#242 **success**; validar fontes reais e falsos positivos.
+10. Home responsiva ao zoom — Moku #213 **success**; validar janela/zoom/resoluções no Windows.
+11. Metas de desempenho e medição — instrumentação local Moku #239 **success**; medir fontes reais antes de definir metas ou aumentar concorrência.
 
-### P2 — refinamento após os P0 e validação
-12. Ajustar alinhamento e tamanho dos ícones Plus/Check.
-13. Melhorar feedback de carregamento/erros parciais.
-14. Polir acessibilidade de arraste, menus flutuantes e toggles (parte feita nos trilhos #244; concluir pela validação integrada)..
+### P2 — refinamentos recentes e restante integrado
+12. **Concluído:** Plus/Check substituídos por ícones Phosphor da mesma família, tamanho 14 e mesma caixa 27×27 px. Commit Moku `f7fcd2caa97c0de30996cfcbd772fa62533d5c4b`; Actions #247 **success**.
+13. **Concluído:** resumo de busca parcial separa fontes carregando, concluídas vazias, com resultados e com erro; mostra progresso e falhas durante a busca, e mantém um atalho para revelar fontes falhas quando “somente fontes com resultados” está ligado. Commit Moku `a736453d7d2b4667c6dff47dcb0e9580af348f0d`; Actions #248 **success**.
+14. **Restante:** concluir a auditoria de acessibilidade dos arrastes, menus flutuantes e toggles e fechar a validação integrada no Windows. Os trilhos já receberam navegação por teclado e estados acessíveis em #244; ainda falta conferir foco, Escape, fechamento e comportamento real em janelas estreitas/zoom.
 
 ## 11. Matriz mínima de testes e aceite
 
 ### Pesquisa
-- Busca com muitos resultados; todos os itens da primeira página devem surgir imediatamente por fonte.
-- Digitação rápida/cancelamento de consultas antigas.
+- Busca com muitos resultados; pelo menos os primeiros 12 cards por fonte surgem na primeira leva visual; a renderização cresce em blocos de 12.
+- Digitação contínua deve esperar 450 ms após a última tecla; cada alteração aborta a busca anterior e nenhuma resposta obsoleta pode substituir a consulta atual.
+- Progresso deve distinguir respostas recebidas, fontes vazias, fontes com resultados e fontes com erro; falha/Cloudflare nunca deve ser apresentada como “sem resultados”.
+- Com “somente fontes com resultados” ligado, a busca ainda deve informar erros parciais e permitir revelar as fontes que falharam.
 - Popular off/on sem alterar busca global; busca global off/on sem alterar Popular.
 - Toggle “somente fontes com resultados” ligado/desligado com fonte vazia, erro, Cloudflare e carregamento.
-- Arrastar cada trilho horizontal independentemente até o último cartão em ultrawide.
+- Arrastar cada trilho horizontal independentemente até o último cartão em ultrawide; validar foco/teclado e que um arraste não abre o card.
 - PT-BR, inglês e ambos em fontes multi-idioma; alterar prioridade e reiniciar.
 - Uma extensão sem filtro nativo deve ser identificada honestamente, sem idioma inventado.
 
@@ -436,10 +438,10 @@ Commits Moku:
 - Cache evita requests duplicados.
 
 ### Migração
-- Botão Migrar visível na obra.
-- Pesquisa global automática pelo título.
-- Show entry abre detalhe normal; voltar restaura busca/posição.
-- Migrate efetiva a troca; Merge titles continua distinto.
+- Botão Migrar visível na obra e inicia pesquisa global pelo título com idioma All, sem seleção inicial de extensão.
+- Pesquisa global mantém concorrência limitada e não reinicia quando volta de Show entry.
+- Show entry abre detalhe normal; voltar restaura busca/posição/filtros/resultados.
+- Seleção manual continua disponível; Migrate efetiva a troca e Merge titles continua distinto.
 - Progresso/bookmarks/preferências transferidos uma vez.
 - Migração em lote mantém seleção manual, exclusões, retomada e estado.
 
@@ -464,8 +466,8 @@ Commits Moku:
 - A migração individual existe parcialmente, mas o ponto de entrada está escondido e o modal começa na escolha de fonte; implementar o fluxo do usuário acima preservando Show entry e retorno.
 - O tratamento de idioma precisa se basear nos filtros/preferências reais de cada fonte. Não escrever exceções específicas para MangaDex/X Comic/Nyad nem duplicar resultados sem evidência.
 - LibraryDiagnostics já existe, mas o ponto de entrada não foi encontrado pelo usuário.
-- Nenhuma correção funcional foi feita neste turno; este arquivo é a especificação, não um relatório de implementação.
-- Próxima etapa recomendada: P0.1, filtros GraphQL Source/Tag com testes; em seguida independência Popular/pesquisa global e modelo multi-idioma. Depois Quick Add, Migração individual, intervalos de capítulos e apresentação da busca.
+- O documento mantém a matriz original de aceite e as seções históricas, mas o estado atual foi atualizado em 18/12/2026: migração individual global, primeira leva Keyword de 12 cards, debounce 450 ms, Plus/Check alinhados e feedback de resultados parciais foram implementados nos commits `ecb034a`, `151617e`, `f7fcd2c` e `a736453`; Actions #245–#248 **success**.
+- Próxima etapa de código: auditoria de acessibilidade de menus flutuantes/toggles e foco/teclado, corrigindo apenas lacunas reproduzíveis. Depois, completar a validação integrada no Moku Test/Windows para busca/migração, Quick Add, capítulos, pastas, diagnósticos, credenciais, zoom e desempenho.
 - Trabalhar somente nos forks e na branch work/windows-desktop. Não alterar main/upstream, Moku normal, dados originais do Suwayomi ou biblioteca de produção.
 
 

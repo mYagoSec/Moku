@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 18/12/2026  
-**Estado atual:** biblioteca real validada em perfil de teste isolado (453 obras; backup auditado com 67.185 capítulos, 820 históricos e 423 capas em cache); biblioteca original do Suwayomi permanece intacta. Moku: retry de migração, intervalos de capítulos ausentes, Quick Add seguro, menu de pastas em portal, Diagnósticos acessíveis, ficha rápida antes do sync, catálogo de extensões compartilhado, instrumentação local de desempenho, heurística de credenciais com máscara de valores e trilhos de busca full-width com filtro/arraste/teclado. Actions #241/#242 e #243/#244 **success** para os dois últimos blocos; ações #228–#239 também aprovadas no estado final. Tsunagu: retry seguro em `b9d4abd`; Actions #188–#191 **success**. Ambos os forks seguem apenas em `work/windows-desktop`; validação manual integrada no Moku Test/Windows continua pendente (migração individual/retorno Show entry, Quick Add do antigo HTTP 404, visual de lacunas/menu, Diagnostics responsivo, credenciais, busca arrastável em ultrawide, cache frio/quente e fontes rápidas/lentas/Cloudflare). PR #1 do Tsunagu continua draft e não deve ser mesclado. Nenhum instalador foi gerado e nenhum dado original do Suwayomi foi alterado.
+**Estado atual:** biblioteca real validada em perfil de teste isolado (453 obras; backup auditado com 67.185 capítulos, 820 históricos e 423 capas em cache); biblioteca original do Suwayomi permanece intacta. Moku: retry de migração, lacunas de capítulos, Quick Add seguro, menu de pastas em portal, Diagnósticos acessíveis, ficha rápida, catálogo compartilhado, instrumentação de desempenho, heurística de credenciais, busca full-width, migração individual com pesquisa global pelo título, 12 resultados iniciais por fonte, debounce 450 ms, ícones Plus/Check alinhados e feedback de fontes com falhas parciais. Commits recentes `ecb034a`, `151617e`, `f7fcd2c` e `a736453`; Moku Actions #245–#248 **success**. Blocos anteriores #228–#244 também aprovados no estado final. Tsunagu: retry seguro em `b9d4abd`; Actions #188–#191 **success**; nenhum código funcional alterado nos blocos mais recentes. Ambos os forks permanecem em `work/windows-desktop`; a validação integrada no Moku Test/Windows continua pendente (migração e retorno Show entry, Quick Add do antigo HTTP 404, lacunas/menu, Diagnostics, credenciais, busca/arraste em ultrawide, cache frio/quente, fontes rápidas/lentas/Cloudflare, foco/teclado/menus). PR #1 do Tsunagu continua draft e não deve ser mesclado. Nenhum instalador foi gerado e nenhum dado original do Suwayomi foi alterado.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -3081,5 +3081,44 @@ Nenhum código funcional do Tsunagu foi alterado neste bloco.
 ### CI e validação
 - Moku Actions #243 / run `50407851532` e #244 / run `50408269294`: **success** — Svelte/TypeScript, traduções, testes unitários e build de produção.
 - Validação manual pendente no perfil Moku Test/Windows: 1920×1080, 2560×1080 e janela menor; arraste, trackpad, barra, teclado, click pós-arraste, scroll isolado e reach do último cartão na borda direita.
+
+Nenhum código funcional do Tsunagu foi alterado neste bloco.
+
+
+## 82. Migração individual global, busca Keyword mais imediata e feedback parcial — 18/12/2026
+
+### Migração individual
+- Commit Moku `ecb034a2ace9fbd145d2c73e590c0c7d8d25d6c5` — botão **Migrar** fica visível diretamente na ficha de obra, fora de Manage.
+- Ao abrir em modo switch sem sessão pendente, `MigrateModal` começa em idioma All e inicia busca pelo título atual em todas as extensões instaladas compatíveis, sem exigir selecionar uma extensão primeiro.
+- A sessão anterior continua tendo prioridade. Ao abrir Show entry e voltar, a busca salva não é substituída por uma nova pesquisa global. Seleção manual, review, migração e carryover continuam no fluxo existente.
+- A busca paralela continua limitada a quatro workers.
+- Moku Actions #245 / run `50409100122`: **success** — Svelte/TypeScript diagnostics, translation checks, unit tests e production build.
+
+### Primeira leva da Keyword e debounce
+- Commit Moku `151617e4346a77b85a66169d2aebdad783f32d56`.
+- Novo `keywordSearchPolicy.ts`: primeira renderização de cada fonte passa de 6 para 12 cards; expansão incremental também adiciona 12 por vez e respeita o total já carregado.
+- Snapshots de sessão antigos que guardaram renderCount=6 sobem para 12 ao restaurar; listas que já estavam expandidas mantêm sua contagem maior.
+- Debounce da busca global passa de 2.000 ms para 450 ms. Cada tecla aborta imediatamente a requisição anterior, limpa o timer velho e agenda apenas uma nova busca depois da pausa; a query é conferida novamente antes de disparar.
+- Testes em `keywordSearchPolicy.test.ts` cobrem snapshots antigos, expansão incremental e janela de debounce.
+- Moku Actions #246 / run `50413971807`: **success** — diagnóstico Svelte/TypeScript, traduções, testes unitários e build de produção.
+
+### Plus/Check e feedback parcial
+- Commit Moku `f7fcd2caa97c0de30996cfcbd772fa62533d5c4b`: o botão Add/Remove dos cards Source agora usa ícones Phosphor `Plus` e `Check` com tamanho 14, alinhamento comum e hit-area circular fixa de 27×27 px. A lógica e o estado aria-label não mudaram. Actions #247 / run `50414128233`: **success**.
+- Commit Moku `a736453d7d2b4667c6dff47dcb0e9580af348f0d`: `searchRails.ts` resume separadamente fontes carregando, concluídas, vazias, com resultados e com falha. Keyword mostra progresso durante a consulta e informa quando resultados são parciais; se “somente fontes com resultados” estiver ligado, um atalho revela as fontes falhas para inspecionar e tentar novamente.
+- Um erro de fonte não é contabilizado como resultado vazio. Fontes com resultados e erro simultâneos continuam classificadas como resultado útil + falha (por exemplo, quando uma página parcial carregou mas a seguinte falhou).
+- Testes em `searchRails.test.ts` cobrem carregamento, vazio, erro, sucesso e resultado parcial com falha. Traduções atualizadas em inglês e chinês simplificado.
+- Moku Actions #248 / run `50414321212`: **success** — Svelte/TypeScript, tradução, testes e build.
+
+### Estado dos forks e validação
+- Código funcional deste bloco está somente no Moku. Tsunagu não recebeu alterações funcionais.
+- Moku head neste registro: `a736453d7d2b4667c6dff47dcb0e9580af348f0d`. Tsunagu head: `0d0881d0f0811fa281affb7bf94c61c76d0cd67e`.
+- Actions Moku #245–#248: **success**. Actions Tsunagu #188–#191 seguem como última validação funcional documentada: **success**.
+- Validação manual pendente no Moku Test/Windows: migração global em obra com muitas fontes, voltar de Show entry e restaurar sessão, seleção manual, carryover; digitação rápida e contínua, respostas obsoletas canceladas, primeira leva de 12, expansão e paginação; filtro de fontes com sucesso/erro/vazio/Cloudflare; mostrar fontes falhas e retry; observar Plus/Check em escala normal/zoom.
+- Nenhum instalador foi gerado. Nenhuma instalação normal ou dado original do Suwayomi foi tocado.
+
+### Próxima tarefa
+- Auditar acessibilidade de trilhos, menus flutuantes e toggles: foco visível, navegação por teclado, Escape, foco inicial/retorno e fechamento sem bloquear o usuário. Implementar apenas lacunas objetivas encontradas no código, com testes e CI.
+- Depois concluir a validação integrada no Windows dos blocos pendentes (migrar/carryover, Quick Add do antigo HTTP 404, lacunas, pastas, Diagnostics, credenciais, rails, cache e desempenho).
+- Preservar a regra de não alterar upstream, `main`, PR #1 draft ou dados da instalação original.
 
 Nenhum código funcional do Tsunagu foi alterado neste bloco.
