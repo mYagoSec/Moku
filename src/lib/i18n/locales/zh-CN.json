@@ -771,7 +771,8 @@
       "retrying_other": "正在重试 {{count}} 个失败的下载",
       "toastsEnabled": "通知已启用",
       "toastsMuted": "通知已静音",
-      "unknownSeries": "未知作品"
+      "unknownSeries": "未知作品",
+      "capacityUnavailable": "无法确认下载磁盘的可用空间。"
     },
     "files": {
       "desktopOnlyBody": "打开文件夹需要桌面应用。",

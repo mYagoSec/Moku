@@ -151,7 +151,7 @@ class DownloadStore {
         addToast({
           kind: "error",
           title: t("notices.downloads.queueFailed"),
-          body: this.storageInfoError ?? "Unable to verify free space on the downloads volume.",
+          body: this.storageInfoError ?? t("notices.downloads.capacityUnavailable"),
           duration: 5000,
         });
         return false;

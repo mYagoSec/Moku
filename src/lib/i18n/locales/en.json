@@ -2348,7 +2348,8 @@
       "retrying_one": "Retrying {{count}} failed download",
       "retrying_other": "Retrying {{count}} failed downloads",
       "retryFailed": "Couldn't retry some downloads",
-      "removeFailed": "Couldn't remove some downloads"
+      "removeFailed": "Couldn't remove some downloads",
+      "capacityUnavailable": "Couldn't verify free space on the downloads volume."
     },
     "trackStatus": {
       "reading": "Reading",
