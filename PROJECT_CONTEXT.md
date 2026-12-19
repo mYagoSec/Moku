@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 18/12/2026  
-**Estado atual:** biblioteca real validada em perfil de teste isolado (453 obras; backup auditado com 67.185 capítulos, 820 históricos e 423 capas em cache); biblioteca original do Suwayomi permanece intacta. Moku: migração individual global, 12 resultados iniciais por fonte/debounce 450 ms, feedback de busca parcial, Plus/Check alinhados, ContextMenu com foco/teclado/submenus, focus trap em Quick Add/Configurações da extensão e nomes acessíveis nos toggles/botões de pastas. Commits desta sequência ecb034a, 151617e, f7fcd2c, a736453, 544b88b, 17feda8 e c049b6a; Actions #245–#251 **success**. Blocos anteriores #228–#244 também aprovados no estado final. P1s anteriores incluem Quick Add seguro, menu de pastas em portal, Diagnostics, ficha rápida, catálogo compartilhado, medição local de desempenho e heurística de credenciais. Tsunagu: retry seguro em b9d4abd; Actions #188–#191 **success**; nenhum código funcional alterado nesta sequência. Ambos os forks permanecem em work/windows-desktop; validação manual no Moku Test/Windows continua pendente (migração/retorno Show entry, Quick Add do antigo HTTP 404, lacunas/menu, Diagnostics, credenciais, busca/arraste em ultrawide, cache frio/quente, fontes rápidas/lentas/Cloudflare, foco/teclado, toggles e tecnologias assistivas). PR #1 do Tsunagu continua draft e não deve ser mesclado. Nenhum instalador foi gerado e nenhum dado original do Suwayomi foi alterado.
+**Estado atual:** biblioteca real validada em perfil de teste isolado (453 obras; backup auditado com 67.185 capítulos, 820 históricos e 423 capas em cache); biblioteca original do Suwayomi permanece intacta. Moku: migração individual global, busca Keyword com 12 resultados iniciais/debounce 450 ms e feedback parcial, trilhos por fonte, ContextMenu/focus trap e nomes acessíveis para controles; Actions funcionais #245–#251 **success**. O workflow de teste Windows foi corrigido para compilar o Tsunagu do fork no commit funcional revisado `b9d4abdfcaba197db115bfae653e9c9d2151488d`, em vez do pin antigo 28 commits atrás; execução/artefato da build de teste ainda precisa ser confirmado. Tsunagu: retry seguro da importação em `b9d4abdfca`; Actions #188–#191 **success**. Ambos os forks seguem em `work/windows-desktop`, sem commits à frente/atrás de `main` além do histórico próprio documentado. Validação integrada no Moku Test/Windows permanece pendente; PR #1 do Tsunagu segue draft e não deve ser mesclado. Nenhum dado original do Suwayomi foi alterado.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -3211,3 +3211,25 @@ Nenhum instalador foi gerado. Nenhum repositório upstream, branch main, PR #1 d
 ### Resultado desta conferência
 - Nenhum código funcional foi alterado. Foi feita a reconciliação do estado atual com o roteiro, commits, branches, PR e Actions, e este checkpoint foi registrado para impedir que a próxima conversa retome a partir de um SHA ou estado de CI desatualizado.
 - Próximo passo de desenvolvimento após o aceite: corrigir somente regressões reproduzíveis encontradas na matriz integrada e, com o marco validado, escolher a próxima tarefa funcional pela prioridade já documentada.
+
+
+## 86. Corrigir a revisão do Tsunagu usada pelo instalador de teste Windows — 18/12/2026
+
+### Problema encontrado
+- A primeira conferência confirmou que o workflow `.github/workflows/windows-test-build.yml` do Moku fixava o checkout do Tsunagu em `f109c685c1061ca31050ae8b3800f36501ca70b4` (`style(extensions): sort test imports`, 18/12/2026 09:56 UTC).
+- Esse pin estava 28 commits atrás do HEAD atual do Tsunagu. A comparação identificou alterações funcionais posteriores em `backend/internal/api/graph/migration.go`, `backend/internal/api/graph/migration_test.go` e na migração SQL `0037_bulk_migration_job_persistence.sql`, além de atualizações documentais. Assim, o Moku Test poderia ser empacotado com um backend de migração desatualizado.
+- O commit funcional revisado mais recente do Tsunagu é `b9d4abdfcaba197db115bfae653e9c9d2151488d` (`test(migration): cover retrying skipped batch items`). Os commits posteriores no head conferido eram sincronizações de documentação.
+
+### Correção aplicada no Moku
+- Atualizado `.github/workflows/windows-test-build.yml` para fixar o Tsunagu em `b9d4abdfcaba197db115bfae653e9c9d2151488d`. O Go backend e o sandbox JAR passam a ser compilados do mesmo snapshot funcional revisto.
+- Commit Moku: `3403fc026b69abdf9441b199add6b123b9278a5a` (`ci(windows): build Moku Test with current reviewed Tsunagu`).
+- A alteração atingiu o caminho configurado como gatilho do workflow `Windows Test Installer` em `work/windows-desktop`. A conclusão da execução e a disponibilidade do artefato devem ser consultadas antes de orientar o usuário a instalar.
+- Não foi iniciada manualmente uma build adicional nem alterada a configuração para usar o Tsunagu upstream.
+
+### Próximo passo e validação
+- Confirmar o run gerado pela alteração do workflow, verificar todos os passos de build/empacotamento e o artefato `Moku-Test-Windows-x64-<sha>` (retenção configurada de 14 dias).
+- Somente com o artefato aprovado, instalar no perfil isolado Moku Test e executar a matriz de validação integrada registrada na seção 85. Não usar a instalação normal e não apontar para a biblioteca original do Suwayomi.
+- A matriz manual ainda não foi executada; correção do pin não prova por si só que o instalador ou os fluxos de runtime funcionem.
+- Tsunagu recebeu apenas a sincronização deste documento; nenhum código funcional do Tsunagu foi alterado nesta etapa.
+
+Nenhum instalador foi declarado válido nesta etapa; nenhum repositório upstream, branch `main`, PR #1 draft, instalação normal ou dado original do Suwayomi foi alterado.
