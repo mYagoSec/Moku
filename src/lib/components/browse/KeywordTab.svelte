@@ -218,6 +218,8 @@
     const currentSources = new Map(sources.map((source) => [source.id, source]));
     const searchQuery = kw_localQuery.trim();
 
+    onSearchActivity(true);
+    try {
     await Promise.allSettled(pending.map(async (savedRow) => {
       const source = currentSources.get(savedRow.source.id);
       const index = kw_results.findIndex((row) => row.source.id === savedRow.source.id);
@@ -258,6 +260,9 @@
         };
       }
     }));
+    } finally {
+      onSearchActivity(false);
+    }
   }
 
   $effect(() => {

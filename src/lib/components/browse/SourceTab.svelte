@@ -30,10 +30,11 @@
     loadingSources:       boolean;
     localSource:          Source | null;
     onPreview:            (m: Manga) => void;
+    onSearchActivity:     (active: boolean) => void;
     preselectedSourceId?: string;
     preselectedQuery?: string;
   }
-  let { allSources, loadingSources, localSource, onPreview, preselectedSourceId, preselectedQuery = "" }: Props = $props();
+  let { allSources, loadingSources, localSource, onPreview, onSearchActivity, preselectedSourceId, preselectedQuery = "" }: Props = $props();
 
   const restoredSourceBrowse = readSourceBrowseSnapshot(preselectedSourceId ?? "", preselectedQuery);
   let src_restorePending = $state(restoredSourceBrowse !== null);
@@ -202,6 +203,7 @@
     src_filterError = null;
     src_filterLoading = src.id !== localSource?.id;
     if (!src_filterLoading) return;
+    onSearchActivity(true);
     try {
       const nodes = await tsunagu.filterOptions(src.id);
       if (request !== src_filterLoadSeq || src_activeSource?.id !== src.id) return;
@@ -211,6 +213,7 @@
       src_filterError = String((error as any)?.message ?? error);
     } finally {
       if (request === src_filterLoadSeq) src_filterLoading = false;
+      onSearchActivity(false);
     }
   }
 
@@ -511,6 +514,7 @@
     const ctrl = new AbortController();
     src_abortCtrl = ctrl;
     const sourceId = src.id;
+    onSearchActivity(true);
     try {
       const pkgName = src.id;
       const isLocal = !!localSource && src.id === localSource.id;
@@ -583,6 +587,7 @@
         else src_loadingMore = false;
         src_abortCtrl = null;
       }
+      onSearchActivity(false);
     }
   }
 

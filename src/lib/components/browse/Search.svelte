@@ -351,7 +351,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   const SOURCE_CACHE_BACKGROUND_CONCURRENCY = 2;
   const tagSearchActivityGate = createActivityGate();
 
-  function onTagSearchActivity(active: boolean) {
+  function onInteractiveSearchActivity(active: boolean) {
     if (active) {
       tagSearchActivityGate.begin();
       return;
@@ -632,6 +632,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
       query={urlQuery}
       onQueryChange={setQuery}
       onPrefillConsumed={() => { pendingPrefill = ""; }}
+      onSearchActivity={onInteractiveSearchActivity}
       onPreview={(m) => { seriesState.previewManga = m }}
       onOpenSource={openSourceSearch}
     />
@@ -646,7 +647,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
       {sourceCacheEnrichRemaining}
       {sourceCacheRevision}
       onRetryGenreEnrichment={retryGenreEnrichment}
-      onSearchActivity={onTagSearchActivity}
+      onSearchActivity={onInteractiveSearchActivity}
       onPreview={(m) => { seriesState.previewManga = m }}
     />
   {:else}
@@ -656,6 +657,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
       {localSource}
       preselectedSourceId={urlSourceId || preselectedSourceId}
       preselectedQuery={urlQuery}
+      onSearchActivity={onInteractiveSearchActivity}
       onPreview={(m) => { seriesState.previewManga = m }}
     />
   {/if}
