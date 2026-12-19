@@ -8,6 +8,7 @@ import { mapEntryToManga } from "#lib/core/manga.ts";
 import { renameLegacyKeys } from "#lib/core/legacyIds.ts";
 import { runBulk, type BulkResult } from "#lib/core/runBulk.ts";
 import { startPerformanceSpan } from "#lib/core/performance/performanceMetrics.ts";
+import { publishPrimaryBeforeAuxiliary } from "#lib/core/libraryLoadStages.ts";
 
 const titleCollator = new Intl.Collator();
 
@@ -383,6 +384,46 @@ export function resetLibrary(): void {
   libraryState.error = null;
 }
 
+function applyLibraryItems(items: Manga[]): void {
+  libraryState.items = items;
+  const inLibrary: Record<string, boolean> = {};
+  for (const id of Object.keys(libraryState.membership)) inLibrary[id] = false;
+  for (const manga of items) inLibrary[manga.id] = manga.inLibrary;
+  libraryState.membership = inLibrary;
+}
+
+function applyLibraryFolderMembership(
+  entries: Awaited<ReturnType<typeof tsunagu.library>>,
+  items: Manga[],
+): void {
+  const byId = new Map(items.map((manga) => [manga.id, manga]));
+  const membership: Record<string, Manga[]> = {};
+  for (const folder of libraryState.folders) membership[folder.id] = [];
+  for (const entry of entries) {
+    const manga = byId.get(entry.id);
+    if (!manga) continue;
+    for (const folder of entry.folders ?? []) (membership[folder.id] ??= []).push(manga);
+  }
+  libraryState.setFolderMembership(membership);
+}
+
+function appendOrphanedDownloads(
+  items: Manga[],
+  orphans: Awaited<ReturnType<typeof tsunagu.orphanedDownloads>>,
+): Manga[] {
+  const next = [...items];
+  const seen = new Set(next.map((manga) => manga.id));
+  const previous = new Map(libraryState.items.map((manga) => [manga.id, manga]));
+  for (const orphan of orphans) {
+    const mapped = mapEntryToManga(orphan);
+    if (seen.has(mapped.id)) continue;
+    seen.add(mapped.id);
+    const old = previous.get(mapped.id);
+    next.push(old && JSON.stringify(old) === JSON.stringify(mapped) ? old : mapped);
+  }
+  return next;
+}
+
 export async function loadLibrary(force = false) {
   if (!force && inFlight) return inFlight;
   if (!force && libraryState.items.length && Date.now() - lastLibraryLoad < LIBRARY_TTL_MS) return;
@@ -391,56 +432,107 @@ export async function loadLibrary(force = false) {
   libraryState.error   = null;
 
   const seq = ++loadSeq;
+  const finishLibraryLoad = startPerformanceSpan("library.load");
+  const finishPrimary = startPerformanceSpan("library.load.primary");
+  const finishAuxiliary = startPerformanceSpan("library.load.auxiliary");
+  let loadStatus: "success" | "error" | "cancelled" | "partial" = "success";
+
   const run = (async () => {
     try {
-      const [entries, orphans, folders] = await Promise.all([
-        tsunagu.library(),
-        tsunagu.orphanedDownloads().catch(() => [] as Awaited<ReturnType<typeof tsunagu.orphanedDownloads>>),
-        tsunagu.folders(),
-      ]);
-      if (seq !== loadSeq) return;
-      adoptLegacyKeys(entries.filter(e => e.extensionId).map(e => [`${e.extensionId}:${e.externalId}`, e.id] as const));
-      const items = entries.map(mapEntryToManga);
+      const entriesRequest = tsunagu.library().then(
+        (entries) => {
+          finishPrimary("success");
+          return entries;
+        },
+        (error) => {
+          finishPrimary("error");
+          throw error;
+        },
+      );
 
-      const seen = new Set(items.map(m => m.id));
-      for (const o of orphans) {
-        if (!seen.has(o.id)) items.push(mapEntryToManga(o));
-      }
-      // Unchanged titles keep their object, so a reload only rerenders the cards that changed.
-      const prev = new Map(libraryState.items.map(m => [m.id, m]));
-      for (let i = 0; i < items.length; i++) {
-        const old = prev.get(items[i].id);
-        if (old && JSON.stringify(old) === JSON.stringify(items[i])) items[i] = old;
-      }
-      libraryState.items = items;
-      const inLibrary: Record<string, boolean> = {};
-      for (const id of Object.keys(libraryState.membership)) inLibrary[id] = false;
-      for (const m of items) inLibrary[m.id] = m.inLibrary;
-      libraryState.membership = inLibrary;
+      const orphanedRequest = tsunagu.orphanedDownloads().then(
+        (orphans) => ({ orphans, failed: false as const }),
+        () => ({
+          orphans: [] as Awaited<ReturnType<typeof tsunagu.orphanedDownloads>>,
+          failed: true as const,
+        }),
+      );
+      const foldersRequest = tsunagu.folders().then(
+        (folders) => ({ folders, error: null as unknown | null }),
+        (error: unknown) => ({ folders: null, error }),
+      );
+      const auxiliaryRequest = Promise.all([orphanedRequest, foldersRequest] as const).then((result) => {
+        const [orphans, folders] = result;
+        finishAuxiliary(orphans.failed || folders.error ? "partial" : "success");
+        return result;
+      });
 
-      const byId = new Map(items.map(m => [m.id, m]));
-      const membership: Record<string, Manga[]> = {};
-      for (const f of folders) membership[f.id] = [];
-      for (const e of entries) {
-        for (const f of e.folders ?? []) (membership[f.id] ??= []).push(byId.get(e.id)!);
-      }
-      libraryState.setFolders(folders);
-      libraryState.setFolderMembership(membership);
+      let loadedEntries: Awaited<ReturnType<typeof tsunagu.library>> = [];
+      let primaryItems: Manga[] = [];
 
-      lastLibraryLoad = Date.now();
-    } catch (e) {
-      if (seq === loadSeq) libraryState.error = String(e);
+      await publishPrimaryBeforeAuxiliary(
+        entriesRequest,
+        auxiliaryRequest,
+        (entries) => {
+          if (seq !== loadSeq) {
+            loadStatus = "cancelled";
+            return;
+          }
+          loadedEntries = entries;
+          const items = entries.map(mapEntryToManga);
+          const seen = new Set(items.map((manga) => manga.id));
+          // Keep existing orphaned downloads visible until the refreshed auxiliary query completes.
+          for (const existing of libraryState.items) {
+            if (!seen.has(existing.id) && !existing.inLibrary && (existing.downloadCount ?? 0) > 0) {
+              items.push(existing);
+              seen.add(existing.id);
+            }
+          }
+          const previous = new Map(libraryState.items.map((manga) => [manga.id, manga]));
+          primaryItems = items.map((manga) => {
+            const old = previous.get(manga.id);
+            return old && JSON.stringify(old) === JSON.stringify(manga) ? old : manga;
+          });
+
+          applyLibraryItems(primaryItems);
+          applyLibraryFolderMembership(entries, primaryItems);
+          // A non-empty main library can render without waiting for orphan downloads/folders.
+          if (primaryItems.length > 0) libraryState.loading = false;
+        },
+        ([orphanResult, folderResult]) => {
+          if (seq !== loadSeq) {
+            loadStatus = "cancelled";
+            return;
+          }
+
+          const items = appendOrphanedDownloads(primaryItems, orphanResult.orphans);
+          applyLibraryItems(items);
+          if (folderResult.folders) {
+            libraryState.setFolders(folderResult.folders);
+            lastLibraryLoad = Date.now();
+          } else {
+            loadStatus = "partial";
+            libraryState.error = String(folderResult.error);
+          }
+          applyLibraryFolderMembership(loadedEntries, items);
+          if (orphanResult.failed) loadStatus = "partial";
+          libraryState.loading = false;
+        },
+      );
+    } catch (error) {
+      loadStatus = "error";
+      if (seq === loadSeq) libraryState.error = String(error);
     } finally {
       if (seq === loadSeq) {
         libraryState.loading = false;
         inFlight = null;
       }
+      finishLibraryLoad(loadStatus);
     }
   })();
   inFlight = run;
   return run;
 }
-
 
 
 export function isInLibrary(m: Pick<Manga, "id" | "inLibrary">): boolean {
