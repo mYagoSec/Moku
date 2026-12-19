@@ -21,9 +21,10 @@ export function tagsLabel(tags: string[]): string {
 }
 
 export async function runConcurrent<T>(
-  items:  T[],
-  fn:     (item: T) => Promise<void>,
-  signal: AbortSignal,
+  items:       T[],
+  fn:          (item: T) => Promise<void>,
+  signal:      AbortSignal,
+  concurrency = CONCURRENCY,
 ): Promise<void> {
   let i = 0;
   async function worker() {
@@ -32,7 +33,9 @@ export async function runConcurrent<T>(
       await fn(items[i++]).catch(() => {});
     }
   }
-  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, items.length) }, worker));
+  const requestedWorkers = Number.isFinite(concurrency) ? Math.floor(concurrency) : CONCURRENCY;
+  const workerCount = Math.min(Math.max(1, requestedWorkers), items.length);
+  await Promise.all(Array.from({ length: workerCount }, worker));
 }
 
 export { buildTagSearchPlans, isNativeTagFilterAuthoritative, type TagMode, type TagSearchPlan } from "./tagSearch.ts";
