@@ -624,3 +624,17 @@ Nenhum instalador normal foi gerado; nenhum dado ou banco original do Suwayomi f
 
 ### Próxima tarefa
 - Exibir o estado de erro da sincronização de capítulos na página de obra e permitir tentar novamente. Depois, investigar mensagens GraphQL concretas e melhorar a telemetria da instalação de extensões.
+
+
+## 20. Implementação — erro de sync de capítulos visível e repetição sem sync duplicado (19/12/2026)
+
+- A página de obra agora lê e mostra `seriesState.chapterError(mediaId)` em um banner, junto à lista, com botão `Retry`.
+- Retry chama a rotina central `loadChapters(mediaId, true)`, que sincroniza a fonte e conserva/faz fallback para capítulos previamente armazenados quando a fonte falha.
+- O botão Atualizar não chama mais `syncChapters` antes de `loadChapters(force)`; isso eliminou duas tentativas remotas consecutivas para uma única ação.
+- Commit: `a970f0415a9732c67afc14049d94f57e3a5fbc1d`.
+- CI #291 / run `50436790872`: **success** — diagnóstico Svelte/TypeScript, checagens i18n, testes e build de produção.
+- Nenhum instalador, teste manual Windows ou alteração de dados do Suwayomi.
+- Limite: o banner torna falhas de sincronização observáveis, mas a causa-raiz dos erros GraphQL originais ainda depende de uma captura real do erro no ambiente do usuário.
+
+### Próxima tarefa
+- Coletar mensagem/log real de GraphQL e correlacionar resolver e extensão. Depois, reorganizar os filtros da busca para ficarem junto de Popular/Recent e instrumentar as etapas de instalação de extensões.
