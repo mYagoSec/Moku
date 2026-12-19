@@ -138,7 +138,7 @@ export function graphQLFailureCategory(error: unknown): string {
 /** Counts a request when it starts, so a workflow span captures it even if it finishes later. */
 export function startGraphQLRequest(
   operation: string,
-): (durationMs: number, succeeded: boolean) => void {
+): (durationMs: number, succeeded: boolean, failureCategory?: string) => void {
   const name = operation.trim().slice(0, 80) || "unknown";
   const generationAtStart = performanceGeneration;
   totalRequests++;
@@ -149,6 +149,13 @@ export function startGraphQLRequest(
     finished = true;
     if (generationAtStart !== performanceGeneration) return;
     recordCompletedGraphQLRequest(name, durationMs, succeeded);
+    if (!succeeded && failureCategory) {
+      recordPerformanceSample(
+        `graphql.failure.${name}.${failureCategory}`.slice(0, 100),
+        durationMs,
+        failureCategory === "ABORTED" ? "cancelled" : "error",
+      );
+    }
   };
 }
 

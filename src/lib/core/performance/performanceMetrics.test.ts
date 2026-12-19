@@ -77,9 +77,11 @@ test("ignores requests and spans that started before a clear", () => {
   clearPerformanceMetrics();
   const finish = startPerformanceSpan("preview.metadata");
   const finishRequest = startGraphQLRequest("LibraryEntry");
+  const finishFailure = startGraphQLRequest("ResolveMedia");
   clearPerformanceMetrics();
 
   finishRequest(12, true);
+  finishFailure(21, false, "SOURCE_UNAVAILABLE");
   finish("success");
 
   const snapshot = getPerformanceMetricsSnapshot();
@@ -118,4 +120,26 @@ test("categorizes GraphQL failures without retaining sensitive error messages", 
   assert.equal(graphQLFailureCategory(new TypeError("private network detail")), "NETWORK");
   assert.equal(graphQLFailureCategory(Object.assign(new Error("private"), { name: "AbortError" })), "ABORTED");
   assert.equal(graphQLFailureCategory(new Error("private server response text")), "REQUEST_ERROR");
+});
+
+test("records safe GraphQL failure samples and respects clearing in-flight work", () => {
+  clearPerformanceMetrics();
+  const finishFailure = startGraphQLRequest("ResolveMedia");
+  finishFailure(42, false, "SOURCE_UNAVAILABLE");
+
+  let snapshot = getPerformanceMetricsSnapshot();
+  assert.equal(snapshot.failedRequests, 1);
+  assert.equal(snapshot.samples.length, 1);
+  assert.equal(snapshot.samples[0].name, "graphql.failure.ResolveMedia.SOURCE_UNAVAILABLE");
+  assert.equal(snapshot.samples[0].durationMs, 42);
+  assert.equal(snapshot.samples[0].status, "error");
+
+  const pendingFailure = startGraphQLRequest("LibraryEntry");
+  clearPerformanceMetrics();
+  pendingFailure(18, false, "INTERNAL");
+
+  snapshot = getPerformanceMetricsSnapshot();
+  assert.equal(snapshot.totalRequests, 0);
+  assert.equal(snapshot.failedRequests, 0);
+  assert.equal(snapshot.samples.length, 0);
 });

@@ -3,7 +3,6 @@ import {
   graphQLOperationName,
   graphQLFailureCategory,
   performanceNow,
-  recordPerformanceSample,
   startGraphQLRequest,
 } from '#lib/core/performance/performanceMetrics.ts'
 
@@ -36,6 +35,7 @@ export async function gql<T>(
   const startedAt = performanceNow()
   const finishRequest = startGraphQLRequest(operation)
   let succeeded = false;
+  let failureCategory: string | undefined;
 
   try {
     const res = await fetch(`${baseUrl}/api/graphql`, {
@@ -66,14 +66,9 @@ export async function gql<T>(
     succeeded = true
     return json.data as T
   } catch (error) {
-    const category = graphQLFailureCategory(error);
-    recordPerformanceSample(
-      `graphql.failure.${operation}.${category}`,
-      performanceNow() - startedAt,
-      category === "ABORTED" ? "cancelled" : "error",
-    );
+    failureCategory = graphQLFailureCategory(error);
     throw error;
   } finally {
-    finishRequest(performanceNow() - startedAt, succeeded)
+    finishRequest(performanceNow() - startedAt, succeeded, failureCategory)
   }
 }
