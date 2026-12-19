@@ -638,3 +638,14 @@ Nenhum instalador normal foi gerado; nenhum dado ou banco original do Suwayomi f
 
 ### Próxima tarefa
 - Coletar mensagem/log real de GraphQL e correlacionar resolver e extensão. Depois, reorganizar os filtros da busca para ficarem junto de Popular/Recent e instrumentar as etapas de instalação de extensões.
+
+
+## 21. Implementação — barra de filtros junto de Popular/Recent (19/12/2026)
+
+- Movido o controle de filtros da aba Fontes para dentro de `sourceModeBar`, ao lado de Popular/Recent e Ocultar salvos.
+- Preservados os estados e ações existentes: loading, contagem, filtro ativo, erro, Retry, painel, reset, aplicar e filtros salvos.
+- A barra pode quebrar linha em telas estreitas; o texto do erro limita largura para proteger o layout.
+- Commit Moku: `bd7558c048220bacf295c4bfe15afefbdc81979c`.
+- CI #294 / run `50437054558`: **success** — Svelte/TypeScript, i18n, testes e build de produção.
+- Próximo foco: instrumentação por estágio de instalação de extensões. O backend já divide download/registro e carregamento no sandbox; a telemetria ainda precisa ser adicionada.
+- Sem instalador, teste manual no Windows ou alteração de dados do Suwayomi.
