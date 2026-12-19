@@ -4989,3 +4989,32 @@ A rodada se concentrou em reduzir trabalho concorrente especulativo, publicar re
 - Medir separadamente CPU/RAM do WebView, backend Go e JVM em repouso e durante atividade. Não inferir ganhos de CPU/RAM a partir de intervalos teóricos ou do CI.
 - Primeiro confirmar o encerramento do Tsunagu PR CI #366. Depois, executar a matriz manual no app já disponível, sem gerar um instalador apenas para mudanças pequenas. Não sobrescrever, importar ou modificar dados originais do Suwayomi.
 - Nesta continuação não houve alteração funcional nem geração de instalador; foi feita auditoria do código, conferência do estado dos workflows e atualização documental sincronizada.
+
+## 66. Testes isolados da compatibilidade de capacidade com Tsunagu antigo (19/12/2026)
+
+### Moku — extração da regra para testes e cobertura multiplataforma
+
+- A regra de fallback usada quando o servidor Tsunagu não reconhece `StorageInfo.downloadsFreeBytes` foi extraída de `storage.ts` para `src/lib/server-adapters/tsunagu/storageCompatibility.ts`, sem mudar a política de segurança da fila.
+- `legacyDownloadsFreeBytes` só reutiliza `freeBytes` do servidor antigo se a categoria `downloads` e `mediaDir` apontarem para o mesmo caminho normalizado. Se um dos caminhos estiver ausente, ou Downloads tiver um caminho distinto, o resultado continua desconhecido (`null`); a guarda existente impede enfileirar com capacidade não confirmada.
+- `sameStoragePath` foi tornada testável e passou a reconhecer caminhos UNC com barras normais (`//server/share`) como caminhos Windows. Caminhos Windows são comparados sem distinção de maiúsculas/minúsculas; caminhos POSIX continuam sensíveis a maiúsculas. A remoção de barras finais foi escrita sem regex ambígua, mantendo as raízes válidas.
+- Novo arquivo `storageCompatibility.test.ts` cobre sete cenários: normalização de drive Windows, UNC, sensibilidade de caminhos POSIX, caminhos ausentes/em branco, fallback permitido quando os caminhos coincidem, bloqueio conservador para Downloads separado e capacidade desconhecida quando falta qualquer caminho.
+- Commits Moku desta etapa:
+  - `85f3122e1a66f2352c71f3be532e9c949fb600c1`: extração inicial do helper.
+  - `38c1a4242f1da9ab11d922408694ce14c1cce350`: normalização segura de separadores finais.
+  - `9e8a3b1b7bb4a7b30f261546a6f79399ca5262a5`: testes de compatibilidade Windows/UNC/POSIX e fallback.
+  - `dfaf293d975963ca2ee25dd02da5e2abfdc58925`: integração do helper no adaptador de StorageInfo.
+- Moku Desktop Validation #439 (run `50548501518`, SHA `dfaf293d975963ca2ee25dd02da5e2abfdc58925`): **success**. Passaram diagnósticos Svelte/TypeScript, verificações de tradução, testes unitários (incluindo os sete novos cenários) e build de produção. As execuções #436–#438 foram canceladas pela concorrência entre os commits intermediários; a execução final #439 no head funcional completo passou.
+
+### Estado dos dois projetos e CI confirmado
+
+- Moku `work/windows-desktop`: HEAD funcional `dfaf293d975963ca2ee25dd02da5e2abfdc58925`; comparação com `main`: **520 commits à frente / 0 atrás**; base `e8b252e0890be2f6391604bee47e069190ad7607`.
+- Tsunagu `work/windows-desktop`: HEAD documental/PR `a7c88efb2b4e7ff6b2f13f35966fff0d6953c62e`; HEAD funcional permanece `c81a7ff33978f5cd4e411b987af1dfed696bde8f`; comparação com `main`: **352 commits à frente / 0 atrás**; base `0ff8d647c4ff88593045ee0fcbc123be2b468357`.
+- Tsunagu PR CI #366 (run `50547088197`) e #367 (run `50547704871`): **success**. Ambos passaram backend `build / vet / test`, cross-compile e sandbox `gradle test`; #367 validou o HEAD documental `a7c88ef...`.
+- Tsunagu PR #1 continua aberta, draft e com base `main`. Não mesclar. Nenhum repositório upstream ou branch `main` foi alterado.
+- As duas cópias deste `PROJECT_CONTEXT.md` recebem este checkpoint com conteúdo byte a byte idêntico. O README de cada repositório foi relido; não houve mudança necessária.
+
+### Próxima tarefa e validação ainda necessária
+
+- Continuam pendentes os testes de runtime no Windows real para mudança/realocação de Downloads, volumes distintos, bloqueio e aviso de pouco espaço, além da medição de CPU/RAM separada entre WebView, backend Go e JVM. A suíte automatizada e o cross-compile não substituem essa validação.
+- No Moku Test instalado, a próxima coleta antes de qualquer novo Setup continua sendo `Settings → Performance → Copy Measurements` depois de reproduzir abertura de obra e instalação/adição de extensão, junto com `Backend Log → Copy extension timings`. O plano `USER_FEEDBACK_AND_REMEDIATION_PLAN.md` continua proibindo gerar outro Setup antes desse diagnóstico, e não há necessidade de criar instalador para esta melhoria de cobertura.
+- Nenhum instalador foi gerado. Nenhum banco, backup, biblioteca, capítulo, arquivo de mídia ou dado original do Suwayomi foi lido, importado, modificado ou sobrescrito nesta etapa.
