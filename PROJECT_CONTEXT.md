@@ -4903,3 +4903,28 @@ A rodada se concentrou em reduzir trabalho concorrente especulativo, publicar re
 ### Validação restante
 - Os testes de CI precisam concluir nos SHA funcionais acima. Depois, ainda é necessária validação no Windows real, incluindo downloads com fila ociosa/ativa, mudança de caminho, limpeza de categoria e aviso de espaço.
 - Não foram gerados instaladores. Nenhum upstream, banco, backup ou dado original do Suwayomi foi modificado.
+
+
+## 62. Guarda de downloads atualiza a capacidade do caminho ativo antes de enfileirar (19/12/2026)
+
+### Moku — correção funcional final desta rodada
+- Commits na branch `work/windows-desktop`:
+  - `deb4a3b643ea6f4ccec35f38ef8f8e3aee56bf38`: alinha a consulta de capacidade do cliente em 20 s com o TTL de 20 s do backend.
+  - `e394df5feca822882166bdbf4210f6e5c5f23fd1`: faz a guarda de armazenamento atualizar a capacidade antes de autorizar um novo lote e aguardar uma consulta que já esteja em andamento.
+  - `72aab6469818b1d755aff0ac86ee1eaab0ee85de`: reavalia o caminho ativo após aguardar uma consulta; se o servidor/caminho mudou, repete a leitura para o destino novo.
+  - `17e9d50fa652681121109a440f7468943dfca5a5`: reavalia também o caminho após a confirmação do usuário; uma confirmação apresentada para um volume antigo não autoriza silenciosamente a fila no volume novo.
+- A coordenação usa uma única promessa de consulta por vez para o caminho atual. O polling normal continua a cada 20 s quando a gaveta está aberta/ociosa e a estimativa do aviso continua sendo recalculada a cada atualização da fila.
+- A mudança não cria timer novo nem aumenta polling em repouso. O objetivo é corrigir o uso de capacidade antiga ao trocar a pasta de downloads com a gaveta fechada.
+
+### CI e estado por SHA
+- Moku #423 no head anterior `99a494f730ade15a41c9879a810787404d732973`: **success**.
+- Moku #426 no head funcional atual `17e9d50fa652681121109a440f7468943dfca5a5`: **success**, incluindo Svelte/TypeScript, traduções, testes unitários e build de produção.
+- Tsunagu commit funcional `20ee5b822756a6d6e17a1dedc50271e228ac6c7b`: push #352 e PR #353 **success**. Ambos passaram backend `build / vet / test`, cross-compile, sandbox `gradle test` e cleanup.
+- Tsunagu PR #354, no checkpoint documental anterior `872b5f9e62f07d0c5d20be0d1112fdb182e14390`: backend e cross-compile passaram; Gradle também passou e o job sandbox ainda estava fechando as etapas finais de cleanup no último status.
+- Tsunagu PR #355, no head documental corrente `79eec5e627467f780bfd6540d284e704dd99fcb2`: backend `build / vet / test` e Gradle passaram; cross-compile ainda estava em execução na última consulta. A correção de código já havia sido validada integralmente em #352/#353.
+- Tsunagu PR #1 continua aberto, draft, base `main`, **não mesclar**.
+
+### Validação restante
+- O código de proteção contra capacidade desatualizada passou pelo CI do Moku; é necessário validar no app Windows a troca de diretório, abrir/fechar Downloads, iniciar lotes e confirmar comportamento do aviso com diferentes volumes.
+- Continua pendente medir CPU/RAM por processo (WebView, backend Go e JVM) em repouso e atividade; não declarar ganhos medidos antes da captura no Windows.
+- Nenhum instalador foi gerado. Nenhum upstream ou dado original, banco, backup ou cache Suwayomi foi modificado.
