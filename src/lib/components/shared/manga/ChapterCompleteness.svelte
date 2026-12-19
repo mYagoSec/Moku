@@ -6,17 +6,33 @@
   interface Props {
     extensionId: string;
     sourceEntryId: string;
+    chapterCount?: number;
     variant?: "default" | "overlay";
   }
 
-  let { extensionId, sourceEntryId, variant = "default" }: Props = $props();
+  let {
+    extensionId,
+    sourceEntryId,
+    chapterCount: initialChapterCount,
+    variant = "default",
+  }: Props = $props();
 
   type LoadState = "idle" | "loading" | "ready" | "unavailable";
   let loadState: LoadState = $state("idle");
-  let chapterCount: number | null = $state(null);
+  let chapterCount: number | null = $state(
+    typeof initialChapterCount === "number" && Number.isFinite(initialChapterCount)
+      ? Math.max(0, Math.trunc(initialChapterCount))
+      : null,
+  );
   let missingChapterCount: number | null = $state(null);
   let generation = 0;
   let activeController: AbortController | null = null;
+
+  $effect(() => {
+    chapterCount = typeof initialChapterCount === "number" && Number.isFinite(initialChapterCount)
+      ? Math.max(0, Math.trunc(initialChapterCount))
+      : null;
+  });
 
   async function loadInventory() {
     if (loadState !== "idle") return;
@@ -42,7 +58,7 @@
       const total = inventory.details.chapterCount;
       chapterCount = typeof total === "number" && Number.isFinite(total)
         ? Math.max(0, Math.trunc(total))
-        : null;
+        : chapterCount;
       missingChapterCount = inventory.missingChapterCount;
       loadState = "ready";
     } catch (error) {
@@ -57,55 +73,59 @@
     }
   }
 
-  function observeNearViewport(node: HTMLElement) {
-    if (typeof IntersectionObserver === "undefined") {
+  function observeUserInterest(node: HTMLElement) {
+    const card = node.closest<HTMLElement>(".srchCard") ?? node.parentElement ?? node;
+    let hoverTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const cancelHoverTimer = () => {
+      if (hoverTimer === null) return;
+      clearTimeout(hoverTimer);
+      hoverTimer = null;
+    };
+
+    const onPointerEnter = () => {
+      if (loadState !== "idle" || hoverTimer !== null) return;
+      // Don't start remote work for a card the pointer merely passes over.
+      hoverTimer = setTimeout(() => {
+        hoverTimer = null;
+        void loadInventory();
+      }, 450);
+    };
+
+    const onPointerLeave = cancelHoverTimer;
+    const onFocusIn = () => {
+      cancelHoverTimer();
       void loadInventory();
-      return {
-        destroy() {
-          generation++;
-          activeController?.abort();
-          activeController = null;
-        },
-      };
-    }
+    };
 
-    const observer = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (entry.target !== node) continue;
+    card.addEventListener("pointerenter", onPointerEnter);
+    card.addEventListener("pointerleave", onPointerLeave);
+    card.addEventListener("focusin", onFocusIn);
 
-        if (entry.isIntersecting) {
-          if (loadState === "idle") void loadInventory();
-        } else if (loadState === "loading" && activeController) {
-          generation++;
-          activeController.abort();
-          activeController = null;
-          loadState = "idle";
-        }
-      }
-    }, { rootMargin: "160px 0px" });
-
-    observer.observe(node);
     return {
       destroy() {
+        cancelHoverTimer();
         generation++;
         activeController?.abort();
         activeController = null;
-        observer.disconnect();
+        card.removeEventListener("pointerenter", onPointerEnter);
+        card.removeEventListener("pointerleave", onPointerLeave);
+        card.removeEventListener("focusin", onFocusIn);
       },
     };
   }
 </script>
 
-<div class="chapterCompleteness" class:chapterCompletenessOverlay={variant === "overlay"} use:observeNearViewport aria-live="polite">
+<div class="chapterCompleteness" class:chapterCompletenessOverlay={variant === "overlay"} use:observeUserInterest aria-live="polite">
   {#if chapterCount !== null}
     <span>{t("browse.keyword.chapterCount", { count: chapterCount })}</span>
-    {#if missingChapterCount !== null && missingChapterCount > 0}
-      <span class="chapterMissing">({t("browse.keyword.missingChapterCount", { count: missingChapterCount })})</span>
-    {/if}
   {:else if loadState === "loading"}
     <span>{t("browse.keyword.chapterCountLoading")}</span>
   {:else if loadState === "unavailable"}
     <span>{t("browse.keyword.chapterCountUnavailable")}</span>
+  {/if}
+  {#if missingChapterCount !== null && missingChapterCount > 0}
+    <span class="chapterMissing">({t("browse.keyword.missingChapterCount", { count: missingChapterCount })})</span>
   {/if}
 </div>
 
