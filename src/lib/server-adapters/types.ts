@@ -249,6 +249,7 @@ export interface StorageInfo {
 	usedBytes: number
 	totalBytes: number
 	freeBytes: number
+	downloadsFreeBytes?: number | null
 	dataDir?: string
 	mediaDir?: string
 	databasePath?: string

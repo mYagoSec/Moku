@@ -1,11 +1,51 @@
 import { gql, baseUrl } from './gql'
-import type { StorageInfo, DatabaseBackup, BackupImportResult } from '#lib/server-adapters/types.ts'\nimport { GraphQLError } from '#lib/graphql/client.ts'
+import { GraphQLError } from '#lib/graphql/client.ts'
+import type { StorageInfo, DatabaseBackup, BackupImportResult } from '#lib/server-adapters/types.ts'
 
 const STORAGE_FIELDS = `
+	usedBytes totalBytes freeBytes downloadsFreeBytes dataDir mediaDir databasePath
+	categories { key label path bytes fileCount clearable }
+`
+const LEGACY_STORAGE_FIELDS = `
 	usedBytes totalBytes freeBytes dataDir mediaDir databasePath
 	categories { key label path bytes fileCount clearable }
 `
 const BACKUP_FIELDS = `name path bytes createdAt kind`
+
+function isMissingDownloadsFreeBytes(error: unknown): boolean {
+	return error instanceof GraphQLError &&
+		/Cannot query field/i.test(error.message) &&
+		error.message.includes('downloadsFreeBytes') &&
+		error.message.includes('StorageInfo')
+}
+
+function sameStoragePath(a: string, b: string): boolean {
+	const normalize = (path: string) => {
+		const windowsPath = path.includes(String.fromCharCode(92)) || /^[a-z]:/i.test(path)
+		const clean = path.trim().replaceAll(String.fromCharCode(92), '/').replace(/\/+$/, '')
+		return windowsPath ? clean.toLowerCase() : clean
+	}
+	return normalize(a) === normalize(b)
+}
+
+async function withStorageFieldFallback(fetchInfo: (fields: string) => Promise<StorageInfo>): Promise<StorageInfo> {
+	try {
+		return await fetchInfo(STORAGE_FIELDS)
+	} catch (error) {
+		if (!isMissingDownloadsFreeBytes(error)) throw error
+		const info = await fetchInfo(LEGACY_STORAGE_FIELDS)
+		const downloadsPath = info.categories?.find(category => category.key === 'downloads')?.path
+		const mediaPath = info.mediaDir
+		// Older servers can safely reuse MediaDir capacity only when both paths match.
+		// A separate path may be another volume, so report capacity as unknown instead.
+		return {
+			...info,
+			downloadsFreeBytes: downloadsPath && mediaPath && sameStoragePath(downloadsPath, mediaPath)
+				? info.freeBytes
+				: null,
+		}
+	}
+}
 
 export const storage = {
 	async storageInfo(): Promise<StorageInfo> {
