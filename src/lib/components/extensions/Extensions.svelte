@@ -125,6 +125,18 @@
   let repoError    = $state<string | null>(null);
   let savingRepos  = $state(false);
 
+  async function measureExtensionPhase<T>(name: string, operation: () => Promise<T>): Promise<T> {
+    const finish = startPerformanceSpan(name);
+    try {
+      const result = await operation();
+      finish("success");
+      return result;
+    } catch (error) {
+      finish("error");
+      throw error;
+    }
+  }
+
   async function loadInstalled(force = false) {
     const acc = await loadInstalledExtensions(force);
     installedExts = acc;
@@ -315,8 +327,10 @@
   }
 
   async function refreshAfterMutate(forceInstalled = false) {
-    await load(forceInstalled);
-    syncBrowseFlags();
+    await measureExtensionPhase("extensions.catalog_refresh", async () => {
+      await load(forceInstalled);
+      syncBrowseFlags();
+    });
   }
 
   function syncInstalledFromSharedCache() {
@@ -349,11 +363,13 @@
     const label = extensions.find((e) => e.packageName === pkgName)?.name
       ?? browse.find((e) => e.packageName === pkgName)?.name ?? pkgName;
     try {
-      const changed = op === "install"
-        ? await tsunagu.installExtension(pkgName)
-        : op === "update"
-          ? await tsunagu.updateExtension(pkgName)
-          : await tsunagu.uninstallExtension(pkgName);
+      const changed = await measureExtensionPhase(`extensions.${op}.server_mutation`, () =>
+        op === "install"
+          ? tsunagu.installExtension(pkgName)
+          : op === "update"
+            ? tsunagu.updateExtension(pkgName)
+            : tsunagu.uninstallExtension(pkgName),
+      );
       invalidatePreferenceAssessments(pkgName, changed.id);
       applyInstalledExtensionMutation(changed, op);
       syncInstalledFromSharedCache();
@@ -483,7 +499,10 @@
     if (err) { installError = err; return; }
     installing = true; installError = null; installSuccess = false;
     try {
-      const installed = await tsunagu.installExternalExtension(url);
+      const installed = await measureExtensionPhase(
+        "extensions.install_external.server_mutation",
+        () => tsunagu.installExternalExtension(url),
+      );
       applyInstalledExtensionMutation(installed, "install");
       syncInstalledFromSharedCache();
       installSuccess = true; externalUrl = "";
@@ -503,7 +522,10 @@
       const file = await platformService.pickExtensionFile();
       if (!file) return;
       installing = true;
-      const ext = await tsunagu.installExtensionFile(file.name, file.bytes);
+      const ext = await measureExtensionPhase(
+        "extensions.install_file.server_mutation",
+        () => tsunagu.installExtensionFile(file.name, file.bytes),
+      );
       installSuccess = true;
       // The file endpoint returns only the package identity, so refresh the canonical installed catalog.
       await refreshAfterMutate(true);
