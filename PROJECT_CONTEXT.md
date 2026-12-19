@@ -3776,3 +3776,47 @@ Nenhum dado original do Suwayomi foi alterado; nenhuma obra ou backup foi import
 - Não apontar Moku Test à pasta, banco ou backup da instalação original; não importar o backup durante esta bateria.
 - Se o app mostrar uma opção/indicação que possa selecionar os dados da instalação normal, interromper antes de confirmar e registrar a tela/mensagem.
 - Nada desta verificação modificou os bancos, backups ou arquivos do Suwayomi original; nenhuma alteração em `main` ou upstream.
+
+## 106. Investigação profunda da abertura de obras, identidade de variantes e capas (19/12/2026)
+
+### Comparação com os repositórios oficiais
+
+- Revisados os fluxos oficiais e os forks de Moku/Tsunagu: busca, conversão dos resultados, abertura da prévia, loadSeriesMetadata, loadChapters, ResolveMedia, Media, EnsureChapters, SyncChapters, carregamento de extensões por variante e proxy de capas.
+- O schema GraphQL não estava sem os campos Media.sources e Media.names: eles são declarados em sources.graphqls e names.graphqls. Essa hipótese foi descartada após revisar todos os arquivos .graphqls.
+- backend/internal/api/rest/covers.go do fork Tsunagu é idêntico ao upstream; o proxy de capas já salva uma cópia local e a serve com cache HTTP de um dia.
+- NetworkHelper.kt do sandbox é idêntico ao upstream. O CloudflareInterceptor.kt só diverge no timeout de 15 minutos para a instalação gerenciada do solver e na mensagem de erro; continua fazendo a requisição normal primeiro e só chama FlareSolverr quando reconhece uma resposta de desafio. Portanto, FlareSolverr não é o caminho normal de cada leitura nem explica sozinho uma falha generalizada. Ainda pode afetar uma extensão/endpoint cujo pedido de detalhes ou capítulos seja desafiado.
+
+### Falha estrutural no inventário de capítulos
+
+- O Moku fork separou a abertura progressiva em loadSeriesMetadata e loadChapters; o primeiro carrega detalhes e o segundo solicita syncChapters.
+- Ao consultar Media, o resolver Go do Tsunagu também inicia EnsureChapters em segundo plano. Antes desta correção, esse caminho usava o grupo singleflight do carregamento automático, mas a mutação explícita SyncChapters executava a mesma gravação sem entrar nesse grupo.
+- Assim, o mesmo título podia iniciar duas chamadas à fonte e duas gravações no SQLite em paralelo. A primeira falha do job de testes foi apenas uma declaração duplicada de método; removida antes da validação atual.
+- Correção final no Tsunagu: chapterFetches coalesce a sincronização automática e a explícita por ID de obra. A chamada automática continua independente do ciclo de vida da tela, a chamada explícita aguarda o resultado compartilhado e recebe a falha real da fonte. Obras diferentes continuam podendo sincronizar em paralelo.
+- Foram adicionados testes para coalescência da mesma obra, independência entre obras diferentes e propagação do erro de origem.
+
+### Perda do ID da variante ao abrir resultados de busca
+
+- O backend já aceitava IDs compostos como extensionId@sourceId e resolvia a variante instalada correta.
+- Entretanto, toSearchResponse reconstruía o ID usando o registro base da extensão para resultados que não eram a fonte ativa. Isso podia apagar a variante selecionada e mandar a abertura para outro idioma/source.
+- Correção final: Search, PopularManga e LatestUpdates agora passam o extensionID original até toSearchResponse; os resultados preservam exatamente o ID recebido, inclusive a variante composta. Testes cobrem ID padrão, variante composta e chamada legada por package name.
+
+### Carregamento das capas
+
+- O Thumbnail.svelte oficial usa serverImageUrl() para gerar URL de imagem autenticada, pois img não consegue enviar o cabeçalho HTTP Authorization.
+- O fork concatenava baseUrl() manualmente e não aplicava o token à URL da imagem. Isso podia produzir 401 e tentativa de fallback desnecessária; a divergência foi corrigida.
+- O fork também não exportava serverImageUrl em serverFetch.ts; a implementação oficial foi portada e o componente passou a utilizá-la.
+- O proxy backend já estava igual ao upstream, portanto não foi alterado sem evidência adicional de gargalo.
+
+### Commits e validação no ponto desta atualização
+
+- Tsunagu work/windows-desktop: 4b38a4907a0f15e7301f18a18dd349b326761e9a — coalescência de inventário, preservação do ID original da variante e testes.
+- Moku work/windows-desktop: c249553a707e3ca03de8b0b93c3014c6587d4b18 — URL de imagem autenticada e helper oficial.
+- Moku Desktop Validation #325: sucesso — Svelte/TypeScript, verificações de tradução, testes unitários e build de produção.
+- Tsunagu CI #228: sandbox/Gradle e backend build/vet/test aprovados; cross-compile ainda em execução na captura deste registro. Não declarar o CI inteiro concluído até o job terminar.
+- O instalador Windows ainda está pinado no commit antigo 988d5e9d1e359e990d92bade3dc195b8ef66732c; atualizar o pin somente depois do sucesso integral do Tsunagu CI e então gerar a próxima build integrada.
+
+### Limite de validação e próximo passo
+
+- Nenhuma execução manual da nova build foi presumida. CI verde prova compilação/testes, não que a fonte real do usuário forneça detalhes/capítulos.
+- Depois do Tsunagu CI completo: atualizar o pin no workflow windows-test-build.yml, gerar um único instalador Moku Test com as duas correções, validar o perfil de dados isolado e fazer teste real de obra, capítulos, leitor, variantes e capas.
+- Não importar backup, não selecionar dados originais, não alterar main/upstream e manter os dois PROJECT_CONTEXT.md byte a byte idênticos.
