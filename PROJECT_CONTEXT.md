@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 18/12/2026  
-**Estado atual:** biblioteca real validada em perfil de teste isolado (453 obras; backup auditado com 67.185 capítulos, 820 históricos e 423 capas em cache); biblioteca original do Suwayomi permanece intacta. Moku: migração individual global, busca Keyword com 12 resultados iniciais/debounce 450 ms e feedback parcial, trilhos por fonte, ContextMenu/focus trap e nomes acessíveis para controles; Actions funcionais #245–#251 **success**. O workflow de teste Windows foi corrigido para compilar o Tsunagu do fork no commit funcional revisado `b9d4abdfcaba197db115bfae653e9c9d2151488d`, em vez do pin antigo 28 commits atrás; execução/artefato da build de teste ainda precisa ser confirmado. Tsunagu: retry seguro da importação em `b9d4abdfca`; Actions #188–#191 **success**. Ambos os forks seguem em `work/windows-desktop`, sem commits à frente/atrás de `main` além do histórico próprio documentado. Validação integrada no Moku Test/Windows permanece pendente; PR #1 do Tsunagu segue draft e não deve ser mesclado. Nenhum dado original do Suwayomi foi alterado.
+**Estado atual:** Moku Test #16 / run `50417227322` foi concluído com **success** e publicou artefato Windows x64 de 126.795.844 bytes, compilado com Tsunagu `b9d4abdf`; o usuário testou esse build e relatou regressões bloqueantes: carregamento muito lento, busca global sem resultados/até ~3 min, detalhe de obra falhando, inventário de capítulos indisponível e tags lentas. Causa de idioma confirmada no catálogo de extensões: a tela de instalação aplica indevidamente as preferências globais de idioma; `All` continua sendo uma variante exata no código de busca, conforme decisão anterior. Auditoria também encontrou concorrência não limitada na Keyword, Popular continuando enquanto a pesquisa é digitada e consultas remotas de inventário disparadas pelos cards. A origem exata dos erros `internal system error`/`could not load series` ainda exige logs do Moku Test. Nenhuma obra foi adicionada/importada e a biblioteca original do Suwayomi não foi tocada. Correções propostas estão registradas na seção 87 e no plano complementar seção 15; nenhum código funcional foi alterado nesta etapa.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -3223,7 +3223,7 @@ Nenhum instalador foi gerado. Nenhum repositório upstream, branch main, PR #1 d
 ### Correção aplicada no Moku
 - Atualizado `.github/workflows/windows-test-build.yml` para fixar o Tsunagu em `b9d4abdfcaba197db115bfae653e9c9d2151488d`. O Go backend e o sandbox JAR passam a ser compilados do mesmo snapshot funcional revisto.
 - Commit Moku: `3403fc026b69abdf9441b199add6b123b9278a5a` (`ci(windows): build Moku Test with current reviewed Tsunagu`).
-- A alteração atingiu o caminho configurado como gatilho do workflow `Windows Test Installer` em `work/windows-desktop`. Run #16 / `50417227322` foi iniciado para o commit `3403fc026b69abdf9441b199add6b123b9278a5a`; na última consulta, checkout de Moku e Tsunagu concluídos e etapa `Install Go` em andamento. O artefato ainda não estava disponível. A validação frontend #253 / run `50417227419` também foi iniciada; ainda não tinha conclusão na última consulta.
+- A alteração atingiu o gatilho do workflow `Windows Test Installer` em `work/windows-desktop`. Run #16 / `50417227322` no commit `3403fc026b69abdf9441b199add6b123b9278a5a` terminou com **success** em todas as etapas, incluindo compilação do backend, JAR, runtime verificado, build Tauri e upload. Artefato `Moku-Test-Windows-x64-3403fc026b69abdf9441b199add6b123b9278a5a`, tamanho 126.795.844 bytes, criado em 18/12/2026 21:33 (horário de Brasília) e com expiração em 01/01/2027 21:33 (horário de Brasília). A validação frontend #253 / run `50417227419` foi cancelada; o run posterior #254 / `50417274491` concluiu com success.
 - Não foi iniciada manualmente uma build adicional nem alterada a configuração para usar o Tsunagu upstream.
 - Revisada também a segregação dos dados: `tauri.windows.conf.json` usa o identificador `io.github.MokuProject.Moku.Test`; o workflow define `MOKU_TEST_BUILD=1`; e `src-tauri/src/backend.rs` escolhe `app.path().app_config_dir()/Tsunagu` nesse modo, em vez da pasta compartilhada `%APPDATA%\\Tsunagu` da instalação normal. O comando `backend_data_dir` expõe o diretório efetivo para conferência. A validação deve começar verificando esse caminho no Moku Test antes de importar ou alterar qualquer biblioteca.
 
@@ -3234,3 +3234,83 @@ Nenhum instalador foi gerado. Nenhum repositório upstream, branch main, PR #1 d
 - Tsunagu recebeu apenas a sincronização deste documento; nenhum código funcional do Tsunagu foi alterado nesta etapa.
 
 Nenhum instalador foi declarado válido nesta etapa; nenhum repositório upstream, branch `main`, PR #1 draft, instalação normal ou dado original do Suwayomi foi alterado.
+
+
+## 87. Regressões observadas no Moku Test: busca, extensões, detalhes e inventário — 18/12/2026
+
+### Relato do teste integrado
+- O usuário testou o instalador Moku Test gerado pelo Windows Test Installer #16. Relatou demora muito elevada ao carregar telas, procurar/adicionar extensões e pesquisar globalmente (uma tentativa levou aproximadamente três minutos, sem resultados aparentes).
+- O catálogo de extensões ficou difícil de usar devido à separação de idiomas: ao procurar uma extensão, determinadas variantes não aparecem quando o idioma global configurado é diferente. O usuário não quer precisar trocar a preferência global apenas para descobrir/instalar um pacote.
+- A busca global não apresentou resultados durante a observação. A aba Tags também não mostrou resultados em tempo aceitável; não foi possível confirmar se a pesquisa falhou ou apenas ficou aguardando.
+- Ao abrir uma obra, ocorreram mensagens equivalentes a “could not load full details / show in cached data”, “could not load series” e “internal system error”. Os cards também exibiram “chapter inventory unavailable / missing chapters could not be checked”.
+- Nenhuma obra foi adicionada à biblioteca e nenhum backup foi importado. O usuário decidiu não testar importação enquanto o aplicativo não consegue abrir e ler obras com uma instalação vazia.
+- O filtro da aba de fontes agora funcionou. O usuário pediu apenas que o controle seja reposicionado mais acima, próximo aos controles Popular/Recentes.
+- Não foram observados ou relatados problemas novos com o funcionamento do filtro de fontes. Não reabrir a correção antiga de FilterNode sem evidência de regressão.
+- Nenhuma biblioteca real foi usada nesta validação; nenhum dado original do Suwayomi foi alterado.
+
+### Build testada e CI
+- Moku Test #16 / run `50417227322`, commit Moku `3403fc026b69abdf9441b199add6b123b9278a5a`: **success**. Checkout de Moku e Tsunagu, Go build, build do sandbox JAR, download/verificação SHA-256 do runtime, Tauri build Windows x64 e upload do artefato passaram.
+- Artefato: `Moku-Test-Windows-x64-3403fc026b69abdf9441b199add6b123b9278a5a`, 126.795.844 bytes; retenção até 02/01/2027 00:33 UTC.
+- O backend e o sandbox desse artefato foram compilados do fork Tsunagu no commit funcional revisado `b9d4abdfcaba197db115bfae653e9c9d2151488d`, e não do pin antigo que estava 28 commits atrás.
+- Moku Desktop Validation #253 / run `50417227419` foi cancelado; #254 / run `50417274491` (documentação) concluiu com success. O último CI funcional do frontend continua #251 / run `50415907094`, success em Svelte/TypeScript, traduções, testes unitários e build de produção.
+- Tsunagu #190 / `50395337030` (push) e #191 / `50395345108` (PR) continuam como os últimos checks funcionais verificados: backend build/vet/test, cross-compile e Gradle sandbox test **success**.
+- O CI aprovado não contradiz o relato: os workflows não reproduzem a rede das extensões, os tempos reais de Cloudflare ou o WebView interativo do usuário.
+
+### Causas concretas encontradas na auditoria do código
+
+#### A. Catálogo de extensões indevidamente acoplado ao idioma global — bug confirmado
+- Em `src/lib/components/extensions/Extensions.svelte`, a consulta do catálogo recebe o filtro local `langFilter`, mas depois os resultados também são descartados por `filterSourcesByGlobalLanguages(items, enabledSourceLanguages)`.
+- A mesma filtragem reaparece em `groupExtensions()` via `src/lib/components/extensions/lib/extensionGrouping.ts` e na lista de fontes instaladas construída para a tela.
+- Portanto, uma preferência global que habilite apenas uma variante de idioma pode ocultar outras variantes do catálogo de instalação. Isso explica diretamente por que o usuário precisa alterar o idioma global para encontrar certas extensões.
+- Correção prevista: separar catálogo/instalação das preferências usadas pela pesquisa. O catálogo deve apresentar todas as variantes disponíveis por padrão; qualquer filtro de idioma dentro da própria tela deve ser local, explícito e começar em “Todos”. Não alterar a preferência global ao navegar pelo catálogo.
+- Nuance importante: a regra anterior do projeto define `All` como uma variante real e independente, não como curinga. `Search.svelte` e `filterSourcesByGlobalLanguages()` também fazem filtragem exata na Busca global. Transformar globalmente All em “todos os idiomas” seria uma mudança de produto diferente e precisa ser decidida separadamente; não deve ser confundida com a correção do catálogo de extensões.
+
+#### B. Keyword dispara consultas para todas as fontes simultaneamente — forte candidato para a lentidão
+- `src/lib/components/browse/KeywordTab.svelte` usa `Promise.allSettled(visible.map(...))` para iniciar uma consulta GraphQL para cada fonte visível, sem passar pelo limitador `runConcurrent()`.
+- Outras áreas utilizam `runConcurrent()` com `CONCURRENCY = 4`. Essa diferença permite que uma preferência com muitas fontes/variantes lance dezenas de pesquisas simultâneas contra o mesmo Tsunagu/sandbox.
+- `Search.svelte` também inicia automaticamente o carregamento do Popular ao entrar na aba Keyword. Essa operação tem seu próprio AbortController e não é cancelada quando o usuário digita uma consulta; assim, Popular pode continuar disputando sandbox, rede e banco enquanto Keyword inicia as próprias consultas.
+- Correção prevista: limitar Keyword a concorrência controlada (inicialmente quatro workers, ajustável após medições), abortar/pausar Popular quando houver consulta digitada e ao trocar de aba, adicionar timeout/cancelamento por fonte e manter atualização progressiva assim que cada fonte responder. Uma fonte lenta ou com erro não deve segurar as outras.
+
+#### C. Tags combina pré-carregamento de catálogo e enriquecimento de metadados
+- Ao abrir a aba Tags, `Search.svelte` chama `startSourceCacheBuild()`: busca até três páginas de Popular por fonte para preencher o cache e, depois, dispara enriquecimento de gêneros/status em lotes de até 80 obras, com quatro consultas concorrentes.
+- Ao aplicar filtros em `TagTab.svelte`, o fluxo ainda consulta filtros de cada fonte, percorre até duas páginas por passagem e pode solicitar detalhes de até 80 candidatos para validar tags/status. A concorrência é limitada a quatro, mas há muitas chamadas secundárias.
+- Correção prevista: mostrar a estrutura da aba sem esperar o cache completo; não enriquecer dezenas de obras antes de a primeira pesquisa útil; priorizar resultados de filtro nativo, processar metadados em lotes menores/lazy e exibir progresso/falhas por fonte. Preservar o cache e o comportamento correto do filtro já confirmado pelo usuário.
+
+#### D. Verificação de capítulos é iniciada pelos próprios cards de busca
+- `src/lib/components/shared/manga/ChapterCompleteness.svelte` dispara `tsunagu.mangaInfo(..., true)` quando cada card chega a 160 px da viewport.
+- Esse caminho chama `ResolveMedia(syncChapters: true)` e solicita uma lista de capítulos remota. `chapterInventory.ts` limita a três inventários em paralelo e mantém cache de sucesso por 15 minutos, mas uma grade de resultados pode formar uma fila de novas consultas de sincronização.
+- Isso pode competir com a busca e também explica por que o aviso de inventário aparece quando o endpoint remoto falha. A mensagem “unavailable” significa que a checagem falhou; não significa que a obra tenha zero capítulos nem que não existam lacunas.
+- Correção prevista: separar a primeira exibição do resultado da checagem profunda. Priorizar título/capa/abertura da obra; mover a checagem completa para uma fila de baixa prioridade, com limite por tela e cache/deduplicação. Manter contagem/lacunas quando a verificação conseguir concluir, sem inventar zeros e sem bloquear leitura ou busca.
+
+#### E. Falha de detalhe/abertura ainda não tem causa-raiz comprovada
+- Preview usa `loadSeriesMetadata()`; a página da obra resolve a identidade da fonte, consulta `libraryEntry` e depois carrega/sincroniza capítulos. Os erros reportados podem ocorrer na resolução remota, na leitura GraphQL do registro, no sandbox, no carregamento da lista de capítulos ou no banco.
+- O backend `ResolveMedia` chama `ResolveMediaForSource(..., syncChapters)`; `Search` chama o sandbox e registra os resultados por fonte no banco. Essas chamadas podem devolver erros reais da extensão/sandbox, mas o relato visual “internal system error” não identifica qual delas falhou.
+- Não é correto afirmar que uma causa específica já foi descoberta sem o erro GraphQL/log do backend correspondente. Próxima investigação: capturar a operação e mensagem completa no painel Settings > Performance e no diagnóstico/log do backend, correlacionando `preview.metadata`, `series.metadata`, `series.chapters`, `browse.keyword.source:...` e `chapterInventory`. Melhorar a UI para preservar metadados/capítulos já armazenados mesmo quando a atualização remota falhar e mostrar a causa real em vez de uma mensagem genérica.
+
+#### F. Instalação de extensões envolve download e inicialização real do sandbox
+- O fluxo de instalação do Moku chama `installExtension`; no Tsunagu isso executa o download/instalação do pacote, garante o sandbox JVM e chama `LoadExtensions` para carregar a extensão, antes de devolver sucesso.
+- A demora pode estar no download do repositório, no carregamento JVM ou na descoberta/registro das variantes. O código atual apresenta estado de trabalho, mas não permite separar claramente essas fases para o usuário.
+- Além disso, a primeira consulta `installedExtensions` do backend pode carregar em lote os catálogos de variantes de todas as extensões instaladas no sandbox. Isso é outro candidato a atrasar a primeira entrada em Busca/Extensões; precisa ser medido antes de escolher entre descoberta assíncrona, lazy ou cache persistente.
+- Correção prevista: instrumentar separadamente download, instalação, sandbox LoadExtensions e refresh do catálogo; exibir progresso/fase e não bloquear telas que não precisam do catálogo completo.
+
+### Ordem proposta de correção
+1. Corrigir imediatamente o isolamento dos idiomas do catálogo de extensões, com testes unitários para garantir que PT-BR, EN e All continuem visíveis sem alterar as preferências de busca.
+2. Corrigir a concorrência da Keyword e cancelar Popular enquanto uma busca digitada estiver ativa; adicionar timeout por fonte e testar que uma extensão lenta não impede resultados de outras.
+3. Rebaixar a checagem de inventário de capítulos na grade de busca para trabalho secundário e limitado, preservando o contador de lacunas quando a consulta concluir.
+4. Obter evidência do erro de detalhe/abertura e corrigir o ponto exato; garantir que metadados e capítulos já armazenados possam abrir mesmo quando a sincronização remota falhar.
+5. Reduzir o pré-carregamento/enriquecimento da aba Tags e instrumentar a descoberta inicial de variantes, sem remover filtros ou dados úteis.
+6. Adicionar fases/progresso da instalação de extensões e medir cada etapa.
+7. Reposicionar o controle de filtro da aba Source para perto de Popular/Recentes. É uma melhoria visual de baixo risco, mas deve vir depois de o fluxo de leitura/busca voltar a funcionar.
+
+### Testes que precisam acompanhar as correções
+- Catálogo: conta com preferência global somente PT-BR, somente EN, somente All e combinações; todas as variantes continuam encontráveis na tela de instalação; a pesquisa global continua respeitando a configuração que o usuário escolheu.
+- Keyword: muitas fontes, mistura de fonte rápida/lenta/Cloudflare, digitação contínua, cancelamento de consulta antiga, primeira resposta útil, falha parcial, timeout e nenhuma concorrência acima do limite definido.
+- Chapter inventory: cartões visíveis em grande quantidade, deduplicação, fila cancelável e baixa prioridade; ausência de inventário não pode bloquear abertura da obra nem virar contagem zero.
+- Detalhe: abrir uma obra com fonte saudável, fonte lenta e fonte que falha; registrar a mensagem GraphQL real; abrir metadados/capítulos já armazenados quando a origem ficar indisponível.
+- Tags: cache frio/quente, progresso durante enriquecimento, filtros nativos e fallback, fontes lentas e falhas; confirmar que o primeiro resultado útil não depende de 80 consultas de detalhe.
+- Instalação: separar tempos de download, sandbox load e refresh; verificar que o catálogo atualiza sem recarregar desnecessariamente toda a biblioteca.
+- Filtro Source: manter o funcionamento aprovado e conferir apenas o novo posicionamento visual.
+
+### Limite desta investigação
+- Código e workflows foram inspecionados, mas não foi possível reproduzir a instalação Windows nem coletar os logs do processo local a partir desta sessão. As causas A e B são confirmadas no código; C/D/F são mecanismos concretos que podem explicar a carga; E permanece sem causa-raiz até observar a mensagem/stack real.
+- Nenhum código funcional foi alterado neste registro. Nenhuma obra foi adicionada, nenhum backup foi importado e nenhum dado original do Suwayomi foi lido ou modificado.
