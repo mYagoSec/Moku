@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { findSyncedSourceChapterStats } from "#lib/components/browse/lib/sourceChapterStats.ts";
+import { findSourceChapterSyncTimestamp, findSyncedSourceChapterStats } from "#lib/components/browse/lib/sourceChapterStats.ts";
 
 test("returns chapter statistics only for the exact searched source entry", () => {
   const stats = findSyncedSourceChapterStats([
@@ -36,4 +36,17 @@ test("normalizes negative chapter counts from old or malformed source rows", () 
     chapterCount: 0,
     chaptersSyncedAt: "2026-12-19T10:00:00Z",
   });
+});
+
+
+test("distinguishes an explicitly unsynced source from missing source metadata", () => {
+  const sources = [
+    { extensionId: "extension-a", externalId: "unsynced", chapterCount: 0, chaptersSyncedAt: null },
+    { extensionId: "extension-a", externalId: "synced", chapterCount: 0, chaptersSyncedAt: "2026-12-19T12:00:00Z" },
+  ];
+
+  assert.equal(findSourceChapterSyncTimestamp(sources, "extension-a", "unsynced"), null);
+  assert.equal(findSourceChapterSyncTimestamp(sources, "extension-a", "synced"), "2026-12-19T12:00:00Z");
+  assert.equal(findSourceChapterSyncTimestamp(sources, "extension-b", "unsynced"), undefined);
+  assert.equal(findSourceChapterSyncTimestamp(undefined, "extension-a", "unsynced"), undefined);
 });

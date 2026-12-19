@@ -17,6 +17,7 @@ import { t }                                          from '#lib/i18n/index.svel
 import { recordPerformanceSample, startPerformanceSpan } from '#lib/core/performance/performanceMetrics.ts'
 import { shouldSyncRemoteChapterInventory, type ChapterSyncMode } from '#lib/core/seriesChapterSync.ts'
 import { readingProgressFromChapters } from '#lib/core/chapterProgress.ts'
+import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourceChapterStats.ts'
 
 const CHAPTER_TTL_MS = 2 * 60 * 1000
 const SERIES_TTL_MS  = 5 * 60 * 1000
@@ -143,9 +144,14 @@ class SeriesStore {
   isLoadingChapters(mediaId: string)      { return this.#loading.has(mediaId) }
   chapterError(mediaId: string)           { return this.#errors.get(mediaId) ?? null }
 
-  async loadChapters(mediaId: string, force = false, syncMode: ChapterSyncMode = 'never'): Promise<void> {
+  async loadChapters(
+    mediaId: string,
+    force = false,
+    syncMode: ChapterSyncMode = 'never',
+    chaptersSyncedAt?: string | null,
+  ): Promise<void> {
     if (!force && this.#isFresh(mediaId)
-      && !shouldSyncRemoteChapterInventory(syncMode, this.chaptersFor(mediaId).length)) {
+      && !shouldSyncRemoteChapterInventory(syncMode, this.chaptersFor(mediaId).length, chaptersSyncedAt)) {
       recordPerformanceSample('series.chapter_inventory', 0, 'cache_hit')
       return
     }
@@ -162,33 +168,44 @@ class SeriesStore {
     this.#errors.delete(mediaId)
 
     try {
-      // Chapters and their reading progress are fetched together. Chapter.readingProgress
-      // uses Tsunagu's DataLoader, batching progress rows for the whole chapter list.
-      // This replaces a second GraphQL round trip per opened title.
-      const storedChapters = await tsunagu.chapters(mediaId)
-      if (ctrl.signal.aborted) { measurementStatus = 'cancelled'; return }
-
-      let chapters = storedChapters
-      let readingProgress = readingProgressFromChapters(storedChapters)
+      // Chapters and their reading progress are fetched together through the
+      // Chapter.readingProgress DataLoader. If source metadata explicitly says its
+      // inventory is unsynced, call SyncChapters directly instead of first asking
+      // SQLite for a list we already know is missing.
+      let storedChapters: TsunaguChapter[] = []
+      let chapters: TsunaguChapter[] = []
       let syncError: unknown = null
-      if (shouldSyncRemoteChapterInventory(syncMode, storedChapters.length)) {
+      const sourceKnownUnsynced = syncMode === 'if-empty' && chaptersSyncedAt === null
+
+      if (sourceKnownUnsynced) {
         try {
-          // Remote sync is needed only for the first empty inventory or an
-          // explicit user refresh/retry, never for routine local status refreshes.
           chapters = await tsunagu.syncChapters(mediaId)
-          readingProgress = readingProgressFromChapters(chapters)
+          storedChapters = chapters
         } catch (error) {
           if (ctrl.signal.aborted) { measurementStatus = 'cancelled'; return }
           syncError = error
           measurementStatus = 'partial'
-          // Preserve the local copy, including its batched reading state,
-          // even when the remote source is unavailable.
+          storedChapters = await tsunagu.chapters(mediaId)
           chapters = storedChapters
-          readingProgress = readingProgressFromChapters(storedChapters)
+        }
+      } else {
+        storedChapters = await tsunagu.chapters(mediaId)
+        chapters = storedChapters
+        if (shouldSyncRemoteChapterInventory(syncMode, storedChapters.length, chaptersSyncedAt)) {
+          try {
+            // Older servers without source sync metadata use the local list as a fallback.
+            chapters = await tsunagu.syncChapters(mediaId)
+          } catch (error) {
+            if (ctrl.signal.aborted) { measurementStatus = 'cancelled'; return }
+            syncError = error
+            measurementStatus = 'partial'
+            chapters = storedChapters
+          }
         }
       }
       if (ctrl.signal.aborted) { measurementStatus = 'cancelled'; return }
 
+      const readingProgress = readingProgressFromChapters(chapters)
       this.#setChapters(mediaId, applyProgress(chapters.map((c, i) => mapChapter(c, mediaId, i)), readingProgress))
       void this.#loadResumePoint(mediaId)
 

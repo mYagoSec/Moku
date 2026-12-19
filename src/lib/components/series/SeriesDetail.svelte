@@ -31,6 +31,7 @@
   import { openMangaFolder }           from '#lib/core/filesystem.ts'
   import { pickResume, readProgress }  from '#lib/core/chapterList.ts'
   import { analyzeChapterInventory } from '#lib/core/chapterInventory.ts'
+import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourceChapterStats.ts'
   import { confirmLibraryRemoval }     from '#lib/components/shared/manga/lib/confirmRemoval.ts'
   import type { Manga, Chapter } from '#lib/types/index.ts'
   import type { Folder, TrackLink } from '#lib/server-adapters/types.ts'
@@ -188,7 +189,8 @@
       seriesState.activeManga = m
       trackLinks = m.trackLinks ?? []
       const hasActiveSource = !!m.extensionId && !m.extensionRemovedAt
-      void seriesState.loadChapters(id, false, hasActiveSource ? 'if-empty' : 'never')
+      const chaptersSyncedAt = findSourceChapterSyncTimestamp(m.sources, m.extensionId, m.sourceEntryId)
+      void seriesState.loadChapters(id, false, hasActiveSource ? 'if-empty' : 'never', chaptersSyncedAt)
       void pullTracker(id)
       return m
     } catch (e: any) {

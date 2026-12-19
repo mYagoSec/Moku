@@ -10,6 +10,7 @@
   import CoverPickerPanel from "#lib/components/series/panels/CoverPickerPanel.svelte";
   import SeriesLinkPanel  from "#lib/components/shared/manga/SeriesLinkPanel.svelte";
   import { pickResume, chaptersAscending } from "#lib/core/chapterList.ts";
+  import { findSourceChapterSyncTimestamp } from "#lib/components/browse/lib/sourceChapterStats.ts";
   import { goto }         from "$app/navigation";
   import { cache, CACHE_KEYS } from "#lib/core/cache/queryCache.ts";
   import { resolvedCover }     from "#lib/core/cover/coverResolver.ts";
@@ -145,7 +146,9 @@ import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/pe
       if (openedFor !== focal.id) { measurementStatus = "cancelled"; return; }
       manga = { ...full, contentType: full.contentType ?? focal.contentType };
       const chapterSyncMode = focal.extensionId && focal.sourceEntryId && !focal.extensionRemovedAt ? "if-empty" : "never";
-      void seriesState.loadChapters(focal.id, false, chapterSyncMode);
+      const fullSyncTimestamp = findSourceChapterSyncTimestamp(full.sources, full.extensionId, full.sourceEntryId);
+      const chapterSyncTimestamp = fullSyncTimestamp !== undefined ? fullSyncTimestamp : focal.chaptersSyncedAt;
+      void seriesState.loadChapters(focal.id, false, chapterSyncMode, chapterSyncTimestamp);
     } catch (e) {
       if (openedFor !== focal.id) { measurementStatus = "cancelled"; return; }
       measurementStatus = "error";

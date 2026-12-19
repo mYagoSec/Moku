@@ -19,3 +19,16 @@ test("routine local refreshes never contact the remote source", () => {
   assert.equal(shouldSyncRemoteChapterInventory("never", 24), false);
   assert.equal(shouldSyncRemoteChapterInventory("never", 0), false);
 });
+
+
+test("uses source sync metadata instead of repeating empty inventories", () => {
+  assert.equal(shouldSyncRemoteChapterInventory("if-empty", 0, "2026-12-19T10:00:00Z"), false);
+  assert.equal(shouldSyncRemoteChapterInventory("if-empty", 0, null), true);
+  assert.equal(shouldSyncRemoteChapterInventory("if-empty", 18, null), true);
+  assert.equal(shouldSyncRemoteChapterInventory("if-empty", 0, undefined), true);
+  assert.equal(shouldSyncRemoteChapterInventory("if-empty", 18, undefined), false);
+});
+
+test("explicit refresh still synchronizes even when source metadata says current", () => {
+  assert.equal(shouldSyncRemoteChapterInventory("force", 20, "2026-12-19T10:00:00Z"), true);
+});
