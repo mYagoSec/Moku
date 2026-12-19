@@ -2,12 +2,21 @@ import { getBlobUrl, preloadBlobUrls, revokeBlobUrl, refetchBlob, onBlobEvicted,
 import { isPdfPageUrl }                                              from "#lib/core/cache/pdfPageUrl.ts";
 import { baseUrl }                                    from "#lib/server-adapters/tsunagu/gql.ts";
 import { serverFetch, withServerAuth } from "#lib/core/net/serverFetch.ts";
+import { getLru, setLru } from "#lib/core/cache/boundedMap.ts";
 
 const pageCache        = new Map<string, string[]>();
 const inflight         = new Map<string, Promise<string[]>>();
 const resolvedUrlCache = new Map<string, Promise<string>>();
 const aspectCache      = new Map<string, number>();
 const freshUrls        = new Map<string, string>();
+
+// URL lists are small, but opening hundreds of chapters must not retain every
+// chapter and decoded aspect measurement for the lifetime of the application.
+const MAX_CACHED_CHAPTER_PAGE_LISTS = 24;
+const MAX_RESOLVED_PAGE_URLS = 96;
+const MAX_MEASURED_ASPECTS = 512;
+const MAX_FRESH_PAGE_URLS = 24;
+
 
 // A blob the image cache evicted must not be handed out again.
 onBlobEvicted(url => resolvedUrlCache.delete(url));
@@ -32,13 +41,13 @@ async function fetchChapterPagesFromServer(_mediaId: string, chapterId: string):
 
 export function resolveUrl(url: string, useBlob: boolean, priority = 0): Promise<string> {
   if (!useBlob && !isPdfPageUrl(url)) return Promise.resolve(withServerAuth(freshUrls.get(url) ?? url));
-  const cached = resolvedUrlCache.get(url);
+  const cached = getLru(resolvedUrlCache, url);
   if (cached) return cached;
   const p = getBlobUrl(url, priority).catch(err => {
     resolvedUrlCache.delete(url);
     return Promise.reject(err);
   });
-  resolvedUrlCache.set(url, p);
+  setLru(resolvedUrlCache, url, p, MAX_RESOLVED_PAGE_URLS);
   return p;
 }
 
@@ -49,7 +58,7 @@ export function fetchPages(
   signal?: AbortSignal,
   priorityPage = 0,
 ): Promise<string[]> {
-  const cached = pageCache.get(chapterId);
+  const cached = getLru(pageCache, chapterId);
   if (cached) return Promise.resolve(cached);
   if (signal?.aborted) return Promise.reject(new DOMException("Aborted", "AbortError"));
 
@@ -58,7 +67,7 @@ export function fetchPages(
       .then(urls => {
         if (useBlob && urls[priorityPage]) getBlobUrl(urls[priorityPage], 999);
         // An empty list is usually a source hiccup, so it is never kept: the next open asks again.
-        if (urls.length > 0) pageCache.set(chapterId, urls);
+        if (urls.length > 0) setLru(pageCache, chapterId, urls, MAX_CACHED_CHAPTER_PAGE_LISTS);
         return urls;
       })
       .finally(() => inflight.delete(chapterId));
@@ -134,7 +143,7 @@ export function measureAspect(url: string, useBlob: boolean, priority = 0, group
       return await new Promise<number>(res => {
         const img   = new Image();
         img.decoding = "async";
-        img.onload  = () => { const r = img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : FALLBACK_ASPECT; aspectCache.set(url, r); res(r); };
+        img.onload  = () => { const r = img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : FALLBACK_ASPECT; setLru(aspectCache, url, r, MAX_MEASURED_ASPECTS); res(r); };
         img.onerror = () => res(FALLBACK_ASPECT);
         img.src     = src;
       });
@@ -159,7 +168,7 @@ export function clearResolvedUrl(url: string): void {
 
 export function reloadPage(url: string): void {
   const fresh = `${url}${url.includes("?") ? "&" : "?"}fresh=${Date.now()}`;
-  freshUrls.set(url, fresh);
+  setLru(freshUrls, url, fresh, MAX_FRESH_PAGE_URLS);
   resolvedUrlCache.delete(url);
   if (isPdfPageUrl(url)) revokeBlobUrl(url);
   else refetchBlob(url, fresh);
@@ -172,7 +181,7 @@ export function clearResolvedUrlCache(): void {
 }
 
 export function getCachedAspect(url: string): number | undefined {
-  return aspectCache.get(url);
+  return getLru(aspectCache, url);
 }
 
 export function isDegenerateAspect(r: number): boolean {
