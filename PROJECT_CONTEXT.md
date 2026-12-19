@@ -4055,3 +4055,32 @@ Nenhuma alteração em main/upstream, repositórios originais ou dados do Suwayo
 - Para o erro Media, analisar o caminho GraphQL seguro que aparecer no próximo Copy JSON e então inspecionar o resolver/caminho correspondente. Não alterar o resolver antes de obter esse dado.
 
 Sem alterações em main/upstream, sem mistura de projetos e sem qualquer modificação nos dados originais do Suwayomi. Nenhum instalador foi gerado.
+
+
+## 36. Resultado da validação Moku e avanço do CI Tsunagu (19/12/2026)
+
+### Moku — instrumentação e caminho GraphQL aprovados
+
+- O workflow #342 / run 50493775063, commit documental 112a1b30331bd2f6cf31b738861d34a122ee8e26 (inclui o código de Moku 1bae24c813d1cf047894e76a64369ace03f84f8d), concluiu com sucesso.
+- Etapas concluídas: diagnósticos Svelte/TypeScript, verificações de tradução, testes unitários e build estático de produção.
+- O commit ae876ac514185cc27a275458e62da172fadbd2db também passou no #339; o commit de documentação e5a5c704d8645b20ce6f1875ffeae8ce62064863 passou no #340.
+- O #341 foi cancelado quando o commit documental seguinte substituiu o head; não representa falha.
+
+### Tsunagu — validação mais recente
+
+- CI #245 / run 50493112537 (push, commit 43811305c7c7bebbad5c1e4ac58f9b0fa852a495): sucesso integral. Backend build/vet/test, cross-compile e sandbox Gradle concluídos.
+- CI #246 / run 50493117001 (pull request, mesmo commit): sandbox Gradle e backend build/vet/test concluídos; cross-compile ainda estava em execução na última checagem. Sem falhas registradas.
+- CI #243 / run 50493089717 e #244 / run 50493093104, commit 853b6163fc8fa01cc117eb908bb7f6f1b4bd0cdc: sucesso integral em push e pull request.
+- CI #247 / run 50493553298, commit documental a1fcea9046cb27920e2f24f8590fe33938274857: sandbox concluído com sucesso; backend build/vet/test ainda em execução.
+- CI #248 / run 50493785280, HEAD documental 061095f698c9e05e9c12f3d7833d5d0c295d19df: backend build/vet/test e sandbox Gradle ainda em execução na última checagem.
+- A validação funcional da sincronização concorrente está coberta por teste automatizado de limite de quatro workers, ordenação dos resultados e propriedade do pacote espelhado. A redução de tempo real ainda depende de uma nova medição executada no Moku Test.
+
+### Próxima tarefa
+
+1. Confirmar a conclusão do cross-compile do Tsunagu #246 e os jobs do run #248.
+2. Se ambos passarem, considerar a telemetria de sincronização e o exportador seguro aprovados pelo CI; não criar instalador por isso.
+3. Na próxima execução manual do Moku Test, executar SyncRepositories e copiar Copy performance timings (Ctrl + Shift + I). Correlacionar fetch_indexes, apply_indexes e total com o tempo GraphQL SyncRepositories.
+4. Reproduzir a abertura de obra que falha e exportar Configurações → Desempenho → Copy JSON. Conferir se a categoria REQUEST_ERROR_PATH_ identifica o subcampo GraphQL problemático.
+5. Somente depois desse dado investigar e corrigir o resolver responsável; não assumir que o erro Media foi resolvido pela instrumentação.
+
+Moku e Tsunagu permanecem exclusivamente em work/windows-desktop. Nenhuma modificação em main/upstream ou em dados originais do Suwayomi. Nenhum instalador gerado.
