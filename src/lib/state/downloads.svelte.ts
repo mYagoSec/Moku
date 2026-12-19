@@ -159,11 +159,11 @@ class DownloadStore {
   }
 
   // The full list is fetched only when the counts move or the drawer shows it.
-  private needsFullFetch(status: DownloaderStatus): boolean {
+  private needsFullFetch(status: DownloaderStatus, active: boolean): boolean {
     const counts = `${status.isRunning}:${status.queuedCount}:${status.downloadingCount}:${status.failedCount}`;
     const changed = counts !== this.lastCounts;
     this.lastCounts = counts;
-    return this.drawerOpen || changed || Date.now() - this.lastFullFetch > FULL_FETCH_IDLE_MS;
+    return this.drawerOpen || changed || (active && Date.now() - this.lastFullFetch > FULL_FETCH_IDLE_MS);
   }
 
   async poll(known?: Awaited<ReturnType<typeof tsunagu.downloaderStatus>>) {
