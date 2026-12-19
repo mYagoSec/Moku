@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 19/12/2026  
-**Estado atual:** Moku: catálogo de extensões independente do idioma global, busca Keyword com concorrência/cancelamento, inventário secundário/priorizado, abertura antecipada de metadados, recuperação de Tags, retry de capítulos, filtros reposicionados, telemetria de instalação, diagnóstico GraphQL seguro, biblioteca progressiva, medição granular das consultas auxiliares, exportação JSON segura das métricas do cliente e exportação filtrada das fases `extension_perf` no Backend Log; commit de código mais recente `87b9a8c8ff8d088806a1091702d97e6bcba6324f`; CI #319 / run `50450284965` **success** em diagnósticos Svelte/TypeScript, traduções, testes unitários e build de produção. Tsunagu: sem alteração funcional nesta rodada; telemetria de instalação pelo catálogo, URL externa e arquivo local mantida no commit `988d5e9d1e359e990d92bade3dc195b8ef66732c`; CI #214 / run `50449780800` **success** em backend `build / vet / test`, cross-compile e sandbox `gradle test`. Os dois PROJECT_CONTEXT.md permanecem byte a byte idênticos. A causa real da demora da biblioteca e o erro da obra ainda dependem de métricas/logs numa sessão integrada do Moku Windows. Nenhum instalador foi gerado, nenhum teste manual Windows foi alegado e os dados originais do Suwayomi permanecem intactos.
+**Estado atual:** Moku: catálogo de extensões independente do idioma global, busca Keyword com concorrência/cancelamento, inventário secundário/priorizado, abertura antecipada de metadados, recuperação de Tags, retry de capítulos, filtros reposicionados, telemetria de instalação, diagnóstico GraphQL seguro, biblioteca progressiva, medição granular das consultas auxiliares, exportação JSON segura das métricas do cliente, exportação filtrada das fases `extension_perf` no Backend Log e workflow do instalador Windows Test atualizado para compilar o Tsunagu revisado com essa instrumentação; último commit Moku `b04112653be62128b17c85000527786a20966f10`; CI Desktop #322 / run `50450744930` e Windows Test Installer #17 / run `50450744952` **in_progress** na última consulta. O último CI funcional anterior à alteração do workflow, #319 / run `50450284965`, passou em Svelte/TypeScript, traduções, testes unitários e build de produção. Tsunagu: sem alteração funcional nesta rodada; telemetria de instalação padrão, URL externa e arquivo local mantida no commit `988d5e9d1e359e990d92bade3dc195b8ef66732c`; CI #214 / run `50449780800` **success** em backend `build / vet / test`, cross-compile e sandbox `gradle test`. Os dois PROJECT_CONTEXT.md permanecem byte a byte idênticos. A causa real da demora da biblioteca e o erro da obra ainda dependem de métricas/logs numa sessão integrada do Moku Windows. Nenhum dado original do Suwayomi foi modificado, importado ou sobrescrito.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -3674,3 +3674,25 @@ Nenhum dado original do Suwayomi foi alterado; nenhuma obra ou backup foi import
 2. Na mesma sessão, testar instalação pelo catálogo, URL externa e arquivo local; depois abrir **Backend Log → Copy extension timings**. Comparar essas fases do servidor com `extensions.*.server_mutation` e `extensions.catalog_refresh` do relatório do cliente.
 3. Reproduzir a obra que apresentou erro e conferir `series.resolve_media_id`, `graphql.failure.*`, `series.metadata` e `series.chapter_inventory`.
 4. Compartilhar somente os dois JSONs filtrados. Com esses dados, escolher a correção seguinte baseada na etapa realmente lenta, sem adivinhar e sem compartilhar o log bruto, URLs, credenciais ou dados da biblioteca.
+
+## 102. Décima quinta rodada — atualizar o backend fixado no instalador Windows Test (19/12/2026)
+
+### Moku — pacote de teste passa a incluir a telemetria atual do Tsunagu
+- Auditoria do workflow `.github/workflows/windows-test-build.yml` encontrou o pin de Tsunagu ainda em `b9d4abdfcaba197db115bfae653e9c9d2151488d`, revisão anterior à instrumentação adicionada nas rodadas 95 e 97.
+- Isso faria o próximo instalador de teste compilar o frontend Moku atualizado junto a um backend/sandbox antigo, sem as fases de telemetria de instalação por catálogo, URL externa e arquivo local necessárias para a rodada de diagnóstico.
+- Atualizado o checkout do Tsunagu para `988d5e9d1e359e990d92bade3dc195b8ef66732c`, commit funcional revisado que contém a instrumentação padrão e complementar de instalação, mantendo backend Go e sandbox JAR compilados do mesmo snapshot.
+- Não foi alterada a referência do runtime Java verificado nem o modo de isolamento do Moku Test. O workflow continua compilando o backend e o sandbox do fork Tsunagu, validando SHA-256 do runtime e empacotando o identificador isolado `io.github.MokuProject.Moku.Test`.
+- Commit Moku: `b04112653be62128b17c85000527786a20966f10` — `ci(windows): bundle extension diagnostics backend`.
+- A mudança no próprio workflow disparou automaticamente o Windows Test Installer #17 / run `50450744952`, com checkout do Moku concluído e checkout da revisão Tsunagu `988d5e9` em andamento na última consulta. **O artefato ainda não deve ser considerado produzido ou aprovado enquanto o job não concluir e fizer upload.**
+- Moku Desktop Validation #322 / run `50450744930` também foi disparado no novo head; estava em andamento na última consulta. O último CI funcional aprovado antes desta mudança de workflow é #319 / run `50450284965`, com diagnósticos, traduções, testes unitários e build de produção aprovados.
+
+### Tsunagu e segurança
+- Nenhum código backend ou sandbox foi alterado nesta rodada; foi selecionada a revisão existente `988d5e9` após comparar com o antigo pin e conferir que ela contém os pontos de telemetria esperados.
+- A branch Tsunagu permanece `work/windows-desktop`; a referência usada no instalador é um SHA revisado, não um checkout flutuante.
+- A instalação normal, banco, backups e biblioteca original do Suwayomi não foram usados ou modificados. Nenhum código foi enviado para `main` ou upstream.
+
+### Próxima etapa
+1. Acompanhar o Windows Test Installer #17 até concluir compilação Go, sandbox JAR, runtime, Tauri e upload do instalador.
+2. Confirmar o CI Moku #322.
+3. Se o artefato for publicado, registrar nome/tamanho/expiração e deixar a próxima validação integrada acontecer no perfil Moku Test isolado; não importar backup nem apontar para a biblioteca original.
+4. Usar a nova build para coletar os dois relatórios filtrados e a métrica de abertura de obra, então selecionar a correção funcional baseada na evidência.
