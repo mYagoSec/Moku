@@ -45,6 +45,7 @@ class DownloadStore {
   private lastStoragePath = "";
   private lastStorageCheckAt = 0;
   private storageInfoGeneration = 0;
+  private storageInfoInFlight: Promise<void> | null = null;
   private lastSample:   SpeedSample | null = null;
   private prevQueue:    Download[] = [];
   private autoRetryHnd: AutoRetryHandle | null = null;
@@ -83,6 +84,7 @@ class DownloadStore {
       if (this.lastStoragePath) this.storageInfoGeneration++;
       this.lastStoragePath = "";
       this.lastStorageCheckAt = 0;
+      this.storageInfoInFlight = null;
       this.freeBytes = null;
       this.storageWarning = false;
       return;
@@ -90,6 +92,9 @@ class DownloadStore {
 
     const now = Date.now();
     if (!shouldRefreshStorageInfo(this.lastStoragePath, this.lastStorageCheckAt, path, now, STORAGE_INFO_REFRESH_MS)) {
+      // If another poll is already refreshing the current path, don't let a storage
+      // guard make a decision with the previous path's capacity or an unknown value.
+      if (this.storageInfoInFlight) await this.storageInfoInFlight;
       // The disk figure can be reused, but the queue estimate still changes on each poll.
       this.storageWarning = this.freeBytes !== null && estimateQueueBytes(this.queue) > this.freeBytes * 0.95;
       return;
@@ -102,16 +107,27 @@ class DownloadStore {
     }
     this.lastStorageCheckAt = now;
     const generation = this.storageInfoGeneration;
+    const request = (async () => {
+      try {
+        const info = await tsunagu.storageInfo();
+        // Ignore a response from a server/path that changed while this request was in flight.
+        if (generation !== this.storageInfoGeneration || path !== (settingsState.settings.serverDownloadsPath ?? "")) return;
+        this.freeBytes      = info.freeBytes;
+        this.storageWarning = estimateQueueBytes(this.queue) > info.freeBytes * 0.95;
+      } catch { }
+    })();
+    this.storageInfoInFlight = request;
     try {
-      const info = await tsunagu.storageInfo();
-      // Ignore a response from a server/path that changed while this request was in flight.
-      if (generation !== this.storageInfoGeneration || path !== (settingsState.settings.serverDownloadsPath ?? "")) return;
-      this.freeBytes      = info.freeBytes;
-      this.storageWarning = estimateQueueBytes(this.queue) > info.freeBytes * 0.95;
-    } catch { }
+      await request;
+    } finally {
+      if (this.storageInfoInFlight === request) this.storageInfoInFlight = null;
+    }
   }
 
   private async guardStorage(queueAfter: Download[]): Promise<boolean> {
+    // Refresh immediately when the configured path changed, even if the Downloads
+    // drawer is closed and the global queue poll hasn't run since the relocation.
+    await this.syncFreeBytes();
     if (this.freeBytes === null) return true;
     if (estimateQueueBytes(queueAfter) <= this.freeBytes * 0.95) return true;
     return confirmStorageOverrun();
@@ -190,6 +206,7 @@ class DownloadStore {
     this.storageInfoGeneration++;
     this.lastStoragePath = "";
     this.lastStorageCheckAt = 0;
+    this.storageInfoInFlight = null;
     this.freeBytes = null;
     this.storageWarning = false;
   }
