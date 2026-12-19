@@ -47,6 +47,7 @@ export interface Manga {
   source?: { id: string; name: string; displayName: string; isNsfw?: boolean; iconUrl?: string | null } | null
   sourceName?: string | null
   extensionRemovedAt?: string | null
+  chaptersSyncedAt?: string | null
   chapters?: { totalCount: number }
   metadata?: Partial<import('#lib/server-adapters/types.ts').MediaMetadata> | null
   trackLinks?: import('#lib/server-adapters/types.ts').TrackLink[]

@@ -1,6 +1,7 @@
 import type { Manga } from "#lib/types/index.ts";
 import type { SearchResult, Extension, FilterNode, FilterInput } from "#lib/server-adapters/types.ts";
 import type { Source } from "#lib/types/index.ts";
+import { findSyncedSourceChapterStats } from "./sourceChapterStats.ts";
 import { canonicalLang } from "#lib/core/lang.ts";
 import { matchesStatus } from "./tagSearch.ts";
 import type { TagMode } from "./tagSearch.ts";
@@ -125,6 +126,16 @@ export function toBrowseManga(
   sourceId?: string,
   contentType?: "MANGA" | "NOVEL" | "ANIME",
 ): Manga {
+  // A search result already identifies the exact source entry. Reuse its
+  // local chapter count only when that source inventory has been synchronized.
+  const sourceStats = r.sources?.find((source) =>
+    source.extensionId === extensionId && source.externalId === r.externalId
+  );
+  const chaptersSyncedAt = sourceStats?.chaptersSyncedAt ?? null;
+  const syncedChapterCount = chaptersSyncedAt !== null
+    ? Math.max(0, Math.trunc(sourceStats?.chapterCount ?? 0))
+    : undefined;
+
   return {
     id:             r.id,
     title:          r.title,
@@ -136,6 +147,8 @@ export function toBrowseManga(
     sourceId:       sourceId ?? extensionId,
     sourceEntryId:  r.externalId,
     extensionId,
+    chapters:       syncedChapterCount === undefined ? undefined : { totalCount: syncedChapterCount },
+    chaptersSyncedAt,
     metadata:       r.metadata?.coverUrl ? { coverUrl: r.metadata.coverUrl } : undefined,
     names:          r.names?.length ? r.names : undefined,
   };

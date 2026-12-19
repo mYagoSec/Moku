@@ -926,7 +926,12 @@
                     <div class="srchFooter">
                       <p class="srchTitle">{m.title}</p>
                       {#if m.extensionId && m.sourceEntryId && !kw_anyLoading}
-                        <ChapterCompleteness extensionId={m.extensionId} sourceEntryId={m.sourceEntryId} variant="overlay" />
+                        <ChapterCompleteness
+                          extensionId={m.extensionId}
+                          sourceEntryId={m.sourceEntryId}
+                          chapterCount={m.chapters?.totalCount}
+                          variant="overlay"
+                        />
                       {/if}
                     </div>
                   </div>

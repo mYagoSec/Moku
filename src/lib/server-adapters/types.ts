@@ -183,6 +183,12 @@ export interface SearchResult {
 	genres: string[]
 	metadata?: { coverUrl: string | null } | null
 	names?: TitleName[] | null
+	sources?: Array<{
+		extensionId: string | null
+		externalId: string
+		chapterCount: number
+		chaptersSyncedAt: string | null
+	}> | null
 }
 
 export interface SearchResponse {

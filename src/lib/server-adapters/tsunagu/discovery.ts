@@ -4,9 +4,37 @@ import type { SearchResponse, SourceDetails, PreviewChapter, RecentChapter, Filt
 import { buildFilterNodeSelectionSet, hasFilterNodesBeyondQueryDepth, normalizeFilterNodes, FILTER_NODE_MAX_GROUP_DEPTH } from './filterQuery.ts'
 
 const resolvedMediaSourcesSupport = new Map<string, boolean>()
+const searchMediaSourcesSupport = new Map<string, boolean>()
 
 function isValidationError(e: unknown): boolean {
 	return e instanceof GraphQLError && e.code === 'GRAPHQL_VALIDATION_FAILED'
+}
+
+type SearchResponseField = 'search' | 'popularManga' | 'localSourceSearch' | 'latestUpdates'
+
+const SEARCH_SOURCE_STATS_FIELDS = 'sources { extensionId externalId chapterCount chaptersSyncedAt }'
+
+async function fetchSearchResponse(
+	field: SearchResponseField,
+	buildQuery: (includeSourceStats: boolean) => string,
+	variables: Record<string, unknown>,
+	signal?: AbortSignal,
+): Promise<SearchResponse> {
+	const server = baseUrl()
+	const includeSourceStats = searchMediaSourcesSupport.get(server) !== false
+	const execute = (withSourceStats: boolean) =>
+		gql<Record<SearchResponseField, SearchResponse>>(buildQuery(withSourceStats), variables, server, signal)
+
+	try {
+		const data = await execute(includeSourceStats)
+		if (includeSourceStats) searchMediaSourcesSupport.set(server, true)
+		return data[field]
+	} catch (e) {
+		if (!includeSourceStats || !isValidationError(e)) throw e
+		searchMediaSourcesSupport.set(server, false)
+		const data = await execute(false)
+		return data[field]
+	}
 }
 
 export const discovery = {
@@ -75,64 +103,72 @@ export const discovery = {
 		return data.resolveMedia
 	},
 
-	async search(extensionId: string, query: string, page?: number, filters?: FilterInput[], signal?: AbortSignal): Promise<SearchResponse> {
-		const data = await gql<{ search: SearchResponse }>(
-			`query Search($extensionId: ID!, $query: String!, $page: Int, $filters: [FilterInput!]) {
+	search(extensionId: string, query: string, page?: number, filters?: FilterInput[], signal?: AbortSignal): Promise<SearchResponse> {
+		return fetchSearchResponse(
+			'search',
+			(includeSourceStats) => `query Search($extensionId: ID!, $query: String!, $page: Int, $filters: [FilterInput!]) {
 				search(extensionId: $extensionId, query: $query, page: $page, filters: $filters) {
-					results { id externalId title thumbnailUrl inLibrary status genres metadata { coverUrl } names { name origin kind } }
+					results {
+						id externalId title thumbnailUrl inLibrary status genres metadata { coverUrl } names { name origin kind }
+						${includeSourceStats ? SEARCH_SOURCE_STATS_FIELDS : ''}
+					}
 					hasNextPage
 				}
 			}`,
 			{ extensionId, query, page, filters },
-			baseUrl(),
-			signal
+			signal,
 		)
-		return data.search
 	},
 
-	async popularManga(extensionId: string, page?: number, signal?: AbortSignal): Promise<SearchResponse> {
-		const data = await gql<{ popularManga: SearchResponse }>(
-			`query PopularManga($extensionId: ID!, $page: Int) {
+	popularManga(extensionId: string, page?: number, signal?: AbortSignal): Promise<SearchResponse> {
+		return fetchSearchResponse(
+			'popularManga',
+			(includeSourceStats) => `query PopularManga($extensionId: ID!, $page: Int) {
 				popularManga(extensionId: $extensionId, page: $page) {
-					results { id externalId title thumbnailUrl inLibrary status genres metadata { coverUrl } }
+					results {
+						id externalId title thumbnailUrl inLibrary status genres metadata { coverUrl }
+						${includeSourceStats ? SEARCH_SOURCE_STATS_FIELDS : ''}
+					}
 					hasNextPage
 				}
 			}`,
 			{ extensionId, page },
-			baseUrl(),
-			signal
+			signal,
 		)
-		return data.popularManga
 	},
 
-	async localSourceSearch(query?: string, page?: number, signal?: AbortSignal): Promise<SearchResponse> {
-		const data = await gql<{ localSourceSearch: SearchResponse }>(
-			`query LocalSourceSearch($query: String, $page: Int) {
+	localSourceSearch(query?: string, page?: number, signal?: AbortSignal): Promise<SearchResponse> {
+		return fetchSearchResponse(
+			'localSourceSearch',
+			(includeSourceStats) => `query LocalSourceSearch($query: String, $page: Int) {
 				localSourceSearch(query: $query, page: $page) {
-					results { id externalId title thumbnailUrl inLibrary status genres metadata { coverUrl } }
+					results {
+						id externalId title thumbnailUrl inLibrary status genres metadata { coverUrl }
+						${includeSourceStats ? SEARCH_SOURCE_STATS_FIELDS : ''}
+					}
 					hasNextPage
 				}
 			}`,
 			{ query, page },
-			baseUrl(),
-			signal
+			signal,
 		)
-		return data.localSourceSearch
 	},
 
-	async latestUpdates(extensionId: string, page?: number, signal?: AbortSignal): Promise<SearchResponse> {
-		const data = await gql<{ latestUpdates: SearchResponse }>(
-			`query LatestUpdates($extensionId: ID!, $page: Int) {
+	latestUpdates(extensionId: string, page?: number, signal?: AbortSignal): Promise<SearchResponse> {
+		return fetchSearchResponse(
+			'latestUpdates',
+			(includeSourceStats) => `query LatestUpdates($extensionId: ID!, $page: Int) {
 				latestUpdates(extensionId: $extensionId, page: $page) {
-					results { id externalId title thumbnailUrl inLibrary status genres metadata { coverUrl } }
+					results {
+						id externalId title thumbnailUrl inLibrary status genres metadata { coverUrl }
+						${includeSourceStats ? SEARCH_SOURCE_STATS_FIELDS : ''}
+					}
 					hasNextPage
 				}
 			}`,
 			{ extensionId, page },
-			baseUrl(),
-			signal
+			signal,
 		)
-		return data.latestUpdates
 	},
 
 	async sourcePreferences(extensionId: string): Promise<SourcePreference[]> {

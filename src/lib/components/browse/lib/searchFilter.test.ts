@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { reconcileShuffledOrder, shuffleItems } from "#lib/components/browse/lib/shuffle.ts";
 import { runConcurrent } from "#lib/components/browse/lib/concurrentTasks.ts";
+import { findSyncedSourceChapterStats } from "#lib/components/browse/lib/sourceChapterStats.ts";
 import {
   buildTagSearchPlans,
   isNativeTagFilterAuthoritative,
@@ -330,4 +331,18 @@ test("runConcurrent supports a smaller worker budget for background tasks", asyn
     2,
   );
   assert.equal(maximumActive, 2);
+});
+
+
+test("source chapter count lookup requires an exact source identity and synced inventory", () => {
+  const sources = [
+    { extensionId: "extension-a", externalId: "entry", chapterCount: 80, chaptersSyncedAt: "2026-12-18T10:00:00Z" },
+    { extensionId: "extension-b", externalId: "entry", chapterCount: 15, chaptersSyncedAt: null },
+  ];
+
+  assert.deepEqual(findSyncedSourceChapterStats(sources, "extension-a", "entry"), {
+    chapterCount: 80,
+    chaptersSyncedAt: "2026-12-18T10:00:00Z",
+  });
+  assert.equal(findSyncedSourceChapterStats(sources, "extension-b", "entry"), null);
 });
