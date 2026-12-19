@@ -704,3 +704,17 @@ Nenhum instalador normal foi gerado; nenhum dado ou banco original do Suwayomi f
 
 ### Próxima tarefa
 - Na próxima build integrada de teste, usar os três fluxos (catálogo, URL externa e arquivo local) e comparar `extension_perf` do Backend Log com as amostras cliente em Configurações → Desempenho. Aproveitar a mesma rodada para reproduzir a abertura de uma obra problemática e correlacionar `series.resolve_media_id`, `graphql.failure.*`, `series.metadata` e `series.chapter_inventory`. Corrigir a causa indicada pelos dados, sem suposições e sem gerar instalador para cada ajuste pequeno.
+
+
+## 26. Biblioteca progressiva e medição da primeira carga (19/12/2026)
+
+- Identificado no código: o carregamento inicial aguardava três consultas em um `Promise.all` — lista principal, downloads órfãos e pastas — antes de publicar os itens. A consulta principal podia terminar e, mesmo assim, a interface continuar sem lista por causa de uma consulta auxiliar.
+- Moku agora publica as obras logo após `tsunagu.library()` concluir e aplica downloads órfãos/pastas em seguida. A promise de `loadLibrary()` mantém o contrato de aguardar o conjunto completo para os chamadores existentes.
+- Preservados migração de preferências antigas, IDs, deduplicação por identidade do objeto, downloads órfãos já visíveis e associações de pastas. Falha auxiliar não descarta a lista principal; erro é exposto e a ausência de TTL bem-sucedido permite tentar novamente.
+- Adicionados spans `library.load`, `library.load.primary` e `library.load.auxiliary`; helper sem dependência de Svelte e três testes de ordem/falhas.
+- Commits Moku: `03a584c157685ccb2ef7560af3ba9413d5c0d64b` e `687bec96d3fe74ffc80e1ec5e708220c37b337ca`.
+- CI Moku #309 / run `50447778358`: **success** em Svelte/TypeScript, i18n, testes unitários e build de produção.
+- Ainda não há medição de uma sessão real do usuário; portanto, a causa raiz do tempo de abertura permanece a confirmar. Sem instalador, teste manual Windows ou alteração dos dados do Suwayomi.
+
+### Próxima tarefa
+- Na próxima rodada integrada, abrir Biblioteca após inicialização limpa e comparar `library.load.primary`, `library.load.auxiliary` e `library.load`. Usar a diferença para decidir se o gargalo está no backend/paginação, consultas auxiliares ou processamento/renderização do frontend. Na mesma sessão, reproduzir a abertura de obra problemática e guardar amostras GraphQL/chapters e Backend Log das instalações de extensão.
