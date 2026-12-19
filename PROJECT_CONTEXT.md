@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 19/12/2026  
-**Estado atual:** Moku: catálogo de extensões independente do idioma global, busca Keyword com concorrência/cancelamento, inventário secundário/priorizado, abertura antecipada de metadados, recuperação de Tags, retry de capítulos, filtros reposicionados, telemetria de instalação, diagnóstico GraphQL seguro, publicação antecipada da biblioteca e medição granular das consultas auxiliares; commit mais recente `8835b690618b3ed6c745d4cb2e25a9160dbf92a3`, CI #313 / run `50448468663` **success** (Svelte/TypeScript, i18n, testes unitários e build de produção). Tsunagu: telemetria de instalação padrão, URL externa e arquivo local no commit `988d5e9d1e359e990d92bade3dc195b8ef66732c`; push #206 / run `50439390591` e PR #207 / run `50439394887` **success** em backend, cross-compile e sandbox; PR #211 / run `50448011724`: backend `build / vet / test`, cross-compile e sandbox `gradle test` concluídos com sucesso, execução ainda em encerramento do runner na última consulta. Documentação Moku #305 / run `50439716385`, Tsunagu #208 / run `50439724549` e Tsunagu PR #209 / run `50447231071` concluídas com sucesso. Os dois PROJECT_CONTEXT.md permanecem byte a byte idênticos. A causa real dos erros de abertura e o gargalo de instalação ainda dependem de métricas/logs numa execução integrada do Moku Windows. Nenhum instalador foi gerado nesta rodada, nenhum teste manual Windows foi alegado e os dados originais do Suwayomi permanecem intactos.  
+**Estado atual:** Moku: catálogo de extensões independente do idioma global, busca Keyword com concorrência/cancelamento, inventário secundário/priorizado, abertura antecipada de metadados, recuperação de Tags, retry de capítulos, filtros reposicionados, telemetria de instalação, diagnóstico GraphQL seguro, publicação antecipada da biblioteca, medição granular das consultas auxiliares e exportação JSON segura das métricas; commit mais recente `06c613633d6f6913ae56476ba0a8421198ceaf5a`, CI #315 / run `50449641828` **in_progress** na última consulta (código, teste unitário, UI e traduções). Tsunagu: telemetria de instalação padrão, URL externa e arquivo local no commit `988d5e9d1e359e990d92bade3dc195b8ef66732c`; push #206 / run `50439390591` e PR #207 / run `50439394887` **success** em backend, cross-compile e sandbox; PR #211 / run `50448011724`: backend `build / vet / test`, cross-compile e sandbox `gradle test` concluídos com sucesso, execução ainda em encerramento do runner na última consulta. Documentação Moku #305 / run `50439716385`, Tsunagu #208 / run `50439724549` e Tsunagu PR #209 / run `50447231071` concluídas com sucesso. Os dois PROJECT_CONTEXT.md permanecem byte a byte idênticos. A causa real dos erros de abertura e o gargalo de instalação ainda dependem de métricas/logs numa execução integrada do Moku Windows. Nenhum instalador foi gerado nesta rodada, nenhum teste manual Windows foi alegado e os dados originais do Suwayomi permanecem intactos.  
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -3619,3 +3619,28 @@ Nenhum dado original do Suwayomi foi alterado; nenhuma obra ou backup foi import
 2. Na mesma sessão, testar instalação pelo catálogo, URL externa e arquivo local; correlacionar as amostras cliente em Configurações → Desempenho com linhas `extension_perf` do Backend Log.
 3. Reproduzir uma obra que apresentou erro e observar `series.resolve_media_id`, `graphql.failure.*`, `series.metadata` e `series.chapter_inventory`, sem compartilhar URLs, credenciais ou conteúdo privado.
 4. Só escolher a próxima correção funcional depois de comparar esses dados reais; não inferir a causa a partir de uma duração isolada ou de mensagens genéricas. Manter a validação agrupada, sem gerar instalador para cada ajuste pequeno.
+
+
+## 100. Décima terceira rodada — exportação local e segura do relatório de desempenho (19/12/2026)
+
+### Moku — copiar a sessão completa de medições
+- A aba Configurações → Desempenho agora possui a ação **Copy JSON**, que copia o relatório da sessão atual para a área de transferência.
+- O relatório contém versão do formato, horário de geração, totais de requisições/falhas, agregados por nome de operação e até 160 amostras recentes. A exportação solicita até 80 operações e 160 amostras, acima dos limites da visualização resumida.
+- Novo helper `buildPerformanceMetricsReport()` faz uma projeção explícita por allowlist: operação, contagem, falhas e latências; nome interno da amostra, duração, contagem de requisições, status e timestamp. Não exporta IDs internos, consultas/variáveis GraphQL, URLs, mensagens de exceção, nomes/títulos da biblioteca, conteúdo, credenciais ou configurações.
+- A cópia usa a API de clipboard já empregada pelo formulário de Bug Report. A UI exibe estado de sucesso ou indisponibilidade do clipboard; o botão fica desabilitado quando a sessão não contém dados.
+- Adicionadas traduções das três mensagens do botão/resultado em `en.json` e `zh-CN.json`.
+- Novo teste em `performanceMetrics.test.ts` verifica versão/horário, agregados, lista de campos exportados e ausência de campos internos/payloads.
+- Commit Moku: `06c613633d6f6913ae56476ba0a8421198ceaf5a`.
+- CI Moku #315 / run `50449641828`: **in_progress** na última consulta; o runner tinha iniciado a configuração do job. Ainda não marcar a exportação como aprovada até o CI terminar.
+
+### Tsunagu, integração e segurança
+- Nenhuma alteração de código no Tsunagu: a exportação serializa somente métricas que já são coletadas localmente no Moku. Nenhuma mudança de REST/GraphQL, backend, sandbox ou banco.
+- Nenhuma medição de uma sessão Windows foi presumida. O relatório facilita compartilhar as amostras depois da execução integrada, mas não substitui a captura do Backend Log para as fases `extension_perf`.
+- Nenhum instalador gerado, nenhum teste manual Windows alegado e nenhum dado/back-up/banco original do Suwayomi alterado ou importado. `main` e upstreams permanecem intocados.
+- Os dois arquivos `PROJECT_CONTEXT.md` devem permanecer byte a byte idênticos.
+
+### Próxima etapa
+1. Confirmar CI Moku #315; se falhar, corrigir antes de prosseguir.
+2. No Moku Test/Windows, abrir Biblioteca após inicialização fria, aguardar as chamadas auxiliares e copiar o relatório em Configurações → Desempenho. Comparar `library.load.primary`, `library.load.orphaned_downloads`, `library.load.folders`, `library.load.auxiliary` e `library.load`.
+3. Na mesma sessão, testar instalação por catálogo, URL externa e arquivo local; usar o relatório JSON para métricas do cliente e o Backend Log para linhas `extension_perf`.
+4. Reproduzir uma obra problemática e observar `series.resolve_media_id`, `graphql.failure.*`, `series.metadata` e `series.chapter_inventory`. Corrigir somente a causa apontada pelos dados reais, sem tocar na biblioteca original do Suwayomi.
