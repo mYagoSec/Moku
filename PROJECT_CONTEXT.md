@@ -4828,3 +4828,29 @@ A rodada se concentrou em reduzir trabalho concorrente especulativo, publicar re
 - Moku código #417 e Tsunagu código #346/#347 estão verdes. Branches de desenvolvimento seguem `work/windows-desktop`; nenhum commit foi direcionado a `main` ou aos upstreams.
 - A medição real no Windows ainda é necessária: comparar Biblioteca parada com Downloads fechado/aberto, confirmar a atualização de espaço livre e o aviso após enfileirar/remover tarefas, trocar o caminho e reconectar outro servidor; depois verificar download ativo, pausa e Auto Retry. Separar processos WebView, backend Go e JVM, sem atribuir ganhos de CPU/RAM antes da medição.
 - Nenhum instalador foi gerado. Nenhuma medição ou execução manual no Windows foi presumida. Nenhum banco, backup ou dado original do Suwayomi foi acessado, importado, modificado ou sobrescrito.
+
+
+## 58. Fechamento dos workflows e revisão adicional dos timers (19/12/2026)
+
+### CI e estado atual
+
+- Moku Desktop Validation #418 (run `50538189475`, commit documental `f6ac2358ff17373fbc3b8aef6e3bbe0928b5b28b`): **success**. Diagnósticos Svelte/TypeScript, verificações de tradução, testes unitários e build de produção concluíram sem falhas.
+- Tsunagu PR CI #349 (run `50538210545`, commit documental `55f6867047e4926faf552377271e8d4270f3182e`): **success**. Backend `build / vet / test`, cross-compile, sandbox `gradle test` e todas as etapas de encerramento/cleanup concluíram com sucesso.
+- Os workflows de código já registrados na seção 57 permanecem verdes: Moku #417 e Tsunagu #346/#347. O único teste antigo não verde citado no histórico foi corrigido e não representa o estado atual.
+- Branches continuam em `work/windows-desktop`, sem commits em `main` ou nos upstreams. A comparação mais recente antes deste checkpoint documental indicava Moku **499 ahead / 0 behind** e Tsunagu **338 ahead / 0 behind** em relação a `main`.
+- Tsunagu PR #1 continua aberto, draft, base `main`, e **não deve ser mesclado**. O PR permanece como trilha de validação/revisão, não como autorização de merge.
+
+### Auditoria estática de execução ociosa
+
+- Moku: o loop de status global usa um único `setTimeout` recursivo. A política é 1,5 s durante trabalho real de download, 10 s com a gaveta aberta e sem trabalho, e 30 s em repouso/oculto. A mudança de visibilidade e a abertura da gaveta podem antecipar a próxima consulta; não foi encontrado um segundo loop concorrente.
+- Moku: o Auto Retry só inicia quando a preferência opt-in está ligada, usa espera de 20 s e limpa o timer ao ser desligado. O estado da fila não é varrido em loop rápido quando o recurso está desativado.
+- Moku: as consultas de status da atualização automática ao abrir o app só ocorrem enquanto a atualização está rodando (cadência de 3 s); a atualização manual da Biblioteca consulta a cada 1,5 s somente enquanto o servidor informa que ainda está trabalhando. Não há consulta recorrente desse tipo no estado ocioso.
+- Moku: `loadLibrary()` mantém TTL de 20 s e compartilha chamadas comuns em andamento; os carregamentos forçados usam sequência para impedir que resultados antigos sobrescrevam um carregamento mais novo. A Biblioteca mantém janela virtualizada no grid/lista, portanto a quantidade de cards montados é limitada à janela visível.
+- Tsunagu: os workers de download continuam orientados a eventos por `wakeCh`; quando a fila fica vazia, os workers dormem em vez de consultar o banco em um timer. O teste `TestIdleWorkersWaitForWake` já cobre esse comportamento. A automação agendada inicia após um atraso de 2 min e usa tick de 10 min; as tarefas de manutenção de cache existentes mantêm limites/TTL registrados anteriormente.
+- Resultado da auditoria: não surgiu outro timer ocioso claramente excessivo que justifique alteração segura sem dados de uso. Nenhuma otimização adicional de comportamento foi feita nesta etapa.
+
+### Próxima validação necessária
+
+- Continua pendente a medição local no Windows: CPU/RAM por processo (WebView, backend Go e JVM), Biblioteca aberta e inativa, Downloads fechado/aberto com fila vazia, transição ativo/pausado, atualização de espaço livre/aviso e Auto Retry opt-in.
+- A inspeção estática e os workflows Linux/Nix não substituem essa medição no PC real. Não registrar ganhos de CPU/RAM antes de medir.
+- Nenhum instalador foi gerado. Nenhum banco, backup ou dado original do Suwayomi foi acessado, importado, modificado ou sobrescrito.
