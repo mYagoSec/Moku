@@ -2,12 +2,9 @@
 export const KEYWORD_SEARCH_DEBOUNCE_MS = 220;
 
 /** Number of results rendered per source before the rail grows on scroll. */
-export const KEYWORD_GROUP_RENDER_PAGE = 12;
+export const KEYWORD_GROUP_RENDER_PAGE = 6;
 
-/**
- * Old in-memory snapshots may have been saved with the previous six-card limit.
- * Raise those snapshots to the new minimum while preserving already-expanded lists.
- */
+/** Start with a compact rail while preserving searches the user already expanded. */
 export function initialKeywordRenderCount(savedCount?: number | null): number {
   const normalizedSavedCount = Number.isFinite(savedCount)
     ? Math.max(0, Math.floor(savedCount as number))

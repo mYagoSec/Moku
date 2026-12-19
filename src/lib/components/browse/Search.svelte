@@ -214,11 +214,18 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
         }, signal);
 
         if (signal.aborted) return;
+        // Reveal a balanced first slice from the sources that have completed so far.
+        // The full result set is merged after the batch has finished.
         popular_push(interleavePopularResults(batch.slice(0, offset + sourceBatch.length).map((source) => ({
           sourceId: source.id,
-          items: coverFirst(resultsBySource.get(source.id) ?? []),
+          items: coverFirst(resultsBySource.get(source.id) ?? []).slice(0, 4),
         }))));
       }
+
+      popular_push(interleavePopularResults(batch.map((source) => ({
+        sourceId: source.id,
+        items: coverFirst(resultsBySource.get(source.id) ?? []),
+      }))));
 
       if (request === 0 && popularFirstPageFinish) {
         const firstPageCount = [...resultsBySource.values()].reduce((sum, items) => sum + items.length, 0);
