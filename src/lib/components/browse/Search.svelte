@@ -520,12 +520,19 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   $effect(() => {
     if (page.url.pathname !== "/browse" || loadingSources) return;
     const tab = urlTab;
+    const query = urlQuery.trim();
     const sources = allSources;
     const popular = popularSources;
     if (tab !== "keyword" && sources.length === 0) return;
     untrack(() => {
-      if (tab === "keyword") popularStart(popular);
-      else if (tab === "tag") startSourceCacheBuild();
+      if (tab === "keyword" && query) {
+        // Keyword requests take priority; discard the in-flight Popular batch.
+        resetPopularState();
+      } else if (tab === "keyword") {
+        popularStart(popular);
+      } else if (tab === "tag") {
+        startSourceCacheBuild();
+      }
     });
   });
 
