@@ -247,7 +247,7 @@
                   <button
                     class="toggle" class:toggle-on={checked}
                     disabled={isSaving}
-                    role="switch" aria-checked={checked}
+                    role="switch" aria-checked={checked} aria-label={pref.title}
                     onclick={() => send(pref.key, String(!checked))}
                   >
                     {#if isSaving}

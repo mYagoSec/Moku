@@ -194,7 +194,9 @@
     {#each FOLDER_TYPES as ft}
       {@const on = types.includes(ft.id)}
       <button class="s-btn-icon s-type-chip" class:active={on} class:all={!types.length}
-        aria-pressed={on} onclick={() => toggleFolderType(f, ft.id)}
+        aria-pressed={on}
+        aria-label={on ? t('settings.folders.stopShowingFor', { type: t(ft.label) }) : t('settings.folders.showFor', { type: t(ft.label) })}
+        onclick={() => toggleFolderType(f, ft.id)}
         title={on ? t('settings.folders.stopShowingFor', { type: t(ft.label) }) : t('settings.folders.showFor', { type: t(ft.label) })}>
         <ft.icon size={13} weight={on ? 'fill' : 'light'} />
       </button>
@@ -244,10 +246,10 @@
                   <span class="s-folder-badge">{t('settings.folders.builtIn')}</span>
                   <div class="s-folder-actions">
                     {@render typeChips(f)}
-                    <button class="s-btn-icon" class:muted={hidden} onclick={() => toggleHidden(id)} title={hidden ? t('settings.folders.showTab') : t('settings.folders.hideTab')}>
+                    <button class="s-btn-icon" class:muted={hidden} onclick={() => toggleHidden(id)} aria-label={hidden ? t('settings.folders.showTab') : t('settings.folders.hideTab')} title={hidden ? t('settings.folders.showTab') : t('settings.folders.hideTab')}>
                       {#if hidden}<EyeSlash size={13} weight="light" />{:else}<Eye size={13} weight="light" />{/if}
                     </button>
-                    <button class="s-btn-icon s-btn-icon-lock" disabled title={t('settings.folders.builtInLocked')}><Lock size={12} weight="light" /></button>
+                    <button class="s-btn-icon s-btn-icon-lock" disabled aria-label={t('settings.folders.builtInLocked')} title={t('settings.folders.builtInLocked')}><Lock size={12} weight="light" /></button>
                   </div>
 
                 {:else if isBuiltin}
@@ -258,7 +260,7 @@
                   <span class="s-folder-name">{id === 'library' ? t('settings.folders.builtinSaved') : t('settings.folders.builtinDownloaded')}</span>
                   <span class="s-folder-badge">{t('settings.folders.builtIn')}</span>
                   <div class="s-folder-actions">
-                    <button class="s-btn-icon" class:muted={hidden} onclick={() => toggleHidden(id)} title={hidden ? t('settings.folders.showTab') : t('settings.folders.hideTab')}>
+                    <button class="s-btn-icon" class:muted={hidden} onclick={() => toggleHidden(id)} aria-label={hidden ? t('settings.folders.showTab') : t('settings.folders.hideTab')} title={hidden ? t('settings.folders.showTab') : t('settings.folders.hideTab')}>
                       {#if hidden}<EyeSlash size={13} weight="light" />{:else}<Eye size={13} weight="light" />{/if}
                     </button>
                     <button class="s-btn-icon s-btn-icon-lock" disabled title={t('settings.folders.builtInLocked')}><Lock size={12} weight="light" /></button>
@@ -269,10 +271,9 @@
                     <input class="s-input full" bind:value={editingName}
                       onkeydown={(e) => { if (e.key === 'Enter') commitEdit(); if (e.key === 'Escape') { editingId = null } }}
                       onblur={commitEdit} use:focusInput />
-                    <button class="s-btn-icon" onclick={commitEdit} title={t('common.save')}>✓</button>
+                    <button class="s-btn-icon" onclick={commitEdit} aria-label={t('common.save')} title={t('common.save')}>✓</button>
                   {:else}
-                    <div class="s-folder-identity" role="button" tabindex="0"
-                      onkeydown={(e) => e.key === 'Enter' && startEdit(f)}>
+                    <div class="s-folder-identity">
                       <span class="s-folder-icon">
                         <FolderSimple size={14} weight="light" />
                         <DotsSixVertical size={14} weight="bold" />
@@ -282,13 +283,14 @@
                     <span class="s-folder-count">{folderTitleCount(f)}</span>
                     <div class="s-folder-actions">
                       {@render typeChips(f)}
-                      <button class="s-btn-icon" class:muted={hidden} onclick={() => toggleHidden(id)} title={hidden ? t('settings.folders.showTab') : t('settings.folders.hideTab')}>
+                      <button class="s-btn-icon" class:muted={hidden} onclick={() => toggleHidden(id)} aria-label={hidden ? t('settings.folders.showTab') : t('settings.folders.hideTab')} title={hidden ? t('settings.folders.showTab') : t('settings.folders.hideTab')}>
                         {#if hidden}<EyeSlash size={13} weight="light" />{:else}<Eye size={13} weight="light" />{/if}
                       </button>
                       <button class="s-btn-icon"
                         class:active={f.includeInUpdate !== false}
                         class:inactive={f.includeInUpdate === false}
                         onclick={() => toggleFolderFlag(f, 'includeInUpdate')}
+                        aria-label={f.includeInUpdate !== false ? t('settings.folders.updateIncluded') : t('settings.folders.updateExcluded')}
                         title={f.includeInUpdate !== false ? t('settings.folders.updateIncluded') : t('settings.folders.updateExcluded')}>
                         {#if f.includeInUpdate !== false}<ArrowsClockwise size={13} weight="bold" />{:else}<ArrowsCounterClockwise size={13} weight="light" />{/if}
                       </button>
@@ -296,10 +298,11 @@
                         class:active={f.includeInDownload !== false}
                         class:inactive={f.includeInDownload === false}
                         onclick={() => toggleFolderFlag(f, 'includeInDownload')}
+                        aria-label={f.includeInDownload !== false ? t('settings.folders.downloadIncluded') : t('settings.folders.downloadExcluded')}
                         title={f.includeInDownload !== false ? t('settings.folders.downloadIncluded') : t('settings.folders.downloadExcluded')}>
                         <DownloadSimple size={13} weight={f.includeInDownload !== false ? 'bold' : 'light'} />
                       </button>
-                      <button class="s-btn-icon danger" onclick={() => deleteFolder(f)} title={t('settings.folders.deleteFolder')}>
+                      <button class="s-btn-icon danger" onclick={() => deleteFolder(f)} aria-label={t('settings.folders.deleteFolder')} title={t('settings.folders.deleteFolder')}>
                         <Trash size={12} weight="light" />
                       </button>
                     </div>
