@@ -133,12 +133,19 @@ class DownloadStore {
   }
 
   private async guardStorage(queueAfter: Download[]): Promise<boolean> {
-    // Refresh immediately when the configured path changed, even if the Downloads
-    // drawer is closed and the global queue poll hasn't run since the relocation.
-    await this.syncFreeBytes();
-    if (this.freeBytes === null) return true;
-    if (estimateQueueBytes(queueAfter) <= this.freeBytes * 0.95) return true;
-    return confirmStorageOverrun();
+    while (true) {
+      const path = settingsState.settings.serverDownloadsPath ?? "";
+      // Refresh immediately when the configured path changed, even if the Downloads
+      // drawer is closed and the global queue poll hasn't run since the relocation.
+      await this.syncFreeBytes();
+      if (path !== (settingsState.settings.serverDownloadsPath ?? "")) continue;
+      if (!path || this.freeBytes === null) return true;
+      if (estimateQueueBytes(queueAfter) <= this.freeBytes * 0.95) return true;
+      const allowed = await confirmStorageOverrun();
+      // The user may change the downloads path while the confirmation is open.
+      if (path !== (settingsState.settings.serverDownloadsPath ?? "")) continue;
+      return allowed;
+    }
   }
 
   detectTransitions(next: Download[], done: Download[]) {
