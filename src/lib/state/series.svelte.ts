@@ -16,6 +16,7 @@ import { goto }                                       from '$app/navigation'
 import { t }                                          from '#lib/i18n/index.svelte.ts'
 import { recordPerformanceSample, startPerformanceSpan } from '#lib/core/performance/performanceMetrics.ts'
 import { shouldSyncRemoteChapterInventory, type ChapterSyncMode } from '#lib/core/seriesChapterSync.ts'
+import { readingProgressFromChapters } from '#lib/core/chapterProgress.ts'
 
 const CHAPTER_TTL_MS = 2 * 60 * 1000
 const SERIES_TTL_MS  = 5 * 60 * 1000
@@ -161,27 +162,29 @@ class SeriesStore {
     this.#errors.delete(mediaId)
 
     try {
-      // Fetch stored chapters and reading progress locally. Opening a title must
-      // not download the remote chapter inventory when Tsunagu already has it.
-      const [storedChapters, readingProgress] = await Promise.all([
-        tsunagu.chapters(mediaId),
-        tsunagu.readingProgress(mediaId).catch(() => []),
-      ])
+      // Chapters and their reading progress are fetched together. Chapter.readingProgress
+      // uses Tsunagu's DataLoader, batching progress rows for the whole chapter list.
+      // This replaces a second GraphQL round trip per opened title.
+      const storedChapters = await tsunagu.chapters(mediaId)
       if (ctrl.signal.aborted) { measurementStatus = 'cancelled'; return }
 
       let chapters = storedChapters
+      let readingProgress = readingProgressFromChapters(storedChapters)
       let syncError: unknown = null
       if (shouldSyncRemoteChapterInventory(syncMode, storedChapters.length)) {
         try {
           // Remote sync is needed only for the first empty inventory or an
           // explicit user refresh/retry, never for routine local status refreshes.
           chapters = await tsunagu.syncChapters(mediaId)
+          readingProgress = readingProgressFromChapters(chapters)
         } catch (error) {
           if (ctrl.signal.aborted) { measurementStatus = 'cancelled'; return }
           syncError = error
           measurementStatus = 'partial'
-          // Preserve the local copy even when the remote source is unavailable.
+          // Preserve the local copy, including its batched reading state,
+          // even when the remote source is unavailable.
           chapters = storedChapters
+          readingProgress = readingProgressFromChapters(storedChapters)
         }
       }
       if (ctrl.signal.aborted) { measurementStatus = 'cancelled'; return }

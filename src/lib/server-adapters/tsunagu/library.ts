@@ -350,6 +350,7 @@ export const library = {
 			`query Chapters($mediaId: ID!) {
 					chapters(mediaId: $mediaId) {
 						id mediaId externalId title number scanlator sourceOrder uploadedAt completed downloaded pageCount pdfSource
+						readingProgress { id mediaId chapterId progress completed positionSeconds durationSeconds updatedAt }
 					}
 				}`,
 			{ mediaId },
@@ -363,6 +364,7 @@ export const library = {
 			`mutation SyncChapters($mediaId: ID!) {
 				syncChapters(mediaId: $mediaId) {
 					id mediaId externalId title number scanlator sourceOrder uploadedAt completed downloaded pageCount pdfSource
+						readingProgress { id mediaId chapterId progress completed positionSeconds durationSeconds updatedAt }
 				}
 			}`,
 			{ mediaId: libraryEntryId },
