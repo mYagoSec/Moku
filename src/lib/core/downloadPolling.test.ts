@@ -1,0 +1,27 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { hasActiveDownloadWork, hasPendingDownloadWork } from "#lib/core/downloadPolling.ts";
+
+function status(isRunning: boolean, queuedCount: number, downloadingCount: number) {
+  return { isRunning, queuedCount, downloadingCount };
+}
+
+test("an enabled downloader with an empty queue is idle", () => {
+  const current = status(true, 0, 0);
+  assert.equal(hasActiveDownloadWork(current), false);
+  assert.equal(hasPendingDownloadWork(current), false);
+});
+
+test("queued work is active only when the downloader is enabled", () => {
+  const paused = status(false, 3, 0);
+  const running = status(true, 3, 0);
+  assert.equal(hasPendingDownloadWork(paused), true);
+  assert.equal(hasActiveDownloadWork(paused), false);
+  assert.equal(hasActiveDownloadWork(running), true);
+});
+
+test("an in-flight download remains active while the queue is being paused", () => {
+  const current = status(false, 1, 1);
+  assert.equal(hasPendingDownloadWork(current), true);
+  assert.equal(hasActiveDownloadWork(current), true);
+});
