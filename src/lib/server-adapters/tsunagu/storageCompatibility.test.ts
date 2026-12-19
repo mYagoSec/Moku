@@ -22,6 +22,11 @@ test('sameStoragePath normalizes Windows UNC paths and casing', () => {
 	assert.equal(sameStoragePath('\\\\SERVER\\Share\\Media\\', '//server/share/media'), true)
 })
 
+test('sameStoragePath preserves a Windows drive root and keeps it distinct from drive-relative paths', () => {
+	assert.equal(sameStoragePath('C:\\', 'c:/'), true)
+	assert.equal(sameStoragePath('C:\\', 'c:'), false)
+})
+
 test('sameStoragePath preserves case sensitivity for POSIX paths', () => {
 	assert.equal(sameStoragePath('/srv/Media', '/srv/media'), false)
 	assert.equal(sameStoragePath('/srv/media/', '/srv/media'), true)
