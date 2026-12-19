@@ -12,7 +12,7 @@ import {
 import { startAutoRetry, type AutoRetryHandle } from "#lib/core/autoRetry.ts";
 import { runBulk, reportBulkFailures }           from "#lib/core/runBulk.ts";
 import { confirmStorageOverrun }                 from "#lib/core/ui/storageWarning.ts";
-import { hasActiveDownloadWork, hasPendingDownloadWork, hasAutoRetryWork, sameDownloaderStatus } from "#lib/core/downloadPolling.ts";
+import { hasActiveDownloadWork, hasPendingDownloadWork, hasAutoRetryWork, sameDownloaderStatus, shouldRefreshStorageInfo } from "#lib/core/downloadPolling.ts";
 
 const FULL_FETCH_IDLE_MS = 10_000;
 const STORAGE_INFO_REFRESH_MS = 10_000;
@@ -89,7 +89,11 @@ class DownloadStore {
     }
 
     const now = Date.now();
-    if (!shouldRefreshStorageInfo(this.lastStoragePath, this.lastStorageCheckAt, path, now, STORAGE_INFO_REFRESH_MS)) return;
+    if (!shouldRefreshStorageInfo(this.lastStoragePath, this.lastStorageCheckAt, path, now, STORAGE_INFO_REFRESH_MS)) {
+      // The disk figure can be reused, but the queue estimate still changes on each poll.
+      this.storageWarning = this.freeBytes !== null && estimateQueueBytes(this.queue) > this.freeBytes * 0.95;
+      return;
+    }
     if (path !== this.lastStoragePath) {
       this.storageInfoGeneration++;
       this.lastStoragePath = path;
