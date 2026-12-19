@@ -21,3 +21,28 @@ export function nextKeywordRenderCount(currentCount: number, availableCount: num
   const available = Number.isFinite(availableCount) ? Math.max(0, Math.floor(availableCount)) : 0;
   return Math.min(current + KEYWORD_GROUP_RENDER_PAGE, available);
 }
+
+/** Bound remote keyword requests so large source pools cannot overwhelm the sandbox. */
+export const KEYWORD_SEARCH_CONCURRENCY = 4;
+
+/** Run source tasks progressively with a fixed worker pool and cooperative cancellation. */
+export async function runKeywordTasks<T>(
+  items: readonly T[],
+  task: (item: T) => Promise<void>,
+  signal: AbortSignal,
+  concurrency = KEYWORD_SEARCH_CONCURRENCY,
+): Promise<void> {
+  let cursor = 0;
+  const workerCount = Math.min(
+    items.length,
+    Math.max(1, Math.floor(Number.isFinite(concurrency) ? concurrency : KEYWORD_SEARCH_CONCURRENCY)),
+  );
+  async function worker() {
+    while (!signal.aborted) {
+      const index = cursor++;
+      if (index >= items.length) return;
+      await task(items[index]).catch(() => {});
+    }
+  }
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
+}
