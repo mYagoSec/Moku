@@ -102,6 +102,7 @@
 
   const chapters        = $derived(mediaId ? seriesState.chaptersFor(mediaId) : [])
   const loadingChapters = $derived(mediaId ? seriesState.isLoadingChapters(mediaId) : false)
+  const chapterError    = $derived(mediaId ? seriesState.chapterError(mediaId) : null)
 
   const sortedChapters  = $derived(seriesState.activeChapterList)
   const chapterSortMode = $derived((get('chapterSortMode') ?? settingsState.settings.chapterSortMode) as ChapterSortMode)
@@ -360,14 +361,21 @@
     const id = mediaId
     refreshing = true
     try {
-      await tsunagu.syncChapters(id)
+      // loadChapters already owns the sync + stored-chapter fallback; avoid syncing twice.
       await seriesState.loadChapters(id, true)
+      const syncError = seriesState.chapterError(id)
+      if (syncError) throw new Error(syncError)
       addToast({ kind: 'success', title: t('series.detail.chaptersRefreshed'), body: t('series.detail.chaptersAvailable', { count: seriesState.chaptersFor(id).length }) })
     } catch (e) {
       addToast({ kind: 'error', title: t('series.detail.refreshFailed'), body: errorMessage(e) })
     } finally {
       refreshing = false
     }
+  }
+
+  async function retryChapterLoad() {
+    if (!mediaId || loadingChapters) return
+    await seriesState.loadChapters(mediaId, true)
   }
 
   function buildCtxItems(ch: Chapter, idx: number): MenuEntry[] {
@@ -516,6 +524,15 @@
       onOpenBookmark={(ch, page) => { if (!manga) return; readerState.jumpTo = { chapterId: ch.id, page }; seriesState.openReaderForChapter(ch, manga) }}
     />
 
+    {#if chapterError}
+      <div class="chapter-sync-error" role="alert" aria-live="assertive">
+        <span>{chapterError}</span>
+        <button type="button" disabled={loadingChapters} onclick={retryChapterLoad}>
+          {loadingChapters ? t('common.loading') : t('common.retry')}
+        </button>
+      </div>
+    {/if}
+
     <div class="chapter-gap-summary" role="status" aria-live="polite">
       {#if chapterGapSummary.state === 'loading'}
         <span>{t('series.chapterList.gapsChecking')}</span>
@@ -641,6 +658,10 @@
   .migration-return-banner button { flex-shrink: 0; padding: 5px 9px; border: 1px solid var(--accent-dim); border-radius: var(--radius-md); background: transparent; color: var(--accent-fg); font-family: var(--font-ui); font-size: var(--text-2xs); cursor: pointer; }
   .migration-return-banner button:hover { background: var(--accent-dim); }
   .list-wrap { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+  .chapter-sync-error { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); flex-shrink: 0; padding: 7px var(--sp-4); border-bottom: 1px solid var(--color-error); color: var(--color-error); font-family: var(--font-ui); font-size: var(--text-xs); line-height: 1.45; }
+  .chapter-sync-error span { min-width: 0; overflow-wrap: anywhere; }
+  .chapter-sync-error button { flex-shrink: 0; padding: 5px 9px; border: 1px solid currentColor; border-radius: var(--radius-md); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+  .chapter-sync-error button:disabled { opacity: .55; cursor: default; }
   .chapter-gap-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; flex-shrink: 0; padding: 6px var(--sp-4); border-bottom: 1px solid var(--border-dim); color: var(--text-muted); font-family: var(--font-ui); font-size: var(--text-2xs); line-height: 1.45; }
   .chapter-gap-summary strong { color: var(--color-warning, #d6a45c); font-weight: var(--weight-semibold); }
   .chapter-gap-range { white-space: nowrap; color: var(--text-faint); }
