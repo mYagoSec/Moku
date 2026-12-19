@@ -76,6 +76,23 @@ export function graphQLOperationName(query: string): string {
   return anonymous ? `anonymous-${anonymous[1]}` : "unknown";
 }
 
+/**
+ * Extracts only GraphQL response field names from an error path.
+ * Numeric list indices, messages, aliases containing user data and all other values are omitted.
+ */
+function safeGraphQLFailurePath(error: Error): string | null {
+  const detail = error as Error & { errors?: unknown[] };
+  const first = detail.errors?.[0];
+  if (!first || typeof first !== "object" || Array.isArray(first)) return null;
+
+  const path = (first as { path?: unknown }).path;
+  if (!Array.isArray(path)) return null;
+  const fields = path
+    .filter((part): part is string => typeof part === "string" && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(part))
+    .slice(0, 5);
+  return fields.length > 0 ? fields.join("_").slice(0, 120) : null;
+}
+
 function recordCompletedGraphQLRequest(
   name: string,
   durationMs: number,
@@ -152,7 +169,8 @@ export function graphQLFailureCategory(error: unknown): string {
   if (httpStatus) return `HTTP_${httpStatus[1]}`;
   if (error.message === "GraphQL request failed: the server sent no JSON") return "INVALID_RESPONSE";
   if (error instanceof TypeError) return "NETWORK";
-  return "REQUEST_ERROR";
+  const fieldPath = safeGraphQLFailurePath(error);
+  return fieldPath ? `REQUEST_ERROR_PATH_${fieldPath}` : "REQUEST_ERROR";
 }
 
 /** Counts a request when it starts, so a workflow span captures it even if it finishes later. */

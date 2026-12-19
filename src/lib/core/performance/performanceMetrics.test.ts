@@ -314,3 +314,30 @@ test("retains safe list-query failure timing when no repositories could be liste
     { operation: "repository_sync", stage: "total", durationMs: 5, count: 0, failures: 1, status: "error", concurrency: 4 },
   ]);
 });
+
+
+test("adds only safe GraphQL field paths to generic failure categories", () => {
+  const mediaError = Object.assign(new Error("private title, source URL and server message"), {
+    name: "GraphQLError",
+    errors: [{
+      message: "private title, source URL and server message",
+      path: ["media", "sources", 0, "chapters", "private title"],
+    }],
+  });
+  const category = graphQLFailureCategory(mediaError);
+  assert.equal(category, "REQUEST_ERROR_PATH_media_sources_chapters");
+  assert.equal(category.includes("private"), false);
+  assert.equal(category.includes("URL"), false);
+
+  const noPath = Object.assign(new Error("private backend message"), {
+    name: "GraphQLError",
+    errors: [{ message: "private backend message" }],
+  });
+  assert.equal(graphQLFailureCategory(noPath), "REQUEST_ERROR");
+
+  const invalidPath = Object.assign(new Error("private detail"), {
+    name: "GraphQLError",
+    errors: [{ path: ["media", "private/path", 2, { title: "private" }] }],
+  });
+  assert.equal(graphQLFailureCategory(invalidPath), "REQUEST_ERROR_PATH_media");
+});
