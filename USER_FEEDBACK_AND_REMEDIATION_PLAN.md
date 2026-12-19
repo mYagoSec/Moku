@@ -785,3 +785,13 @@ Nenhum instalador normal foi gerado; nenhum dado ou banco original do Suwayomi f
 - Checkout dos dois forks, Go, Rust, Node/pnpm, dependências, build do backend Go, JAR do sandbox e runtime Java verificado passaram.
 - Na última consulta, Tauri/NSIS ainda estava compilando; Upload installer não havia começado e a lista de artefatos estava vazia. Não compartilhar o instalador #17 antigo como se contivesse esta correção.
 - Próximo passo: aguardar conclusão #18; se sucesso, baixar, conferir ZIP SHA-256, extrair e conferir assinatura PE/hash do EXE. Depois enviar link verificado e executar a bateria manual isolada. Nenhuma leitura real foi confirmada ainda.
+
+
+## 30. Instalador Windows #18 concluído; somente Setup EXE (19/12/2026)
+
+- Windows Test Installer #18 (run 50483851829) concluiu com sucesso; todas as 15 etapas principais passaram.
+- Foi publicado o build Moku Test 0.16.0 a partir do commit Moku `b948c977f148bce04a0f2dc08c7d0ddd7d712595`, usando Tsunagu `4b38a4907a0f15e7301f18a18dd349b326761e9a`.
+- O artefato automático do GitHub contém somente `Moku Test_0.16.0_x64-setup.exe` (127060020 bytes). MZ/PE verificados. SHA-256 do Setup: `54bfe3e1bdb4fcf77b34cf78089f69fd930dd5a5f11d7dd97a800d57c9c241d6`.
+- Decisão do usuário: distribuir apenas o instalador normal `.exe` (Setup). Não implementar, compilar, manter ou oferecer uma edição portátil/alternativa ZIP. O invólucro ZIP automático da plataforma de artefatos do GitHub é somente transporte e não é um formato de distribuição do Moku.
+- O workflow atual já filtra e envia apenas `*-setup.exe`; nenhuma alteração no processo de build é necessária para remover uma opção portátil.
+- A build Moku Test permanece isolada. O teste manual real ainda está pendente: instalar ao lado do Moku normal sem importar backup nem selecionar dados antigos; testar abertura de obra, detalhes, inventário/capítulos, leitor, variantes e capas. CI e inspeção PE não equivalem a validação em runtime na máquina do usuário.
