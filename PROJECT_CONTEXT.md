@@ -5071,3 +5071,32 @@ A rodada se concentrou em reduzir trabalho concorrente especulativo, publicar re
 - Analisar os relatórios reais antes de escolher a correção da falha de detalhes e da lentidão de abertura/instalação; correlacionar operações GraphQL e amostras de cliente com as fases `extension_perf` do backend.
 - Não gerar Setup #19 antes dessa análise; quando a build integrada for deliberada, agrupar a correção comprovada com as melhorias de desempenho e atualizar o pin do Tsunagu conforme os checkpoints anteriores. Distribuição Windows permanece somente Setup `.exe`.
 - Nenhum instalador foi gerado nesta etapa. Nenhum banco, backup, biblioteca, capítulo, mídia ou dado original do Suwayomi foi lido, importado, modificado ou sobrescrito.
+
+## 69. Allowlist dos caminhos GraphQL nos diagnósticos e CI atualizado (19/12/2026)
+
+### Moku — endurecimento da sanitização de erros GraphQL
+- A revisão de privacidade encontrou uma lacuna em `safeGraphQLFailurePath`: validar apenas o formato de identificador GraphQL não é suficiente, porque aliases também podem ser identificadores válidos e podem carregar texto arbitrário.
+- A extração agora aceita apenas nomes presentes em uma allowlist fixa de campos do schema Tsunagu. Índices numéricos são ignorados; o primeiro segmento não reconhecido encerra o caminho. Assim, um alias desconhecido nunca é concatenado ao rótulo exportado, nem segmentos conhecidos que venham depois dele.
+- Os caminhos fixos úteis continuam preservados, incluindo `media_sources_chapters` e os campos usados na resolução de detalhes/fontes. Se o caminho começar por um alias desconhecido, a categoria volta a `REQUEST_ERROR`, sem texto livre.
+- Foram adicionados testes para alias GraphQL sintaticamente válido com texto personalizado depois de `media.sources` e para alias personalizado na raiz. Os testes existentes continuam cobrindo caminhos conhecidos, índices, caminho inválido, ausência de path e múltiplos erros.
+- Commits Moku:
+  - `8601e91a10fcb035aac3a89bb9555d270b7b037f`: allowlist explícita de campos no classificador.
+  - `51043e5c1130fc0e4014d80d81cae32c90c24d16`: testes de regressão para aliases arbitrários.
+- Moku Desktop Validation #446 (run `50551187496`, SHA `51043e5c1130fc0e4014d80d81cae32c90c24d16`): **success**. Svelte/TypeScript, verificações de tradução, testes unitários e build de produção passaram. A execução intermediária #445 foi cancelada quando o commit de testes substituiu o head; #446 é a validação completa final.
+
+### Estado de CI e branches
+- Moku `work/windows-desktop`: HEAD funcional/documental antes deste checkpoint `51043e5c1130fc0e4014d80d81cae32c90c24d16`; comparação com `main`: **527 commits à frente / 0 atrás**, base `e8b252e0890be2f6391604bee47e069190ad7607`.
+- Tsunagu `work/windows-desktop`: HEAD documental `4d322186acc34a7b39ea6e887f0ed498d0e7355e); HEAD funcional de armazenamento `21b2374155002a9353bf1cdbf970a1b3f175fff2`; comparação com `main`: **356 commits à frente / 0 atrás**, base `0ff8d647c4ff88593045ee0fcbc123be2b468357`.
+- Tsunagu PR CI #372 (run `50550852195`, head documental `4d322186acc34a7b39ea6e887f0ed498d0e7355e`): sandbox/Gradle **success**; backend build/vet/test **success**; cross-compile ainda **in progress** na última consulta. Não marcar #372 como concluído até o workflow terminal.
+- Tsunagu PR #1 permanece **aberta, draft, base `main`**, sem merge. Não mesclar.
+
+### Diagnóstico de runtime já existente e coleta que falta
+- O relatório `measurements.json` de `2026-12-19T12:52:32.999Z` já foi recebido e analisado no checkpoint 32; continha 701 requisições e duas falhas. O diagnóstico identificou `SyncRepositories` em 10.221 ms, `InstalledExtensions` em 6.952 ms na primeira carga e duas falhas GraphQL de `Media` ainda classificadas genericamente como `REQUEST_ERROR`. **Não pedir ao usuário que reenvie esse JSON antigo.**
+- O relatório anterior não traz a decomposição do servidor. Continua faltando `Backend Log → Copy extension timings` da execução que reproduziu instalação/adição de extensão ou fonte; esse relatório filtrado permite comparar lookup, cache/download, banco e sandbox sem copiar o log integral.
+- A instalação Moku Test #18 não contém os ajustes mais novos de telemetria GraphQL `REQUEST_ERROR_PATH_*` nem a instrumentação `repository_sync_perf`; não esperar esses campos dela. O patch de allowlist também só estará disponível numa build frontend posterior.
+- Não alterar resolvers por hipótese nem gerar outro Setup antes de examinar o material que falta e agrupar a correção funcional com melhorias necessárias. A distribuição Windows continua limitada ao Setup `.exe`.
+
+### Segurança e continuidade
+- Os dois `PROJECT_CONTEXT.md` foram lidos e estavam byte a byte idênticos antes desta atualização; esta seção é aplicada com o mesmo texto nos dois forks.
+- README dos dois projetos conferidos novamente nesta continuação; não exigiram mudanças.
+- Nenhum instalador foi gerado. Nenhum banco, backup, capítulo, mídia ou dado original do Suwayomi foi lido, importado, modificado ou sobrescrito. Nenhum commit foi direcionado a `main` ou upstream.
