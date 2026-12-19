@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 19/12/2026  
-**Estado atual:** Rodada de desempenho/funcionalidade 19/12/2026. Moku código funcional HEAD `2428eadc07448c5613eb1f7f687628456cdebdf9` (evita recarga redundante de capítulos após tracker quando a primeira resposta já está atualizada); Actions #391/#392: success. Moku `work/windows-desktop`: 475 commits à frente / 0 atrás de `main` (HEAD documental `3a382ae7718fbc3036380cf148fb2a61e5eaf100`). Tsunagu código funcional HEAD `02718f4da204441fe69d9584f7544a295dbc5751` (fila de downloads sem polling e manutenção ociosa do Moku Sync reduzida); branch: 327 commits à frente / 0 atrás de `main`. Actions #321–#328: success; nova rodada #332/#334 está em execução e #336 está queued. MetadataBackfill permanece desligado por padrão com opt-in explícito; sandbox JVM usa timeout padrão de 5 minutos, sem sobrescrever valores explícitos. As cópias de `PROJECT_CONTEXT.md` permanecem byte a byte idênticas. Não foi gerado instalador nem realizada medição real de CPU/RAM no Windows nesta rodada; nenhum dado original do Suwayomi, `main`, upstream ou repositórios originais foi alterado.
+**Estado atual:** Rodada de desempenho/funcionalidade 19/12/2026. Moku código funcional HEAD `e128dc1c2727e2c5263fe7f6b22f88bde9ba4c88` (polling global do downloader agora distingue fila vazia de trabalho ativo); Actions #399: success em diagnóstico Svelte/TypeScript, traduções, testes unitários e build de produção. Moku `work/windows-desktop`: 480 commits à frente / 0 atrás de `main`. Tsunagu código funcional HEAD `02718f4da204441fe69d9584f7544a295dbc5751` (fila de downloads orientada a eventos e manutenção ociosa do Moku Sync reduzida); branch: 328 commits à frente / 0 atrás de `main`. Actions #321–#328: success; nova rodada #332/#334/#336 estava em compilação cruzada na última consulta. MetadataBackfill permanece desligado por padrão com opt-in explícito; sandbox JVM usa timeout padrão de cinco minutos sem sobrescrever valores explícitos. As duas cópias de `PROJECT_CONTEXT.md` permanecem byte a byte idênticas. Não foi gerado instalador nem realizada medição real de CPU/RAM no Windows; nenhum dado original do Suwayomi, `main`, upstream ou repositórios originais foi alterado.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -4723,3 +4723,35 @@ A rodada se concentrou em reduzir trabalho concorrente especulativo, publicar re
 - Fazer perfil de CPU/RAM no Windows com Biblioteca parada, sem downloads, sem leitor e sem dispositivos Moku Sync pareados; separar processo WebView, backend Go e JVM.
 - Validar que um par conectado continua sincronizando em tempo real, que alterações remotas acordam o reparo de títulos ausentes sem aguardar dez minutos e que abrir uma obra com inventário não sincronizado continua exibindo capítulos corretamente.
 - Manter a prioridade em performance em repouso e carregamento imediato de obras/capítulos sem sacrificar a integridade da sincronização.
+
+
+## 54. Evitar polling rápido do downloader quando não há tarefas (19/12/2026)
+
+### Diagnóstico
+
+- O frontend Moku inicia um loop global de estado do downloader. Antes desta alteração, `tickStatus()` tratava `DownloaderStatus.isRunning` como sinônimo de download ativo. No backend, porém, `isRunning` significa apenas que o downloader não está pausado (`!Dm.IsPaused()`); permanece true mesmo com zero tarefas.
+- Como o layout usa o retorno de `tickStatus()` para escolher a cadência, uma fila vazia mantinha o polling rápido de **1,5 segundo**, em vez do intervalo de repouso de dez segundos. Além da consulta frequente de status, o frontend também buscava repetidamente a lista completa da fila e, quando configurado, consultava informações de armazenamento.
+
+### Moku — implementação
+
+- Commit `67b89455c3531a68eb41d2ec296d804d31be2c02` — `perf(downloads): distinguish enabled from active work`: cria helpers puros `hasActiveDownloadWork` e `hasPendingDownloadWork`. Um downloader sem tarefas é ocioso; tarefas enfileiradas só contam como atividade rápida quando o worker está habilitado; um download em andamento continua ativo mesmo quando chega um pedido de pausa.
+- Commit `db28054d5fad7e9b1ae3de3316aab411c5297d7a` — `perf(downloads): stop fast polling with an empty queue`: `tickStatus` passa a usar atividade real, não apenas `isRunning`, para escolher o intervalo rápido.
+- Commit `eed1082327e41d70e22243ab382f8f9093c170ec` — `perf(downloads): avoid full queue fetches while paused`: a lista completa é atualizada ao mudar contagens, ao abrir o painel ou durante atividade; uma fila pausada é carregada quando aparece, mas não fica sendo consultada periodicamente sem mudança.
+- Commit `e128dc1c2727e2c5263fe7f6b22f88bde9ba4c88` — `test(downloads): cover idle downloader polling state`: adiciona testes para downloader habilitado com fila vazia, fila pausada, fila em execução e tarefa em andamento durante pedido de pausa.
+- O comportamento do painel continua responsivo: abrir Downloads força atualização imediata; enfileirar uma tarefa altera o estado e força consulta; durante download o loop continua a cada 1,5 segundo; janela oculta mantém o intervalo de 30 segundos. Somente o repouso sem tarefas usa os dez segundos já previstos pelo layout.
+- Efeito esperado: no cenário vazio e visível, as consultas de status passam de cerca de 40/min para 6/min. A consulta completa da fila deixa de rodar periodicamente em repouso. Isso é uma estimativa baseada nos intervalos do código, não uma medição de CPU/RAM.
+- Moku Desktop Validation #399 (run `50535516596`, HEAD `e128dc1`): **success** em diagnóstico Svelte/TypeScript, verificações de tradução, testes unitários e build de produção.
+
+### Estado e validação
+
+- O backend ainda informa se o downloader está habilitado; a alteração não pausa automaticamente os workers nem remove a fila. A interface separa estado habilitado de trabalho efetivo.
+- Uma fila já existente e pausada ainda aparece: alterações de contagem acionam a leitura inicial; em seguida, o polling completo só volta quando houver alteração, atividade ou o painel for aberto.
+- As alterações de backend anteriores continuam complementares: Tsunagu não consulta mais uma fila vazia a cada 30 segundos, e os workers dormem até receber `Wake()`.
+- Nenhuma medição real de consumo no Windows está disponível. O resultado esperado é menos chamadas GraphQL/SQLite no repouso; confirmar o consumo real no PC continua necessário.
+- Nenhum instalador foi gerado. Nenhum dado original do Suwayomi foi acessado, importado, modificado ou sobrescrito. Nenhuma alteração em `main`, upstream ou repositórios originais.
+
+### Próximos passos
+
+- Conferir o resultado terminal de CI Tsunagu #332, #334 e #336; corrigir qualquer falha antes de marcar a otimização Moku Sync como validada.
+- No Windows, comparar Biblioteca parada com Downloads vazio, depois abrir o painel e iniciar/pausar um download de teste; confirmar atualização imediata e ausência de regressões na fila pausada.
+- Medir CPU/RAM por processo com a Biblioteca parada, sem leitor e sem downloads; distinguir WebView, backend Go e JVM. Não atribuir uma queda numérica antes dessa medição.
