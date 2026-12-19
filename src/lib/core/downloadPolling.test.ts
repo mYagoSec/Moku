@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hasActiveDownloadWork, hasPendingDownloadWork, hasAutoRetryWork } from "#lib/core/downloadPolling.ts";
+import { hasActiveDownloadWork, hasPendingDownloadWork, hasAutoRetryWork, sameDownloaderStatus } from "#lib/core/downloadPolling.ts";
 
 function status(isRunning: boolean, queuedCount: number, downloadingCount: number) {
   return { isRunning, queuedCount, downloadingCount };
@@ -31,4 +31,11 @@ test("failed downloads are tracked in the background only when auto-retry is ena
   assert.equal(hasAutoRetryWork(failed, false), false);
   assert.equal(hasAutoRetryWork(failed, true), true);
   assert.equal(hasAutoRetryWork({ failedCount: 0 }, true), false);
+});
+
+test("unchanged downloader status snapshots compare equal", () => {
+  const current = { isRunning: true, queuedCount: 0, downloadingCount: 0, failedCount: 0 };
+  assert.equal(sameDownloaderStatus(current, { ...current }), true);
+  assert.equal(sameDownloaderStatus(null, current), false);
+  assert.equal(sameDownloaderStatus(current, { ...current, failedCount: 1 }), false);
 });
