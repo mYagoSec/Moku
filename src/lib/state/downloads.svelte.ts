@@ -12,7 +12,7 @@ import {
 import { startAutoRetry, type AutoRetryHandle } from "#lib/core/autoRetry.ts";
 import { runBulk, reportBulkFailures }           from "#lib/core/runBulk.ts";
 import { confirmStorageOverrun }                 from "#lib/core/ui/storageWarning.ts";
-import { hasActiveDownloadWork, hasPendingDownloadWork } from "#lib/core/downloadPolling.ts";
+import { hasActiveDownloadWork, hasPendingDownloadWork, hasAutoRetryWork } from "#lib/core/downloadPolling.ts";
 
 const FULL_FETCH_IDLE_MS = 10_000;
 const HISTORY_PAGE = 300;
@@ -115,9 +115,10 @@ class DownloadStore {
       // isRunning only means the downloader is not paused. An empty, enabled
       // queue is idle and must not keep the global poll loop on its 1.5s cadence.
       const active = hasActiveDownloadWork(status);
-      const hasPending = hasPendingDownloadWork(status);
+      const hasPending = hasPendingDownloadWork(status) || hasAutoRetryWork(status, this.autoRetryEnabled);
+      const refreshQueue = active || hasAutoRetryWork(status, this.autoRetryEnabled);
       const busy = active || this.drawerOpen || this.wasActive;
-      if ((busy || hasPending) && this.needsFullFetch(status, active)) await this.poll(status);
+      if ((busy || hasPending) && this.needsFullFetch(status, refreshQueue)) await this.poll(status);
       this.wasActive = active;
       return busy;
     } catch { return false; } finally {
