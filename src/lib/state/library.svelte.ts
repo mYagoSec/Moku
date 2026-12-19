@@ -372,14 +372,19 @@ const LIBRARY_TTL_MS = 20_000;
 let lastLibraryLoad = 0;
 let inFlight: Promise<void> | null = null;
 let loadSeq = 0;
+let foldersLoadSeq = 0;
 let foldersInFlight: Promise<Folder[]> | null = null;
 
 export function loadLibraryFolders(force = false): Promise<Folder[]> {
   if (!force && libraryState.foldersLoaded) return Promise.resolve(libraryState.folders);
   if (foldersInFlight) return foldersInFlight;
 
+  const requestSeq = foldersLoadSeq;
   const request = tsunagu.folders()
     .then((folders) => {
+      // A server switch/reset can finish before this network request. Never let
+      // its old folder list overwrite the new server's library state.
+      if (requestSeq !== foldersLoadSeq) return libraryState.folders;
       libraryState.setFolders(folders);
       return folders;
     })
@@ -394,6 +399,7 @@ export function resetLibrary(): void {
   loadSeq++;
   inFlight = null;
   lastLibraryLoad = 0;
+  foldersLoadSeq++;
   foldersInFlight = null;
   libraryState.items = [];
   libraryState.folders = [];
