@@ -28,7 +28,7 @@
 
 	// Fast while downloads move, slow when idle, slower still when the window is hidden.
 	const POLL_ACTIVE_MS = 1500
-	const POLL_IDLE_MS = 10_000
+	const POLL_IDLE_MS = 30_000
 	const POLL_HIDDEN_MS = 30_000
 	let pollTimer: ReturnType<typeof setTimeout> | null = null
 	let polling = false
