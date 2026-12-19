@@ -299,3 +299,18 @@ test("bounds repository sync timing export and returns null when no supported ev
   assert.equal(report.repositorySyncEntries[99].durationMs, 119);
   assert.equal(buildBackendPerformanceReport(["ordinary backend output"]), null);
 });
+
+
+test("retains safe list-query failure timing when no repositories could be listed", () => {
+  const reportText = buildBackendPerformanceReport([
+    "repository_sync_perf stage=list_repositories duration_ms=5 count=0 failures=1 status=error concurrency=4",
+    "repository_sync_perf stage=total duration_ms=5 count=0 failures=1 status=error concurrency=4",
+  ]);
+  assert.ok(reportText);
+  const report = JSON.parse(reportText);
+  assert.equal(report.eventCount, 2);
+  assert.deepEqual(report.repositorySyncEntries, [
+    { operation: "repository_sync", stage: "list_repositories", durationMs: 5, count: 0, failures: 1, status: "error", concurrency: 4 },
+    { operation: "repository_sync", stage: "total", durationMs: 5, count: 0, failures: 1, status: "error", concurrency: 4 },
+  ]);
+});

@@ -393,7 +393,8 @@ function parseRepositorySyncPerformanceEvent(line: string): RepositorySyncPerfor
   const failures = Number(failuresText);
   const concurrency = Number(concurrencyText);
   if (![durationMs, count, failures, concurrency].every(Number.isSafeInteger)) return null;
-  if (durationMs < 0 || count < 0 || failures < 0 || failures > count || concurrency < 1 || concurrency > 16) return null;
+  if (durationMs < 0 || count < 0 || failures < 0 || concurrency < 1 || concurrency > 16) return null;
+  if (failures > count && !(count === 0 && failures === 1 && status === "error")) return null;
 
   return { operation: "repository_sync", stage, durationMs, count, failures, status, concurrency };
 }
