@@ -23,6 +23,7 @@
   import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/performance/performanceMetrics.ts";
   import { readSourceBrowseSnapshot, saveSourceBrowseSnapshot, clearSourceBrowseSnapshot } from "#lib/components/browse/lib/searchTabSessions.ts";
   import { compatibleQuickAddFolders, matchesResolvedSourceIdentity, quickAddFolderPath, sourceResultKey } from "#lib/components/browse/lib/quickAdd.ts";
+  import { focusTrap } from "#lib/core/ui/focusTrap.ts";
 
   interface Props {
     allSources:           Source[];
@@ -1056,6 +1057,7 @@
   <div class="quickAddBackdrop">
     <section
       class="quickAddDialog"
+      use:focusTrap
       role="dialog"
       aria-modal="true"
       aria-labelledby="source-quick-add-title"

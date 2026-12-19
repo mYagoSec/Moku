@@ -7,6 +7,7 @@
   import { t } from "#lib/i18n/index.svelte.ts";
   import type { SourcePreference } from "#lib/server-adapters/types.ts";
   import { assessExtensionPreferences, assessSourcePreference } from "#lib/components/extensions/lib/extensionCredentialHints.ts";
+  import { focusTrap } from "#lib/core/ui/focusTrap.ts";
 
   export type SourceEntry = { id: string; displayName: string };
 
@@ -157,7 +158,7 @@
 <svelte:window onkeydown={onKeydown} />
 
 <div class="backdrop" class:backdrop-out={closing} role="presentation" onmousedown={onBackdrop}>
-  <div class="panel" class:panel-out={closing} role="dialog" aria-modal="true" aria-label={extensionName}>
+  <div class="panel" class:panel-out={closing} use:focusTrap role="dialog" aria-modal="true" aria-label={extensionName} tabindex="-1">
 
     <div class="panel-header">
       <div class="ext-identity">
