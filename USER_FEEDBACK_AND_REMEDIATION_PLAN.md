@@ -776,3 +776,12 @@ Nenhum instalador normal foi gerado; nenhum dado ou banco original do Suwayomi f
 3. Gerar uma única build integrada do Moku Test, sem instalar sobre a aplicação normal.
 4. Testar obra fora da biblioteca, detalhes, capítulos, abertura do leitor, busca em variantes EN/PT-BR/All e primeira carga de capas.
 5. Manter banco, backup e biblioteca originais intocados. Registrar separadamente qualquer falha residual; ainda não houve validação manual desta build na máquina do usuário.
+
+## 29. CIs completos; instalador integrado #18 em andamento (19/12/2026)
+
+- Tsunagu CI #228 foi concluído com sucesso no commit de código 4b38a4907a0f15e7301f18a18dd349b326761e9a; todos os jobs, incluindo cross-compile, passaram.
+- Moku Desktop Validation #328 foi concluído com sucesso; TypeScript/Svelte, traduções, testes unitários e build de produção passaram.
+- Windows Test Installer #18 (run 50483851829) foi acionado após atualizar o pin do backend para o commit Tsunagu validado.
+- Checkout dos dois forks, Go, Rust, Node/pnpm, dependências, build do backend Go, JAR do sandbox e runtime Java verificado passaram.
+- Na última consulta, Tauri/NSIS ainda estava compilando; Upload installer não havia começado e a lista de artefatos estava vazia. Não compartilhar o instalador #17 antigo como se contivesse esta correção.
+- Próximo passo: aguardar conclusão #18; se sucesso, baixar, conferir ZIP SHA-256, extrair e conferir assinatura PE/hash do EXE. Depois enviar link verificado e executar a bateria manual isolada. Nenhuma leitura real foi confirmada ainda.
