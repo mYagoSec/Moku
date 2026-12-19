@@ -3223,11 +3223,11 @@ Nenhum instalador foi gerado. Nenhum repositório upstream, branch main, PR #1 d
 ### Correção aplicada no Moku
 - Atualizado `.github/workflows/windows-test-build.yml` para fixar o Tsunagu em `b9d4abdfcaba197db115bfae653e9c9d2151488d`. O Go backend e o sandbox JAR passam a ser compilados do mesmo snapshot funcional revisto.
 - Commit Moku: `3403fc026b69abdf9441b199add6b123b9278a5a` (`ci(windows): build Moku Test with current reviewed Tsunagu`).
-- A alteração atingiu o caminho configurado como gatilho do workflow `Windows Test Installer` em `work/windows-desktop`. A conclusão da execução e a disponibilidade do artefato devem ser consultadas antes de orientar o usuário a instalar.
+- A alteração atingiu o caminho configurado como gatilho do workflow `Windows Test Installer` em `work/windows-desktop`. Run #16 / `50417227322` foi iniciado para o commit `3403fc026b69abdf9441b199add6b123b9278a5a`; na última consulta, checkout de Moku e Tsunagu concluídos e etapa `Install Go` em andamento. O artefato ainda não estava disponível. A validação frontend #253 / run `50417227419` também foi iniciada; ainda não tinha conclusão na última consulta.
 - Não foi iniciada manualmente uma build adicional nem alterada a configuração para usar o Tsunagu upstream.
 
 ### Próximo passo e validação
-- Confirmar o run gerado pela alteração do workflow, verificar todos os passos de build/empacotamento e o artefato `Moku-Test-Windows-x64-<sha>` (retenção configurada de 14 dias).
+- Confirmar a conclusão do Windows Test Installer #16 / run `50417227322`, verificar todos os passos de build/empacotamento e o artefato `Moku-Test-Windows-x64-<sha>` (retenção configurada de 14 dias). Se falhar, inspecionar os logs do job antes de pedir ao usuário para testar. Conferir também o resultado do frontend CI #253 / run `50417227419`.
 - Somente com o artefato aprovado, instalar no perfil isolado Moku Test e executar a matriz de validação integrada registrada na seção 85. Não usar a instalação normal e não apontar para a biblioteca original do Suwayomi.
 - A matriz manual ainda não foi executada; correção do pin não prova por si só que o instalador ou os fluxos de runtime funcionem.
 - Tsunagu recebeu apenas a sincronização deste documento; nenhum código funcional do Tsunagu foi alterado nesta etapa.
