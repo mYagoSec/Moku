@@ -3995,3 +3995,33 @@ Não houve alteração em `main`, nos repositórios originais, nem em dados da b
 5. Para investigar os erros GraphQL de Media, manter a coleta de Performance → Copy JSON e capturar a mensagem específica exibida pela obra, sem compartilhar o log integral nem credenciais. O relatório de tempos não substitui a mensagem de erro do backend.
 
 Não houve alteração em main, nos repositórios originais ou na biblioteca original do Suwayomi. Nenhum instalador foi gerado.
+
+
+## 34. Caminho seguro de falha GraphQL e validação das novas medições (19/12/2026)
+
+### Moku — campo GraphQL que falhou sem mensagem privada
+
+- Commit 1bae24c813d1cf047894e76a64369ace03f84f8d, descendente de ae876ac514185cc27a275458e62da172fadbd2db.
+- O classificador GraphQL agora lê, quando disponível, apenas os nomes de campos da propriedade errors[].path.
+- Índices numéricos de listas, mensagens, títulos, URLs e outros valores são descartados; somente nomes que correspondam ao formato de identificador GraphQL, limitados a cinco segmentos, podem entrar na categoria.
+- Exemplo de resultado: REQUEST_ERROR_PATH_media_sources_chapters. Se não houver path, mantém REQUEST_ERROR; códigos GraphQL/gRPC conhecidos continuam tendo prioridade.
+- O evento continua sendo apenas uma amostra local no relatório de métricas; não guarda payload GraphQL nem a mensagem do servidor.
+- Testes cobrem caminhos de campo, índices numéricos, segmentos inválidos e ausência de path. O objetivo é ajudar a localizar qual subcampo falhou no próximo teste, sem inferir a causa do erro atual.
+
+### CI — atualização mais recente
+
+- Moku: HEAD de código 1bae24c813d1cf047894e76a64369ace03f84f8d. Workflow #341 / run 50493700769 iniciou e estava em preparação/checkout na última captura. O commit anterior ae876ac514185cc27a275458e62da172fadbd2db passou no #339 / run 50493352180; o commit documental e5a5c704d8645b20ce6f1875ffeae8ce62064863 passou no #340 / run 50493544580.
+- Tsunagu: HEAD de código 43811305c7c7bebbad5c1e4ac58f9b0fa852a495. Os runs #243 / 50493089717 e #244 / 50493093104, do commit 853b6163fc8fa01cc117eb908bb7f6f1b4bd0cdc, concluíram com sucesso integral.
+- Tsunagu #245 / run 50493112537 (push) e #246 / run 50493117001 (pull request), commit 43811305: build/vet/test e Gradle concluídos com sucesso; cross-compile ainda em execução na última captura.
+- Tsunagu #247 / run 50493553298, no HEAD documental a1fcea9046cb27920e2f24f8590fe33938274857: backend build/vet/test e Gradle ainda em execução na última captura.
+- Não declarar o Tsunagu #245/#246 integralmente verde enquanto cross-compile estiver em andamento, nem o Moku #341 antes da conclusão.
+
+### Próximo passo
+
+1. Confirmar Moku #341 e Tsunagu #245/#246, além do run #247 que testa o HEAD documental.
+2. Quando os workflows concluírem, verificar novamente que os PROJECT_CONTEXT.md continuam byte a byte idênticos e atualizar este registro com os resultados finais.
+3. Aguardando nova sessão de teste no Moku Test isolado: usar Copy performance timings para capturar repository_sync_perf e extension_perf; usar Configurações → Desempenho → Copy JSON para os tempos GraphQL e verificar se as falhas Media agora identificam um caminho de campo.
+4. Se Media continuar falhando, usar o caminho GraphQL para investigar o resolver correspondente; não alterar o backend por hipótese nem expor mensagens/URLs privadas.
+5. Não gerar instalador para as alterações de telemetria. Fazer uma única build integrada somente depois de agrupar uma correção funcional comprovada.
+
+Nenhuma alteração em main/upstream, repositórios originais ou dados do Suwayomi. Nenhum instalador foi gerado.
