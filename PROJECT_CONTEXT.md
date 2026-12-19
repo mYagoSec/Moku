@@ -5047,3 +5047,27 @@ A rodada se concentrou em reduzir trabalho concorrente especulativo, publicar re
 - As duas cópias deste `PROJECT_CONTEXT.md` recebem esta seção com o mesmo conteúdo. Os dois READMEs foram relidos nesta continuação e não exigiram alterações.
 - Ainda dependem de Windows real os testes de troca/realocação de Downloads, volumes separados, avisos de capacidade e medições CPU/RAM por processo. No Moku Test, não gerar Setup #19 antes de obter `Settings → Performance → Copy Measurements` e `Backend Log → Copy extension timings`, conforme o plano de remediação.
 - Nenhum instalador foi gerado. Nenhum banco, backup, capítulo, mídia ou dado original do Suwayomi foi acessado ou modificado.
+
+## 68. Fechamento dos testes de armazenamento e revisão do diagnóstico de abertura (19/12/2026)
+
+### GitHub Actions — confirmação final
+- Moku Desktop Validation #443 (run `50549144029`, commit documental `e6df7e518d0c5dd66ae5902698c8872d1f0f3e57`): **success**. O job de frontend concluiu Svelte/TypeScript, checagens de tradução, testes unitários e build de produção.
+- Tsunagu CI push #369 (run `50548979437`) e PR #370 (run `50548982797`), no commit de teste `21b2374155002a9353bf1cdbf970a1b3f175fff2`: ambos **success**. Backend `build / vet / test`, cross-compile e sandbox `gradle test` passaram.
+- Tsunagu PR CI #371 (run `50549154958`), no head documental `ce1deb84650dc4acc4a56727111c9198b5543a55`: **success** nos jobs backend/cross-compile e sandbox/Gradle.
+- Assim, o teste de ancestral Downloads sob symlink válido está aprovado tanto no push quanto na PR; a atualização documental sincronizada também foi validada pela PR.
+- Heads documentais atuais: Moku `e6df7e518d0c5dd66ae5902698c8872d1f0f3e57`; Tsunagu `ce1deb84650dc4acc4a56727111c9198b5543a55`. Heads funcionais correspondentes: Moku `f827e126a1cdbffc08920822042ee6e24664c2aa`; Tsunagu `21b2374155002a9353bf1cdbf970a1b3f175fff2`.
+- Comparação com `main`: Moku **524 commits à frente / 0 atrás**, base `e8b252e0890be2f6391604bee47e069190ad7607`; Tsunagu **355 à frente / 0 atrás**, base `0ff8d647c4ff88593045ee0fcbc123be2b468357`.
+- Tsunagu PR #1 continua aberta, draft, base `main`, head `work/windows-desktop`, sem merge. **Não mesclar.** Nenhum commit foi direcionado a `main` ou aos upstreams.
+
+### Revisão estática adicional
+- Foram relidos os dois `README.md` e os dois `PROJECT_CONTEXT.md`; antes deste registro, os contextos estavam byte a byte idênticos. Esta seção é acrescentada com conteúdo idêntico nos dois forks.
+- Revisados novamente o helper e os testes de compatibilidade do Moku, o caminho `existingDirectoryAncestor` e os testes de capacidade do Tsunagu, além da instrumentação GraphQL/abertura de obra no Moku.
+- Não foi encontrada outra correção de produção segura que possa ser justificada apenas por leitura estática. O teste novo do symlink não exigiu alterar a implementação de produção.
+- No Moku, `series.metadata` mede a resolução/carregamento dos detalhes; `series.chapter_inventory` mede a leitura do inventário local e eventual sincronização; `graphql.failure.*` registra categorias sanitizadas. `series.resolve_media_id` aplica-se ao caminho de chaves legadas no formato `extension:sourceId`, portanto não precisa aparecer em toda abertura de obra.
+- Limite do Moku Test #18: esse binário antecede a instrumentação mais nova de `repository_sync_perf` e a inclusão do caminho GraphQL `REQUEST_ERROR_PATH_*`. Não esperar esses campos nos relatórios da instalação #18; o erro GraphQL que ela exporta pode permanecer como categoria genérica.
+- Não alterar resolvers nem o fluxo de carregamento por hipótese. O diagnóstico obrigatório continua sendo coletar no Moku Test #18 `Settings → Performance → Copy Measurements` após reproduzir a abertura problemática e uma instalação/adição de extensão/fonte, junto com `Backend Log → Copy extension timings`. Enviar somente os relatórios filtrados, não o log integral.
+
+### Próxima etapa e limites
+- Analisar os relatórios reais antes de escolher a correção da falha de detalhes e da lentidão de abertura/instalação; correlacionar operações GraphQL e amostras de cliente com as fases `extension_perf` do backend.
+- Não gerar Setup #19 antes dessa análise; quando a build integrada for deliberada, agrupar a correção comprovada com as melhorias de desempenho e atualizar o pin do Tsunagu conforme os checkpoints anteriores. Distribuição Windows permanece somente Setup `.exe`.
+- Nenhum instalador foi gerado nesta etapa. Nenhum banco, backup, biblioteca, capítulo, mídia ou dado original do Suwayomi foi lido, importado, modificado ou sobrescrito.
