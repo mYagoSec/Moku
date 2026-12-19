@@ -43,6 +43,11 @@ export function downloadPollInterval(hidden: boolean, active: boolean, drawerOpe
 }
 
 
+/** Resolve the configured path or a stable key for the backend's default DownloadsDir. */
+export function storagePathKey(path: string | null | undefined): string {
+  return path?.trim() || "\u0000server-default-downloads";
+}
+
 /** Refresh disk capacity immediately for a new path, then at most once per interval. */
 export function shouldRefreshStorageInfo(
   previousPath: string,

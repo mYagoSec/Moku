@@ -12,7 +12,7 @@ import {
 import { startAutoRetry, type AutoRetryHandle } from "#lib/core/autoRetry.ts";
 import { runBulk, reportBulkFailures }           from "#lib/core/runBulk.ts";
 import { confirmStorageOverrun }                 from "#lib/core/ui/storageWarning.ts";
-import { hasActiveDownloadWork, hasPendingDownloadWork, hasAutoRetryWork, sameDownloaderStatus, shouldRefreshStorageInfo } from "#lib/core/downloadPolling.ts";
+import { hasActiveDownloadWork, hasPendingDownloadWork, hasAutoRetryWork, sameDownloaderStatus, shouldRefreshStorageInfo, storagePathKey } from "#lib/core/downloadPolling.ts";
 
 const FULL_FETCH_IDLE_MS = 10_000;
 const STORAGE_INFO_REFRESH_MS = 20_000; // Match Tsunagu's storageInfo cache TTL.
@@ -41,7 +41,7 @@ class DownloadStore {
   storageWarning                       = $state(false);
   drawerOpen                           = $state(false);
 
-  private freeBytes:    number | null      = null;
+  private downloadsFreeBytes: number | null = null;\n  private storageInfoError: string | null = null;
   private lastStoragePath = "";
   private lastStorageCheckAt = 0;
   private storageInfoGeneration = 0;
@@ -80,34 +80,27 @@ class DownloadStore {
 
   private async syncFreeBytes() {
     while (true) {
-      const path = settingsState.settings.serverDownloadsPath ?? "";
-      if (!path) {
-        if (this.lastStoragePath) this.storageInfoGeneration++;
-        this.lastStoragePath = "";
-        this.lastStorageCheckAt = 0;
-        this.storageInfoInFlight = null;
-        this.freeBytes = null;
-        this.storageWarning = false;
-        return;
-      }
-
+      // An empty setting means the backend's default DownloadsDir. Its capacity
+      // still needs checking; it is not a reason to skip the guard.
+      const path = storagePathKey(settingsState.settings.serverDownloadsPath);
       const now = Date.now();
       if (!shouldRefreshStorageInfo(this.lastStoragePath, this.lastStorageCheckAt, path, now, STORAGE_INFO_REFRESH_MS)) {
-        // A guard must wait for the current path's refresh before using freeBytes.
+        // A guard must wait for the current path's refresh before using capacity.
         const pending = this.storageInfoInFlight;
         if (pending) await pending;
-        if (path !== (settingsState.settings.serverDownloadsPath ?? "")) continue;
+        if (path !== storagePathKey(settingsState.settings.serverDownloadsPath)) continue;
         // A server/path switch away and back can replace the request while we wait.
         if (this.storageInfoInFlight && this.storageInfoInFlight !== pending) continue;
-        // The disk figure can be reused, but the queue estimate still changes on each poll.
-        this.storageWarning = this.freeBytes !== null && estimateQueueBytes(this.queue) > this.freeBytes * 0.95;
+        this.storageWarning = this.downloadsFreeBytes !== null &&
+          estimateQueueBytes(this.queue) > this.downloadsFreeBytes * 0.95;
         return;
       }
 
       if (path !== this.lastStoragePath) {
         this.storageInfoGeneration++;
         this.lastStoragePath = path;
-        this.freeBytes = null;
+        this.downloadsFreeBytes = null;
+        this.storageInfoError = null;
         this.storageWarning = false;
       }
       this.lastStorageCheckAt = now;
@@ -116,10 +109,24 @@ class DownloadStore {
         try {
           const info = await tsunagu.storageInfo();
           // Ignore a response from a server/path that changed while this request was in flight.
-          if (generation !== this.storageInfoGeneration || path !== (settingsState.settings.serverDownloadsPath ?? "")) return;
-          this.freeBytes      = info.freeBytes;
-          this.storageWarning = estimateQueueBytes(this.queue) > info.freeBytes * 0.95;
-        } catch { }
+          if (generation !== this.storageInfoGeneration || path !== storagePathKey(settingsState.settings.serverDownloadsPath)) return;
+          const freeBytes = info.downloadsFreeBytes;
+          if (typeof freeBytes !== "number" || !Number.isFinite(freeBytes) || freeBytes < 0) {
+            this.downloadsFreeBytes = null;
+            this.storageInfoError = "The server could not verify free space on the downloads volume.";
+            this.storageWarning = false;
+            return;
+          }
+          this.downloadsFreeBytes = freeBytes;
+          this.storageInfoError = null;
+          this.storageWarning = estimateQueueBytes(this.queue) > freeBytes * 0.95;
+        } catch (error) {
+          if (generation === this.storageInfoGeneration && path === storagePathKey(settingsState.settings.serverDownloadsPath)) {
+            this.downloadsFreeBytes = null;
+            this.storageInfoError = error instanceof Error ? error.message : String(error);
+            this.storageWarning = false;
+          }
+        }
       })();
       this.storageInfoInFlight = request;
       try {
@@ -127,23 +134,31 @@ class DownloadStore {
       } finally {
         if (this.storageInfoInFlight === request) this.storageInfoInFlight = null;
       }
-      if (path !== (settingsState.settings.serverDownloadsPath ?? "")) continue;
+      if (path !== storagePathKey(settingsState.settings.serverDownloadsPath)) continue;
       return;
     }
   }
 
   private async guardStorage(queueAfter: Download[]): Promise<boolean> {
     while (true) {
-      const path = settingsState.settings.serverDownloadsPath ?? "";
-      // Refresh immediately when the configured path changed, even if the Downloads
+      const path = storagePathKey(settingsState.settings.serverDownloadsPath);
+      // Refresh immediately when the configured path changes, even if the Downloads
       // drawer is closed and the global queue poll hasn't run since the relocation.
       await this.syncFreeBytes();
-      if (path !== (settingsState.settings.serverDownloadsPath ?? "")) continue;
-      if (!path || this.freeBytes === null) return true;
-      if (estimateQueueBytes(queueAfter) <= this.freeBytes * 0.95) return true;
+      if (path !== storagePathKey(settingsState.settings.serverDownloadsPath)) continue;
+      if (this.downloadsFreeBytes === null) {
+        addToast({
+          kind: "error",
+          title: t("notices.downloads.queueFailed"),
+          body: this.storageInfoError ?? "Unable to verify free space on the downloads volume.",
+          duration: 5000,
+        });
+        return false;
+      }
+      if (estimateQueueBytes(queueAfter) <= this.downloadsFreeBytes * 0.95) return true;
       const allowed = await confirmStorageOverrun();
       // The user may change the downloads path while the confirmation is open.
-      if (path !== (settingsState.settings.serverDownloadsPath ?? "")) continue;
+      if (path !== storagePathKey(settingsState.settings.serverDownloadsPath)) continue;
       return allowed;
     }
   }
@@ -222,8 +237,9 @@ class DownloadStore {
     this.lastStoragePath = "";
     this.lastStorageCheckAt = 0;
     this.storageInfoInFlight = null;
-    this.freeBytes = null;
+    this.downloadsFreeBytes = null;
     this.storageWarning = false;
+    this.storageInfoError = null;
   }
 
   // The full list is fetched only when the counts move or the drawer shows it.

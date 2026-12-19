@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hasActiveDownloadWork, hasPendingDownloadWork, hasAutoRetryWork, sameDownloaderStatus, downloadPollInterval, shouldRefreshStorageInfo } from "#lib/core/downloadPolling.ts";
+import { hasActiveDownloadWork, hasPendingDownloadWork, hasAutoRetryWork, sameDownloaderStatus, downloadPollInterval, shouldRefreshStorageInfo, storagePathKey } from "#lib/core/downloadPolling.ts";
 
 function status(isRunning: boolean, queuedCount: number, downloadingCount: number) {
   return { isRunning, queuedCount, downloadingCount };
@@ -55,4 +55,14 @@ test("storage capacity refreshes on path changes and is otherwise throttled", ()
   assert.equal(shouldRefreshStorageInfo("E:\\Downloads", 1_000, "E:\\Downloads", 21_000, 20_000), true);
   assert.equal(shouldRefreshStorageInfo("E:\\Downloads", 1_000, "F:\\Downloads", 1_001, 20_000), true);
   assert.equal(shouldRefreshStorageInfo("E:\\Downloads", 1_000, "", 1_001, 10_000), false);
+});
+
+
+test("an unset downloads path still tracks the backend default volume", () => {
+  const defaultPath = storagePathKey(undefined);
+  assert.equal(defaultPath, storagePathKey(""));
+  assert.equal(defaultPath, storagePathKey("   "));
+  assert.notEqual(defaultPath, storagePathKey("E:\\Downloads"));
+  assert.equal(shouldRefreshStorageInfo("", 0, defaultPath, 1_000, 20_000), true);
+  assert.equal(shouldRefreshStorageInfo(defaultPath, 1_000, defaultPath, 20_999, 20_000), false);
 });

@@ -1,5 +1,5 @@
 import { gql, baseUrl } from './gql'
-import type { StorageInfo, DatabaseBackup, BackupImportResult } from '#lib/server-adapters/types.ts'
+import type { StorageInfo, DatabaseBackup, BackupImportResult } from '#lib/server-adapters/types.ts'\nimport { GraphQLError } from '#lib/graphql/client.ts'
 
 const STORAGE_FIELDS = `
 	usedBytes totalBytes freeBytes dataDir mediaDir databasePath
@@ -9,23 +9,27 @@ const BACKUP_FIELDS = `name path bytes createdAt kind`
 
 export const storage = {
 	async storageInfo(): Promise<StorageInfo> {
-		const data = await gql<{ storageInfo: StorageInfo }>(
-			`query StorageInfo { storageInfo { ${STORAGE_FIELDS} } }`,
-			undefined,
-			baseUrl(),
-		)
-		return data.storageInfo
+		return withStorageFieldFallback(async fields => {
+			const data = await gql<{ storageInfo: StorageInfo }>(
+				`query StorageInfo { storageInfo { ${fields} } }`,
+				undefined,
+				baseUrl(),
+			)
+			return data.storageInfo
+		})
 	},
 
 	async clearStorageCategory(key: string): Promise<StorageInfo> {
-		const data = await gql<{ clearStorageCategory: StorageInfo }>(
-			`mutation ClearStorageCategory($key: String!) {
-				clearStorageCategory(key: $key) { ${STORAGE_FIELDS} }
-			}`,
-			{ key },
-			baseUrl(),
-		)
-		return data.clearStorageCategory
+		return withStorageFieldFallback(async fields => {
+			const data = await gql<{ clearStorageCategory: StorageInfo }>(
+				`mutation ClearStorageCategory($key: String!) {
+					clearStorageCategory(key: $key) { ${fields} }
+				}`,
+				{ key },
+				baseUrl(),
+			)
+			return data.clearStorageCategory
+		})
 	},
 
 	async relocateDownloads(newPath: string, migrate: boolean): Promise<{ newPath: string; migrated: boolean; movedFiles: number; movedBytes: number }> {
