@@ -3347,3 +3347,30 @@ Nenhum instalador foi declarado válido nesta etapa; nenhum repositório upstrea
 6. Só gerar um novo instalador Windows quando as correções P0 relevantes estiverem agrupadas; não gerar instalador por cada commit pequeno.
 
 Nenhum dado original do Suwayomi foi alterado; nenhuma obra ou backup foi importado nesta rodada.
+
+
+## 89. Segunda rodada — fila de inventário de capítulos cancelável e priorizada (19/12/2026)
+
+### Moku — inventário de capítulos
+- `chapterInventory.ts`: preservado o teto global de três sincronizações simultâneas. A fila agora distingue tarefas `background` e `interactive`; uma seleção explícita (como a revisão de migração) passa à frente de enriquecimentos de cartões que ainda aguardam execução.
+- O carregador aceita `AbortSignal` por consumidor. Se um cartão sai da área de observação e não há outro consumidor interessado, sua tarefa ainda enfileirada é removida e a entrada pendente do cache é liberada. Pedidos duplicados continuam compartilhando a mesma tarefa; se um consumidor cancela, os demais não são afetados.
+- `ChapterCompleteness.svelte`: o observador permanece ativo durante a vida do cartão. O enriquecimento começa perto da viewport (margem existente de 160 px), é cancelado se sair dessa região enquanto aguarda, e pode ser retomado ao voltar. Se a chamada já começou, o pedido de rede não é interrompido pelo adaptador atual; o consumidor deixa de aguardar e a resposta concluída ainda pode alimentar o cache.
+- Novo `chapterInventory.test.ts`: verifica que o cancelamento do último consumidor retira a tarefa pendente e permite nova tentativa, e que uma tarefa interativa passa à frente de uma tarefa secundária.
+- Commits: inventário/prioridade `73a1f43d35c6da041072a107609a9b8b7d2a468c`; cancelamento por viewport `cd1edb0ce4651df49ebe977db833a234c6a73b85`; testes `ed996809a5f8d6614bc99859c830e01d8a764d38`.
+
+### CI e validação
+- Run #268 / `50435196412`, commit `5355dbd`: **success**; validou as correções anteriores de catálogo e Keyword/Popular.
+- Run #271 / `50435594023`, commit `ed996809`: **success** em diagnóstico Svelte/TypeScript, checagens de idioma, testes unitários e build de produção. Esta execução inclui os três arquivos da segunda rodada.
+- O estado anterior de #266/#268 descrito nas seções anteriores foi superado pelos resultados acima. A branch `work/windows-desktop` de Moku está no commit `ed996809a5f8d6614bc99859c830e01d8a764d38`.
+- Não foi gerado instalador; não houve teste de runtime Windows nesta sessão.
+
+### Tsunagu e preservação de dados
+- Nenhuma alteração funcional no Tsunagu nesta rodada. O documento compartilhado foi sincronizado com o Moku.
+- Nenhum dado original do Suwayomi foi lido para migração, sobrescrito ou alterado; nenhum backup foi importado.
+
+### Próximas etapas
+1. Investigar a abertura de obras capturando a mensagem GraphQL/erro real. A sincronização remota de capítulos é separada da consulta de metadados e possui fallback para capítulos armazenados; ainda não há evidência suficiente para escolher uma causa-raiz única.
+2. Revisar a experiência de abertura para que metadados possam aparecer antes de uma sincronização remota demorada, mantendo a lista de capítulos com estado de carregamento.
+3. Reduzir o enriquecimento/pré-carregamento de Tags e medir cada fase da instalação de extensões antes de otimizar.
+4. Revisar busca Keyword/Popular em alternância de abas, restauração de sessão e digitação rápida.
+5. Gerar um instalador Windows só depois de agrupar as correções prioritárias; não criar instalador por commit pequeno.
