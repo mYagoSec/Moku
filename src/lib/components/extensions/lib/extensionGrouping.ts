@@ -1,8 +1,5 @@
 import type { Extension } from "#lib/server-adapters/types.ts";
-import {
-  filterSourcesByGlobalLanguages,
-  orderSourcesByGlobalLanguage,
-} from "#lib/components/browse/lib/sourceParticipation.ts";
+import { orderSourcesByGlobalLanguage } from "#lib/components/browse/lib/sourceParticipation.ts";
 
 export function baseName(name: string): string {
   return name.replace(/\s*\([A-Z0-9-]{2,10}\)\s*$/, "").trim();
@@ -16,13 +13,10 @@ export interface ExtensionGroup {
 
 export function groupExtensions(
   extensions: Extension[],
-  enabledLanguages: readonly string[],
   languageOrder: readonly string[],
 ): ExtensionGroup[] {
-  const visible = orderSourcesByGlobalLanguage(
-    filterSourcesByGlobalLanguages(extensions, enabledLanguages),
-    languageOrder,
-  );
+  // Catalogue discovery must expose every variant, independent of global search settings.
+  const visible = orderSourcesByGlobalLanguage(extensions, languageOrder);
   const map = new Map<string, Extension[]>();
   for (const ext of visible) {
     const key = `${ext.contentType}::${baseName(ext.name)}`;
