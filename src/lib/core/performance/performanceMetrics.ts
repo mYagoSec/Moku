@@ -290,7 +290,7 @@ interface ExtensionPerformanceEntry {
 
 /** Parses only known Tsunagu extension timing events; arbitrary log fields are ignored. */
 function parseExtensionPerformanceEvent(line: string): ExtensionPerformanceEntry | null {
-  const match = /(?:^|\\s)extension_perf operation=([a-z][a-z0-9_]*) stage=([a-z][a-z0-9_]*) duration_ms=(\\d{1,12}) status=([a-z_]+)(?:\\s|$)/.exec(line);
+  const match = /(?:^|\s)extension_perf operation=([a-z][a-z0-9_]*) stage=([a-z][a-z0-9_]*) duration_ms=(\d{1,12}) status=([a-z_]+)(?:\s|$)/.exec(line);
   if (!match) return null;
   const [, operation, stage, durationText, status] = match;
   if (!operation || !stage || !durationText || !status) return null;
