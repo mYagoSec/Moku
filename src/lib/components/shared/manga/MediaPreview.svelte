@@ -27,6 +27,7 @@
   import type { Manga } from "#lib/types/index.ts";
   import type { Folder as TsunaguFolder } from "#lib/server-adapters/types.ts";
   import ModalBlur from '#lib/components/shared/ui/ModalBlur.svelte';
+  import LibraryFolderPicker from '#lib/components/shared/manga/LibraryFolderPicker.svelte';
   import { selectPortal } from "#lib/core/ui/selectPortal.ts";
   import { t, type MessageKey } from "#lib/i18n/index.svelte.ts";
 import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/performance/performanceMetrics.ts";
@@ -44,6 +45,7 @@ import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/pe
   let manga: Manga | null         = $state(null);
   let loadingDetail               = $state(false);
   let togglingLib                 = $state(false);
+  let libraryFolderPickerOpen     = $state(false);
   let descExpanded                = $state(false);
   let folderOpen                  = $state(false);
   let newFolderName               = $state("");
@@ -161,13 +163,16 @@ import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/pe
   }
 
   async function toggleLibrary() {
-    if (!manga || togglingLib) return;
-    const next = !inLibrary;
-    if (!next && !confirmLibraryRemoval(mangaFolders)) return;
+    if (!manga || togglingLib || libraryFolderPickerOpen) return;
+    if (!inLibrary) {
+      libraryFolderPickerOpen = true;
+      return;
+    }
+    if (!confirmLibraryRemoval(mangaFolders)) return;
     togglingLib = true;
     try {
-      await setInLibrary(manga.id, next);
-      addToast({ kind: "success", title: next ? t("series.detail.addedToLibrary") : t("series.detail.removedFromLibrary") });
+      await setInLibrary(manga.id, false);
+      addToast({ kind: "success", title: t("series.detail.removedFromLibrary") });
     } catch (e) {
       addToast({ kind: "error", title: t("shared.preview.failed"), body: errorMessage(e) });
     } finally {
@@ -289,7 +294,7 @@ import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/pe
           class="action-btn"
           class:active={inLibrary}
           onclick={toggleLibrary}
-          disabled={togglingLib || loadingDetail}
+          disabled={togglingLib || libraryFolderPickerOpen || loadingDetail}
         >
           <span class="action-icon">
             <BookmarkSimple size={13} weight={inLibrary ? "fill" : "light"} />
@@ -560,6 +565,15 @@ import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/pe
 
   </div>
 </div>
+{/if}
+
+{#if libraryFolderPickerOpen && mangaId && displayManga}
+  <LibraryFolderPicker
+    mediaId={mangaId}
+    title={displayManga.title}
+    onClose={() => libraryFolderPickerOpen = false}
+    onAdded={(folder) => addToast({ kind: "success", title: t("series.detail.addedToLibrary"), body: folder.name })}
+  />
 {/if}
 
 {#if linkPickerOpen && seriesState.previewManga}

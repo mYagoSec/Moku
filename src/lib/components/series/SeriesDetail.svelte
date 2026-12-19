@@ -40,6 +40,7 @@ import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourc
   import TrackerPanel     from '#lib/components/series/panels/TrackerPanel.svelte'
   import MetadataMatchPanel from '#lib/components/series/panels/MetadataMatchPanel.svelte'
   import MigrateModal     from '#lib/components/shared/manga/MigrateModal.svelte'
+  import LibraryFolderPicker from '#lib/components/shared/manga/LibraryFolderPicker.svelte'
   import SeriesLinkPanel  from '#lib/components/shared/manga/SeriesLinkPanel.svelte'
   import SourcesPanel     from '#lib/components/series/panels/SourcesPanel.svelte'
 
@@ -68,6 +69,7 @@ import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourc
   let loadingManga:    boolean      = $state(false)
   let enqueueing:      Set<string>  = $state(new Set())
   let togglingLibrary: boolean      = $state(false)
+  let libraryFolderPickerOpen = $state(false)
   const viewMode = $derived(settingsState.settings.chapterViewMode ?? 'list')
   let deletingAll:     boolean      = $state(false)
   let refreshing:      boolean      = $state(false)
@@ -273,15 +275,18 @@ import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourc
   $effect(() => () => { openAbort?.abort() })
 
   async function toggleLibrary() {
-    if (!manga || togglingLibrary) return
-    const next = !inLibrary
-    if (!next && !confirmLibraryRemoval(mangaFolders)) return
+    if (!manga || togglingLibrary || libraryFolderPickerOpen) return
+    if (!inLibrary) {
+      libraryFolderPickerOpen = true
+      return
+    }
+    if (!confirmLibraryRemoval(mangaFolders)) return
     togglingLibrary = true
     try {
-      await setInLibrary(manga.id, next)
-      addToast({ kind: 'success', title: next ? t('series.detail.addedToLibrary') : t('series.detail.removedFromLibrary') })
+      await setInLibrary(manga.id, false)
+      addToast({ kind: 'success', title: t('series.detail.removedFromLibrary') })
     } catch (e) {
-      addToast({ kind: 'error', title: next ? t('series.detail.addFailed') : t('series.detail.removeFailed'), body: errorMessage(e) })
+      addToast({ kind: 'error', title: t('series.detail.removeFailed'), body: errorMessage(e) })
     } finally {
       togglingLibrary = false
     }
@@ -461,7 +466,7 @@ import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourc
     {linkedIds}
     {mangaFolders}
     {inLibrary}
-    {togglingLibrary}
+    togglingLibrary={togglingLibrary || libraryFolderPickerOpen}
     trackLinkCount={trackLinks.length}
     onRead={(cc) => { if (manga) seriesState.openReaderForChapter(cc.chapter, manga) }}
     onToggleLibrary={toggleLibrary}
@@ -574,6 +579,15 @@ import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourc
   </div>
   </div>
 </div>
+
+{#if libraryFolderPickerOpen && manga}
+  <LibraryFolderPicker
+    mediaId={manga.id}
+    title={manga.title}
+    onClose={() => libraryFolderPickerOpen = false}
+    onAdded={(folder) => addToast({ kind: 'success', title: t('series.detail.addedToLibrary'), body: folder.name })}
+  />
+{/if}
 
 {#if autoOpen && manga}
   <AutomationPanel mediaId={manga.id} {manga} onClose={() => autoOpen = false} />
