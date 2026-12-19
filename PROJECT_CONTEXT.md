@@ -4950,3 +4950,15 @@ A rodada se concentrou em reduzir trabalho concorrente especulativo, publicar re
 - O head funcional atual do Moku é `6cca5fd6429a23b082b3ab19927f0ba5fb39183e`; CI #431 (`50543549821`) passou em diagnósticos Svelte/TypeScript, traduções, testes unitários e build estático. Os dois commits intermediários #429/#430 falharam por quebras de linha literais introduzidas durante a edição; a declaração foi corrigida no head atual e o CI completo passou.
 - A PR #1 do Tsunagu permanece **aberta, draft, com base em `main` e não deve ser mesclada**. O head da PR acompanha o commit funcional atual.
 - Nenhum upstream foi alterado, nenhum banco/backup real do usuário foi aberto ou modificado e nenhum instalador foi criado. Os testes no Windows real e as medições reais de CPU/RAM ainda dependem da máquina do usuário depois da conclusão da validação automatizada.
+
+
+## Atualização após o checkpoint 64 — diretórios de Downloads ainda inexistentes (19/12/2026)
+
+- A revisão seguinte identificou um caso de configuração válido: `downloads_dir` pode apontar para um diretório que ainda não foi criado, por exemplo antes do primeiro download. `diskStats` falhava ao receber diretamente esse caminho, o que impedia a consulta completa de `StorageInfo`.
+- O Tsunagu agora resolve o diretório existente mais próximo acima do caminho configurado e consulta a capacidade desse diretório ancestral. Isso não cria pastas como efeito colateral; a consulta considera o volume no qual o novo diretório será criado.
+- Caminhos que apontam para um arquivo regular ou para um link simbólico quebrado são rejeitados, em vez de informar a capacidade de um caminho que não pode ser validado.
+- Testes adicionais cobrem diretório de Downloads aninhado ainda inexistente, arquivo no lugar de diretório e symlink quebrado. O teste de symlink pula apenas quando o runner não permite criá-los.
+- No Moku, o aviso quando a capacidade não pode ser verificada foi localizado nas duas línguas suportadas (inglês e chinês). CI #433 (`50546388293`) passou em diagnósticos Svelte/TypeScript, traduções, testes unitários e build estático.
+- O head funcional atual do Tsunagu é `c81a7ff33978f5cd4e411b987af1dfed696bde8f`. A PR CI #365 (`50546248472`) completou **success**, incluindo backend build/vet/test, cross-compile para seis combinações de SO/arquitetura e Gradle. O push CI #364 (`50546242318`), no mesmo SHA, já passou backend build/vet/test e Gradle; o cross-compile ainda estava terminando no último registro.
+- A PR #1 continua aberta, draft, com base em `main`, e **não deve ser mesclada**. Nenhum upstream, banco de dados real, backup ou cache Suwayomi foi alterado.
+- Continuam pendentes apenas validações que exigem o Windows do usuário: testar troca/realocação de diretório, iniciar lotes nos dois cenários de volume, confirmar avisos com pouco espaço e medir CPU/RAM por processo. Não declarar essas medições como concluídas sem capturá-las na máquina real.
