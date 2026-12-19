@@ -747,3 +747,32 @@ Nenhum instalador normal foi gerado; nenhum dado ou banco original do Suwayomi f
 ### Segurança
 - Nenhuma validação manual do Windows foi presumida. A aplicação ainda não foi executada na máquina do usuário.
 - Dados, banco, backups e biblioteca original do Suwayomi não foram tocados. `main` e upstreams permanecem intocados.
+
+## 28. Abertura de obras, inventário de capítulos e capas — comparação upstream/fork (19/12/2026)
+
+### Causas confirmadas no código
+
+1. Corrida de sincronização de capítulos: a abertura GraphQL de Media inicia EnsureChapters em segundo plano. O novo fluxo do Moku também chama a mutação explícita SyncChapters. O backend antigo só coalescia o caminho automático; a mutação explícita não partilhava o bloqueio e podia gravar a mesma lista em paralelo. Corrigido com chapterFetches por mediaID e testes de coalescência, paralelismo entre títulos e propagação de erros.
+2. ID de variante perdido em resultados: toSearchResponse podia devolver o ID base da extensão em vez do ID composto usado na consulta, fazendo a abertura resolver outra variante/idioma. Corrigido passando o extensionID original em Search, Popular e Latest e preservando-o nos resultados.
+3. URL de imagem sem autenticação: o Thumbnail do fork não usava serverImageUrl; elementos img não enviam o header Authorization. A função oficial foi portada para serverFetch.ts, e Thumbnail passou a utilizá-la.
+
+### FlareSolverr
+
+- O interceptor tenta o acesso normal primeiro e só usa FlareSolverr quando identifica um desafio Cloudflare. A divergência local em relação ao upstream são os timeouts estendidos e a mensagem de erro; não é prova de que FlareSolverr seja a causa geral.
+- Requests de detalhes/capítulos ainda podem ser desafiados por uma extensão específica. Se o teste real continuar falhando depois das correções estruturais, usar os relatórios filtrados e a mensagem da fonte para separar challenge, erro do source, timeout ou erro local.
+
+### Commits e CI
+
+- Tsunagu código atualizado: 4b38a4907a0f15e7301f18a18dd349b326761e9a.
+- Moku imagem/autenticação: bf6cf8a9c3c0576754f8cb928aaa4b58530ad35e e c249553a707e3ca03de8b0b93c3014c6587d4b18.
+- Moku Desktop Validation #325: sucesso, incluindo Svelte/TypeScript, traduções, testes unitários e build de produção.
+- Tsunagu CI #228: backend build/vet/test e sandbox/Gradle passaram; o cross-compile ainda estava em execução no último registro.
+- Não reutilizar o instalador Moku Test #17 para validar estas correções: ele contém o backend pinado antigo.
+
+### Próximos passos
+
+1. Confirmar sucesso integral do Tsunagu CI #228.
+2. Atualizar o pin do Tsunagu em .github/workflows/windows-test-build.yml para o commit validado.
+3. Gerar uma única build integrada do Moku Test, sem instalar sobre a aplicação normal.
+4. Testar obra fora da biblioteca, detalhes, capítulos, abertura do leitor, busca em variantes EN/PT-BR/All e primeira carga de capas.
+5. Manter banco, backup e biblioteca originais intocados. Registrar separadamente qualquer falha residual; ainda não houve validação manual desta build na máquina do usuário.
