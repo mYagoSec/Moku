@@ -36,27 +36,25 @@ test("same-package All, English and PT-BR variants remain separate and follow gl
       variant("xcomic-pt", "pt_BR"),
       variant("xcomic-ja", "ja"),
     ],
-    ["all", "en", "pt-br"],
     ["pt-br", "en", "all"],
   );
 
   assert.equal(groups.length, 1);
   assert.equal(groups[0].primary.id, "xcomic-pt");
-  assert.deepEqual(groups[0].variants.map((item) => item.id), ["xcomic-en", "xcomic-all"]);
+  assert.deepEqual(groups[0].variants.map((item) => item.id), ["xcomic-en", "xcomic-all", "xcomic-ja"]);
 });
 
-test("disabled language variants are hidden without disabling the All variant", () => {
+test("catalogue keeps variants visible even when their languages are not globally enabled", () => {
   const groups = groupExtensions(
     [
       variant("xcomic-all", "all"),
       variant("xcomic-en", "en"),
       variant("xcomic-pt", "pt-br"),
     ],
-    ["all", "pt-br"],
     ["pt-br", "en", "all"],
   );
 
   assert.equal(groups.length, 1);
   assert.equal(groups[0].primary.id, "xcomic-pt");
-  assert.deepEqual(groups[0].variants.map((item) => item.id), ["xcomic-all"]);
+  assert.deepEqual(groups[0].variants.map((item) => item.id), ["xcomic-all", "xcomic-en"]);
 });
