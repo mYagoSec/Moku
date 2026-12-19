@@ -143,7 +143,8 @@ class SeriesStore {
   chapterError(mediaId: string)           { return this.#errors.get(mediaId) ?? null }
 
   async loadChapters(mediaId: string, force = false, syncMode: ChapterSyncMode = 'never'): Promise<void> {
-    if (!force && this.#isFresh(mediaId)) {
+    if (!force && this.#isFresh(mediaId)
+      && !shouldSyncRemoteChapterInventory(syncMode, this.chaptersFor(mediaId).length)) {
       recordPerformanceSample('series.chapter_inventory', 0, 'cache_hit')
       return
     }
