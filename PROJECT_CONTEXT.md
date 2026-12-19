@@ -3420,3 +3420,26 @@ Nenhum dado original do Suwayomi foi alterado; nenhuma obra ou backup foi import
 2. Capturar o erro GraphQL original da abertura e seguir a causa até o resolver/backend, em vez de presumir que seja falha da extensão.
 3. Instrumentar a instalação de extensões, distinguindo download, validação, instalação, refresh e leitura da lista.
 4. Revisar a posição dos filtros junto dos controles Popular/Recent e validar alternância Keyword/Popular, restauração de sessão e navegação rápida.
+
+
+## 92. Quinta rodada — erros de sincronização de capítulos visíveis e retry (19/12/2026)
+
+### Moku — estado parcial explícito na página de obra
+- `SeriesDetail.svelte` agora observa `seriesState.chapterError(mediaId)` e apresenta a mensagem recebida em um banner de erro acessível junto à lista de capítulos.
+- O banner oferece `Retry`, que chama `seriesState.loadChapters(mediaId, true)`. A rotina central continua sendo responsável por buscar metadados, sincronizar capítulos e, se a fonte falhar, carregar os capítulos que já estavam armazenados.
+- A lista armazenada não é apagada quando a sincronização remota falha; a interface informa claramente que a lista pode estar desatualizada e permite tentar novamente.
+- Removida a chamada duplicada em `refreshChapters()`: anteriormente ela chamava `tsunagu.syncChapters()` diretamente e, em seguida, `loadChapters(force)`, que fazia outra sincronização. Agora existe uma única operação de sync por atualização.
+- Commit: `a970f0415a9732c67afc14049d94f57e3a5fbc1d`.
+- CI Moku #291 / run `50436790872`: **success** — Svelte/TypeScript, checagens de idioma, testes unitários e build de produção.
+
+### Tsunagu, dados e validação
+- Nenhuma alteração funcional no Tsunagu. A alteração é apenas de apresentação/coordenação no Moku e usa o estado de erro já exposto pelo adapter.
+- CI Tsunagu #198 / run `50436668404`: sandbox concluiu com sucesso; backend estava em execução na última consulta após setup. A última validação completa de backend/cross-compile/sandbox continua sendo #196, cujas etapas funcionais passaram.
+- Nenhum instalador gerado; não houve execução manual da aplicação no Windows. Nenhum dado original do Suwayomi foi alterado; nenhum backup foi importado.
+
+### Limite da correção e próximas etapas
+- Isso corrige a falta de visibilidade e de retry para falhas de sincronização de capítulos. Não comprova nem resolve a causa-raiz das mensagens originais de GraphQL/abertura de obra: ainda precisamos de uma captura do erro real no ambiente onde ocorre.
+1. Observar a mensagem mostrada após uma falha real e seguir o erro até o resolver/backend com logs concretos.
+2. Reorganizar os filtros da busca para ficarem junto dos controles Popular/Recent, preservando a lógica e a acessibilidade.
+3. Instrumentar as fases de instalação de extensões e separar tempo de download, validação, escrita e atualização do catálogo.
+4. Fazer uma rodada integrada de alternância Keyword/Popular/Tags, navegação rápida, reabertura de obra e repetição de sync; só depois consolidar uma compilação Windows.
