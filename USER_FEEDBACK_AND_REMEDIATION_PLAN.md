@@ -690,3 +690,17 @@ Nenhum instalador normal foi gerado; nenhum dado ou banco original do Suwayomi f
 
 ### Próxima tarefa
 - Reproduzir abertura da obra com o app e olhar amostras em Configurações → Desempenho; depois correlacionar com as etapas `extension_perf` do Backend Log. Corrigir a fase concreta apontada pelos dados.
+
+
+## 25. Telemetria de instalações externas e sideload por arquivo (19/12/2026)
+
+- Tsunagu commit `988d5e9d1e359e990d92bade3dc195b8ef66732c` completa a medição de instalação:
+  - URL externa: temporário, download, inspeção no sandbox, repositório sideload e gravação no banco.
+  - Upload de arquivo REST: multipart, temporário, escrita, sandbox ensure e registro; a rotina de sideload mede também inspeção, repositório e banco.
+- Novos logs continuam usando apenas operação, etapa, duração e sucesso/erro; sem URL, nome de arquivo, caminho, pacote ou conteúdo.
+- CI #206 / run `50439390591` (push) e #207 / run `50439394887` (PR): sandbox passou; backend `build / vet / test` ainda em execução e cross-compile pendente na última verificação.
+- Não considerar a cobertura completa validada até os dois workflows concluírem.
+- Sem alteração funcional da instalação, sem instalador, sem teste manual Windows e sem alteração dos dados do Suwayomi.
+
+### Próxima tarefa
+- Fechar CI #206/#207 e então coletar medidas reais dos três caminhos de instalação. Ajustar gargalos com dados, não com suposição.

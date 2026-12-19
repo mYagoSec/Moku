@@ -3540,3 +3540,24 @@ Nenhum dado original do Suwayomi foi alterado; nenhuma obra ou backup foi import
 2. Consultar Backend Log para linhas `extension_perf` após uma instalação/atualização real e comparar lookup, cache/download, banco e sandbox.
 3. Com o código/categoria GraphQL e a etapa lenta identificados, seguir a causa no resolver Tsunagu/adapter, sem adivinhar a extensão ou mexer nos dados originais.
 4. Depois, fazer uma rodada integrada de biblioteca, Tags, Keyword/Popular, abertura de obra e instalação; considerar instalador somente após validação manual.
+
+
+## 97. Décima rodada — telemetria de URL externa e sideload por arquivo (19/12/2026)
+
+### Tsunagu — caminhos de instalação complementares
+- Commit `988d5e9d1e359e990d92bade3dc195b8ef66732c` estende a medição do commit `673ddad` aos caminhos que faltavam:
+  - URL externa: preparação do arquivo temporário, download externo, inspeção no sandbox, consulta/criação do repositório de sideload e gravação/registro no banco.
+  - Arquivo local via endpoint REST `/api/extensions/install-file`: parse multipart, criação do temporário, escrita do arquivo, `sandbox_ensure` e registro de sideload; o serviço também mede inspeção, repositório e banco.
+- Formato continua `extension_perf operation=<tipo> stage=<etapa> duration_ms=<ms> status=<resultado>`. Nenhuma nova linha inclui URL, nome de arquivo, caminho, nome do pacote, bytes ou conteúdo.
+- Os logs continuam locais no Backend Log do Moku; a chamada total e o refresh do catálogo continuam mensurados em Configurações → Desempenho.
+- Nenhuma mudança na validação, formato, instalação, banco ou contrato REST/GraphQL; esta rodada adiciona apenas medição/logs.
+
+### CI
+- Run #206 / `50439390591` (push) e #207 / `50439394887` (PR) estavam em execução na última consulta. Os testes do sandbox já tinham passado em ambos; `build / vet / test` do backend ainda estava ativo; cross-compile pendente. **Não marcar #988 como validado até backend, cross-compile e sandbox fecharem com sucesso.**
+- A validação funcional anterior do commit `673ddad` passou no push #202; no PR #203, backend, cross-compile e Gradle test também passaram, restando somente limpeza de cache na última consulta.
+
+### Próximas etapas
+1. Fechar #206/#207 e corrigir erros se houver.
+2. Depois de passar, executar cada caminho real (catálogo, URL externa, arquivo local) e comparar as fases no Backend Log.
+3. Correlacionar com `extensions.*.server_mutation` e `extensions.catalog_refresh` em Configurações → Desempenho.
+4. Capturar a categoria GraphQL real ao abrir uma obra e seguir a causa no resolver/adapter.
