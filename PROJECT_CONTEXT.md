@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 19/12/2026  
-**Estado atual:** Rodada Suwayomi/performance 19/12/2026. Código Moku HEAD 8ab04db0bc33ebe95674da4cd562be0fce4ab7a0; Desktop Validation #373 (50521367411), #374 (50521660620) e #375 (50522118637): success completo. Moku 456 commits à frente / 0 atrás de main. Pesquisa usa Media.sources via DataLoader para contagens locais por fonte; cards não disparam inventário remoto completo automaticamente; capítulos e progresso são lidos juntos; chaptersSyncedAt evita sincronizações duplicadas. Código Tsunagu HEAD a1c76a6f5460bef4740971953927964069418a2b; CI push #302 (50522545374) e PR #303 (50522549943): success completo em backend, vet/test, cross-compile e sandbox/Gradle. Tsunagu 304 commits de código à frente / 0 atrás de main. UPSERT de capítulos em lotes de até 80 linhas com teste de 205 capítulos preservando ID, bookmark e progresso. Os dois PROJECT_CONTEXT.md permanecem byte a byte idênticos. Nenhum instalador foi gerado; validação funcional e medição real de CPU/RAM no Windows continuam pendentes. Nenhum dado original do Suwayomi, main, upstream ou repositórios originais foi alterado.
+**Estado atual:** Rodada de desempenho/funcionalidade 19/12/2026. Moku código funcional HEAD `dc22b8c2377108967fcff9f9ce649c69b4ccf948` (seletor obrigatório de pasta ao adicionar à Biblioteca); Desktop Validation #384 e validação documental #385: success. Moku `work/windows-desktop`: 467 commits à frente / 0 atrás de `main`. Tsunagu contém `456c5737722faa649c9c61f74de97dae50da4bcd` (backfill automático de metadados desligado por padrão) e `baeaca35a32c527d73fad9dba270318c66137a6f` (timeout padrão do sandbox JVM reduzido de 15 para 5 minutos, preservando valores explícitos); CI #314 passou em backend e sandbox; CI #321 está em execução. Tsunagu `work/windows-desktop`: 317 commits à frente / 0 atrás de `main`. Mantidos DataLoaders, contagens de capítulos por fonte, progresso na consulta de capítulos e UPSERT em lotes de até 80 linhas. As cópias de `PROJECT_CONTEXT.md` permanecem byte a byte idênticas. Não foi gerado instalador nem realizada medição de CPU/RAM em Windows nesta rodada. Nenhum dado original do Suwayomi, `main`, upstream ou repositórios originais foi alterado.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -4594,3 +4594,36 @@ A rodada se concentrou em reduzir trabalho concorrente especulativo, publicar re
 - Fazer a validação manual do seletor obrigatório de pasta e medir CPU/RAM no Windows com Moku parado na Biblioteca, sem downloads e sem abrir leitor. Capturar o JSON de Performance e Backend Log para separar WebView, processo Go, JVM/sandbox, extensões e cache.
 - Medir abertura de uma obra com e sem tracker vinculado; confirmar se a segunda carga dos capítulos é necessária e otimizar sem atrasar a primeira lista nem alterar progresso.
 - Validar migração, pesquisa global e lacunas de capítulos com inventário sincronizado e não sincronizado. Manter as duas cópias de \`PROJECT_CONTEXT.md\` byte a byte idênticas.
+
+
+## 50. Reduzir a permanência do sandbox JVM após inatividade (19/12/2026)
+
+### Diagnóstico e alteração
+
+- A auditoria do ciclo de vida confirmou que o sandbox JVM é supervisionado por `SupervisedClient`. Cada `Ensure`/uso atualiza `lastAccess`; trabalhos longos usam `Hold()`, impedindo que o reaper encerre o processo enquanto estão ativos.
+- O padrão anterior era `idle_timeout_minutes = 15`. Quando o usuário permanece na Biblioteca sem fazer chamadas que precisem de extensões, a JVM pode continuar residente por esse período, mesmo que a interface não precise dela.
+- Tsunagu agora usa **5 minutos** como padrão. A alteração não encerra operações protegidas por `Hold()`; mantém o sandbox aquecido enquanto é realmente utilizado e permite inicialização sob demanda quando necessário depois do período ocioso.
+- A cadência do reaper permanece proporcional ao timeout (um quarto do intervalo, com mínimo de cinco segundos). Com o padrão de cinco minutos, a verificação ocorre a cada 75 segundos; portanto o encerramento real pode ocorrer até cerca de 75 segundos depois de completar o prazo de inatividade.
+
+### Tsunagu — commits e testes
+
+- `1970cb2207c4ea997f87ac45d1937cfc0a1918e5` — `perf(sandbox): shorten default idle shutdown window`: `IdleTimeoutMin` passa de 15 para 5.
+- `3a0c5cf071e571d6b70218e7b3036b4c71f2a42a` — `docs(config): state default sandbox idle timeout`: a descrição da opção indica o padrão de cinco minutos.
+- `68a52db6da8c3fb3e3c6f03466e1ad2ce4a69397` — adiciona `TestSandboxIdleTimeoutDefaultsToFiveMinutesAndPreservesExplicitValue`.
+- `baeaca35a32c527d73fad9dba270318c66137a6f` — corrige a string TOML do fixture de teste para usar newline real. O teste verifica que `Defaults().IdleTimeoutMin == 5` e que `idle_timeout_minutes = 15` definido explicitamente no TOML continua sendo 15.
+- O carregamento de configuração também respeita valores previamente salvos no banco quando não há override ativo no arquivo; o novo default só é aplicado quando o usuário não escolheu um valor explícito. Nenhuma configuração existente é reescrita para forçar cinco minutos.
+- CI push #321 / run `50533621549`, no HEAD `baeaca35a32c527d73fad9dba270318c66137a6f`: backend e sandbox estavam **in progress** na última consulta. Não marcar como aprovado antes do resultado final.
+
+### Limites e comportamento esperado
+
+- Benefício esperado: liberar mais cedo a memória/processo da JVM quando o usuário deixa de usar extensões. Isso não prova uma redução medida de CPU/RAM no Windows; ainda é necessário medir o processo Moku/WebView, backend Go, JVM e extensões numa sessão real.
+- Consequência: a primeira operação que precisar de uma extensão depois de cinco minutos sem uso pode pagar novamente o custo de inicialização do sandbox. O leitor e as consultas locais de capítulos continuam funcionando sem uma chamada remota quando o inventário está sincronizado.
+- A validação automatizada da mudança precisa confirmar build/testes do backend e sandbox. A validação funcional posterior deve abrir pesquisa/fonte logo após inicialização, deixar a Biblioteca parada por mais de cinco minutos, confirmar que o sandbox encerra sem erro e depois repetir a busca para confirmar o respawn sem perder extensões/configuração.
+- Nenhum instalador foi gerado. Nenhum dado original do Suwayomi foi acessado, importado, alterado ou sobrescrito. Nenhuma alteração em `main`, upstream ou repositórios originais.
+
+### Continuidade imediata
+
+- Conferir o resultado terminal do CI #321 e os detalhes de jobs backend/sandbox.
+- Manter o backfill de metadados desligado por padrão e o timeout do sandbox em cinco minutos como padrões; valores explicitamente configurados pelo usuário continuam sendo respeitados.
+- Próximo alvo de código: medir o caminho de abertura de obras com tracker, pois a sincronização de tracker pode causar uma segunda leitura de capítulos. Não remover a sincronização de progresso; avaliar atualizar o estado local diretamente sem bloquear a primeira publicação dos capítulos.
+- Prioridade permanente: performance em repouso, abertura rápida de obras e capítulos, pesquisa fiel ao Suwayomi, contagem/lacunas corretas e migração segura. Medir antes de atribuir ganho numérico.
