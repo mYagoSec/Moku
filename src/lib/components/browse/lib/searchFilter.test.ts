@@ -11,6 +11,7 @@ import {
   needsTagSearchDetails,
   matchesTagSearchResult,
   takeFairSourceTasks,
+  runConcurrent,
 } from "#lib/components/browse/lib/tagSearch.ts";
 
 test("AND queries one candidate tag and verifies every selected tag", () => {
@@ -312,4 +313,21 @@ test("keyword ranking considers source and metadata aliases below the primary ti
     rankSearchResultsByTitle(results, "naruto").map((item) => item.id),
     ["title-exact", "alias-exact", "title-prefix", "alias-prefix", "unrelated"],
   );
+});
+
+test("runConcurrent supports a smaller worker budget for background tasks", async () => {
+  let active = 0;
+  let maximumActive = 0;
+  await runConcurrent(
+    Array.from({ length: 10 }, (_, index) => index),
+    async () => {
+      active++;
+      maximumActive = Math.max(maximumActive, active);
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      active--;
+    },
+    new AbortController().signal,
+    2,
+  );
+  assert.equal(maximumActive, 2);
 });
