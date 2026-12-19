@@ -32,3 +32,12 @@ export function sameDownloaderStatus(
     previous.downloadingCount === next.downloadingCount &&
     previous.failedCount === next.failedCount;
 }
+
+
+/** Poll the drawer more often while visible, without treating visibility as active work. */
+export function downloadPollInterval(hidden: boolean, active: boolean, drawerOpen: boolean): number {
+  if (hidden) return 30_000;
+  if (active) return 1_500;
+  if (drawerOpen) return 10_000;
+  return 30_000;
+}

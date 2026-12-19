@@ -19,6 +19,7 @@
 	import TitleBar from '#lib/components/chrome/TitleBar.svelte'
 	import Toaster from '#lib/components/chrome/Toaster.svelte'
 	import { downloadStore } from '#lib/state/downloads.svelte.ts'
+	import { downloadPollInterval } from '#lib/core/downloadPolling.ts'
 	import { seriesState } from '#lib/state/series.svelte.ts'
 	import { animePlayerState } from '#lib/state/animePlayer.svelte.ts'
 	import { loadSettings } from '#lib/core/persistence/persist.ts'
@@ -26,10 +27,7 @@
 
 	let { children } = $props()
 
-	// Fast while downloads move, slow when idle, slower still when the window is hidden.
-	const POLL_ACTIVE_MS = 1500
-	const POLL_IDLE_MS = 30_000
-	const POLL_HIDDEN_MS = 30_000
+	// Active/idle timing is centralized with its unit-tested polling policy.
 	let pollTimer: ReturnType<typeof setTimeout> | null = null
 	let polling = false
 
@@ -38,7 +36,7 @@
 		pollTimer = null
 		const busy = await downloadStore.tickStatus()
 		if (!polling) return
-		const wait = document.hidden ? POLL_HIDDEN_MS : busy ? POLL_ACTIVE_MS : POLL_IDLE_MS
+		const wait = downloadPollInterval(document.hidden, busy, downloadStore.drawerOpen)
 		pollTimer = setTimeout(pollLoop, wait)
 	}
 

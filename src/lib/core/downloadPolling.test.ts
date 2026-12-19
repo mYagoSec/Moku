@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hasActiveDownloadWork, hasPendingDownloadWork, hasAutoRetryWork, sameDownloaderStatus } from "#lib/core/downloadPolling.ts";
+import { hasActiveDownloadWork, hasPendingDownloadWork, hasAutoRetryWork, sameDownloaderStatus, downloadPollInterval } from "#lib/core/downloadPolling.ts";
 
 function status(isRunning: boolean, queuedCount: number, downloadingCount: number) {
   return { isRunning, queuedCount, downloadingCount };
@@ -38,4 +38,12 @@ test("unchanged downloader status snapshots compare equal", () => {
   assert.equal(sameDownloaderStatus(current, { ...current }), true);
   assert.equal(sameDownloaderStatus(null, current), false);
   assert.equal(sameDownloaderStatus(current, { ...current, failedCount: 1 }), false);
+});
+
+
+test("an open but idle downloads drawer uses a moderate polling interval", () => {
+  assert.equal(downloadPollInterval(false, false, true), 10_000);
+  assert.equal(downloadPollInterval(false, true, true), 1_500);
+  assert.equal(downloadPollInterval(false, false, false), 30_000);
+  assert.equal(downloadPollInterval(true, false, true), 30_000);
 });

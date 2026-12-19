@@ -117,8 +117,10 @@ class DownloadStore {
       const active = hasActiveDownloadWork(status);
       const hasPending = hasPendingDownloadWork(status) || hasAutoRetryWork(status, this.autoRetryEnabled);
       const refreshQueue = active || hasAutoRetryWork(status, this.autoRetryEnabled);
-      const busy = active || this.drawerOpen || this.wasActive;
-      if ((busy || hasPending) && this.needsFullFetch(status, refreshQueue)) await this.poll(status);
+      // The open drawer still needs queue refreshes, but its visibility alone must
+      // not keep the global loop on the fast active-download cadence.
+      const busy = active || this.wasActive;
+      if ((busy || hasPending || this.drawerOpen) && this.needsFullFetch(status, refreshQueue)) await this.poll(status);
       this.wasActive = active;
       return busy;
     } catch { return false; } finally {
