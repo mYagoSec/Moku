@@ -332,7 +332,9 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   let sourceCacheRevision = $state(0);
   let sourceCacheAbort: AbortController | null = null;
 
-  const SOURCE_CACHE_ENRICH_BATCH_LIMIT = 80;
+  // Keep the speculative Popular cache work behind active tag/source searches.
+  const SOURCE_CACHE_ENRICH_BATCH_LIMIT = 24;
+  const SOURCE_CACHE_BACKGROUND_CONCURRENCY = 2;
   const sourceCacheEnrichQueues = new Map<string, CachedManga[]>();
   const sourceCacheEnrichCursors = new Map<string, number>();
   const sourceCacheEnrichFailed = new Map<string, CachedManga>();
@@ -354,7 +356,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
       } catch (e: any) {
         if (e?.name === "AbortError") return;
       }
-    }, signal);
+    }, signal, SOURCE_CACHE_BACKGROUND_CONCURRENCY);
   }
 
   function updateSourceCacheEnrichProgress() {
@@ -447,7 +449,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
             sourceCacheEnrichFailed.set(`${sourceId}:${task.id}`, task);
           }
         }
-      }, signal);
+      }, signal, SOURCE_CACHE_BACKGROUND_CONCURRENCY);
 
       if (!signal.aborted) sourceCacheRevision++;
     } finally {
