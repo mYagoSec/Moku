@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 19/12/2026  
-**Estado atual:** Rodada de desempenho/funcionalidade 19/12/2026. Moku código funcional HEAD `dc22b8c2377108967fcff9f9ce649c69b4ccf948` (seletor obrigatório de pasta ao adicionar à Biblioteca); Desktop Validation #384 e validação documental #385: success. Moku `work/windows-desktop`: 467 commits à frente / 0 atrás de `main`. Tsunagu contém `456c5737722faa649c9c61f74de97dae50da4bcd` (backfill automático de metadados desligado por padrão) e `baeaca35a32c527d73fad9dba270318c66137a6f` (timeout padrão do sandbox JVM reduzido de 15 para 5 minutos, preservando valores explícitos); CI #314 passou em backend e sandbox; CI #321 está em execução. Tsunagu `work/windows-desktop`: 317 commits à frente / 0 atrás de `main`. Mantidos DataLoaders, contagens de capítulos por fonte, progresso na consulta de capítulos e UPSERT em lotes de até 80 linhas. As cópias de `PROJECT_CONTEXT.md` permanecem byte a byte idênticas. Não foi gerado instalador nem realizada medição de CPU/RAM em Windows nesta rodada. Nenhum dado original do Suwayomi, `main`, upstream ou repositórios originais foi alterado.
+**Estado atual:** Rodada de desempenho/funcionalidade 19/12/2026. Moku código funcional HEAD `2428eadc07448c5613eb1f7f687628456cdebdf9` (evita recarga redundante de capítulos após tracker quando a primeira resposta já está atualizada); Actions #391/#392: success. Moku `work/windows-desktop`: 475 commits à frente / 0 atrás de `main` (HEAD documental `3a382ae7718fbc3036380cf148fb2a61e5eaf100`). Tsunagu código funcional HEAD `02718f4da204441fe69d9584f7544a295dbc5751` (fila de downloads sem polling e manutenção ociosa do Moku Sync reduzida); branch: 327 commits à frente / 0 atrás de `main`. Actions #321–#328: success; nova rodada #332/#334 está em execução e #336 está queued. MetadataBackfill permanece desligado por padrão com opt-in explícito; sandbox JVM usa timeout padrão de 5 minutos, sem sobrescrever valores explícitos. As cópias de `PROJECT_CONTEXT.md` permanecem byte a byte idênticas. Não foi gerado instalador nem realizada medição real de CPU/RAM no Windows nesta rodada; nenhum dado original do Suwayomi, `main`, upstream ou repositórios originais foi alterado.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -4689,3 +4689,37 @@ A rodada se concentrou em reduzir trabalho concorrente especulativo, publicar re
 - Próximos passos: conferir o resultado terminal de #324–#328; testar no Windows o seletor obrigatório de pasta, migração, busca global, lacunas e abertura de capítulos; medir CPU/RAM com a Biblioteca parada, sem downloads e sem leitor; avaliar o primeiro carregamento após 5 minutos de idle do sandbox; comparar aberturas com e sem tracker para confirmar a redução de consultas.
 - A sincronização de tracker não foi removida nem adiada: progresso remoto continua sendo atualizado, e a primeira lista continua sendo solicitada sem aguardar o tracker. O estado de leitura é confirmado quando necessário.
 - Nenhum instalador foi gerado. Nenhum dado original do Suwayomi foi acessado, importado, modificado ou sobrescrito. Nenhuma alteração em main, upstream ou repositórios originais.
+
+
+## 53. Reduzir manutenção ociosa do Moku Sync sem atrasar atualizações remotas (19/12/2026)
+
+### Diagnóstico
+
+- O Moku Sync é iniciado mesmo sem dispositivos pareados. O runner usa dois segundos enquanto há pares conectados, mas redefine o timer para o intervalo `idle` quando `dialPeers()` não encontra pares. Portanto, o ciclo de dois segundos não ficava ativo continuamente no cenário sem pareamento.
+- O valor anterior de `idle` era um minuto. A cada ciclo sem pares, `Capture`, `ProjectPending` e `dialPeers` faziam verificações locais no SQLite.
+- Mais importante: o mesmo intervalo controlava a tentativa de reparar inventários de fontes sem capítulos. `ResolveMissing` pode resolver até 20 títulos por lote e chamar o sandbox/extensão para buscar detalhes e capítulos. Ele também encontra fontes ativas sem `chapters_synced_at` e sem linhas de capítulo. Esse mecanismo é necessário para recuperar títulos recebidos por sincronização, troca de fonte ou situações em que a extensão ficou indisponível; não deve ser simplesmente removido.
+
+### Tsunagu — implementação
+
+- Commit `fa5be0771c286cef9bbcee514ae9a97c3904102d` — `perf(sync): slow fallback source inventory repair`: separa o intervalo de reparo de inventários do intervalo do runner e passa a usar `missingResolveInterval = 10 * time.Minute`.
+- Alterações remotas continuam acionando `remoteChanged`, que provoca reparo imediato. A primeira tentativa também continua ocorrendo no início do runner. Só o fallback periódico, quando não chega dado remoto novo, passa a aguardar dez minutos.
+- Commit `11985d6823e7302cc202d4e7b0d320536629c18b` — `test(sync): cover source inventory repair cadence`: cobre a primeira execução, ausência de execução antes do prazo, execução ao completar dez minutos e execução imediata quando chegam alterações remotas.
+- Commit `02718f4da204441fe69d9584f7544a295dbc5751` — `perf(sync): slow unpaired idle maintenance cadence`: o servidor passa `5 * time.Minute` como intervalo de repouso quando não há pares, em vez de um minuto. O pareamento e os sinais `Wake()` acordam o runner imediatamente; quando há pares, o ciclo de dois segundos continua inalterado.
+- Efeito esperado: sem pares, as verificações locais do runner passam de uma vez por minuto para uma vez a cada cinco minutos; a busca automática de inventários ausentes passa de uma vez por minuto para até uma vez a cada dez minutos, além das execuções imediatas provocadas por alterações remotas.
+- Trade-off preservado: se não há nenhum par conectado, alterações locais podem aguardar até cinco minutos para serem capturadas pelo runner; ao iniciar pareamento, `Wake()` executa a captura imediatamente. Com pares presentes, a sincronização continua no ritmo rápido. Inventários ausentes que não foram alterados remotamente podem demorar mais para serem recuperados pelo fallback; abrir uma obra com inventário não sincronizado continua podendo solicitar a sincronização diretamente.
+- CI push #332 (run `50535129860`, commit `fa5be077`) e #334 (run `50535139648`, teste `11985d68`) estavam em execução na última consulta; #336 (run `50535173187`, alteração do intervalo ocioso no servidor) estava queued. Não considerar aprovados até conclusão terminal.
+
+### Estado das validações anteriores
+
+- Tsunagu #321–#328 concluíram success em backend e sandbox; isso inclui a redução do timeout JVM e os workers de downloads orientados a eventos.
+- Moku #391 (otimização de abertura com tracker) e #392 (validação documental) concluíram success.
+- Moku Sync não foi desligado. A descoberta de dispositivos, as conexões persistentes e a sincronização rápida com pares continuam disponíveis; apenas os trabalhos de manutenção sem pares e o fallback de inventários ausentes foram desacelerados.
+- Nenhuma medição real de CPU/RAM no Windows está disponível nesta etapa. A mudança reduz frequência de trabalho recorrente comprovado, mas não demonstra por si só o tamanho da queda de consumo. O teste manual deverá comparar o Moku parado sem pares com o comportamento após parear um segundo dispositivo e abrir uma obra com inventário não sincronizado.
+- Nenhum instalador foi gerado. Nenhum dado original do Suwayomi foi acessado, importado, modificado ou sobrescrito. Nenhuma alteração em `main`, upstream ou repositórios originais.
+
+### Próximos passos
+
+- Conferir os resultados terminais de CI #332, #334 e #336 e corrigir qualquer falha.
+- Fazer perfil de CPU/RAM no Windows com Biblioteca parada, sem downloads, sem leitor e sem dispositivos Moku Sync pareados; separar processo WebView, backend Go e JVM.
+- Validar que um par conectado continua sincronizando em tempo real, que alterações remotas acordam o reparo de títulos ausentes sem aguardar dez minutos e que abrir uma obra com inventário não sincronizado continua exibindo capítulos corretamente.
+- Manter a prioridade em performance em repouso e carregamento imediato de obras/capítulos sem sacrificar a integridade da sincronização.
