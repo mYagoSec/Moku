@@ -54,6 +54,7 @@ const EXTENSION_PERFORMANCE_STAGES: Record<string, readonly string[]> = {
   sideload: ["sandbox_inspect_file", "repository_lookup", "database_upsert", "database_mark_installed"],
   artifact: ["cache_or_download"],
   install_file: ["multipart_parse", "temp_path_create", "temporary_file_write", "sandbox_ensure", "sideload_register"],
+  startup: ["list_installed", "sandbox_ensure", "load_extensions", "persist_variants", "total"],
 };
 const EXTENSION_PERFORMANCE_STATUSES = new Set(["success", "error", "cache_hit", "downloaded"]);
 const samples: PerformanceSample[] = [];
