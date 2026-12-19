@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 19/12/2026  
-**Estado atual:** Rodada de desempenho/UX 19/12/2026: Moku código HEAD `ecaddf69a89782c872f2c197486ca79e1218d6fe`; CI Desktop Validation #369 / run `50515320440` **success**. Commit documental atual `55122215c31ca01a97a4fefc74683e73cc24532b`; CI documental #370 / run `50515554023` ainda **in_progress** na última consulta. Branch Moku 451 commits à frente / 0 atrás de `main`.  Melhorias implementadas: filtro “apenas resultados” exclui fontes com erro/vazias/em loading; debounce 220 ms; busca global por faixas iniciais menores (6 cards/fonte) e Popular progressivo; inventário especulativo de capítulos limitado a uma operação simultânea e sem overlay durante fanout; prévia sincroniza capítulos locais vazios; clique de card preservado no rail arrastável; abertura de detalhe unificada em uma consulta com fallback; Add to Library/Migrate alinhados; cache de fontes/gêneros pausa durante buscas interativas e retoma depois; pasta favorita configurável nas Configurações e aberta ao entrar na Biblioteca; pastas consultadas sem recarregar a biblioteca completa e respostas antigas descartadas após reset. Tsunagu código HEAD `01d5069785824b2af896880172a81ac19700c569`; CI push #298 / run `50513718920` e PR #299 / run `50513722948` **success**. Commit documental atual `c4ccc91122017c6dbedf0829a8c2785aef326d20`; CI documental #300 / run `50515565337` ainda **in_progress** na última consulta. Branch Tsunagu 302 commits à frente / 0 atrás de `main`.  Interceptor Cloudflare agora detecta desafios legados por status/cabeçalho e preserva POST/form body no `request.post` do FlareSolverr sem repetir a operação no site. Os dois `PROJECT_CONTEXT.md` permanecem byte a byte idênticos. Validação funcional manual no novo instalador integrado ainda pendente; nenhum instalador foi gerado nesta rodada. Nenhum dado original do Suwayomi, `main`, upstream ou repositórios originais foi alterado.
+**Estado atual:** Rodada Suwayomi/performance 19/12/2026. Moku código HEAD `8ab04db0bc33ebe95674da4cd562be0fce4ab7a0`; Desktop Validation #373 / run `50521367411`, #374 / run `50521660620` e #375 / run `50522118637`: **success**. Moku 456 commits à frente / 0 atrás de `main`. Pesquisa agora usa `Media.sources` via DataLoader para contagem local por fonte; cards não disparam mais inventário remoto completo automaticamente; detalhes carregam capítulos+progresso em uma consulta; `chaptersSyncedAt` evita nova sincronização quando o inventário já está atualizado e permite ir direto ao sync quando a fonte é sabidamente nova. Tsunagu código HEAD `a1c76a6f5460bef4740971953927964069418a2b`; CI push #302 / run `50522545374` e PR #303 / run `50522549943`: sandbox/Gradle **success** nos dois; backend `build / vet / test` ainda **in_progress** na última consulta. Tsunagu 304 commits à frente / 0 atrás de `main`. Novo UPSERT de capítulos em lotes de até 80 linhas, com teste de 205 capítulos preservando ID, bookmark e progresso; não declarar aprovado até os dois jobs do backend terminarem. Os dois `PROJECT_CONTEXT.md` permanecem byte a byte idênticos. Nenhum instalador foi gerado nesta rodada; validação funcional e medição real de CPU/RAM em Windows continuam pendentes. Nenhum dado original do Suwayomi, `main`, upstream ou repositórios originais foi alterado.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -4473,3 +4473,55 @@ A rodada se concentrou em reduzir trabalho concorrente especulativo, publicar re
 - Antes de iniciar a próxima etapa de backend, usar os tempos reais de Windows para escolher entre otimizar a sincronização fria de capítulos e outras consultas de detalhe.
 - Manter Moku e Tsunagu separados, as duas cópias do contexto byte a byte idênticas e todos os commits exclusivamente em `work/windows-desktop`.
 - Não gerar instalador até que o lote funcional esteja consolidado; o objetivo é uma única build integrada para o reteste, não uma sequência de instaladores por ajuste pequeno.
+
+## 47. Adoção de padrões de desempenho do Suwayomi — busca, DataLoaders e sincronização de capítulos (19/12/2026)
+
+### Referência de arquitetura
+
+- A revisão do Suwayomi confirmou dois padrões relevantes: (1) o servidor agrupa capítulos e progresso de várias obras por DataLoaders/SQL; (2) a interface de pesquisa apresenta os dados do próprio resultado, sem abrir uma consulta completa de detalhes/inventário para cada card visível.
+- O Moku já possui virtualização própria na lista de capítulos, com janela visível e overscan. Não reescrever essa parte apenas para copiar o componente Virtuoso; a oportunidade principal estava no trabalho remoto disparado antes de o usuário abrir a obra.
+- O Tsunagu já possuía DataLoaders para \`Media.sources\`, contagem de capítulos e \`Chapter.readingProgress\`. Esta rodada passou a selecionar e aproveitar esses campos no frontend em vez de duplicar consultas por título.
+
+### Moku — estatísticas de capítulos na própria pesquisa
+
+- Commit inicial \`299d5f4dad25048d93107bf61268dcd143af0d68\` — \`perf(search): load chapter counts through batched source stats\`. A primeira validação #372 / run \`50521219974\` falhou por desencontro de Props: KeywordTab já passava \`chapterCount\`, mas o componente ainda não declarava essa propriedade. Não considerar aprovado isoladamente.
+- Correção \`36a36cd0eb31f2b3ae0bb7881abe3162544a0757\`: ChapterCompleteness passou a aceitar \`chapterCount\`; Desktop Validation #373 / run \`50521367411\`: **success**.
+- O \`SearchResult\` agora pode receber \`sources { extensionId externalId chapterCount chaptersSyncedAt }\` na mesma consulta de Search/Popular/Latest/local search. O resolver \`Media.sources\` usa o DataLoader já existente, agrupando as relações por página de resultados.
+- \`toBrowseManga\` só confia no número da mesma origem pesquisada (extensionId + externalId) e somente quando \`chaptersSyncedAt\` está preenchido. Zero sem timestamp continua sendo “inventário não sincronizado”, não uma contagem real.
+- Os cards mostram a contagem local imediatamente. O inventário completo e a análise de capítulos faltantes só começam depois de 450 ms de hover deliberado ou foco pelo teclado; passar o mouse rapidamente por uma faixa não dispara requisição. O consumer aborta ao desmontar o card e a fila de inventário mantém prioridade para trabalho interativo.
+- Há fallback de GraphQL para servidores Tsunagu antigos que não reconhecem \`Media.sources\`; nesses servidores o frontend conserva o comportamento anterior, sem bloquear a pesquisa.
+
+### Moku — uma ida GraphQL para capítulos e progresso
+
+- Commit \`89b4521d20a001663fbd6447cf9840c2a8f0edc5\` — \`perf(series): load chapter reading progress in one GraphQL request\`. Desktop Validation #374 / run \`50521660620\`: **success**.
+- As consultas \`chapters(mediaId)\` e \`syncChapters(mediaId)\` agora também selecionam \`Chapter.readingProgress\`.
+- \`Chapter.readingProgress\` usa o DataLoader \`ProgressByChapter\` do Tsunagu. O Moku extrai esses objetos para o formato de progresso já usado pelo leitor; a consulta separada \`readingProgress(mediaId)\` deixa de ser necessária no caminho de abertura da obra.
+- O comportamento de leitura inacabada, concluída e posição de página é preservado. Foi adicionado helper puro e testes para ordem, registros nulos, andamento e conclusão.
+- A consulta separada de resume point continua existindo porque contém a posição exata da página e o offset de leitura; não foi removida nem aproximada.
+
+### Moku — usar \`chaptersSyncedAt\` como autoridade do cache
+
+- Commit \`8ab04db0bc33ebe95674da4cd562be0fce4ab7a0\` — \`perf(chapters): use source sync metadata to avoid redundant requests\`. Desktop Validation #375 / run \`50522118637\`: **success**.
+- A ficha procura o timestamp da fonte ativa pela identidade exata (extensionId + externalId). A fonte ativa é importante porque a lista de capítulos pertence à origem ativa, não necessariamente à fonte pela qual o usuário navegou até a ficha.
+- Se o timestamp é conhecido e preenchido, o inventário já foi sincronizado: reutiliza o estado local mesmo se a contagem for zero. Isso evita repetir sync indefinidamente em fontes que legitimamente não têm capítulos.
+- Se o timestamp é explicitamente \`null\`, a fonte é conhecida como não sincronizada e o Moku vai direto a \`syncChapters\`, evitando primeiro consultar uma lista local que sabemos que falta. Se o sync falhar, a cópia local ainda é consultada e preservada.
+- Se o servidor não fornece \`sources\`/timestamp, o Moku mantém a estratégia compatível antiga baseada na quantidade local; servidores antigos continuam suportados.
+- O teste da regra cobre timestamp sincronizado, null explícito, campo ausente, lista não vazia e sync forçado.
+
+### Tsunagu — UPSERT de capítulos em lotes
+
+- Commit \`a1c76a6f5460bef4740971953927964069418a2b\` — \`perf(sync): batch chapter upserts within source transactions\`.
+- A sincronização anterior executava um \`CreateChapter\` SQL por capítulo. A nova função \`upsertChapterSummaries\` envia até 80 linhas por statement multi-row (8 parâmetros por capítulo, 640 parâmetros por statement), mantendo todos os lotes dentro da mesma transação.
+- O \`ON CONFLICT(source_id, external_id)\` atualiza apenas title, number, uploaded_at, source_order e scanlator, exatamente os campos que o UPSERT antigo atualizava. IDs existentes e \`first_seen_at\` não são substituídos; progresso, bookmarks, downloads, páginas e conteúdo relacionado continuam ligados ao mesmo ID.
+- Depois dos lotes, o código lê a fonte uma única vez e reconstrói a lista \`after\` na ordem da resposta remota usando os external IDs. Só essa lista atual é passada para \`pruneStaleChapters\`, para que capítulos antigos ainda presentes no banco não sejam confundidos com resultados novos.
+- O teste \`chapter_batch_test.go\` grava 205 capítulos em múltiplos lotes, confirma a contagem final, estabilidade do ID existente, atualização dos metadados, bookmark e progresso de leitura.
+- Push CI #302 / run \`50522545374\` e PR CI #303 / run \`50522549943\`: o sandbox/Gradle terminou com **success** nos dois; backend \`build / vet / test\` ainda estava **in_progress** na última consulta. A alteração não está aprovada até os dois workflows completarem com success.
+
+### Estado atual e próxima etapa
+
+- Moku código HEAD \`8ab04db0bc33ebe95674da4cd562be0fce4ab7a0\`, 456 commits à frente / 0 atrás de \`main\`. Checks #373, #374 e #375: **success**.
+- Tsunagu código HEAD \`a1c76a6f5460bef4740971953927964069418a2b\`, 304 commits à frente / 0 atrás de \`main\`. O backend dos checks #302/#303 ainda precisava completar na última captura; o sandbox já havia passado.
+- Nenhum pin Windows foi alterado e nenhum Setup foi gerado. A build integrada seguinte deve apontar para \`a1c76a6f5460bef4740971953927964069418a2b\` somente depois de #302 e #303 passarem, agrupando esta otimização com a rodada Moku.
+- A CI mede correção e compilação, não o ganho real de CPU/RAM. A próxima validação manual isolada no Windows deve comparar pesquisa fria/quente, abertura de detalhe, inventário sincronizado e não sincronizado, e sincronização inicial de uma obra com centenas de capítulos. Capturar \`Settings → Performance → Copy JSON\` e Backend Log para separar consulta remota, gravação SQLite e renderização.
+- Não remover funcionalidades de tags, cache, busca ou inventário. A análise completa de capítulos faltantes permanece disponível sob interação deliberada; os dados de capítulos e progresso continuam completos.
+- Nenhum dado da instalação original do Suwayomi foi acessado, importado, modificado ou sobrescrito. Nenhum commit foi feito em \`main\`, upstream ou repositórios originais. Os dois arquivos de contexto devem continuar byte a byte idênticos.
