@@ -4214,3 +4214,11 @@ Nenhum instalador foi gerado nesta etapa. Nenhum dado original do Suwayomi foi a
 - Continuar sem modificar `main`, upstreams, repositórios originais ou dados/banco da instalação Suwayomi.
 
 Nenhum instalador gerado nesta etapa.
+
+## 41. Pin definitivo do próximo build após a correção de cancelamento (19/12/2026)
+
+- A recomendação histórica de fixar Tsunagu em `43811305c7c7bebbad5c1e4ac58f9b0fa852a495` incluía a concorrência de repositórios e a telemetria `repository_sync_perf`, mas antecede a correção de cancelamento do download de artefatos.
+- O HEAD de código Tsunagu agora é `0af6788f88f14038bf0e6d2061e3a5adbaa686ad`, descendente do commit `43811305`; contém também a correção de cancelamento de downloads e os testes correspondentes.
+- Portanto, quando for autorizada/decidida a próxima build integrada, o pin em `.github/workflows/windows-test-build.yml` deverá apontar para `0af6788f88f14038bf0e6d2061e3a5adbaa686ad`, não para `4b38...` do Setup #18 nem para o ancestral `43811305`.
+- Não alterar o workflow nem disparar instalador neste momento: a validação CI do commit `0af6788` ainda está em andamento, e a build deve continuar agrupada com a correção funcional apoiada pelas métricas reais.
+
