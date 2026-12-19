@@ -3746,3 +3746,33 @@ Nenhum dado original do Suwayomi foi alterado; nenhuma obra ou backup foi import
 3. Testar instalação de extensão por catálogo, URL externa e arquivo local; recolher **Configurações → Desempenho → Copy JSON** e **Backend Log → Copy extension timings**.
 4. Compartilhar somente os dois relatórios filtrados. Correlacionar `library.load.*`, `series.resolve_media_id`, `graphql.failure.*`, `series.metadata`, `series.chapter_inventory`, `extensions.*` e as fases `extension_perf`; escolher a próxima correção pelo gargalo observado.
 5. Não chamar build de teste de validação manual: registrar separadamente o resultado da sessão Windows. Agrupar outras correções antes de uma nova compilação integrada, em vez de gerar instalador para cada pequena alteração.
+
+
+## 105. Verificação final do isolamento do pacote e preparação da sessão integrada (19/12/2026)
+
+### Isolamento do Moku Test conferido no snapshot empacotado
+- Inspecionados os arquivos do mesmo commit usado no artefato `b04112653be62128b17c85000527786a20966f10`.
+- `src-tauri/tauri.windows.conf.json` define `productName: "Moku Test"` e identificador próprio `io.github.MokuProject.Moku.Test`; os recursos empacotados apontam para o Tsunagu compilado do fork e para a pasta do sandbox.
+- `.github/workflows/windows-test-build.yml` define `MOKU_TEST_BUILD=1` no passo Tauri.
+- `src-tauri/src/backend.rs::tsunagu_data_dir()` verifica essa flag e usa `app.path().app_config_dir()`, adicionando `Tsunagu`. O comentário e a lógica explicitam que isso evita a pasta compartilhada `%APPDATA%\\Tsunagu` usada por instalações Moku normais.
+- A inspeção confirma separação configurada no código; a validação operacional ainda deve verificar durante a primeira inicialização do instalador, sem importar backup e sem apontar para a base original.
+
+### Estado após publicação
+- Arquivo ZIP do artefato baixado, digest GitHub e hash local coincidentes; executável NSIS extraído e assinatura PE validada. A referência completa está na seção 104.
+- Aviso NSIS `choowHowToInstall` sem string inglesa permanece anotado como não fatal, sem correção especulativa no template gerado.
+- A sessão Windows ainda não aconteceu. Não classificar a build como validação manual nem como confirmação de que os gargalos percebidos foram resolvidos.
+- Branches imediatamente antes desta atualização: Moku `08f096b71996dad229e34249c5d12e365bd0ac5f` (402 à frente / 0 atrás); Tsunagu `aef7278e5e149ea4495aec9bb2c7a959495bac30` (246 à frente / 0 atrás).
+
+### Próxima sessão manual — roteiro consolidado
+1. Instalar o executável `Moku Test_0.16.0_x64-setup.exe` como aplicativo de teste separado. Não remover o Moku normal; confirmar que o nome/atalho é **Moku Test**.
+2. Na primeira abertura, não importar backup. Confirmar que o backend iniciou e que o banco está no diretório de configuração exclusivo do identificador de teste.
+3. Validar em uma rodada só: inicialização fria e abertura da Biblioteca; reabrir a obra que falhava; observar metadados, capítulos e Retry; Keyword, Popular e Tags; catálogo de extensões e alternância de variantes EN/PT-BR/All.
+4. Instalar uma extensão de teste por catálogo, URL externa e arquivo local (quando houver fonte/arquivo apropriado), sem usar uma extensão necessária à instalação normal como experimento.
+5. Coletar `Configurações → Desempenho → Copy JSON` e `Backend Log → Copy extension timings`. Não copiar o log integral nem dados da biblioteca.
+6. Registrar o resultado de cada fluxo (sucesso/erro, tempo percebido, etapa exibida e captura do erro não sensível). Correlacionar com `library.load.*`, `series.resolve_media_id`, `graphql.failure.*`, `series.metadata`, `series.chapter_inventory`, `extensions.*` e `extension_perf`.
+7. Só depois da evidência selecionar correção funcional e agrupar alterações para a próxima build integrada. Não criar builds para cada ajuste pequeno.
+
+### Proteção de dados
+- Não apontar Moku Test à pasta, banco ou backup da instalação original; não importar o backup durante esta bateria.
+- Se o app mostrar uma opção/indicação que possa selecionar os dados da instalação normal, interromper antes de confirmar e registrar a tela/mensagem.
+- Nada desta verificação modificou os bancos, backups ou arquivos do Suwayomi original; nenhuma alteração em `main` ou upstream.
