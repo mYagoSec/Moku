@@ -415,18 +415,18 @@
 
   .actions { display: flex; align-items: center; gap: var(--sp-2); }
   .library-btn {
-    display: flex; align-items: center; gap: var(--sp-2);
-    font-size: var(--text-xs); font-family: var(--font-ui); letter-spacing: var(--tracking-wide);
-    padding: 5px 10px; border-radius: var(--radius-md); border: 1px solid var(--border-strong);
+    display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; flex: 1;
+    font-size: var(--text-2xs); font-family: var(--font-ui); letter-spacing: var(--tracking-wide);
+    padding: 5px 8px; white-space: nowrap; border-radius: var(--radius-md); border: 1px solid var(--border-strong);
     color: var(--text-muted); background: var(--bg-raised);
-    transition: border-color var(--t-base), color var(--t-base), background var(--t-base); flex: 1;
+    transition: border-color var(--t-base), color var(--t-base), background var(--t-base);
   }
   .library-btn:hover { border-color: var(--accent); color: var(--accent-fg); }
   .library-btn.active { background: var(--accent-muted); border-color: var(--accent-dim); color: var(--accent-fg); }
   .library-btn:disabled { opacity: 0.4; cursor: default; }
   .migrate-action-btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 5px; flex-shrink: 0;
-    min-width: 0; padding: 5px 8px; border: 1px solid var(--accent-dim); border-radius: var(--radius-md);
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px; flex: 1; min-width: 0;
+    padding: 5px 8px; border: 1px solid var(--accent-dim); border-radius: var(--radius-md);
     background: var(--accent-muted); color: var(--accent-fg); font-family: var(--font-ui);
     font-size: var(--text-2xs); letter-spacing: var(--tracking-wide); white-space: nowrap; cursor: pointer;
     transition: border-color var(--t-base), background var(--t-base), opacity var(--t-base);
