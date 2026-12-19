@@ -56,5 +56,5 @@ test("catalogue keeps variants visible even when their languages are not globall
 
   assert.equal(groups.length, 1);
   assert.equal(groups[0].primary.id, "xcomic-pt");
-  assert.deepEqual(groups[0].variants.map((item) => item.id), ["xcomic-all", "xcomic-en"]);
+  assert.deepEqual(groups[0].variants.map((item) => item.id), ["xcomic-en", "xcomic-all"]);
 });
