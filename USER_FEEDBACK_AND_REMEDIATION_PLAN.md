@@ -649,3 +649,17 @@ Nenhum instalador normal foi gerado; nenhum dado ou banco original do Suwayomi f
 - CI #294 / run `50437054558`: **success** — Svelte/TypeScript, i18n, testes e build de produção.
 - Próximo foco: instrumentação por estágio de instalação de extensões. O backend já divide download/registro e carregamento no sandbox; a telemetria ainda precisa ser adicionada.
 - Sem instalador, teste manual no Windows ou alteração de dados do Suwayomi.
+
+
+## 22. Implementação — medição cliente das etapas de instalação de extensões (19/12/2026)
+
+- Adicionada uma função de medição local, com status de sucesso/erro, para chamadas e atualizações da tela de extensões.
+- Amostras: `extensions.install.server_mutation`, `extensions.update.server_mutation`, `extensions.uninstall.server_mutation`, `extensions.install_external.server_mutation`, `extensions.install_file.server_mutation` e `extensions.catalog_refresh`.
+- As métricas existentes `extensions.installed_catalog`, `extensions.library_counts` e contadores de requisição GraphQL completam o lado cliente.
+- Amostras locais em Configurações → Desempenho; nenhum payload GraphQL, URL, caminho ou conteúdo é guardado.
+- Commit Moku: `fbdcb7cbe53ad4bac7964b2fde0a3ee434d3a150`.
+- CI #297 / run `50437428873`: **success** — Svelte/TypeScript, i18n, testes e build de produção.
+- A decomposição de download/registro/carregamento do sandbox ainda requer logs no Tsunagu; não foi fingida como concluída.
+
+### Próxima tarefa
+- Adicionar logs de duração por fase no backend (sem valores variáveis), validar no CI e usar o Backend Log do Moku para localizar gargalos de instalação.
