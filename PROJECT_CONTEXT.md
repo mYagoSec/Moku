@@ -3894,3 +3894,47 @@ Nenhum dado original do Suwayomi foi alterado; nenhuma obra ou backup foi import
 
 ### Distribuição Windows
 - Manter somente o Setup normal .exe. Nenhuma versão portátil deve ser criada ou distribuída; o ZIP do GitHub Actions é apenas invólucro interno do artefato.
+
+
+## 32. Diagnóstico do measurements.json e otimização da sincronização de repositórios (19/12/2026)
+
+### Coleta recebida e interpretação
+
+O usuário enviou `measurements.json`, gerado em `2026-12-19T12:52:32.999Z`, com 701 requisições e 2 falhas. O Backend Log ainda não foi enviado.
+
+- `SyncRepositories`: uma chamada, 10.221 ms. A implementação anterior de `SyncAllRepositories` buscava e aplicava cada índice remotamente em um loop sequencial.
+- `InstalledExtensions`: primeira carga de 6.952 ms; houve depois um `cache_hit` com 0 ms. O tempo da primeira carga precisa ser decomposto com os eventos de extensão do Backend Log antes de alterar a inicialização do sandbox.
+- `PopularManga`: média de 1.507 ms, máximo de 2.571 ms. As amostras variam bastante por fonte; `browse.popular.first_page` registrou 2.692 ms e `first_cover` 2.879 ms. Não atribuir toda a latência a uma única extensão sem evidência adicional.
+- `Folders`: 317 chamadas, média de 9,1 ms e máximo de 249,6 ms. `DownloaderStatus`: 288 chamadas, média de 8,2 ms. A contagem alta, isoladamente, não comprova gargalo perceptível; não alterar esses polling/consultas sem nova evidência.
+- `Media`: duas chamadas, ambas falharam, em 441 e 521 ms, classificadas como `graphql.failure.Media.REQUEST_ERROR`. `ResolveMedia` teve duas chamadas sem falhas, média de 347 ms. As amostras de `series.metadata` e `preview.metadata` também terminaram em erro. O classificador do Moku remove mensagens e respostas do servidor por privacidade; portanto, `REQUEST_ERROR` não identifica a causa. Não atribuir o erro a uma fonte nem alterar o resolver sem o log detalhado.
+
+### Backend Log — localização confirmada
+
+No Moku Desktop Windows, o painel não é uma seção de Configurações: abrir/fechar com `Ctrl + Shift + I`. O painel carrega as últimas linhas já existentes (até 8.000). No cabeçalho, o botão com ícone de prancheta copia os eventos de tempos das extensões (`Copy extension timings`); o botão com ícone de cópia ao lado copia o log completo. Informação fornecida ao usuário para a próxima coleta.
+
+### Implementação realizada no Tsunagu
+
+- Commit funcional: `adb32022b7a3f3c740512f6a92502dd0eaa5891e`.
+- Commit de organização de imports: `92c81eb136650c79a523dcbab67914b6aca39fcf` (HEAD atual no momento desta atualização).
+- `SyncAllRepositories` agora busca índices de repositórios remotos em paralelo, com limite de quatro workers.
+- A aplicação dos índices no SQLite permanece sequencial e na ordem original de `ListRepositories`, preservando a regra de propriedade de extensões repetidas em repositórios espelhados. Repositórios `local:` continuam excluídos da busca remota.
+- Erros por repositório continuam sendo registrados e mantêm a entrada original no resultado, sem interromper a sincronização dos demais. O resultado permanece na mesma ordem.
+- Nova função `repository.FetchIndexContext` propaga o cancelamento do chamador às requisições HTTP. `FetchIndex` continua disponível e mantém compatibilidade usando `context.Background()`.
+- Testes adicionados: `TestSyncAllRepositoriesFetchesIndexesConcurrentlyAndPreservesOrder` (limite de concorrência e ordem) e `TestFetchIndexContextRejectsCanceledContext` (cancelamento).
+- A mudança não toca no Moku, não muda esquema/formatos de dados e não altera dados Suwayomi.
+
+### Validação e estado dos repositórios
+
+- Moku: branch `work/windows-desktop`, HEAD `22608fed316ac0e05c88c8f6f66a48a17d8bf80c`; Desktop Validation #335 / run `50488646678` concluído com sucesso. Nenhum arquivo de código do Moku foi alterado nesta etapa.
+- Tsunagu: branch `work/windows-desktop`, HEAD `92c81eb136650c79a523dcbab67914b6aca39fcf`. No momento desta atualização, CI #240 (push, run `50490239689`) e #241 (pull request, run `50490243397`) estavam em execução, cada um com jobs `backend` (build/vet/test e cross-compile) e `sandbox` (Gradle test). Os runs #238/#239 correspondem ao commit funcional anterior `adb32022` e também estavam em execução. Não declarar a alteração validada até os runs do HEAD finalizarem.
+- Comparação com `main` antes desta atualização documental: Moku 416 commits à frente e 0 atrás; Tsunagu 261 à frente e 0 atrás.
+- As duas cópias deste arquivo foram verificadas byte a byte idênticas antes da atualização; esta mesma adição deve ser gravada nas duas.
+
+### Limites e próxima tarefa
+
+1. Confirmar os resultados finais de CI #240/#241 no HEAD `92c81eb`; corrigir qualquer falha antes de declarar a mudança concluída.
+2. Não gerar instalador por esta alteração pequena. A próxima validação integrada deve acontecer somente em Moku Test isolado e nunca na biblioteca original do Suwayomi.
+3. Quando houver uma nova execução de teste integrado, abrir o Backend Log por `Ctrl + Shift + I` e copiar os tempos das extensões para detalhar a primeira carga de `InstalledExtensions`. Usar também o log completo para investigar as falhas GraphQL de `Media`; o JSON sozinho não fornece o erro original.
+4. Depois da confirmação de CI, medir novamente `SyncRepositories` para verificar o efeito real da concorrência limitada. Não prometer redução exata de tempo antes da medição.
+
+Não houve alteração em `main`, nos repositórios originais, nem em dados da biblioteca original do Suwayomi. Nenhum instalador foi gerado.
