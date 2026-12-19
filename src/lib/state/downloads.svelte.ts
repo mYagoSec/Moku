@@ -79,48 +79,56 @@ class DownloadStore {
   }
 
   private async syncFreeBytes() {
-    const path = settingsState.settings.serverDownloadsPath ?? "";
-    if (!path) {
-      if (this.lastStoragePath) this.storageInfoGeneration++;
-      this.lastStoragePath = "";
-      this.lastStorageCheckAt = 0;
-      this.storageInfoInFlight = null;
-      this.freeBytes = null;
-      this.storageWarning = false;
-      return;
-    }
+    while (true) {
+      const path = settingsState.settings.serverDownloadsPath ?? "";
+      if (!path) {
+        if (this.lastStoragePath) this.storageInfoGeneration++;
+        this.lastStoragePath = "";
+        this.lastStorageCheckAt = 0;
+        this.storageInfoInFlight = null;
+        this.freeBytes = null;
+        this.storageWarning = false;
+        return;
+      }
 
-    const now = Date.now();
-    if (!shouldRefreshStorageInfo(this.lastStoragePath, this.lastStorageCheckAt, path, now, STORAGE_INFO_REFRESH_MS)) {
-      // If another poll is already refreshing the current path, don't let a storage
-      // guard make a decision with the previous path's capacity or an unknown value.
-      if (this.storageInfoInFlight) await this.storageInfoInFlight;
-      // The disk figure can be reused, but the queue estimate still changes on each poll.
-      this.storageWarning = this.freeBytes !== null && estimateQueueBytes(this.queue) > this.freeBytes * 0.95;
-      return;
-    }
-    if (path !== this.lastStoragePath) {
-      this.storageInfoGeneration++;
-      this.lastStoragePath = path;
-      this.freeBytes = null;
-      this.storageWarning = false;
-    }
-    this.lastStorageCheckAt = now;
-    const generation = this.storageInfoGeneration;
-    const request = (async () => {
+      const now = Date.now();
+      if (!shouldRefreshStorageInfo(this.lastStoragePath, this.lastStorageCheckAt, path, now, STORAGE_INFO_REFRESH_MS)) {
+        // A guard must wait for the current path's refresh before using freeBytes.
+        const pending = this.storageInfoInFlight;
+        if (pending) await pending;
+        if (path !== (settingsState.settings.serverDownloadsPath ?? "")) continue;
+        // A server/path switch away and back can replace the request while we wait.
+        if (this.storageInfoInFlight && this.storageInfoInFlight !== pending) continue;
+        // The disk figure can be reused, but the queue estimate still changes on each poll.
+        this.storageWarning = this.freeBytes !== null && estimateQueueBytes(this.queue) > this.freeBytes * 0.95;
+        return;
+      }
+
+      if (path !== this.lastStoragePath) {
+        this.storageInfoGeneration++;
+        this.lastStoragePath = path;
+        this.freeBytes = null;
+        this.storageWarning = false;
+      }
+      this.lastStorageCheckAt = now;
+      const generation = this.storageInfoGeneration;
+      const request = (async () => {
+        try {
+          const info = await tsunagu.storageInfo();
+          // Ignore a response from a server/path that changed while this request was in flight.
+          if (generation !== this.storageInfoGeneration || path !== (settingsState.settings.serverDownloadsPath ?? "")) return;
+          this.freeBytes      = info.freeBytes;
+          this.storageWarning = estimateQueueBytes(this.queue) > info.freeBytes * 0.95;
+        } catch { }
+      })();
+      this.storageInfoInFlight = request;
       try {
-        const info = await tsunagu.storageInfo();
-        // Ignore a response from a server/path that changed while this request was in flight.
-        if (generation !== this.storageInfoGeneration || path !== (settingsState.settings.serverDownloadsPath ?? "")) return;
-        this.freeBytes      = info.freeBytes;
-        this.storageWarning = estimateQueueBytes(this.queue) > info.freeBytes * 0.95;
-      } catch { }
-    })();
-    this.storageInfoInFlight = request;
-    try {
-      await request;
-    } finally {
-      if (this.storageInfoInFlight === request) this.storageInfoInFlight = null;
+        await request;
+      } finally {
+        if (this.storageInfoInFlight === request) this.storageInfoInFlight = null;
+      }
+      if (path !== (settingsState.settings.serverDownloadsPath ?? "")) continue;
+      return;
     }
   }
 
