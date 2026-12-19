@@ -3512,3 +3512,31 @@ Nenhum dado original do Suwayomi foi alterado; nenhuma obra ou backup foi import
 2. Se falhar, corrigir o erro no commit `673ddad` e repetir CI.
 3. Depois de passar, usar uma instalação/atualização real e comparar as durações de `package_lookup`, `artifact_select`, `cache_or_download`, `database_mark_*`, `sandbox_ensure`, `sandbox_load` e `catalog_refresh` para identificar o gargalo.
 4. Capturar um erro GraphQL real ao abrir uma obra; medir `series.metadata` e `series.chapter_inventory` já existente no painel de Desempenho.
+
+
+## 96. Nona rodada — diagnóstico GraphQL seguro e resolução de obra mensurada (19/12/2026)
+
+### Moku — falhas identificáveis sem reter mensagens sensíveis
+- `performanceMetrics.ts`: novo `graphQLFailureCategory()` reduz erros a categorias conhecidas, por exemplo `SOURCE_UNAVAILABLE`, `Unavailable`, `HTTP_503`, `NETWORK`, `AUTH_REQUIRED`, `ABORTED` ou `REQUEST_ERROR`. Nunca devolve nem armazena a mensagem integral, URL, variáveis ou resposta GraphQL.
+- `graphql/client.ts`: cada falha passa a gerar uma amostra local com o formato `graphql.failure.<operação>.<categoria>`, com duração e status. Falhas abortadas ficam como `cancelled`; as demais como `error`.
+- A amostra é registrada pelo próprio callback da requisição, que já controla a geração do histórico. Assim, limpar as métricas enquanto uma requisição está ativa não permite que o resultado tardio recrie uma amostra apagada.
+- `series.svelte.ts`: `resolveMediaId()` agora gera a medição `series.resolve_media_id`, complementando `series.metadata` e `series.chapter_inventory`. Isso separa a resolução inicial do ID da consulta de metadados e do inventário de capítulos.
+- Commits: diagnóstico inicial `f41a1aa5a9e2925868997bcf6fdaf27aee245d09`; correção de geração/limpeza `0b117013bdc1b3792d561d53148346b1fbecdc63`; correção de parâmetro do callback `3e1779bd26582eeda4db4b7b93af7d2e10734f69`.
+- CI Moku #303 / run `50439059246`: **success** — Svelte/TypeScript, verificações de tradução, testes unitários e build de produção. #302 detectou o parâmetro ausente no callback; corrigido no commit seguinte e validado em #303.
+
+### Tsunagu — instrumentação backend validada
+- Commit `673ddadb6e3011d3ed5769b65d207547ff4dcc30`: logs locais de duração/status por etapa na instalação/atualização, download/cache, banco de dados, sandbox e notificação do catálogo; desinstalação mede unload e remoção no banco.
+- CI push #202 / run `50437844753`: **success** em backend, cross-compile e sandbox.
+- CI PR #203 / run `50437848113`: backend `build / vet / test`, cross-compile e sandbox `gradle test` concluíram com sucesso; na última consulta o workflow ainda estava finalizando o post-job de cache. Nenhuma falha de etapa funcional.
+- Moku #297 / run `50437428873` validou as amostras de duração da mutação e do refresh do catálogo.
+
+### Dados e limitações
+- Nenhum instalador criado e nenhum teste manual da aplicação no Windows nesta rodada.
+- Nenhum dado original do Suwayomi foi alterado, nenhum backup foi importado e nenhuma alteração foi feita na branch principal ou nos repositórios upstream.
+- As medições estão prontas, mas ainda não temos uma execução real do usuário que mostre qual etapa é o gargalo nem a mensagem GraphQL concreta da obra problemática.
+
+### Próxima etapa
+1. Abrir uma obra problemática e consultar Configurações → Desempenho: verificar `series.resolve_media_id`, `graphql.failure.*`, `series.metadata` e `series.chapter_inventory`.
+2. Consultar Backend Log para linhas `extension_perf` após uma instalação/atualização real e comparar lookup, cache/download, banco e sandbox.
+3. Com o código/categoria GraphQL e a etapa lenta identificados, seguir a causa no resolver Tsunagu/adapter, sem adivinhar a extensão ou mexer nos dados originais.
+4. Depois, fazer uma rodada integrada de biblioteca, Tags, Keyword/Popular, abertura de obra e instalação; considerar instalador somente após validação manual.

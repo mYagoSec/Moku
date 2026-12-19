@@ -676,3 +676,17 @@ Nenhum instalador normal foi gerado; nenhum dado ou banco original do Suwayomi f
 
 ### Próxima tarefa
 - Fechar #202/#203, corrigir se necessário e então coletar durações reais para identificar o estágio lento. Depois, investigar um erro GraphQL real da abertura de obra.
+
+
+## 24. Diagnóstico seguro de falhas GraphQL e resolução inicial de obra (19/12/2026)
+
+- Moku registra cada falha GraphQL como amostra local `graphql.failure.<operação>.<categoria>`; categorias limitadas a códigos conhecidos, HTTP status, rede, autenticação, abort ou erro genérico. Não armazena texto de exceção, query, variáveis, URL ou resposta do servidor.
+- A categoria é anexada ao callback da requisição, preservando a proteção por geração: chamadas que terminam depois de `clearPerformanceMetrics()` não reintroduzem contagens nem amostras.
+- Novo span `series.resolve_media_id` separa a resolução de ID do carregamento de metadados e capítulos já medidos.
+- Commits Moku: `f41a1aa5a9e2925868997bcf6fdaf27aee245d09`, `0b117013bdc1b3792d561d53148346b1fbecdc63`, `3e1779bd26582eeda4db4b7b93af7d2e10734f69`.
+- CI #303 / run `50439059246`: **success** — diagnóstico Svelte/TypeScript, i18n, testes unitários e build.
+- Tsunagu `673ddad`: push #202 success; PR #203 backend, cross-compile e Gradle test passaram, com apenas encerramento de cache pendente na última consulta.
+- Nenhum instalador/teste manual Windows; dados Suwayomi originais não alterados.
+
+### Próxima tarefa
+- Reproduzir abertura da obra com o app e olhar amostras em Configurações → Desempenho; depois correlacionar com as etapas `extension_perf` do Backend Log. Corrigir a fase concreta apontada pelos dados.
