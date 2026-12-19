@@ -351,8 +351,9 @@ async fn start(app: AppHandle) -> Result<(), String> {
     cmd.arg("--data-dir")
         .arg(&data)
         .env("TSUNAGU_EXIT_WITH_STDIN", "1")
-        // Keep FlareSolverr managed and supervised for the entire desktop session.
-        .env("MOKU_KEEP_FLARESOLVERR_ACTIVE", "1")
+        // Enable the managed solver for Cloudflare challenges; Tsunagu starts
+        // its browser only on demand and releases it after the idle grace period.
+        .env("MOKU_AUTO_FLARESOLVERR", "1")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
