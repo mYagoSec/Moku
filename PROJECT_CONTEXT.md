@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 19/12/2026  
-**Estado atual:** Moku: catálogo de extensões independente do idioma global, busca Keyword com concorrência/cancelamento, inventário secundário/priorizado, abertura antecipada de metadados, recuperação de Tags, retry de capítulos, filtros reposicionados, telemetria de instalação, diagnóstico GraphQL seguro, biblioteca progressiva, medição granular das consultas auxiliares, exportação JSON segura das métricas do cliente, exportação filtrada das fases `extension_perf` no Backend Log e workflow do instalador Windows Test atualizado para compilar o Tsunagu revisado com essa instrumentação; último commit Moku `b04112653be62128b17c85000527786a20966f10`; CI Desktop #322 / run `50450744930` **success**; Windows Test Installer #17 / run `50450744952` **in_progress** na última consulta, na instalação das dependências frontend. O último CI funcional anterior à alteração do workflow, #319 / run `50450284965`, passou em Svelte/TypeScript, traduções, testes unitários e build de produção. Tsunagu: sem alteração funcional nesta rodada; telemetria de instalação padrão, URL externa e arquivo local mantida no commit `988d5e9d1e359e990d92bade3dc195b8ef66732c`; CI #214 / run `50449780800` **success** em backend `build / vet / test`, cross-compile e sandbox `gradle test`. Os dois PROJECT_CONTEXT.md permanecem byte a byte idênticos. A causa real da demora da biblioteca e o erro da obra ainda dependem de métricas/logs numa sessão integrada do Moku Windows. Nenhum dado original do Suwayomi foi modificado, importado ou sobrescrito.
+**Estado atual:** Moku: integração Windows Test #19 concluída no run `50500991063` (success), com Tsunagu compilado do fork no commit `a8d7406eaa0aa3fe61ca2de2515eb07aa8114f02`; Moku code/workflow `c958f7ca814d18dfa6bd36c61bd0762f51cff38b`; Desktop Validation #357 e #358 aprovadas. Artefato Setup EXE validado estruturalmente e disponível; falta apenas teste funcional manual isolado no Windows. Tsunagu: CI push #287 / run `50500154867`, PR #288 / run `50500162065` e PR documental #292 / run `50502114459` concluídos com success. Os dois `PROJECT_CONTEXT.md` permanecem byte a byte idênticos. Branches `work/windows-desktop`; comparação anterior a este registro: Moku 439 à frente / 0 atrás de `main`, Tsunagu 297 à frente / 0 atrás. Nenhuma alteração em `main`, upstream ou repositórios originais; nenhum dado original do Suwayomi foi alterado.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -4335,3 +4335,38 @@ Nenhum instalador gerado nesta etapa.
 5. O teste deve verificar abertura de obras/detalhes/leitor (incluindo MediaSource), catálogo de extensões enquanto a recarga de startup ocorre, FlareSolverr e Backend Log → `Copy performance timings`. O novo relatório deverá mostrar `startup.list_installed`, `startup.sandbox_ensure`, `startup.load_extensions`, `startup.persist_variants` e `startup.total`.
 
 Nenhum instalador novo foi confirmado como publicado nesta captura. Dados originais do Suwayomi permanecem intocados.
+
+## 45. Moku Test Installer #19 concluído e validação manual pendente (19/12/2026)
+
+### Estado dos forks, commits e CI
+
+- Branches ativas: somente `work/windows-desktop`. Na comparação imediatamente anterior a este registro, Moku estava 439 commits à frente / 0 atrás de `main`; Tsunagu 297 à frente / 0 atrás. Os commits-base de `main` eram Moku `e8b252e0890be2f6391604bee47e069190ad7607` e Tsunagu `0ff8d647c4ff88593045ee0fcbc123be2b468357`.
+- Moku: commit de código/workflow integrado `c958f7ca814d18dfa6bd36c61bd0762f51cff38b`; Desktop Validation #357 / run `50500991018`: **success**. O HEAD documental imediatamente anterior, `8ef4816e64ca63a74ed012190230f426eacb76fb`, também passou em Desktop Validation #358 / run `50502101775`: **success**.
+- Tsunagu: revisão de código fixada pelo workflow `a8d7406eaa0aa3fe61ca2de2515eb07aa8114f02`; push CI #287 / run `50500154867` e PR CI #288 / run `50500162065`: **success** integral, incluindo backend build/vet/test, cross-compile e sandbox Gradle. O HEAD documental imediatamente anterior `877918ba7fe5f264da713f01300c679bb880ec13` passou no PR CI #292 / run `50502114459`: **success**.
+- A cópia integral de `PROJECT_CONTEXT.md` foi conferida antes da atualização e era byte a byte idêntica nos dois forks. Este registro volta a ser aplicado com conteúdo idêntico aos dois arquivos.
+
+### Windows Test Installer #19 — concluído
+
+- Run `50500991063`, job `155824078440`, commit Moku `c958f7ca814d18dfa6bd36c61bd0762f51cff38b`: **success**. Todas as etapas terminaram com sucesso, inclusive checkout dos dois forks, instalação de Go/Rust/pnpm/Node, build do backend Tsunagu, Java 21, compilação do sandbox JAR, validação do runtime Java, build Tauri/NSIS e upload do instalador.
+- O workflow compilou o backend e o `sandbox.jar` a partir do fork Tsunagu, ambos no pin `a8d7406eaa0aa3fe61ca2de2515eb07aa8114f02`. Apenas o runtime Java verificado por SHA-256 foi reutilizado da release upstream Tsunagu v0.9.0.
+- Build de destino explicitamente configurado para `x86_64-pc-windows-msvc`, com `MOKU_TEST_BUILD=1`, `productName: Moku Test` e identificador isolado `io.github.MokuProject.Moku.Test`. O instalador não substitui a identidade normal do Moku.
+- Artifact do Actions: ID `17314863649`, nome `Moku-Test-Windows-x64-c958f7ca814d18dfa6bd36c61bd0762f51cff38b`, 126.819.842 bytes, expiração em `2027-01-02T15:00:51Z`. Digest SHA-256 do ZIP: `4d936d0542430279761ff4633d829316132fd05145b9a6bc262515ac3a6ca843`.
+- O ZIP foi baixado e inspecionado: contém exatamente um arquivo, `Moku Test_0.16.0_x64-setup.exe`, 127.083.284 bytes. SHA-256 do EXE: `7bc40c38dda39f8f02c0e3848fd001b212fa5452e1df251fa89f5984897e8d5f`. As assinaturas estruturais MZ/PE estão presentes. O cabeçalho do executável de bootstrap NSIS é PE32/i386; isso, isoladamente, não identifica a arquitetura do aplicativo instalado. A arquitetura alvo x64 é confirmada pela configuração explícita do comando Tauri no workflow. Não foi feita verificação Authenticode.
+- Nenhum arquivo portátil foi produzido ou prometido. O ZIP é somente o invólucro automático de transporte do artifact do GitHub Actions; o único conteúdo distribuível é o Setup EXE.
+
+### Próxima tarefa exata — teste funcional isolado no Windows
+
+O CI e a geração do instalador estão aprovados, mas isso ainda não prova o comportamento em execução na máquina Windows do usuário. Antes de iniciar outra tarefa de código ou disparar outro instalador:
+
+1. Executar somente `Moku Test_0.16.0_x64-setup.exe`. Preservar a instalação normal do Moku e não desinstalar/substituir nenhum aplicativo existente. A identidade configurada para este build é `io.github.MokuProject.Moku.Test`.
+2. Abrir obras, detalhes e leitor; verificar que `MediaSource` é serializado sem panic/erro GraphQL e que o leitor abre os capítulos.
+3. Logo após iniciar, abrir o catálogo de extensões antes de a carga em background do sandbox terminar. Confirmar que a lista aparece sem aguardar a recarga e que a carga de variantes não é disparada em duplicidade.
+4. Verificar o FlareSolverr gerenciado: startup/health, uma requisição que dependa dele, recuperação após falha de processo e encerramento limpo ao fechar o Moku.
+5. Exportar `Backend Log → Copy performance timings`. Conferir especialmente `startup.list_installed`, `startup.sandbox_ensure`, `startup.load_extensions`, `startup.persist_variants` e `startup.total`. Se Media falhar, copiar também `Settings → Performance → Copy JSON` e o Backend Log, sem compartilhar URLs privadas ou tokens.
+6. Não apontar o Moku Test para o banco/diretório da instalação regular do Suwayomi nem importar por cima dos dados originais. Qualquer importação futura deve ser feita apenas dentro do ambiente isolado de teste e depois de uma cópia de segurança independente.
+
+### Limites e decisão de continuidade
+
+- A validação visual/funcional manual ainda está **pendente**; não declarar resolvidos em Windows o acesso a MediaSource, o tempo real de recarga de extensões ou a saúde do FlareSolverr com base apenas no CI.
+- Não alterar o workflow nem gerar outro Setup para ajustes pequenos. A próxima build integrada deve ocorrer somente após o teste #19 revelar uma falha concreta ou após agrupar uma etapa funcional aprovada.
+- Nenhum dado original do Suwayomi foi acessado, importado, modificado ou sobrescrito nesta etapa. Não houve alteração em `main`, nos repositórios upstream ou nos forks originais.
