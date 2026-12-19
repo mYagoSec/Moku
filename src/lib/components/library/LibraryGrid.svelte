@@ -79,7 +79,7 @@
       let nextColumns = 1
       if (mode === 'grid') {
         const tracks = style.gridTemplateColumns.trim()
-        const count = tracks && tracks !== 'none' ? tracks.split(/\\s+/).length : 1
+        const count = tracks && tracks !== 'none' ? tracks.split(/\s+/).length : 1
         nextColumns = Math.max(1, count)
       }
 

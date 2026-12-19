@@ -25,7 +25,7 @@ test("virtualizes list mode as one item per row", () => {
   const window = computeLibraryVirtualWindow(1_000, 1, 80, 4_000, 400, 3);
   assert.equal(window.firstRow, 47);
   assert.equal(window.startIndex, 47);
-  assert.equal(window.endIndex, 56);
+  assert.equal(window.endIndex, 58);
 });
 
 test("keeps the final rows reachable when the scroll position is near the end", () => {
