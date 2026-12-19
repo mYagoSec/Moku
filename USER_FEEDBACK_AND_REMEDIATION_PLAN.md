@@ -581,3 +581,18 @@ Nenhum instalador normal foi gerado; nenhum dado ou banco original do Suwayomi f
 - CI #261 identificou uma asserção de ordenação incorreta no teste antigo; corrigida em `1424353a`. CI #266 / run `50435115816` estava pending/queued na última consulta. Não marcar esta etapa como validada até o CI terminar com sucesso.
 - Nenhum instalador novo foi gerado e nenhuma validação manual Windows foi feita.
 - Próximos P0: desacoplar inventário de capítulos da grade e investigar a falha de abertura usando logs/erros GraphQL reais. Não tocar na biblioteca original Suwayomi.
+
+
+## 17. Implementação — inventário de capítulos secundário e cancelável (19/12/2026)
+
+- Mantido o limite de três sincronizações de inventário simultâneas.
+- Acrescentada prioridade para tarefas: seleções explícitas/interativas são executadas antes de enriquecimentos de cartões que continuam na fila.
+- Adicionado cancelamento por consumidor com `AbortSignal`. Ao sair da região observada, um cartão cancela seu interesse; a tarefa pendente é removida apenas quando não restam outros consumidores. Tarefas já iniciadas não são interrompidas pelo adaptador remoto atual, mas deixam de prender o estado visual do cartão e ainda podem completar o cache.
+- O observador do cartão continua ativo para permitir retomada ao voltar para a viewport. Deduplicação de requisições compartilhadas foi preservada.
+- Testes novos cobrem remoção de tarefas sem consumidores e precedência de operações interativas.
+- Commits Moku: `73a1f43d35c6da041072a107609a9b8b7d2a468c`, `cd1edb0ce4651df49ebe977db833a234c6a73b85`, `ed996809a5f8d6614bc99859c830e01d8a764d38`.
+- CI #271 / run `50435594023`: **success** — Svelte/TypeScript, checagens de idioma, testes e build de produção.
+- Nenhum instalador gerado e nenhum teste Windows local. Nenhum dado da instalação original do Suwayomi foi alterado.
+
+### Próxima tarefa
+- Investigar a falha de abertura de obras a partir de erro GraphQL/log real. Depois, avaliar renderizar metadados imediatamente e carregar capítulos em segundo plano, sem remover a indicação de progresso nem descartar capítulos em cache. Em seguida, reduzir o pré-carregamento de Tags e instrumentar a instalação de extensões.
