@@ -18,7 +18,9 @@ import { recordPerformanceSample, startPerformanceSpan } from '#lib/core/perform
 import { shouldSyncRemoteChapterInventory, type ChapterSyncMode } from '#lib/core/seriesChapterSync.ts'
 import { readingProgressFromChapters } from '#lib/core/chapterProgress.ts'
 import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourceChapterStats.ts'
+import { selectSeriesCacheEvictions } from '#lib/core/seriesCache.ts'
 
+const MAX_CACHED_SERIES_CHAPTERS = 24
 const CHAPTER_TTL_MS = 2 * 60 * 1000
 const SERIES_TTL_MS  = 5 * 60 * 1000
 
@@ -113,6 +115,8 @@ class SeriesStore {
   #resume      = $state<Map<string, ResumePoint>>(new Map())
   #rawChapters = $state<Map<string, Chapter[]>>(new Map())
   #fetchedAt   = new Map<string, number>()
+  #lastUsed    = new Map<string, number>()
+  #cacheClock  = 0
   #abortCtrls  = new Map<string, AbortController>()
   #loading     = $state<Set<string>>(new Set())
   #errors      = $state<Map<string, string>>(new Map())
@@ -140,7 +144,11 @@ class SeriesStore {
     return buildChapterList(this.chaptersFor(id), { ...scanlatorPrefs(this.prefsFor(id)), sortMode: 'source', sortDir: 'asc' })
   })
 
-  chaptersFor(mediaId: string): Chapter[] { return this.#rawChapters.get(mediaId) ?? [] }
+  chaptersFor(mediaId: string): Chapter[] {
+    const chapters = this.#rawChapters.get(mediaId)
+    if (chapters) this.#touchChapterCache(mediaId)
+    return chapters ?? []
+  }
   isLoadingChapters(mediaId: string)      { return this.#loading.has(mediaId) }
   chapterError(mediaId: string)           { return this.#errors.get(mediaId) ?? null }
 
@@ -226,17 +234,68 @@ class SeriesStore {
       this.#errors = new Map(this.#errors).set(mediaId, msg)
     } finally {
       finishMeasurement(measurementStatus)
-      if (!ctrl.signal.aborted) {
+      // Only the latest request owns this media's loading flag. An older
+      // aborted request must not clear the state of its replacement.
+      if (this.#abortCtrls.get(mediaId) === ctrl) {
+        this.#abortCtrls.delete(mediaId)
         const next = new Set(this.#loading)
         next.delete(mediaId)
         this.#loading = next
+        this.#pruneChapterCache()
       }
     }
+  }
+
+  #touchChapterCache(mediaId: string) {
+    this.#lastUsed.set(mediaId, ++this.#cacheClock)
+  }
+
+  #protectedChapterCacheIds(): Set<string> {
+    const protectedIds = new Set(this.#loading)
+    if (this.activeManga?.id) protectedIds.add(this.activeManga.id)
+    if (this.previewManga?.id) protectedIds.add(this.previewManga.id)
+    return protectedIds
+  }
+
+  #pruneChapterCache() {
+    const evictions = selectSeriesCacheEvictions(
+      [...this.#rawChapters.keys()].map(mediaId => ({
+        mediaId,
+        lastUsed: this.#lastUsed.get(mediaId) ?? 0,
+      })),
+      MAX_CACHED_SERIES_CHAPTERS,
+      this.#protectedChapterCacheIds(),
+    )
+    if (!evictions.length) return
+
+    const nextChapters = new Map(this.#rawChapters)
+    let nextResume = this.#resume
+    let nextErrors = this.#errors
+    for (const mediaId of evictions) {
+      for (const chapter of nextChapters.get(mediaId) ?? []) clearPageCache(chapter.id)
+      nextChapters.delete(mediaId)
+      this.#fetchedAt.delete(mediaId)
+      this.#lastUsed.delete(mediaId)
+
+      if (nextResume.has(mediaId)) {
+        if (nextResume === this.#resume) nextResume = new Map(this.#resume)
+        nextResume.delete(mediaId)
+      }
+      if (nextErrors.has(mediaId)) {
+        if (nextErrors === this.#errors) nextErrors = new Map(this.#errors)
+        nextErrors.delete(mediaId)
+      }
+    }
+    this.#rawChapters = nextChapters
+    this.#resume = nextResume
+    this.#errors = nextErrors
   }
 
   #setChapters(mediaId: string, chapters: Chapter[]) {
     this.#rawChapters = new Map(this.#rawChapters).set(mediaId, chapters)
     this.#fetchedAt.set(mediaId, Date.now())
+    this.#touchChapterCache(mediaId)
+    this.#pruneChapterCache()
   }
 
   #isFresh(mediaId: string): boolean {
@@ -281,6 +340,10 @@ class SeriesStore {
     this.#abortCtrls.clear()
     this.#rawChapters = new Map()
     this.#fetchedAt.clear()
+    this.#lastUsed.clear()
+    this.#cacheClock = 0
+    this.#loading = new Set()
+    this.#errors = new Map()
     this.#resume = new Map()
     this.activeManga = null
     this.previewManga = null
@@ -308,6 +371,8 @@ class SeriesStore {
     const current = this.#rawChapters.get(mediaId)
     if (!current) return
     this.#rawChapters = new Map(this.#rawChapters).set(mediaId, updater(current))
+    this.#touchChapterCache(mediaId)
+    this.#pruneChapterCache()
   }
 
   reconcileDownloadsCompleted(doneIds: Set<string>) {
