@@ -13,6 +13,7 @@
   import type { Folder as FolderType } from '#lib/server-adapters/types.ts'
   import type { LibraryViewMode } from '#lib/state/library.svelte.ts'
   import { t } from '#lib/i18n/index.svelte.ts'
+  import { computeLibraryVirtualWindow } from '#lib/core/libraryVirtualWindow.ts'
 
   interface Props {
     items:                  Manga[]
@@ -44,6 +45,69 @@
 
   let movePanelOpen = $state(false)
   let trackManga = $state<Manga | null>(null)
+
+  // Keep the complete library in memory, but only mount the visible rows and overscan.
+  let contentEl: HTMLDivElement | null = $state(null)
+  let renderedItemsEl: HTMLDivElement | null = $state(null)
+  let scrollTop = $state(0)
+  let viewportHeight = $state(800)
+  let columns = $state(1)
+  let rowHeight = $state(300)
+  let scrollFramePending = false
+
+  function onContentScroll() {
+    if (scrollFramePending) return
+    scrollFramePending = true
+    requestAnimationFrame(() => {
+      scrollFramePending = false
+      if (contentEl) scrollTop = contentEl.scrollTop
+    })
+  }
+
+  $effect(() => {
+    const content = contentEl
+    const root = renderedItemsEl
+    const mode = viewMode
+    if (!content || !root) return
+
+    const measure = () => {
+      const firstItem = root.firstElementChild as HTMLElement | null
+      if (!firstItem) return
+
+      const style = getComputedStyle(root)
+      const gap = Number.parseFloat(style.rowGap || style.gap || '0') || 0
+      let nextColumns = 1
+      if (mode === 'grid') {
+        const tracks = style.gridTemplateColumns.trim()
+        const count = tracks && tracks !== 'none' ? tracks.split(/\\s+/).length : 1
+        nextColumns = Math.max(1, count)
+      }
+
+      const nextRowHeight = Math.max(1, firstItem.getBoundingClientRect().height + gap)
+      const nextViewportHeight = Math.max(1, content.clientHeight)
+      if (columns !== nextColumns) columns = nextColumns
+      if (Math.abs(rowHeight - nextRowHeight) > 0.5) rowHeight = nextRowHeight
+      if (viewportHeight !== nextViewportHeight) viewportHeight = nextViewportHeight
+      if (Math.abs(scrollTop - content.scrollTop) > 0.5) scrollTop = content.scrollTop
+    }
+
+    const observer = new ResizeObserver(measure)
+    observer.observe(content)
+    observer.observe(root)
+    const firstItem = root.firstElementChild
+    if (firstItem) observer.observe(firstItem)
+    measure()
+    return () => observer.disconnect()
+  })
+
+  const virtualWindow = $derived(computeLibraryVirtualWindow(
+    items.length,
+    viewMode === 'grid' ? columns : 1,
+    rowHeight,
+    scrollTop,
+    viewportHeight,
+  ))
+  const windowItems = $derived(items.slice(virtualWindow.startIndex, virtualWindow.endIndex))
 
   const trackIcon = (key: string) => trackerState.list.find(tr => tr.key === key)?.iconUrl ?? null
 
@@ -124,6 +188,8 @@
 
 <div
   class="content"
+  bind:this={contentEl}
+  onscroll={onContentScroll}
   role="presentation"
   onclick={(e) => {
     if (selectMode && !(e.target as HTMLElement).closest('.card')) onExitSelect()
@@ -157,8 +223,10 @@
     </div>
 
   {:else if viewMode === 'list'}
-    <div class="list">
-    {#each items as m, i (m.id)}
+    <div class="virtual-track" style="padding-top:{virtualWindow.topPadding}px;padding-bottom:{virtualWindow.bottomPadding}px">
+      <div class="list" bind:this={renderedItemsEl}>
+    {#each windowItems as m, visibleIndex (m.id)}
+      {@const i = virtualWindow.startIndex + visibleIndex}
       {@const isSelected  = selected.has(m.id)}
       {@const isCompleted = m.status === 'COMPLETED' || (!m.unreadCount && (m.chapters?.totalCount ?? 0) > 0)}
         <div role="button" tabindex="0"
@@ -201,10 +269,13 @@
           {/if}
         </div>
       {/each}
+      </div>
     </div>
   {:else}
-    <div class="grid">
-    {#each items as m, i (m.id)}
+    <div class="virtual-track" style="padding-top:{virtualWindow.topPadding}px;padding-bottom:{virtualWindow.bottomPadding}px">
+      <div class="grid" bind:this={renderedItemsEl}>
+    {#each windowItems as m, visibleIndex (m.id)}
+      {@const i = virtualWindow.startIndex + visibleIndex}
       {@const isSelected  = selected.has(m.id)}
       {@const isCompleted = m.status === 'COMPLETED' || (!m.unreadCount && (m.chapters?.totalCount ?? 0) > 0)}
         <div role="button" tabindex="0"
@@ -263,6 +334,7 @@
           <p class="title">{m.title}</p>
         </div>
       {/each}
+      </div>
     </div>
   {/if}
 </div>

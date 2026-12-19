@@ -1,0 +1,56 @@
+export interface LibraryVirtualWindow {
+  startIndex: number;
+  endIndex: number;
+  totalRows: number;
+  firstRow: number;
+  lastRow: number;
+  topPadding: number;
+  bottomPadding: number;
+}
+
+/**
+ * Calculates the rows mounted by the library grid/list.
+ * The source array remains complete; only DOM nodes outside this window are skipped.
+ * rowHeight includes the vertical gap between neighboring rows.
+ */
+export function computeLibraryVirtualWindow(
+  itemCount: number,
+  columns: number,
+  rowHeight: number,
+  scrollTop: number,
+  viewportHeight: number,
+  overscan = 6,
+): LibraryVirtualWindow {
+  const count = Math.max(0, Math.floor(Number.isFinite(itemCount) ? itemCount : 0));
+  const perRow = Math.max(1, Math.floor(Number.isFinite(columns) ? columns : 1));
+  const height = Math.max(1, Number.isFinite(rowHeight) ? rowHeight : 1);
+  const scroll = Math.max(0, Number.isFinite(scrollTop) ? scrollTop : 0);
+  const viewport = Math.max(1, Number.isFinite(viewportHeight) ? viewportHeight : 1);
+  const extra = Math.max(0, Math.floor(Number.isFinite(overscan) ? overscan : 0));
+  const totalRows = Math.ceil(count / perRow);
+
+  if (totalRows === 0) {
+    return {
+      startIndex: 0, endIndex: 0, totalRows: 0,
+      firstRow: 0, lastRow: 0, topPadding: 0, bottomPadding: 0,
+    };
+  }
+
+  const visibleRows = Math.max(1, Math.ceil(viewport / height));
+  const maxFirstRow = Math.max(0, totalRows - visibleRows - extra);
+  const firstRow = Math.min(
+    Math.max(0, Math.floor(scroll / height) - extra),
+    maxFirstRow,
+  );
+  const lastRow = Math.min(totalRows, firstRow + visibleRows + extra * 2);
+
+  return {
+    startIndex: firstRow * perRow,
+    endIndex: Math.min(count, lastRow * perRow),
+    totalRows,
+    firstRow,
+    lastRow,
+    topPadding: firstRow * height,
+    bottomPadding: Math.max(0, (totalRows - lastRow) * height),
+  };
+}
