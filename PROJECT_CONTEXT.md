@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 19/12/2026  
-**Estado atual:** Moku: integração Windows Test #19 concluída no run `50500991063` (success), com Tsunagu compilado do fork no commit `a8d7406eaa0aa3fe61ca2de2515eb07aa8114f02`; Moku code/workflow `c958f7ca814d18dfa6bd36c61bd0762f51cff38b`; Desktop Validation #357 e #358 aprovadas. Artefato Setup EXE validado estruturalmente e disponível; falta apenas teste funcional manual isolado no Windows. Tsunagu: CI push #287 / run `50500154867`, PR #288 / run `50500162065` e PR documental #292 / run `50502114459` concluídos com success. Os dois `PROJECT_CONTEXT.md` permanecem byte a byte idênticos. Branches `work/windows-desktop`; comparação anterior a este registro: Moku 439 à frente / 0 atrás de `main`, Tsunagu 297 à frente / 0 atrás. Nenhuma alteração em `main`, upstream ou repositórios originais; nenhum dado original do Suwayomi foi alterado.
+**Estado atual:** Rodada de desempenho/UX 19/12/2026: Moku HEAD `ecaddf69a89782c872f2c197486ca79e1218d6fe`; CI Desktop Validation #369 / run `50515320440` **success**. Moku 450 commits à frente / 0 atrás de `main`. Melhorias implementadas: filtro “apenas resultados” exclui fontes com erro/vazias/em loading; debounce 220 ms; busca global por faixas iniciais menores (6 cards/fonte) e Popular progressivo; inventário especulativo de capítulos limitado a uma operação simultânea e sem overlay durante fanout; prévia sincroniza capítulos locais vazios; clique de card preservado no rail arrastável; abertura de detalhe unificada em uma consulta com fallback; Add to Library/Migrate alinhados; cache de fontes/gêneros pausa durante buscas interativas e retoma depois; pasta favorita configurável nas Configurações e aberta ao entrar na Biblioteca; pastas consultadas sem recarregar a biblioteca completa e respostas antigas descartadas após reset. Tsunagu HEAD `01d5069785824b2af896880172a81ac19700c569`; CI push #298 / run `50513718920` e PR #299 / run `50513722948` **success**. Tsunagu 301 commits à frente / 0 atrás de `main`. Interceptor Cloudflare agora detecta desafios legados por status/cabeçalho e preserva POST/form body no `request.post` do FlareSolverr sem repetir a operação no site. Os dois `PROJECT_CONTEXT.md` permanecem byte a byte idênticos. Validação funcional manual no novo instalador integrado ainda pendente; nenhum instalador foi gerado nesta rodada. Nenhum dado original do Suwayomi, `main`, upstream ou repositórios originais foi alterado.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -4370,3 +4370,106 @@ O CI e a geração do instalador estão aprovados, mas isso ainda não prova o c
 - A validação visual/funcional manual ainda está **pendente**; não declarar resolvidos em Windows o acesso a MediaSource, o tempo real de recarga de extensões ou a saúde do FlareSolverr com base apenas no CI.
 - Não alterar o workflow nem gerar outro Setup para ajustes pequenos. A próxima build integrada deve ocorrer somente após o teste #19 revelar uma falha concreta ou após agrupar uma etapa funcional aprovada.
 - Nenhum dado original do Suwayomi foi acessado, importado, modificado ou sobrescrito nesta etapa. Não houve alteração em `main`, nos repositórios upstream ou nos forks originais.
+
+## 46. Desempenho da pesquisa, carregamento de obras, Cloudflare e pasta favorita (19/12/2026)
+
+### Objetivo e limites desta rodada
+
+O usuário relatou lentidão severa e uso elevado de CPU/RAM durante pesquisa global, pesquisa por extensão, Popular, busca por tags, abertura de obras, carregamento de capítulos e Add to Library. Também relatou erro no filtro “apenas com resultados”, impossibilidade de abrir alguns cards da pesquisa global, fontes atrás de Cloudflare não aparecendo, botões Add to Library/Migrate com tamanhos inconsistentes e desejo de escolher uma pasta favorita para abrir automaticamente a Biblioteca.
+
+A rodada se concentrou em reduzir trabalho concorrente especulativo, publicar resultados progressivamente e corrigir caminhos de dados/cliques comprovadamente inconsistentes. Não houve medição comparativa de CPU/RAM em uma sessão Windows real nesta rodada; portanto, não registrar uma porcentagem de melhora ou afirmar que o desempenho em runtime já foi comprovado. O novo instalador integrado ainda precisa ser criado após agrupar as mudanças e testado pelo usuário. A latência de uma extensão remota ou de um desafio Cloudflare continua dependendo da rede e da própria fonte; “instantâneo” significa mostrar primeiro conteúdo útil sem esperar pela fonte mais lenta, não eliminar o tempo de rede de uma extensão fria.
+
+### Moku — commits e alterações
+
+- `a6adec8641a4946f7593cf5c6c19fe217db523de` — `perf(browse): prioritize first results and defer chapter enrichment`.
+  - `shouldShowKeywordSource` agora exclui fontes em loading, sem resultados e com erro quando “apenas com resultados” está ativo; quando o filtro está desligado, erros continuam visíveis para diagnóstico.
+  - O debounce da busca por palavra-chave foi reduzido de 450 ms para 220 ms.
+  - A prévia de uma obra com fonte válida chama `loadChapters(..., false, "if-empty")`, em vez de ficar limitada à biblioteca local vazia. A sincronização continua separada dos metadados da ficha.
+  - O enriquecimento de inventário de capítulos em background fica limitado a uma solicitação simultânea; trabalhos interativos continuam com prioridade sobre a fila especulativa. O overlay de completude nos cards não compete com a primeira fanout de busca.
+  - Foi introduzido `loadLibraryFolders()`, com cache/singleflight separado do carregamento completo da biblioteca. O menu Add to Library deixa de chamar `loadLibrary(true)) só para conhecer as pastas.
+  - O Popular começa a publicar resultados em grupos de quatro fontes, sem esperar que todas as fontes terminem.
+  - Testes para predicado de resultados, debounce e limite de concorrência do inventário.
+  - Desktop Validation #360 / run `50512682992`: **success**.
+
+- `efc13f27932e26acfe3f66c4b813186875868cab` — `perf(search): reduce initial rails and stream popular results`.
+  - A renderização inicial de cada faixa da busca global foi reduzida de 12 para 6 cards por fonte; a expansão por rolagem continua disponível e snapshots já expandidos são preservados.
+  - O Popular publica uma primeira fatia equilibrada de até quatro resultados por fonte assim que os grupos concluem, e depois incorpora as listas completas.
+  - Testes de limite e expansão dos cards.
+  - Desktop Validation #361 / run `50513009622`: **success**.
+
+- `4be779ead1af44901cf68a44eceda6ee34f868cc` — `fix(search): preserve card clicks in draggable source rails`.
+  - O pointer capture do rail horizontal passou a ser feito no card `.srchCard`, em vez do contêiner pai. Isso evita redirecionar o pointerup/click para o rail e bloquear o evento de abertura do card, mantendo o arraste horizontal e a supressão de clique após arrastar.
+  - Desktop Validation #362 / run `50513303061`: **success**.
+
+- `fd06d3c6394aa34ff1668cf9fcddc54cee1972cf` — `perf(series): resolve complete detail data in one request`.
+  - Foi adicionado `resolveMediaEntry(extensionId, sourceEntryId)`, que pede de uma vez os dados da ficha de detalhe a partir da resolução da origem, com `syncChapters: false`.
+  - Para obras ainda não confirmadas na biblioteca, `loadSeriesMetadata` tenta a resolução completa em uma ida GraphQL, evitando a sequência anterior `mangaInfo()` e depois `libraryEntry()`. Se a fonte não resolver ou o servidor antigo não reconhecer os campos opcionais, há fallback para a mídia persistida e para a consulta sem o campo `sources`.
+  - Capítulos continuam sendo carregados separadamente, para a página de detalhe não depender da consulta de inventário remoto antes de mostrar metadados.
+  - Desktop Validation #363 / run `50513657201`: **success**.
+
+- `2070ff47dbe55b0a809e30ab62dfbfbbd916346e` — `fix(series): align add and migrate actions`.
+  - Os botões Add to Library e Migrate agora compartilham proporção flexível, escala tipográfica e espaçamento, eliminando a diferença visual relatada.
+  - Desktop Validation #364 / run `50513768046`: **success**.
+
+- `0286dd52b0bd90d77e9c2ccc1a8db044bc59f578` — `perf(tags): pause speculative cache work during active searches`.
+  - Foi introduzido `activityGate`, que pausa tarefas secundárias sem cancelar filas ou descartar cache já coletado.
+  - A busca por tags sinaliza atividade; coleta de Popular e enriquecimento de gêneros aguardam até a busca terminar e retomam depois. Testes cobrem pausa, retomada e cancelamento.
+  - Desktop Validation #365 / run `50514161641`: **success**.
+
+- `67cc5e4b48856962d256b7ffa119c6e8e9da242f` — `feat(library): favorite a folder and open it by default`.
+  - A estrela nas Configurações → Pastas permite marcar/desmarcar a pasta favorita, reutilizando `defaultLibraryCategoryId` já existente.
+  - Ao entrar na Biblioteca, a pasta favorita é selecionada automaticamente se ainda existir; referências a pastas removidas são descartadas por uma função testada. A seleção padrão já existente no primeiro carregamento também foi mantida.
+  - Desktop Validation #366 / run `50514467896`: **success**.
+
+- `3179606330c51712bd283aeac8d2762afa66ddaf` — `perf(search): pause background cache during interactive browsing`.
+  - A mesma prioridade de atividade foi estendida à pesquisa global, restauração da pesquisa, paginação, navegação/browse por fonte e carregamento dos filtros de fonte.
+  - A primeira tentativa falhou em Desktop Validation #367 / run `50514753598` por ausência da propriedade `onSearchActivity` na interface/desestruturação de `KeywordTab`; nenhum teste ou build foi aprovado por essa execução. O erro foi corrigido no commit seguinte, não ocultado.
+- `b146de076f7359023548d9b4a9dc3eb99484601a` — `fix(search): pass activity gate into keyword search`.
+  - A propriedade `onSearchActivity` foi declarada e desestruturada em `KeywordTab`.
+  - Desktop Validation #368 / run `50514952347`: **success**.
+
+- `ecaddf69a89782c872f2c197486ca79e1218d6fe` — `fix(library): ignore stale folder loads after server reset`.
+  - A consulta isolada das pastas recebe uma geração de requisição; se um reset/troca de servidor acontecer antes de a resposta terminar, o resultado antigo não pode reintroduzir as pastas do servidor anterior.
+  - Desktop Validation #369 / run `50515320440`: **success**.
+
+### Tsunagu — correção do Cloudflare
+
+- `c33ad310f993ace4736a485aee9cf612c3ac7946` — `fix(cloudflare): preserve POST requests and detect legacy challenges`.
+  - O interceptor agora reconhece desafios Cloudflare 403/503 pelo cabeçalho de servidor, mesmo quando `cf-mitigated` ou marcadores antigos no corpo não aparecem.
+  - Quando a requisição original é POST, o corpo é transmitido ao FlareSolverr usando o comando `request.post` e o campo `postData`, em vez de ser descartado e substituído por GET.
+  - Foram adicionados testes para o desafio sem marcador explícito e transmissão de corpo POST.
+
+- `e8143d9d8a37c5c03720b6a64aa6db3bfd86154f` — `fix(cloudflare): avoid replaying resolved POST requests`.
+  - A requisição POST é executada pelo próprio FlareSolverr e sua resposta é devolvida diretamente. O Tsunagu não repete a mesma operação POST ao servidor de origem, evitando duplicar pesquisas/ações.
+  - Teste confirma que o servidor de origem recebeu apenas uma execução.
+
+- `01d5069785824b2af896880172a81ac19700c569` — `fix(cloudflare): use request URL in solved POST flow`.
+  - Corrige referências remanescentes ao antigo argumento `targetUrl` após a mudança para receber o objeto `Request`, e usa a URL original no resultado/log.
+  - Push CI #298 / run `50513718920` e PR CI #299 / run `50513722948`: **success** integral em backend, cross-compile e sandbox/Gradle.
+  - As execuções #294–#297 correspondem a commits intermediários incompletos do mesmo trabalho e falharam por erros de compilação já corrigidos no HEAD atual; não são o estado atual da branch.
+
+### Auditoria de arquitetura e comparação com Suwayomi
+
+- A investigação confirmou que o Tsunagu já usa DataLoaders para agrupar consultas de contagem de capítulos, leitura, progresso, pastas, fontes e outros campos. Não classificar o detalhe como N+1 sem evidência.
+- O caminho de busca por extensão faz uma chamada paginada ao sandbox por página/fonte e grava os resultados daquela página por meio de `Titles().ForSources` em uma transação; não foi observado um `mangaInfo` sequencial por resultado no caminho comum de busca. O trabalho especulativo do frontend e a quantidade de cards renderizados eram alvos mais diretos nesta rodada.
+- A sincronização fria dos capítulos no Tsunagu ainda consulta a extensão, recebe os resumos e executa `CreateChapter` (INSERT/UPSERT) individualmente para cada capítulo dentro de uma transação, depois remove registros obsoletos e marca a sincronização. Esse loop é um candidato de otimização futuro; não foi alterado nesta rodada porque a mudança precisa preservar external ID, scanlator, source order, datas, progresso, downloads, bookmarks e poda segura.
+- A changelog oficial do Suwayomi descreve otimizações relevantes a avaliar em etapa própria: SQL/DataLoaders para capítulos, evitar contagens e buscas de primeiro/último quando GraphQL não solicita esses campos, índices adequados e limitar trabalho de atualização/arquivos. A inspiração deve ser aplicada aos esquemas/consultas reais do Tsunagu, não copiada cegamente. Referências consultadas: issue oficial de POST Cloudflare e changelog oficial do Suwayomi.
+- A documentação do FlareSolverr confirma que `request.post` recebe `postData` como corpo `application/x-www-form-urlencoded`. A alteração atual cobre esse formato de POST; não presumir suporte automático a todo formato de corpo binário/JSON sem confirmar o contrato do serviço e testar uma fonte concreta.
+
+### Estado dos testes, branches e distribuição
+
+- Moku HEAD: `ecaddf69a89782c872f2c197486ca79e1218d6fe`; 450 commits à frente / 0 atrás de `main`. Desktop Validation #369 / run `50515320440`: **success**. Os commits #360–#366 e #368–#369 passaram; #367 falhou por uma tipagem ausente e foi corrigido/testado em #368.
+- Tsunagu HEAD: `01d5069785824b2af896880172a81ac19700c569`; 301 commits à frente / 0 atrás de `main`. Push #298 e PR #299 passaram integralmente.
+- O commit #369 foi a última alteração verificada no Moku. O commit #299 é o último código verificado no Tsunagu.
+- Nenhum instalador foi gerado nesta rodada. O Moku Test #19 anterior não inclui as mudanças atuais de pesquisa, detalhes, capítulos, pasta favorita ou Cloudflare POST; não o usar como evidência para validar esta rodada.
+- A próxima build integrada deliberada deve atualizar o pin do workflow Windows para o Tsunagu validado `01d5069785824b2af896880172a81ac19700c569`, compilar backend e sandbox do fork correspondente e incluir todas as alterações de frontend acumuladas. Não alterar o workflow nem disparar instalador para pequenas alterações isoladas.
+- O teste funcional do novo Setup deve ser feito exclusivamente no ambiente Moku Test isolado: (1) filtro “apenas resultados” com fontes em loading, vazias, válidas e com erro; (2) clicar em resultados da pesquisa global e abrir ficha/leitor; (3) capítulos na prévia e na página completa, primeiro carregamento frio e cache aquecido; (4) pesquisa por tags, pesquisa global, busca por fonte e Popular, verificando publicação progressiva e ausência de trabalho auxiliar competindo; (5) Add to Library e abertura do seletor de pastas; (6) busca numa fonte que use POST e esteja atrás de Cloudflare; (7) pasta favorita ao reentrar na Biblioteca; (8) exportar métricas JSON/Backend Log para comparar tempos reais.
+- Para uma medição útil de CPU/RAM, capturar o estado após inicialização estabilizar e durante cada fluxo, separando pesquisa fria de pesquisa com cache aquecido. Não declarar “instantâneo” ou uma redução de consumo sem os relatórios e um teste real de Windows.
+- Caso a lista de capítulos ainda demore no cache frio, a próxima investigação deve separar tempo do sandbox/extensão, tempo de gravação SQLite e tempo de leitura GraphQL. Depois disso avaliar batching dos UPSERTs com testes de round-trip e preservação de dados.
+- Nenhuma funcionalidade foi removida. As tarefas de cache e enriquecimento continuam existindo, mas agora aguardam quando a busca interativa está ativa. Nenhum dado original do Suwayomi foi importado, acessado, modificado ou sobrescrito. Nenhum commit em `main`, upstream ou repositório original.
+
+### Continuidade
+
+- Antes de iniciar a próxima etapa de backend, usar os tempos reais de Windows para escolher entre otimizar a sincronização fria de capítulos e outras consultas de detalhe.
+- Manter Moku e Tsunagu separados, as duas cópias do contexto byte a byte idênticas e todos os commits exclusivamente em `work/windows-desktop`.
+- Não gerar instalador até que o lote funcional esteja consolidado; o objetivo é uma única build integrada para o reteste, não uma sequência de instaladores por ajuste pequeno.
