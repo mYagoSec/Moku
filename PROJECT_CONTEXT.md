@@ -4627,3 +4627,33 @@ A rodada se concentrou em reduzir trabalho concorrente especulativo, publicar re
 - Manter o backfill de metadados desligado por padrão e o timeout do sandbox em cinco minutos como padrões; valores explicitamente configurados pelo usuário continuam sendo respeitados.
 - Próximo alvo de código: medir o caminho de abertura de obras com tracker, pois a sincronização de tracker pode causar uma segunda leitura de capítulos. Não remover a sincronização de progresso; avaliar atualizar o estado local diretamente sem bloquear a primeira publicação dos capítulos.
 - Prioridade permanente: performance em repouso, abertura rápida de obras e capítulos, pesquisa fiel ao Suwayomi, contagem/lacunas corretas e migração segura. Medir antes de atribuir ganho numérico.
+
+
+## 51. Fazer o downloader dormir quando a fila está vazia (19/12/2026)
+
+### Feedback e diagnóstico
+
+- O usuário informou que praticamente não usa downloads e não sabe se pretende usá-los. Portanto, a fila de downloads não deve executar trabalho periódico sem necessidade; manter o recurso disponível, mas evitar consumo recorrente em repouso.
+- Antes da alteração, o Tsunagu iniciava dois workers, cada um com `time.NewTicker(30 * time.Second)`. Com a fila vazia, cada worker executava `ClaimNextQueuedDownload` novamente a cada 30 segundos: até quatro consultas SQL vazias por minuto, mesmo sem download ativo.
+- Todos os produtores de fila identificados já notificam o gerenciador: a mutação GraphQL de enfileiramento e a de retry chamam `Dm.Wake()`; a automação de download antecipado chama `dm.Wake()` depois de inserir os capítulos. Ao iniciar, o backend executa `RequeueOrphanedDownloads` antes de subir os workers; o primeiro ciclo de cada worker encontra essas tarefas. `Resume()` também chama `Wake()`, e cada tarefa reivindicada acorda o worker irmão.
+- Com esses caminhos confirmados, o ticker de 30 segundos não era necessário para o fluxo normal e podia ser removido sem desabilitar downloads.
+
+### Tsunagu — implementação
+
+- Commit `6cbbdf0b300e1ca781f480a445f0200829fe9480` — `perf(download): park idle workers until queue wake`: remove `pollInterval` e o ticker. Depois da checagem inicial, cada worker fica bloqueado aguardando `Wake()` ou encerramento; ao receber sinal, consulta a fila imediatamente. O recurso continua ativo quando solicitado ou quando a automação cria tarefas.
+- Commit `92ac1c2a1717d576a3749a43a0bab977861b8103` — `test(download): verify idle workers wait for queue wake`: adiciona `TestIdleWorkersWaitForWake`, com banco SQLite de teste e contador das consultas. O teste valida as verificações iniciais dos dois workers, ausência de novas consultas em repouso e retomada após `Wake()`.
+- CI: run #324 (`50534119653`, alteração do worker), #326 (`50534138981`, commit do teste) e #327 (`50534143352`, PR) estavam em execução na última consulta. Não considerar aprovados até conclusão terminal.
+- CI anterior da configuração de timeout do sandbox: run #321 (`50533621549`) estava com sandbox **success** e backend em cross-compile; aguardava conclusão do backend. Moku #387 (`50533760578`) concluiu **success**.
+
+### Limites e efeitos esperados
+
+- Resultado confirmado pelo código: deixam de existir consultas periódicas à fila quando ela está vazia. Isso elimina até quatro consultas SQL vazias por minuto no estado ocioso dos dois workers.
+- Isso não deve ser descrito como grande redução de CPU/RAM, nem como medição de performance do Windows. É uma remoção pequena, mas contínua, de trabalho desnecessário; a medição real no PC continua pendente.
+- O comportamento de enfileirar manualmente, repetir, pausar/retomar, download antecipado, recuperação de tarefas interrompidas e concorrência dos dois workers permanece. Não foi removida a funcionalidade de download.
+- Nenhum instalador foi gerado. Nenhum dado da instalação original do Suwayomi foi acessado, importado, modificado ou sobrescrito. Nenhuma alteração em `main`, upstream ou repositórios originais.
+
+### Próxima prioridade
+
+- Conferir os resultados finais dos runs #321, #324, #326 e #327; corrigir qualquer falha antes de considerar a alteração concluída.
+- Prosseguir com a investigação da abertura de obras vinculadas a tracker, verificando a possível segunda consulta de capítulos sem atrasar a primeira publicação nem perder sincronização do progresso.
+- Manter foco em CPU/RAM baixos em repouso e em consultas locais rápidas. Não investir em novos recursos de download enquanto não houver necessidade; preservar suporte existente sem polling periódico.
