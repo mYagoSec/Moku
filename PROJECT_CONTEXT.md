@@ -3488,3 +3488,27 @@ Nenhum dado original do Suwayomi foi alterado; nenhuma obra ou backup foi import
 1. Acrescentar logs de duração sem URL, caminho, pacote ou outros dados variáveis para lookup do pacote, resolução do artefato, download/cache, gravação no banco, inicialização do sandbox e carregamento da extensão.
 2. Depois de validar os logs, usar uma instalação real para identificar qual fase está lenta.
 3. Capturar a mensagem GraphQL real da abertura da obra e associá-la à operação/resolver falho.
+
+
+## 95. Oitava rodada — telemetria local por etapa da instalação de extensões (19/12/2026)
+
+### Tsunagu — duração e resultado por fase
+- Commit `673ddadb6e3011d3ed5769b65d207547ff4dcc30` altera quatro arquivos:
+  - `backend/internal/sync/sync.go`: para install/update mede espera de lock, lookup no banco, seleção do artefato, download/cache e gravação de estado no banco.
+  - `backend/internal/repository/client.go`: `DownloadExtensionFile` emite uma linha local diferenciando `cache_hit`, `downloaded` e `error`, com duração.
+  - `backend/internal/api/graph/schema.resolvers.go` + `resolver.go`: mede Ensure do sandbox, load/unload da extensão, persistência de variantes e notificação de atualização do catálogo.
+- Formato das linhas: `extension_perf operation=<tipo> stage=<etapa> duration_ms=<ms> status=<resultado>`. Campos variáveis de pacote, nome, URL, caminho, bytes, consulta GraphQL ou credenciais não são incluídos nessas novas linhas.
+- O Backend Log do Moku já captura stdout/stderr do backend, então essas linhas ficam disponíveis localmente no painel de log. As medições do cliente Moku permanecem em Configurações → Desempenho: duração da mutação do servidor e refresh do catálogo em separado.
+- Nenhuma alteração no schema/API GraphQL, banco, formato do pacote ou regra de instalação; apenas logs de duração/status.
+
+### CI e validação
+- Antes da instrumentação, Tsunagu #200 / `50437229696` terminou com **success** nas etapas backend `build / vet / test`, cross-compile e sandbox.
+- No commit `673ddad`, run #202 / `50437844753` (push) e #203 / `50437848113` (pull_request) estavam em andamento na última consulta. No #202, `gradle test` do sandbox já passou; backend `build / vet / test` ainda estava em execução e cross-compile pendente. No #203, ambos os jobs estavam em execução. **Não marcar a instrumentação como validada até ambos concluírem.**
+- Moku #297 / `50437428873` (instrumentação cliente) e #299 / `50437583252` (contexto) passaram com sucesso.
+- Nenhum instalador gerado; nenhum teste manual Windows; nenhum dado original do Suwayomi alterado ou importado.
+
+### Próxima etapa
+1. Consultar #202 e #203 do Tsunagu e exigir backend, cross-compile e sandbox em sucesso.
+2. Se falhar, corrigir o erro no commit `673ddad` e repetir CI.
+3. Depois de passar, usar uma instalação/atualização real e comparar as durações de `package_lookup`, `artifact_select`, `cache_or_download`, `database_mark_*`, `sandbox_ensure`, `sandbox_load` e `catalog_refresh` para identificar o gargalo.
+4. Capturar um erro GraphQL real ao abrir uma obra; medir `series.metadata` e `series.chapter_inventory` já existente no painel de Desempenho.

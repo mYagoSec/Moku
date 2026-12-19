@@ -663,3 +663,16 @@ Nenhum instalador normal foi gerado; nenhum dado ou banco original do Suwayomi f
 
 ### Próxima tarefa
 - Adicionar logs de duração por fase no backend (sem valores variáveis), validar no CI e usar o Backend Log do Moku para localizar gargalos de instalação.
+
+
+## 23. Instrumentação backend por fase da instalação (19/12/2026)
+
+- Tsunagu commit `673ddadb6e3011d3ed5769b65d207547ff4dcc30`: adiciona linhas locais `extension_perf` para lock, lookup, seleção do artefato, cache/download, update do banco, sandbox ensure/load/unload, persistência de variantes e notify do catálogo.
+- `DownloadExtensionFile` distingue hit de cache, download e erro. Os logs novos registram apenas operação, etapa, duração e resultado; sem nome de pacote, URL, caminho ou conteúdo.
+- O Backend Log do Moku mostra essas linhas; as medidas da chamada GraphQL total e do refresh do catálogo ficam em Configurações → Desempenho.
+- CI Tsunagu #202 / `50437844753` (push) e #203 / `50437848113` (PR) ainda pendentes na última consulta. O sandbox do push já passou; backend build/test e a validação completa ainda pendentes. Não considerar validado antes de sucesso em ambos.
+- A base anterior #200 / `50437229696` tinha passado backend, cross-compile e sandbox antes desta alteração.
+- Sem alteração funcional da instalação; nenhum instalador ou teste manual Windows; dados originais Suwayomi intocados.
+
+### Próxima tarefa
+- Fechar #202/#203, corrigir se necessário e então coletar durações reais para identificar o estágio lento. Depois, investigar um erro GraphQL real da abertura de obra.
