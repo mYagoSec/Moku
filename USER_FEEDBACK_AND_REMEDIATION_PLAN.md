@@ -539,3 +539,35 @@ Commits Moku:
 - CI Tsunagu para o commit funcional `7fad76d8fcae86f6c3f8751b9e037febb340bae7`: push #50157087754 concluiu **success** em backend build/vet/test, cross-compile e sandbox Gradle. No PR #50157096536, backend build/vet/test e sandbox Gradle também concluíram **success**; o cross-compile ainda estava em execução na última verificação, sem falhas reportadas.
 - A validação manual no Windows 10 continua pendente: instalação gerenciada, início automático, uso real por extensão, fechamento completo do processo e filhos, modo External e conflito da porta 8191. Não declarar a integração totalmente validada até esse teste.
 - Branches atuais: Tsunagu `7fad76d8fcae86f6c3f8751b9e037febb340bae7`; Moku `c5d2d43f74701d3c93ae6d719b8f1b1321091d14`. PR Tsunagu #1 segue aberto como draft, base `main`, sem merge. Nenhum instalador foi gerado; nenhum banco ou dado de biblioteca foi alterado.
+
+
+## 15. Regressões do Moku Test — primeira bateria real no Windows (18/12/2026)
+
+**Status:** build de teste concluída; usuário reportou falhas bloqueantes em busca, extensões, detalhes e inventário. Diagnóstico estático encontrou causas concretas para parte do problema. Correções funcionais ainda não aplicadas nesta etapa.
+
+### Build e segurança dos dados
+- Windows Test Installer #16 / run `50417227322` concluiu com success e publicou `Moku-Test-Windows-x64-3403fc026b69abdf9441b199add6b123b9278a5a` (126.795.844 bytes). Esse build usa Tsunagu `b9d4abdfcaba197db115bfae653e9c9d2151488d`.
+- A configuração de teste tem identificador próprio e o backend usa o diretório de dados específico do Moku Test; não usar o banco da instalação normal.
+- O usuário não adicionou obras nem importou o backup. A biblioteca original do Suwayomi permanece intacta.
+
+### Feedback observado
+- Demora severa ao abrir Extensões, instalar uma fonte e pesquisar globalmente; em uma tentativa, a busca ficou aproximadamente três minutos sem resultados visíveis.
+- Separação de idiomas no catálogo de extensões esconde variantes quando não coincidem com o idioma global configurado.
+- Abertura de obra apresenta erros de detalhes/carga e “internal system error”; a leitura não foi validada.
+- Cards mostram inventário de capítulos indisponível; isso representa falha na consulta, não total zero nem prova de que a obra não possua capítulos.
+- Busca por Tags não chegou a produzir resultado em tempo aceitável durante o teste.
+- Filtros de fonte agora funcionam. Pedido de UX: colocar o controle mais acima, perto de Popular/Recentes.
+
+### Diagnóstico no código
+- Confirmado: `Extensions.svelte` filtra o catálogo de instalação por `enabledExtensionLangs` e `groupExtensions()` aplica a mesma lista novamente. O catálogo precisa ser independente da preferência global; listar todas as variantes por padrão e deixar o filtro de idioma local à tela.
+- Confirmado: Keyword inicia todas as fontes visíveis por `Promise.allSettled` sem limitador. Também continua podendo competir com o Popular, que a página inicia separadamente e não aborta ao digitar consulta. Corrigir para concorrência limitada, cancelamento/pausa de Popular e timeout por fonte.
+- Candidato forte: a aba Tags pré-carrega três páginas de Popular por fonte e enriquece até 80 obras com consultas de detalhe; o fluxo de tags também consulta filtros e detalhes. Reduzir/lazy-load e priorizar primeiro resultado.
+- Candidato forte: cada `ChapterCompleteness` card chama `mangaInfo(..., true)` ao entrar no viewport; o inventário limita três pedidos simultâneos, mas pode acumular fila de sincronização remota. Mover para uma fila secundária e não bloquear busca/abertura.
+- Sem causa-raiz comprovada: mensagens genéricas da abertura de obra podem vir da resolução remota, GraphQL, sandbox, sincronização de capítulos ou banco. Exigir logs/mensagem GraphQL antes de escolher uma correção definitiva.
+- Instalação envolve download do pacote, carregamento JVM e registro de variantes. A primeira chamada `installedExtensions` também pode carregar catálogos de todas as extensões no sandbox. Instrumentar fases antes de otimizar às cegas.
+
+### Próxima tarefa funcional delimitada
+- Implementar primeiro o desacoplamento de idiomas do catálogo de extensões, com testes cobrindo EN/PT-BR/All e combinações de preferência global. Não alterar a semântica atual de All na Busca global sem uma decisão explícita separada.
+- Na etapa seguinte, corrigir a concorrência da Keyword/Popular com limite e cancelamento testados; depois aliviar a fila do inventário. A abertura de obra só deve ser corrigida após capturar o erro real.
+
+Nenhum instalador normal foi gerado; nenhum dado ou banco original do Suwayomi foi alterado.
