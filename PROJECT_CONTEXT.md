@@ -4152,3 +4152,28 @@ Comparação no momento deste snapshot: Moku 425 commits à frente e 0 atrás de
 5. Preservar o perfil de teste isolado; não importar backup nem selecionar/alterar dados da instalação original do Suwayomi. Distribuição Windows continua somente Setup `.exe`, sem variante portátil.
 
 Nenhum instalador foi gerado nesta etapa. Nenhum dado original do Suwayomi foi acessado ou alterado.
+
+## 39. Telemetria GraphQL resiliente a múltiplos erros e validação (19/12/2026)
+
+### Correção Moku
+
+- Identificado durante auditoria: `safeGraphQLFailurePath` lia somente `errors[0]`. Se o primeiro erro não tivesse `path`, um erro posterior com o caminho do campo era ignorado e o relatório continuava como `REQUEST_ERROR`.
+- Corrigido para examinar no máximo os primeiros 10 itens de `errors[]`, selecionar o primeiro caminho que contenha nomes de campos válidos e continuar descartando índices numéricos, strings inválidas, mensagens e demais valores.
+- Teste de regressão cobre uma resposta com primeiro erro sem caminho e segundo erro com `["media", "sources", 0, "chapters"]`; a categoria resultante é `REQUEST_ERROR_PATH_media_sources_chapters`.
+- Commits Moku:
+  - `d89e3c8d3ca9ef37f42ed9feb1d0971c5766e5f9` — ajuste do extrator.
+  - `48e1105ebf92249f2b316e6bfc5d38f1c70364cd` — teste de regressão.
+- Moku Desktop Validation #348 / run `50496695879`, no commit final `48e1105`: **success** em diagnósticos Svelte/TypeScript, traduções, testes unitários e build de produção.
+- Run #347 / `50496692634`, acionado no commit intermediário `d89e3c8`, foi cancelado pela atualização subsequente que incluiu o teste; a validação do HEAD completo passou no #348.
+
+### Estado independente do Tsunagu CI
+
+- No PR CI #252 / run `50496242481`, o sandbox/Gradle concluiu com sucesso e backend `build / vet / test` também passou; o cross-compile estava em andamento na última captura. Não marcar o run como integralmente aprovado antes da conclusão do job.
+- Código atual da sincronização continua no commit `43811305c7c7bebbad5c1e4ac58f9b0fa852a495`; os runs de push #245 e PR #246 desse commit já haviam passado integralmente.
+
+### Preparação e limites da próxima build integrada
+
+- O workflow `.github/workflows/windows-test-build.yml` do Moku continua fixando Tsunagu em `4b38a4907a0f15e7301f18a18dd349b326761e9a`, igual ao Setup #18. Isso foi mantido intencionalmente: qualquer alteração nesse próprio workflow dispara uma build Windows automaticamente.
+- Na próxima build integrada deliberada, atualizar o pin para `43811305c7c7bebbad5c1e4ac58f9b0fa852a495` para incluir o backend com concorrência limitada e telemetria de sincronização. Não fazer essa troca isoladamente só para diagnóstico.
+- Nenhuma alteração em resolver GraphQL/Media foi feita: ainda falta evidência do teste real que identifique o campo e a causa. A telemetria melhorou a capacidade de detectar o caminho, mas não constitui correção do erro Media.
+- Nenhum instalador foi gerado. Nenhuma alteração em `main`, upstream, repositório original ou dados do Suwayomi. Distribuição Windows continua somente Setup `.exe`.
