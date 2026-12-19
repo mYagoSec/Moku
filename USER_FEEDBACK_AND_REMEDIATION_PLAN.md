@@ -571,3 +571,13 @@ Commits Moku:
 - Na etapa seguinte, corrigir a concorrência da Keyword/Popular com limite e cancelamento testados; depois aliviar a fila do inventário. A abertura de obra só deve ser corrigida após capturar o erro real.
 
 Nenhum instalador normal foi gerado; nenhum dado ou banco original do Suwayomi foi alterado.
+
+
+## 16. Implementação — catálogo independente e concorrência Keyword (19/12/2026)
+
+- Implementado no Moku: catálogo de extensões não usa mais a lista global de idiomas para esconder variantes. EN/PT-BR/All permanecem disponíveis; a ordem global apenas prioriza a variante principal. O filtro dentro do catálogo permanece local.
+- Implementado no Moku: consultas Keyword são executadas por worker pool com teto de quatro fontes simultâneas; Popular é resetado/cancelado assim que uma query é digitada e pode ser carregado novamente quando a query é limpa.
+- Adicionados testes para agrupamento de variantes, tipos de conteúdo, concorrência e cancelamento; atualizados testes existentes para refletir a nova regra.
+- CI #261 identificou uma asserção de ordenação incorreta no teste antigo; corrigida em `1424353a`. CI #266 / run `50435115816` estava pending/queued na última consulta. Não marcar esta etapa como validada até o CI terminar com sucesso.
+- Nenhum instalador novo foi gerado e nenhuma validação manual Windows foi feita.
+- Próximos P0: desacoplar inventário de capítulos da grade e investigar a falha de abertura usando logs/erros GraphQL reais. Não tocar na biblioteca original Suwayomi.
