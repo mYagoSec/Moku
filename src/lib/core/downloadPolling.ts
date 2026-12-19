@@ -21,3 +21,14 @@ export function hasAutoRetryWork(
 ): boolean {
   return autoRetryEnabled && status.failedCount > 0;
 }
+
+export function sameDownloaderStatus(
+  previous: Pick<DownloaderStatus, "isRunning" | "queuedCount" | "downloadingCount" | "failedCount"> | null,
+  next: Pick<DownloaderStatus, "isRunning" | "queuedCount" | "downloadingCount" | "failedCount">,
+): boolean {
+  return previous !== null &&
+    previous.isRunning === next.isRunning &&
+    previous.queuedCount === next.queuedCount &&
+    previous.downloadingCount === next.downloadingCount &&
+    previous.failedCount === next.failedCount;
+}
