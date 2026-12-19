@@ -41,6 +41,7 @@
     query:             string;
     onQueryChange:     (q: string) => void;
     onPrefillConsumed: () => void;
+    onSearchActivity:  (active: boolean) => void;
     onPreview:         (m: Manga) => void;
     onOpenSource:      (source: Source, query: string) => void;
   }
@@ -49,7 +50,7 @@
     pendingPrefill, popularResults, popularLoading, popularExhausted, onPopularLoadMore,
     sourceCache,
     query, onQueryChange,
-    onPrefillConsumed, onPreview, onOpenSource,
+    onPrefillConsumed, onSearchActivity, onPreview, onOpenSource,
   }: Props = $props();
 
   const restoredPopularView = query.trim() ? null : readPopularViewSnapshot();
