@@ -4307,3 +4307,31 @@ Nenhum instalador gerado nesta etapa.
 - Os tempos de startup permitirão separar `list_installed`, `sandbox_ensure`, `load_extensions`, `persist_variants` e `total`; o erro de saúde do FlareSolverr continua exigindo confirmação em runtime.
 - Nenhum instalador foi gerado. Nenhuma alteração em `main`, upstream ou repositórios originais; nenhum dado/banco do Suwayomi normal foi acessado ou alterado. Distribuição Windows permanece somente Setup `.exe`.
 
+## 44. Estado do Setup integrado Moku Test #19 (19/12/2026)
+
+### Código e documentação
+
+- Moku Desktop Validation #357 / run `50500991018`, commit do pin do workflow `c958f7ca814d18dfa6bd36c61bd0762f51cff38b`: **success**.
+- Moku Desktop Validation #354 / run `50500708888`, seção 42: **success**.
+- Tsunagu PR CI #289 / run `50500718194` e #290 / run `50500853440`, commits de documentação: **success** em backend e sandbox.
+- Tsunagu PR CI #291 / run `50500937167`, seção 43: backend success; sandbox Gradle também concluído com success, com etapa de pós-job/cache em andamento na última captura.
+- As execuções #355/#356 do Moku foram canceladas por commits documentais mais novos que substituíram HEAD; #357 é a validação final do código/workflow e passou.
+
+### Windows Test Installer #19
+
+- Run `50500991063`, nome `Moku Test Installer`, commit Moku `c958f7ca814d18dfa6bd36c61bd0762f51cff38b`.
+- Checkout de Moku e Tsunagu concluído. O checkout de Tsunagu está fixado explicitamente no código validado `a8d7406eaa0aa3fe61ca2de2515eb07aa8114f02`, não no HEAD documental móvel.
+- Passaram: instalação de Go/Rust/pnpm/Node, dependências frontend, compilação do backend Tsunagu, Java 21, setup Gradle, compilação do sandbox JAR e download/verificação SHA-256 do runtime Java.
+- O job `Build isolated Windows desktop app` (Tauri/NSIS) permanecia `in_progress` na última captura. `Upload installer` ainda `pending`.
+- Ainda não há artefato publicado, nome/tamanho/hash do Setup ou PE para validar. Não compartilhar Setup #18 como se fosse a build nova.
+- O workflow continua filtrando exclusivamente `*-setup.exe` e usa retenção de artefato de 14 dias.
+
+### Próxima ação após a retomada
+
+1. Consultar o run `50500991063` e o job `155824078440` até o Tauri/NSIS terminar.
+2. Se success, consultar os artefatos do run; confirmar que existe apenas o Setup EXE, obter nome/tamanho/expiração e baixar/verificar hash e assinatura PE se a ferramenta disponibilizar os bytes.
+3. Se falhar, ler o log do job depois da conclusão, corrigir a causa e revalidar; não assumir que o Setup foi gerado.
+4. Após o Setup #19 ser validado, disponibilizar a build para o teste manual isolado do usuário. Ainda não declarar a correção validada em Windows.
+5. O teste deve verificar abertura de obras/detalhes/leitor (incluindo MediaSource), catálogo de extensões enquanto a recarga de startup ocorre, FlareSolverr e Backend Log → `Copy performance timings`. O novo relatório deverá mostrar `startup.list_installed`, `startup.sandbox_ensure`, `startup.load_extensions`, `startup.persist_variants` e `startup.total`.
+
+Nenhum instalador novo foi confirmado como publicado nesta captura. Dados originais do Suwayomi permanecem intocados.
