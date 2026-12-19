@@ -144,7 +144,7 @@ export function startGraphQLRequest(
   totalRequests++;
   let finished = false;
 
-  return (durationMs, succeeded) => {
+  return (durationMs, succeeded, failureCategory) => {
     if (finished) return;
     finished = true;
     if (generationAtStart !== performanceGeneration) return;
