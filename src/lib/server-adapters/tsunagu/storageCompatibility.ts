@@ -5,7 +5,8 @@ export function sameStoragePath(a: string | null | undefined, b: string | null |
 	const normalize = (path: string) => {
 		const value = path.trim()
 		const windowsPath = value.includes(String.fromCharCode(92)) || /^[a-z]:/i.test(value) || value.startsWith('//')
-		const clean = value.replaceAll(String.fromCharCode(92), '/').replace(/\\/+$/, '')
+		let clean = value.replaceAll(String.fromCharCode(92), '/')
+		while (clean.length > 1 && clean.endsWith('/')) clean = clean.slice(0, -1)
 		return windowsPath ? clean.toLowerCase() : clean
 	}
 	return normalize(a) === normalize(b)
