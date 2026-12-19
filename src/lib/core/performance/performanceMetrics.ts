@@ -37,6 +37,7 @@ type MutableRequestSummary = Omit<GraphQLRequestSummary, "averageDurationMs">;
 const MAX_SAMPLES = 160;
 const MAX_OPERATIONS = 80;
 const MAX_EXTENSION_PERFORMANCE_ENTRIES = 500;
+const MAX_REPOSITORY_SYNC_PERFORMANCE_ENTRIES = 100;
 const EXTENSION_PERFORMANCE_STAGES: Record<string, readonly string[]> = {
   install: [
     "package_lock_wait", "package_lookup", "artifact_select", "artifact_download_or_cache",
@@ -358,4 +359,82 @@ export function clearPerformanceMetrics(): void {
   totalRequests = 0;
   failedRequests = 0;
   nextSampleId = 1;
+}
+
+
+
+interface RepositorySyncPerformanceEntry {
+  operation: "repository_sync";
+  stage: string;
+  durationMs: number;
+  count: number;
+  failures: number;
+  status: string;
+  concurrency: number;
+}
+
+const REPOSITORY_SYNC_PERFORMANCE_STAGES = new Set([
+  "list_repositories", "fetch_indexes", "apply_indexes", "total",
+]);
+const REPOSITORY_SYNC_PERFORMANCE_STATUSES = new Set([
+  "success", "partial", "error", "cancelled",
+]);
+
+/** Parses only fixed, low-sensitivity repository-sync timing fields. */
+function parseRepositorySyncPerformanceEvent(line: string): RepositorySyncPerformanceEntry | null {
+  const match = /(?:^|\\s)repository_sync_perf stage=([a-z][a-z0-9_]*) duration_ms=(\\d{1,12}) count=(\\d{1,9}) failures=(\\d{1,9}) status=([a-z_]+) concurrency=(\\d{1,3})(?:\\s|$)/.exec(line);
+  if (!match) return null;
+  const [, stage, durationText, countText, failuresText, status, concurrencyText] = match;
+  if (!stage || !durationText || !countText || !failuresText || !status || !concurrencyText) return null;
+  if (!REPOSITORY_SYNC_PERFORMANCE_STAGES.has(stage) || !REPOSITORY_SYNC_PERFORMANCE_STATUSES.has(status)) return null;
+
+  const durationMs = Number(durationText);
+  const count = Number(countText);
+  const failures = Number(failuresText);
+  const concurrency = Number(concurrencyText);
+  if (![durationMs, count, failures, concurrency].every(Number.isSafeInteger)) return null;
+  if (durationMs < 0 || count < 0 || failures < 0 || failures > count || concurrency < 1 || concurrency > 16) return null;
+
+  return { operation: "repository_sync", stage, durationMs, count, failures, status, concurrency };
+}
+
+/** True only for one of the explicitly supported, sanitized backend timing events. */
+export function isBackendPerformanceEvent(line: string): boolean {
+  return isExtensionPerformanceEvent(line) || parseRepositorySyncPerformanceEvent(line) !== null;
+}
+
+/**
+ * Exports only allowlisted extension-install and repository-sync timing fields.
+ * Raw log lines, URLs, repository names, package names, paths and server errors are excluded.
+ */
+export function buildBackendPerformanceReport(
+  lines: readonly string[],
+  generatedAt = new Date().toISOString(),
+): string | null {
+  const extensionEntries: ExtensionPerformanceEntry[] = [];
+  const repositorySyncEntries: RepositorySyncPerformanceEntry[] = [];
+
+  for (const line of lines) {
+    const extensionEntry = parseExtensionPerformanceEvent(line);
+    if (extensionEntry) {
+      extensionEntries.push(extensionEntry);
+      continue;
+    }
+    const repositoryEntry = parseRepositorySyncPerformanceEvent(line);
+    if (repositoryEntry) repositorySyncEntries.push(repositoryEntry);
+  }
+
+  const recentExtensions = extensionEntries.slice(-MAX_EXTENSION_PERFORMANCE_ENTRIES);
+  const recentRepositorySync = repositorySyncEntries.slice(-MAX_REPOSITORY_SYNC_PERFORMANCE_ENTRIES);
+  const eventCount = recentExtensions.length + recentRepositorySync.length;
+  if (eventCount === 0) return null;
+
+  return JSON.stringify({
+    schemaVersion: 1,
+    source: "Tsunagu backend performance timings",
+    generatedAt,
+    eventCount,
+    extensionEntries: recentExtensions,
+    repositorySyncEntries: recentRepositorySync,
+  }, null, 2);
 }

@@ -4,7 +4,9 @@ import {
   clearPerformanceMetrics,
   buildPerformanceMetricsReport,
   buildExtensionPerformanceReport,
+  buildBackendPerformanceReport,
   isExtensionPerformanceEvent,
+  isBackendPerformanceEvent,
   getPerformanceMetricsSnapshot,
   measurePerformanceAsync,
   graphQLOperationName,
@@ -246,4 +248,54 @@ test("bounds extension timing export to the latest 500 events and returns null w
   assert.equal(report.entries[0].durationMs, 20);
   assert.equal(report.entries[499].durationMs, 519);
   assert.equal(buildExtensionPerformanceReport(["ordinary backend output"]), null);
+});
+
+
+test("exports only allowlisted repository sync timings and strips unrelated log fields", () => {
+  const reportText = buildBackendPerformanceReport([
+    "[backend] repository_sync_perf stage=list_repositories duration_ms=2 count=8 failures=0 status=success concurrency=4",
+    "repository_sync_perf stage=fetch_indexes duration_ms=1200 count=7 failures=1 status=partial concurrency=4 repo=https://private.example/index",
+    "repository_sync_perf stage=apply_indexes duration_ms=90 count=7 failures=0 status=success concurrency=4",
+    "repository_sync_perf stage=total duration_ms=1300 count=8 failures=1 status=partial concurrency=4",
+    "repository_sync_perf stage=unknown duration_ms=3 count=1 failures=0 status=success concurrency=4",
+    "repository_sync_perf stage=fetch_indexes duration_ms=-1 count=1 failures=0 status=success concurrency=4",
+    "repository_sync_perf stage=fetch_indexes duration_ms=3 count=1 failures=2 status=success concurrency=4",
+    "repository_sync_perf stage=fetch_indexes duration_ms=3 count=1 failures=0 status=unknown concurrency=4",
+    "repository_sync_perf stage=fetch_indexes duration_ms=3 count=1 failures=0 status=success concurrency=99",
+    "ordinary backend line containing repository_sync_perf but not a supported event",
+    "extension_perf operation=install stage=package_lookup duration_ms=42 status=success package=private",
+  ], "2026-12-19T00:00:00.000Z");
+
+  assert.ok(reportText);
+  const report = JSON.parse(reportText);
+  assert.equal(report.schemaVersion, 1);
+  assert.equal(report.source, "Tsunagu backend performance timings");
+  assert.equal(report.generatedAt, "2026-12-19T00:00:00.000Z");
+  assert.equal(report.eventCount, 5);
+  assert.deepEqual(report.repositorySyncEntries, [
+    { operation: "repository_sync", stage: "list_repositories", durationMs: 2, count: 8, failures: 0, status: "success", concurrency: 4 },
+    { operation: "repository_sync", stage: "fetch_indexes", durationMs: 1200, count: 7, failures: 1, status: "partial", concurrency: 4 },
+    { operation: "repository_sync", stage: "apply_indexes", durationMs: 90, count: 7, failures: 0, status: "success", concurrency: 4 },
+    { operation: "repository_sync", stage: "total", durationMs: 1300, count: 8, failures: 1, status: "partial", concurrency: 4 },
+  ]);
+  assert.deepEqual(report.extensionEntries, [
+    { operation: "install", stage: "package_lookup", durationMs: 42, status: "success" },
+  ]);
+  assert.equal(isBackendPerformanceEvent("repository_sync_perf stage=fetch_indexes duration_ms=12 count=2 failures=0 status=success concurrency=4"), true);
+  assert.equal(isBackendPerformanceEvent("repository_sync_perf stage=private duration_ms=12 count=2 failures=0 status=success concurrency=4"), false);
+  assert.equal(reportText.includes("private"), false);
+  assert.equal(reportText.includes("https://"), false);
+});
+
+test("bounds repository sync timing export and returns null when no supported events exist", () => {
+  const lines = Array.from({ length: 120 }, (_, index) =>
+    `repository_sync_perf stage=total duration_ms=${index} count=2 failures=0 status=success concurrency=4`,
+  );
+  const reportText = buildBackendPerformanceReport(lines);
+  assert.ok(reportText);
+  const report = JSON.parse(reportText);
+  assert.equal(report.eventCount, 100);
+  assert.equal(report.repositorySyncEntries[0].durationMs, 20);
+  assert.equal(report.repositorySyncEntries[99].durationMs, 119);
+  assert.equal(buildBackendPerformanceReport(["ordinary backend output"]), null);
 });

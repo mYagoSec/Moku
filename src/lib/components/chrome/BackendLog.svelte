@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte'
-import { buildExtensionPerformanceReport, isExtensionPerformanceEvent } from '#lib/core/performance/performanceMetrics.ts'
+import { buildBackendPerformanceReport, isBackendPerformanceEvent } from '#lib/core/performance/performanceMetrics.ts'
 	import { t } from '#lib/i18n/index.svelte.ts'
 	import { Terminal, ArrowLineDown, Copy, Check, ClipboardText, WarningCircle, Broom, X } from 'phosphor-svelte'
 
@@ -39,13 +39,13 @@ import { buildExtensionPerformanceReport, isExtensionPerformanceEvent } from '#l
 				const { listen } = await import('@tauri-apps/api/event')
 				const initialLines = (await invoke<string[]>('get_backend_log').catch(() => [])).slice(-8000)
 				lines = initialLines
-				performanceEventCount = initialLines.filter(isExtensionPerformanceEvent).length
+				performanceEventCount = initialLines.filter(isBackendPerformanceEvent).length
 				queueMicrotask(scrollDown)
 				const un = await listen<string>('backend-log', ({ payload }) => {
 					const droppedLine = lines.length >= 8000 ? lines[0] : undefined
 					lines = [...lines, payload].slice(-8000)
-					if (isExtensionPerformanceEvent(payload)) performanceEventCount++
-					if (droppedLine && isExtensionPerformanceEvent(droppedLine)) {
+					if (isBackendPerformanceEvent(payload)) performanceEventCount++
+					if (droppedLine && isBackendPerformanceEvent(droppedLine)) {
 						performanceEventCount = Math.max(0, performanceEventCount - 1)
 					}
 					queueMicrotask(scrollDown)
@@ -85,7 +85,7 @@ import { buildExtensionPerformanceReport, isExtensionPerformanceEvent } from '#l
 	}
 
 	async function copyPerformanceDiagnostics() {
-		const report = buildExtensionPerformanceReport(lines)
+		const report = buildBackendPerformanceReport(lines)
 		if (!report) return
 		performanceCopyState = 'idle'
 		try {
