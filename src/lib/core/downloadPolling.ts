@@ -15,3 +15,9 @@ export function hasPendingDownloadWork(
 ): boolean {
   return status.queuedCount > 0 || status.downloadingCount > 0;
 }
+export function hasAutoRetryWork(
+  status: Pick<DownloaderStatus, "failedCount">,
+  autoRetryEnabled: boolean,
+): boolean {
+  return autoRetryEnabled && status.failedCount > 0;
+}
