@@ -479,6 +479,10 @@ export async function loadLibrary(force = false) {
             return;
           }
           loadedEntries = entries;
+          adoptLegacyKeys(entries.filter((entry) => entry.extensionId).map((entry) => [
+            `${entry.extensionId}:${entry.externalId}`,
+            entry.id,
+          ] as const));
           const items = entries.map(mapEntryToManga);
           const seen = new Set(items.map((manga) => manga.id));
           // Keep existing orphaned downloads visible until the refreshed auxiliary query completes.
