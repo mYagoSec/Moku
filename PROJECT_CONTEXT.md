@@ -3719,3 +3719,30 @@ Nenhum dado original do Suwayomi foi alterado; nenhuma obra ou backup foi import
 2. Reconsultar a execução e o upload; se continuar sem atualização, será necessário resolver a execução no GitHub Actions antes de iniciar um novo snapshot.
 3. Quando houver artefato publicado, conferir nome, tamanho, expiração e SHA do build; a validação de runtime continua pendente no perfil isolado **Moku Test**.
 4. Não importar backup, não apontar para a biblioteca original do Suwayomi e não alterar banco/dados da instalação normal. Nenhum código foi enviado para `main` ou upstream.
+
+
+## 104. Windows Test Installer #17 concluído e artefato verificado (19/12/2026)
+
+### Moku — instalador Windows Test publicado
+- Windows Test Installer #17 / run `50450744952` terminou com **success**. O head usado foi o commit funcional `b04112653be62128b17c85000527786a20966f10`, branch `work/windows-desktop`.
+- Todas as etapas concluíram: checkout Moku/Tsunagu, dependências, compilação do backend Go, compilação do sandbox JAR do Tsunagu `988d5e9d1e359e990d92bade3dc195b8ef66732c`, download/verificação do runtime Java, build Tauri/Windows x64 e upload.
+- Artefato: `Moku-Test-Windows-x64-b04112653be62128b17c85000527786a20966f10`; artifact ID `17294992153`; ZIP com `126800471` bytes; criado em `2026-12-19T05:59:36Z`; expira em `2027-01-02T05:59:32Z`.
+- Digest SHA-256 reportado pelo GitHub para o ZIP: `5b65a901d71237f45cfc6828811a28f7e4d2bd111a8b84d10ecfa5c245f5a530`. O ZIP foi baixado e o SHA-256 calculado localmente coincidiu exatamente.
+- O ZIP contém somente `Moku Test_0.16.0_x64-setup.exe`, tamanho `127063920` bytes. O executável foi extraído, e a estrutura PE foi verificada (`MZ` e assinatura `PE\0\0`); SHA-256 do EXE extraído: `df1b10e62fdb4057ab28c6c3d9bca690bbd08e724925e223aef8a6def5836858`.
+- O log NSIS tem um aviso não fatal: `LangString "choowHowToInstall" is not set in language table of language English`. O bundler concluiu e publicou o setup normalmente. Registrar para avaliação posterior; não bloquear a sessão de teste por esse aviso isolado.
+- Build/artefato verificados não equivalem a instalação ou execução manual no Windows do usuário. O próximo teste deve permanecer no perfil isolado **Moku Test**, sem apontar para dados da instalação normal e sem importar backup.
+- Link do run e artifact: https://github.com/mYagoSec/Moku/actions/runs/50450744952
+
+### CI, sincronização e segurança
+- Moku Desktop Validation #322 / run `50450744930`: **success** no mesmo head do instalador.
+- Tsunagu #214 / run `50449780800`, #215 / run `50450454762` e #216 / run `50450495622`: **success**.
+- O estado das branches antes desta atualização documental: Moku `cdfbda8657b923c2061391dd9e0aeede6a737fcc` (**401 commits à frente / 0 atrás de main**); Tsunagu `63a922d00d5af9d2176d2facac7750b50de73952` (**245 à frente / 0 atrás**).
+- Os dois `PROJECT_CONTEXT.md` foram lidos antes da atualização e confirmados byte a byte idênticos. Esta seção deve ser replicada nos dois forks.
+- Nenhuma alteração funcional adicional foi introduzida ao resolver a espera do job. Nenhum código enviado a `main` ou upstream; dados/banco/backups/biblioteca original do Suwayomi permanecem intocados.
+
+### Próxima etapa — validação integrada no Windows
+1. Instalar o setup em um perfil separado, confirmar que o identificador e diretório de dados de **Moku Test** estão isolados e não importar backup.
+2. Validar primeira abertura da biblioteca após inicialização fria, navegação, abertura de obra, capítulos, Busca Keyword/Popular/Tags e catálogo de extensões.
+3. Testar instalação de extensão por catálogo, URL externa e arquivo local; recolher **Configurações → Desempenho → Copy JSON** e **Backend Log → Copy extension timings**.
+4. Compartilhar somente os dois relatórios filtrados. Correlacionar `library.load.*`, `series.resolve_media_id`, `graphql.failure.*`, `series.metadata`, `series.chapter_inventory`, `extensions.*` e as fases `extension_perf`; escolher a próxima correção pelo gargalo observado.
+5. Não chamar build de teste de validação manual: registrar separadamente o resultado da sessão Windows. Agrupar outras correções antes de uma nova compilação integrada, em vez de gerar instalador para cada pequena alteração.
