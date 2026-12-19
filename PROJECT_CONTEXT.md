@@ -5018,3 +5018,32 @@ A rodada se concentrou em reduzir trabalho concorrente especulativo, publicar re
 - Continuam pendentes os testes de runtime no Windows real para mudança/realocação de Downloads, volumes distintos, bloqueio e aviso de pouco espaço, além da medição de CPU/RAM separada entre WebView, backend Go e JVM. A suíte automatizada e o cross-compile não substituem essa validação.
 - No Moku Test instalado, a próxima coleta antes de qualquer novo Setup continua sendo `Settings → Performance → Copy Measurements` depois de reproduzir abertura de obra e instalação/adição de extensão, junto com `Backend Log → Copy extension timings`. O plano `USER_FEEDBACK_AND_REMEDIATION_PLAN.md` continua proibindo gerar outro Setup antes desse diagnóstico, e não há necessidade de criar instalador para esta melhoria de cobertura.
 - Nenhum instalador foi gerado. Nenhum banco, backup, biblioteca, capítulo, arquivo de mídia ou dado original do Suwayomi foi lido, importado, modificado ou sobrescrito nesta etapa.
+
+## 67. Raiz de unidade Windows e ancestral Downloads sob symlink válido (19/12/2026)
+
+### Moku — correção da normalização de caminhos Windows
+
+- A revisão da nova função `sameStoragePath` encontrou uma distinção importante que não estava coberta: remover barras finais de `C:/` transformava a raiz do volume em `C:`, que no Windows é um caminho relativo à unidade, não a raiz.
+- O normalizador agora preserva a barra da raiz de uma unidade Windows e continua removendo barras finais em diretórios comuns/UNC. O comportamento fica explícito no teste: `C:\\` equivale a `c:/`, mas não a `c:`.
+- O teste de regressão foi adicionado em `src/lib/server-adapters/tsunagu/storageCompatibility.test.ts`; não há mudança no contrato GraphQL nem na regra conservadora de fallback.
+- Commits Moku:
+  - `f3cd98eadd018cff7754a38fbb45c0d1d8a63a8e`: preserva raiz da unidade durante normalização.
+  - `f827e126a1cdbffc08920822042ee6e24664c2aa`: adiciona teste para raiz Windows versus caminho relativo.
+- Moku Desktop Validation #442 (run `50548922930`, SHA `f827e126a1cdbffc08920822042ee6e24664c2aa`): **success**. Diagnósticos Svelte/TypeScript, tradução, testes unitários e build de produção passaram. O log confirma execução bem-sucedida do novo teste de raiz Windows e dos outros sete testes de compatibilidade do armazenamento.
+
+### Tsunagu — pasta ausente abaixo de symlink válido
+
+- Novo teste `TestExistingDirectoryAncestorUsesExistingSymlinkParent` em `backend/internal/api/graph/storage_test.go` cobre um `downloads_dir` ainda não criado abaixo de um symlink válido que aponta para diretório existente.
+- O teste confirma que `existingDirectoryAncestor` seleciona o symlink-pai existente e que `diskStatsForDirectory` mede usando esse caminho, permitindo que as chamadas reais de estatística do sistema operacional sigam o link até o volume de destino. A criação do symlink é pulada somente quando o runner não oferece essa capacidade.
+- A implementação de produção não foi alterada; a rejeição de symlink quebrado continua coberta pelo teste já existente.
+- Commit Tsunagu: `21b2374155002a9353bf1cdbf970a1b3f175fff2` (`test(storage): cover missing downloads path beneath directory symlink`). A alteração contém somente o arquivo de teste.
+- Tsunagu push CI #369 (run `50548979437`) e PR CI #370 (run `50548982797`), no SHA `21b2374...`: **in progress** na última consulta. Backend `build / vet / test` e sandbox `gradle test` estavam em execução; cross-compile ainda não havia começado. Não marcar como aprovado até conclusão dos dois workflows.
+
+### Estado e próxima tarefa
+
+- Moku `work/windows-desktop`: HEAD funcional `f827e126a1cdbffc08920822042ee6e24664c2aa`; comparação com `main`: **523 commits à frente / 0 atrás**; base `e8b252e0890be2f6391604bee47e069190ad7607`.
+- Tsunagu `work/windows-desktop`: HEAD de teste `21b2374155002a9353bf1cdbf970a1b3f175fff2`; comparação com `main`: **354 commits à frente / 0 atrás**; base `0ff8d647c4ff88593045ee0fcbc123be2b468357`.
+- Tsunagu PR #1 segue aberta, draft, base `main`, sem merge. Nenhum upstream ou branch `main` foi alterado.
+- As duas cópias deste `PROJECT_CONTEXT.md` recebem esta seção com o mesmo conteúdo. Os dois READMEs foram relidos nesta continuação e não exigiram alterações.
+- Ainda dependem de Windows real os testes de troca/realocação de Downloads, volumes separados, avisos de capacidade e medições CPU/RAM por processo. No Moku Test, não gerar Setup #19 antes de obter `Settings → Performance → Copy Measurements` e `Backend Log → Copy extension timings`, conforme o plano de remediação.
+- Nenhum instalador foi gerado. Nenhum banco, backup, capítulo, mídia ou dado original do Suwayomi foi acessado ou modificado.
