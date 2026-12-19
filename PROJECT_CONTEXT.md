@@ -3180,3 +3180,34 @@ Nenhum repositório upstream, branch `main`, PR #1 draft, instalação normal ou
 - Depois executar a lista integrada de aceite pendente sem tocar na instalação normal nem nos dados originais do Suwayomi.
 
 Nenhum instalador foi gerado. Nenhum repositório upstream, branch main, PR #1 draft ou dado original do Suwayomi foi alterado.
+
+
+## 85. Checkpoint de continuidade: branches, Actions e gate de aceite local — 18/12/2026 (America/Sao_Paulo)
+
+### Estado observado dos forks
+- Moku `work/windows-desktop`: HEAD no início desta conferência `4ad7636e7f6b0ae53a142e0ec471f7008de97877`. É um commit de documentação `docs: record accessible menus, dialog focus and toggle labels [skip ci]`; último commit funcional: `c049b6a6fec41daf5b5973d913536eb5a912c6f7`.
+- Tsunagu `work/windows-desktop`: HEAD no início desta conferência `4130d98ff18d0142d81732444bb83dc34345c9be`. É um commit de documentação `docs: sync accessibility audit and Windows validation status [skip ci]`; último commit funcional verificado: `b9d4abdfca` (retry seguro de itens de lote ignorados/falhos).
+- Comparação com `main`: Moku está 325 commits à frente e 0 atrás; Tsunagu está 217 commits à frente e 0 atrás. As branches de trabalho contêm o respectivo `main` como ancestral. Nenhum commit foi enviado a `main`.
+- Os dois `PROJECT_CONTEXT.md` foram buscados novamente na branch de trabalho e retornaram o mesmo blob SHA `4cf1857da4825494a1d89686ac06d25f14e94c63`, com 3.183 linhas e conteúdo byte a byte idêntico. Os dois READMEs também foram lidos nesta conferência.
+- Os horários dos eventos do GitHub aparecem em UTC; por isso, commits registrados como 19/12/2026 entre 00:00 e 00:15 UTC correspondem à noite de 18/12/2026 em America/Sao_Paulo.
+
+### GitHub Actions verificado
+- Moku: runs #245–#251 concluídos com `success`. O último run funcional, #251 / `50415907094`, no commit `c049b6a6`, passou por diagnóstico Svelte/TypeScript, validação de traduções, testes unitários e build de produção do frontend.
+- Tsunagu: os últimos runs de código #188–#191 estão documentados como `success`. Conferência detalhada dos runs #190 / `50395337030` (push) e #191 / `50395345108` (pull_request), ambos no commit `b9d4abdfca`: jobs backend `build / vet / test`, `cross-compile` e sandbox `gradle test` concluídos com sucesso.
+- Os commits de documentação mais recentes usam `[skip ci]`; não representam uma nova validação do código funcional nem substituem os runs acima.
+- Os failures antigos de retry no Tsunagu (#183–#187) foram seguidos pelas correções e pelos runs aprovados #188–#191. Não há falha mais recente que invalide o estado aprovado registrado aqui.
+
+### Pull request e isolamento
+- Tsunagu PR #1 — “WIP: Preserve unavailable sources during Mihon backup import” — continua `open`, `draft: true`, base `main`, head `work/windows-desktop`. Não foi mesclado e não deve ser mesclado nesta etapa.
+- Moku não tem PR aberto nesta conferência.
+- Nenhum repositório upstream foi alterado; nenhum instalador foi gerado; nenhuma instalação normal nem dado original do Suwayomi foi acessado ou modificado.
+
+### Próxima tarefa obrigatória: aceite integrado no Windows
+- A próxima etapa continua sendo a validação integrada no perfil isolado Moku Test/Windows antes de abrir outra área funcional. A integração do GitHub confirma compilação e testes automatizados, mas não executa o WebView do usuário, não reproduz extensões reais e não comprova os fluxos de rede/Cloudflare.
+- Matriz pendente: migração individual global e retorno de Show entry com sessão preservada; seleção/revisão/carryover e retry; Quick Add incluindo a fonte que anteriormente retornou HTTP 404 e escolha de pasta; lacunas/intervalos de capítulos; menus e mutações de pastas; acesso ao Library Diagnostics; indicadores/edição de credenciais; pesquisa parcial, cancelamento, retry, 12 resultados iniciais, trilhos arrastáveis e layouts 1920×1080, 2560×1080 e janela menor; cache frio/quente, primeira resposta/capa/página e comparação de fontes rápidas, lentas e Cloudflare; ContextMenu, submenus, Escape, focus trap, retorno de foco e toggles por teclado/tecnologias assistivas em 100%, 125% e 150%.
+- Incluir nessa mesma validação a matriz de FlareSolverr já documentada no plano complementar: Managed (download inicial, startup posterior, health-check e shutdown sem processos órfãos), External (/health saudável e inválido), Disabled (nenhum processo iniciado), erros de inicialização/porta e uma fonte realmente protegida por Cloudflare. A presença do solver não garante resolver todo CAPTCHA ou proteção de origem.
+- A validação exige executar o Moku Test no Windows e observar a instalação isolada real. Ela não foi executada nesta conferência e não deve ser marcada como concluída por causa dos Actions. Reproduzir e corrigir apenas falhas observadas; depois retomar as próximas tarefas funcionais do roadmap.
+
+### Resultado desta conferência
+- Nenhum código funcional foi alterado. Foi feita a reconciliação do estado atual com o roteiro, commits, branches, PR e Actions, e este checkpoint foi registrado para impedir que a próxima conversa retome a partir de um SHA ou estado de CI desatualizado.
+- Próximo passo de desenvolvimento após o aceite: corrigir somente regressões reproduzíveis encontradas na matriz integrada e, com o marco validado, escolher a próxima tarefa funcional pela prioridade já documentada.
