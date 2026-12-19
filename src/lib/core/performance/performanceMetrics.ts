@@ -88,6 +88,53 @@ function recordCompletedGraphQLRequest(
   requests.set(name, current);
 }
 
+/**
+ * Returns a low-sensitivity GraphQL failure category for local diagnostics.
+ * Never returns an exception message, variable, URL, or server response text.
+ */
+export function graphQLFailureCategory(error: unknown): string {
+  if (!(error instanceof Error)) return "UNKNOWN";
+  if (error.name === "AbortError") return "ABORTED";
+  if (error.name === "AuthRequiredError") return "AUTH_REQUIRED";
+
+  const detail = error as Error & { code?: unknown; grpc?: unknown };
+  const allowedCodes = new Set([
+    "SOURCE_CLOUDFLARE",
+    "SOURCE_NOT_FOUND",
+    "SOURCE_UNAVAILABLE",
+    "SOURCE_RATE_LIMITED",
+    "SOURCE_NETWORK",
+    "SOURCE_PARSE",
+    "INTERNAL",
+    "INTERNAL_SERVER_ERROR",
+    "GRAPHQL_VALIDATION_FAILED",
+    "BAD_USER_INPUT",
+    "UNAUTHENTICATED",
+    "FORBIDDEN",
+  ]);
+  if (typeof detail.code === "string" && allowedCodes.has(detail.code)) return detail.code;
+
+  const allowedGrpc = new Set([
+    "DeadlineExceeded",
+    "Canceled",
+    "Unavailable",
+    "NotFound",
+    "ResourceExhausted",
+    "FailedPrecondition",
+    "DataLoss",
+    "Unauthenticated",
+    "Internal",
+    "Unknown",
+  ]);
+  if (typeof detail.grpc === "string" && allowedGrpc.has(detail.grpc)) return detail.grpc.toUpperCase();
+
+  const httpStatus = /^GraphQL request failed: HTTP (\d{3})$/.exec(error.message);
+  if (httpStatus) return `HTTP_${httpStatus[1]}`;
+  if (error.message === "GraphQL request failed: the server sent no JSON") return "INVALID_RESPONSE";
+  if (error instanceof TypeError) return "NETWORK";
+  return "REQUEST_ERROR";
+}
+
 /** Counts a request when it starts, so a workflow span captures it even if it finishes later. */
 export function startGraphQLRequest(
   operation: string,

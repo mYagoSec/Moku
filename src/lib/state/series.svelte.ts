@@ -52,7 +52,16 @@ export interface MigrationSearchSession {
 export async function resolveMediaId(raw: string): Promise<string> {
   const sep = raw.indexOf(':')
   if (sep < 0) return raw
-  return (await tsunagu.mangaInfo(raw.slice(0, sep), raw.slice(sep + 1), false)).id
+
+  const finishMeasurement = startPerformanceSpan('series.resolve_media_id')
+  try {
+    const result = await tsunagu.mangaInfo(raw.slice(0, sep), raw.slice(sep + 1), false)
+    finishMeasurement('success')
+    return result.id
+  } catch (error) {
+    finishMeasurement('error')
+    throw error
+  }
 }
 
 function mapChapter(

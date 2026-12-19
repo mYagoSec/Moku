@@ -1,7 +1,9 @@
 import { authHeaders, handleUnauthorized } from '#lib/state/auth.svelte.ts'
 import {
   graphQLOperationName,
+  graphQLFailureCategory,
   performanceNow,
+  recordPerformanceSample,
   startGraphQLRequest,
 } from '#lib/core/performance/performanceMetrics.ts'
 
@@ -63,6 +65,14 @@ export async function gql<T>(
 
     succeeded = true
     return json.data as T
+  } catch (error) {
+    const category = graphQLFailureCategory(error);
+    recordPerformanceSample(
+      `graphql.failure.${operation}.${category}`,
+      performanceNow() - startedAt,
+      category === "ABORTED" ? "cancelled" : "error",
+    );
+    throw error;
   } finally {
     finishRequest(performanceNow() - startedAt, succeeded)
   }

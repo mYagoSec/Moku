@@ -4,6 +4,7 @@ import {
   clearPerformanceMetrics,
   getPerformanceMetricsSnapshot,
   graphQLOperationName,
+  graphQLFailureCategory,
   recordGraphQLRequest,
   recordPerformanceSample,
   startGraphQLRequest,
@@ -97,4 +98,24 @@ test("counts a request in a workflow when it starts, even if it finishes later",
   assert.equal(snapshot.samples[0].requestCount, 1);
   assert.equal(snapshot.totalRequests, 1);
   assert.equal(snapshot.operations[0].count, 1);
+});
+
+test("categorizes GraphQL failures without retaining sensitive error messages", () => {
+  const sourceError = Object.assign(new Error("private detail: source URL and title"), {
+    name: "GraphQLError",
+    code: "SOURCE_UNAVAILABLE",
+    grpc: "Unavailable",
+  });
+  assert.equal(graphQLFailureCategory(sourceError), "SOURCE_UNAVAILABLE");
+
+  const grpcError = Object.assign(new Error("private backend detail"), {
+    name: "GraphQLError",
+    grpc: "DeadlineExceeded",
+  });
+  assert.equal(graphQLFailureCategory(grpcError), "DEADLINEEXCEEDED");
+
+  assert.equal(graphQLFailureCategory(new Error("GraphQL request failed: HTTP 503")), "HTTP_503");
+  assert.equal(graphQLFailureCategory(new TypeError("private network detail")), "NETWORK");
+  assert.equal(graphQLFailureCategory(Object.assign(new Error("private"), { name: "AbortError" })), "ABORTED");
+  assert.equal(graphQLFailureCategory(new Error("private server response text")), "REQUEST_ERROR");
 });
