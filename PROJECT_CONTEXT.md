@@ -2,8 +2,8 @@
 
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
-**Última revisão:** 18/12/2026  
-**Estado atual:** Moku Test #16 foi gerado com sucesso usando Tsunagu `b9d4abdf`; usuário reportou falhas bloqueantes em busca, extensões, detalhes e inventário. Diagnóstico e feedback registrados na seção 87/plano seção 15. Implementada primeira rodada no Moku: catálogo de extensões agora mostra variantes independentemente dos idiomas globais, preservando ordenação e filtro local; busca Keyword usa worker pool com concorrência máxima 4 e notifica o pai imediatamente para cancelar/resetar Popular enquanto a consulta está ativa. Testes novos/atualizados cobrem agrupamento de variantes, limite de concorrência e cancelamento. Último CI funcional relevante #266 / run `50435115816` ainda estava **pending/queued** na última consulta; #261 falhou por expectativa de ordem incorreta no teste, já corrigida no commit `1424353a`. Nenhum instalador novo foi gerado. A correção de detalhe/abertura e inventário permanece pendente; nenhuma obra foi adicionada/importada e dados originais do Suwayomi seguem intactos.
+**Última revisão:** 19/12/2026  
+**Estado atual:** Moku: catálogo de extensões independente do idioma global, busca Keyword com concorrência/cancelamento, inventário secundário/priorizado, abertura antecipada de metadados, recuperação de Tags, retry de capítulos, filtros reposicionados, medição de instalação e diagnóstico seguro de falhas GraphQL; último CI funcional Moku #303 / run `50439059246` passou. Tsunagu: telemetria de instalação padrão, URL externa e arquivo local concluída no commit `988d5e9d1e359e990d92bade3dc195b8ef66732c`; push #206 / run `50439390591` e PR #207 / run `50439394887` passaram em backend build/vet/test, cross-compile e sandbox Gradle. Documentação #305 Moku / run `50439716385` e #208 Tsunagu / run `50439724549` também passou. Os dois PROJECT_CONTEXT.md permanecem byte a byte idênticos. A causa dos erros de abertura e o gargalo real de instalação ainda dependem de métricas/logs de execução no Moku Windows; nenhum instalador foi gerado nesta rodada, nenhum teste manual Windows foi alegado e os dados originais do Suwayomi permanecem intactos.  
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -3552,12 +3552,16 @@ Nenhum dado original do Suwayomi foi alterado; nenhuma obra ou backup foi import
 - Os logs continuam locais no Backend Log do Moku; a chamada total e o refresh do catálogo continuam mensurados em Configurações → Desempenho.
 - Nenhuma mudança na validação, formato, instalação, banco ou contrato REST/GraphQL; esta rodada adiciona apenas medição/logs.
 
-### CI
-- Run #206 / `50439390591` (push) e #207 / `50439394887` (PR) estavam em execução na última consulta. Os testes do sandbox já tinham passado em ambos; `build / vet / test` do backend ainda estava ativo; cross-compile pendente. **Não marcar #988 como validado até backend, cross-compile e sandbox fecharem com sucesso.**
-- A validação funcional anterior do commit `673ddad` passou no push #202; no PR #203, backend, cross-compile e Gradle test também passaram, restando somente limpeza de cache na última consulta.
+### CI e validação
+- Push #206 / run `50439390591`: **success** em `build / vet / test`, cross-compile e `gradle test` do sandbox.
+- PR #207 / run `50439394887`: **success** nos mesmos três grupos de validação; nenhuma etapa funcional falhou.
+- CI de documentação: Moku #305 / run `50439716385` e Tsunagu #208 / run `50439724549`: **success**.
+- Portanto, a cobertura de telemetria dos três caminhos está **validada no CI**. Isso confirma compilação e testes automatizados, não o comportamento/performance medidos em uma sessão real do Windows.
+- Heads verificados após os commits de documentação: Moku `5574e9d2d4ffb6bb65b2bbdabb46f453480a889f`; Tsunagu `f983b3393adb323b49b4dba22a778f3b2ded6196`. Ambas as branches estão à frente de `main`, sem commits atrás; nenhuma alteração foi feita em `main` ou upstream.
+- Nenhum instalador gerado e nenhum teste manual da aplicação no Windows nesta rodada. Nenhum dado original do Suwayomi foi alterado ou importado.
 
 ### Próximas etapas
-1. Fechar #206/#207 e corrigir erros se houver.
-2. Depois de passar, executar cada caminho real (catálogo, URL externa, arquivo local) e comparar as fases no Backend Log.
-3. Correlacionar com `extensions.*.server_mutation` e `extensions.catalog_refresh` em Configurações → Desempenho.
-4. Capturar a categoria GraphQL real ao abrir uma obra e seguir a causa no resolver/adapter.
+1. Na próxima build integrada de teste, executar instalação pelo catálogo, URL externa e arquivo local; comparar as fases `extension_perf` no Backend Log com `extensions.*.server_mutation` e `extensions.catalog_refresh` em Configurações → Desempenho.
+2. Abrir uma obra que apresentou erro e verificar `series.resolve_media_id`, `graphql.failure.*`, `series.metadata` e `series.chapter_inventory`.
+3. Corrigir somente a etapa/resolver/adapter apontado pelos dados reais; não inferir a causa a partir de mensagens genéricas.
+4. Manter o próximo pacote de teste para uma rodada integrada maior, em vez de gerar instalador para cada ajuste pequeno.
