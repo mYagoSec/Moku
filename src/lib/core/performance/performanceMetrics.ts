@@ -214,6 +214,22 @@ export function startPerformanceSpan(
   };
 }
 
+/** Measures one asynchronous phase and records success or failure without retaining its error payload. */
+export async function measurePerformanceAsync<T>(
+  name: string,
+  operation: () => Promise<T>,
+): Promise<T> {
+  const finish = startPerformanceSpan(name);
+  try {
+    const result = await operation();
+    finish("success");
+    return result;
+  } catch (error) {
+    finish("error");
+    throw error;
+  }
+}
+
 export function getPerformanceMetricsSnapshot(
   sampleLimit = 24,
   operationLimit = 12,

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   clearPerformanceMetrics,
   getPerformanceMetricsSnapshot,
+  measurePerformanceAsync,
   graphQLOperationName,
   graphQLFailureCategory,
   recordGraphQLRequest,
@@ -54,6 +55,37 @@ test("finishes a performance span once and captures requests in its window", () 
   assert.equal(sample.requestCount, 1);
   assert.equal(sample.status, "success");
   assert.ok(sample.durationMs >= 0);
+});
+
+test("measures async phases separately and preserves success and failure outcomes", async () => {
+  clearPerformanceMetrics();
+
+  const folders = await measurePerformanceAsync("library.load.folders", async () => {
+    recordGraphQLRequest("Folders", 12, true);
+    return ["Saved"];
+  });
+  assert.deepEqual(folders, ["Saved"]);
+
+  const failure = new Error("private folder lookup detail");
+  await assert.rejects(
+    measurePerformanceAsync("library.load.orphaned_downloads", async () => {
+      recordGraphQLRequest("OrphanedDownloads", 15, false);
+      throw failure;
+    }),
+    failure,
+  );
+
+  const snapshot = getPerformanceMetricsSnapshot();
+  const foldersSample = snapshot.samples.find((sample) => sample.name === "library.load.folders");
+  const orphanedSample = snapshot.samples.find((sample) => sample.name === "library.load.orphaned_downloads");
+  assert.ok(foldersSample);
+  assert.ok(orphanedSample);
+  assert.equal(foldersSample.status, "success");
+  assert.equal(foldersSample.requestCount, 1);
+  assert.equal(orphanedSample.status, "error");
+  assert.equal(orphanedSample.requestCount, 1);
+  assert.ok(foldersSample.durationMs >= 0);
+  assert.ok(orphanedSample.durationMs >= 0);
 });
 
 test("keeps a bounded recent sample list and clears metrics independently", () => {

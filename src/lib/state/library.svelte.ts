@@ -7,7 +7,7 @@ import { cache, CACHE_KEYS } from "#lib/core/cache/queryCache.ts";
 import { mapEntryToManga } from "#lib/core/manga.ts";
 import { renameLegacyKeys } from "#lib/core/legacyIds.ts";
 import { runBulk, type BulkResult } from "#lib/core/runBulk.ts";
-import { startPerformanceSpan } from "#lib/core/performance/performanceMetrics.ts";
+import { measurePerformanceAsync, startPerformanceSpan } from "#lib/core/performance/performanceMetrics.ts";
 import { publishPrimaryBeforeAuxiliary } from "#lib/core/libraryLoadStages.ts";
 
 const titleCollator = new Intl.Collator();
@@ -450,14 +450,20 @@ export async function loadLibrary(force = false) {
         },
       );
 
-      const orphanedRequest = tsunagu.orphanedDownloads().then(
+      const orphanedRequest = measurePerformanceAsync(
+        "library.load.orphaned_downloads",
+        () => tsunagu.orphanedDownloads(),
+      ).then(
         (orphans) => ({ orphans, failed: false as const }),
         () => ({
           orphans: [] as Awaited<ReturnType<typeof tsunagu.orphanedDownloads>>,
           failed: true as const,
         }),
       );
-      const foldersRequest = tsunagu.folders().then(
+      const foldersRequest = measurePerformanceAsync(
+        "library.load.folders",
+        () => tsunagu.folders(),
+      ).then(
         (folders) => ({ folders, error: null as unknown | null }),
         (error: unknown) => ({ folders: null, error }),
       );
