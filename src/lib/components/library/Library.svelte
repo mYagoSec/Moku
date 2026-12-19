@@ -25,6 +25,7 @@
   import { openMangaFolder } from '#lib/core/filesystem.ts'
   import { t } from '#lib/i18n/index.svelte.ts'
   import { reportBulkFailures, errorMessage } from '#lib/core/runBulk.ts'
+  import { resolveDefaultLibraryTab } from '#lib/core/libraryDefaultFolder.ts'
 
   const CTX_FOLDER_CAP = 4
   const SEARCH_DEBOUNCE_MS = 150
@@ -51,6 +52,8 @@
 
   $effect(() => { libraryState.syncFromSettings(settingsState.settings) })
   onMount(() => {
+    const defaultTab = resolveDefaultLibraryTab(libraryState.defaultFolderId, libraryState.folders.map(folder => folder.id));
+    if (defaultTab) libraryState.tab = defaultTab;
     void loadLibrary()
     trackerState.load()
     return () => clearTimeout(searchTimer)

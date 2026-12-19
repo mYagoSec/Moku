@@ -84,6 +84,11 @@
     } catch (e: any) { foldersError = e?.message ?? t('settings.folders.deleteFailed') }
   }
 
+  function toggleDefaultFolder(f: Folder) {
+    const current = settingsState.settings.defaultLibraryCategoryId ?? null;
+    updateSettings({ defaultLibraryCategoryId: current === f.id ? null : f.id });
+  }
+
   async function toggleFolderFlag(f: Folder, flag: 'includeInUpdate' | 'includeInDownload') {
     const next = !f[flag]
     folders = folders.map(x => x.id === f.id ? { ...x, [flag]: next } : x)
@@ -267,6 +272,7 @@
                   </div>
 
                 {:else if f}
+                  {@const isDefault = (settingsState.settings.defaultLibraryCategoryId ?? null) === f.id}
                   {#if editingId === f.id}
                     <input class="s-input full" bind:value={editingName}
                       onkeydown={(e) => { if (e.key === 'Enter') commitEdit(); if (e.key === 'Escape') { editingId = null } }}
@@ -285,6 +291,12 @@
                       {@render typeChips(f)}
                       <button class="s-btn-icon" class:muted={hidden} onclick={() => toggleHidden(id)} aria-label={hidden ? t('settings.folders.showTab') : t('settings.folders.hideTab')} title={hidden ? t('settings.folders.showTab') : t('settings.folders.hideTab')}>
                         {#if hidden}<EyeSlash size={13} weight="light" />{:else}<Eye size={13} weight="light" />{/if}
+                      </button>
+                      <button class="s-btn-icon" class:active={isDefault}
+                        onclick={() => toggleDefaultFolder(f)}
+                        aria-label={t(isDefault ? 'library.menu.removeDefaultFolder' : 'library.menu.setDefaultFolder')}
+                        title={t(isDefault ? 'library.menu.removeDefaultFolder' : 'library.menu.setDefaultFolder')}>
+                        <Star size={13} weight={isDefault ? 'fill' : 'light'} />
                       </button>
                       <button class="s-btn-icon"
                         class:active={f.includeInUpdate !== false}

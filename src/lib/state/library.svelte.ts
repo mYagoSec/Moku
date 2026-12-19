@@ -9,6 +9,7 @@ import { renameLegacyKeys } from "#lib/core/legacyIds.ts";
 import { runBulk, type BulkResult } from "#lib/core/runBulk.ts";
 import { measurePerformanceAsync, startPerformanceSpan } from "#lib/core/performance/performanceMetrics.ts";
 import { publishPrimaryBeforeAuxiliary } from "#lib/core/libraryLoadStages.ts";
+import { resolveDefaultLibraryTab } from "#lib/core/libraryDefaultFolder.ts";
 
 const titleCollator = new Intl.Collator();
 
@@ -300,9 +301,8 @@ class LibraryState {
     this.foldersLoaded = true;
     if (!this.tabInitialized) {
       this.tabInitialized = true;
-      if (this.defaultFolderId !== null && folders.some(f => f.id === this.defaultFolderId)) {
-        this.tab = this.defaultFolderId;
-      }
+      const defaultTab = resolveDefaultLibraryTab(this.defaultFolderId, folders.map(folder => folder.id));
+      if (defaultTab) this.tab = defaultTab;
     }
   }
 
