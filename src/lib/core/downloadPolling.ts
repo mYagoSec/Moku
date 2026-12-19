@@ -41,3 +41,16 @@ export function downloadPollInterval(hidden: boolean, active: boolean, drawerOpe
   if (drawerOpen) return 10_000;
   return 30_000;
 }
+
+
+/** Refresh disk capacity immediately for a new path, then at most once per interval. */
+export function shouldRefreshStorageInfo(
+  previousPath: string,
+  previousAt: number,
+  nextPath: string,
+  now: number,
+  intervalMs: number,
+): boolean {
+  if (!nextPath) return false;
+  return previousPath !== nextPath || previousAt === 0 || now - previousAt >= intervalMs;
+}

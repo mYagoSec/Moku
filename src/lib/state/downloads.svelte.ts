@@ -15,6 +15,7 @@ import { confirmStorageOverrun }                 from "#lib/core/ui/storageWarni
 import { hasActiveDownloadWork, hasPendingDownloadWork, hasAutoRetryWork, sameDownloaderStatus } from "#lib/core/downloadPolling.ts";
 
 const FULL_FETCH_IDLE_MS = 10_000;
+const STORAGE_INFO_REFRESH_MS = 10_000;
 const HISTORY_PAGE = 300;
 
 function fakeChapter(chapterId: string, mediaId: string): Chapter {
@@ -41,6 +42,9 @@ class DownloadStore {
   drawerOpen                           = $state(false);
 
   private freeBytes:    number | null      = null;
+  private lastStoragePath = "";
+  private lastStorageCheckAt = 0;
+  private storageInfoGeneration = 0;
   private lastSample:   SpeedSample | null = null;
   private prevQueue:    Download[] = [];
   private autoRetryHnd: AutoRetryHandle | null = null;
@@ -75,9 +79,29 @@ class DownloadStore {
 
   private async syncFreeBytes() {
     const path = settingsState.settings.serverDownloadsPath ?? "";
-    if (!path) return;
+    if (!path) {
+      if (this.lastStoragePath) this.storageInfoGeneration++;
+      this.lastStoragePath = "";
+      this.lastStorageCheckAt = 0;
+      this.freeBytes = null;
+      this.storageWarning = false;
+      return;
+    }
+
+    const now = Date.now();
+    if (!shouldRefreshStorageInfo(this.lastStoragePath, this.lastStorageCheckAt, path, now, STORAGE_INFO_REFRESH_MS)) return;
+    if (path !== this.lastStoragePath) {
+      this.storageInfoGeneration++;
+      this.lastStoragePath = path;
+      this.freeBytes = null;
+      this.storageWarning = false;
+    }
+    this.lastStorageCheckAt = now;
+    const generation = this.storageInfoGeneration;
     try {
       const info = await tsunagu.storageInfo();
+      // Ignore a response from a server/path that changed while this request was in flight.
+      if (generation !== this.storageInfoGeneration || path !== (settingsState.settings.serverDownloadsPath ?? "")) return;
       this.freeBytes      = info.freeBytes;
       this.storageWarning = estimateQueueBytes(this.queue) > info.freeBytes * 0.95;
     } catch { }
@@ -159,6 +183,11 @@ class DownloadStore {
     this.historyLimit = HISTORY_PAGE;
     this.lastCounts = "";
     this.lastFullFetch = 0;
+    this.storageInfoGeneration++;
+    this.lastStoragePath = "";
+    this.lastStorageCheckAt = 0;
+    this.freeBytes = null;
+    this.storageWarning = false;
   }
 
   // The full list is fetched only when the counts move or the drawer shows it.
