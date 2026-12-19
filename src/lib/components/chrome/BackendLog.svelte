@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte'
+import { buildExtensionPerformanceReport, isExtensionPerformanceEvent } from '#lib/core/performance/performanceMetrics.ts'
 	import { t } from '#lib/i18n/index.svelte.ts'
-	import { Terminal, ArrowLineDown, Copy, Check, Broom, X } from 'phosphor-svelte'
+	import { Terminal, ArrowLineDown, Copy, Check, ClipboardText, WarningCircle, Broom, X } from 'phosphor-svelte'
 
 	let { onClose }: { onClose: () => void } = $props()
 
@@ -9,6 +10,8 @@
 	let box = $state<HTMLDivElement | null>(null)
 	let follow = $state(true)
 	let copied = $state(false)
+	let performanceEventCount = $state(0)
+	let performanceCopyState = $state<'idle' | 'copied' | 'error'>('idle')
 	let height = $state(46)
 
 	type Level = 'err' | 'warn' | 'ok' | 'dim' | 'std'
@@ -34,10 +37,17 @@
 			try {
 				const { invoke } = await import('@tauri-apps/api/core')
 				const { listen } = await import('@tauri-apps/api/event')
-				lines = await invoke<string[]>('get_backend_log').catch(() => [])
+				const initialLines = (await invoke<string[]>('get_backend_log').catch(() => [])).slice(-8000)
+				lines = initialLines
+				performanceEventCount = initialLines.filter(isExtensionPerformanceEvent).length
 				queueMicrotask(scrollDown)
 				const un = await listen<string>('backend-log', ({ payload }) => {
+					const droppedLine = lines.length >= 8000 ? lines[0] : undefined
 					lines = [...lines, payload].slice(-8000)
+					if (isExtensionPerformanceEvent(payload)) performanceEventCount++
+					if (droppedLine && isExtensionPerformanceEvent(droppedLine)) {
+						performanceEventCount = Math.max(0, performanceEventCount - 1)
+					}
 					queueMicrotask(scrollDown)
 				})
 				if (disposed) un()
@@ -72,6 +82,24 @@
 			copied = true
 			setTimeout(() => (copied = false), 1200)
 		}).catch(() => {})
+	}
+
+	async function copyPerformanceDiagnostics() {
+		const report = buildExtensionPerformanceReport(lines)
+		if (!report) return
+		performanceCopyState = 'idle'
+		try {
+			await navigator.clipboard.writeText(report)
+			performanceCopyState = 'copied'
+		} catch {
+			performanceCopyState = 'error'
+		}
+	}
+
+	function clearLog() {
+		lines = []
+		performanceEventCount = 0
+		performanceCopyState = 'idle'
 	}
 
 	function enableFollow() {
@@ -120,7 +148,15 @@
 		<button onclick={copyAll} title={t('chrome.backendLog.copyAll')}>
 			{#if copied}<Check size={13} weight="bold" />{:else}<Copy size={13} weight="regular" />{/if}
 		</button>
-		<button onclick={() => (lines = [])} title={t('common.clear')}>
+		<button
+			onclick={copyPerformanceDiagnostics}
+			disabled={performanceEventCount === 0}
+			title={performanceCopyState === 'copied' ? t('chrome.backendLog.performanceCopied') : performanceCopyState === 'error' ? t('chrome.backendLog.performanceCopyFailed') : t('chrome.backendLog.copyPerformance')}
+			aria-label={performanceCopyState === 'copied' ? t('chrome.backendLog.performanceCopied') : performanceCopyState === 'error' ? t('chrome.backendLog.performanceCopyFailed') : t('chrome.backendLog.copyPerformance')}
+		>
+			{#if performanceCopyState === 'copied'}<Check size={13} weight="bold" />{:else if performanceCopyState === 'error'}<WarningCircle size={13} weight="bold" />{:else}<ClipboardText size={13} weight="regular" />{/if}
+		</button>
+		<button onclick={clearLog} title={t('common.clear')}>
 			<Broom size={13} weight="regular" />
 		</button>
 		<button class="close" onclick={onClose} title={t('chrome.backendLog.closeEsc')}>
@@ -239,6 +275,10 @@
 	header button:hover {
 		color: var(--text-primary);
 		background: var(--bg-raised);
+	}
+	header button:disabled {
+		color: var(--text-disabled);
+		cursor: not-allowed;
 	}
 	header button.active {
 		color: var(--accent-fg);

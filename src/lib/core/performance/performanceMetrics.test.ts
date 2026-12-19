@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   clearPerformanceMetrics,
   buildPerformanceMetricsReport,
+  buildExtensionPerformanceReport,
+  isExtensionPerformanceEvent,
   getPerformanceMetricsSnapshot,
   measurePerformanceAsync,
   graphQLOperationName,
@@ -202,4 +204,46 @@ test("records safe GraphQL failure samples and respects clearing in-flight work"
   assert.equal(snapshot.totalRequests, 0);
   assert.equal(snapshot.failedRequests, 0);
   assert.equal(snapshot.samples.length, 0);
+});
+
+
+test("exports only allowlisted extension timing events and excludes raw log fields", () => {
+  const reportText = buildExtensionPerformanceReport([
+    "[backend] extension_perf operation=install stage=package_lookup duration_ms=42 status=success",
+    "2026/12/19 extension_perf operation=install_file stage=temporary_file_write duration_ms=17 status=success package=com.private.source path=C:\\private\\extension.apk",
+    "extension_perf operation=artifact stage=cache_or_download duration_ms=3 status=cache_hit",
+    "extension_perf operation=install stage=unknown_title_stage duration_ms=9 status=success",
+    "extension_perf operation=unknown_package stage=package_lookup duration_ms=9 status=success",
+    "extension_perf operation=install stage=package_lookup duration_ms=9 status=downloaded_private",
+  ], "2026-12-19T00:00:00.000Z");
+
+  assert.ok(reportText);
+  const report = JSON.parse(reportText);
+  assert.equal(report.schemaVersion, 1);
+  assert.equal(report.source, "Tsunagu extension_perf");
+  assert.equal(report.generatedAt, "2026-12-19T00:00:00.000Z");
+  assert.equal(report.eventCount, 3);
+  assert.deepEqual(report.entries, [
+    { operation: "install", stage: "package_lookup", durationMs: 42, status: "success" },
+    { operation: "install_file", stage: "temporary_file_write", durationMs: 17, status: "success" },
+    { operation: "artifact", stage: "cache_or_download", durationMs: 3, status: "cache_hit" },
+  ]);
+  assert.equal(reportText.includes("private"), false);
+  assert.equal(reportText.includes("extension.apk"), false);
+  assert.equal(reportText.includes("unknown_title_stage"), false);
+  assert.equal(isExtensionPerformanceEvent("extension_perf operation=install stage=package_lookup duration_ms=42 status=success"), true);
+  assert.equal(isExtensionPerformanceEvent("extension_perf operation=install stage=not_allowed duration_ms=42 status=success"), false);
+});
+
+test("bounds extension timing export to the latest 500 events and returns null when empty", () => {
+  const lines = Array.from({ length: 520 }, (_, index) =>
+    `extension_perf operation=install stage=package_lookup duration_ms=${index} status=success`,
+  );
+  const reportText = buildExtensionPerformanceReport(lines);
+  assert.ok(reportText);
+  const report = JSON.parse(reportText);
+  assert.equal(report.eventCount, 500);
+  assert.equal(report.entries[0].durationMs, 20);
+  assert.equal(report.entries[499].durationMs, 519);
+  assert.equal(buildExtensionPerformanceReport(["ordinary backend output"]), null);
 });

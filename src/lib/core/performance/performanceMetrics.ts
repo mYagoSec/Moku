@@ -36,6 +36,25 @@ type MutableRequestSummary = Omit<GraphQLRequestSummary, "averageDurationMs">;
 
 const MAX_SAMPLES = 160;
 const MAX_OPERATIONS = 80;
+const MAX_EXTENSION_PERFORMANCE_ENTRIES = 500;
+const EXTENSION_PERFORMANCE_STAGES: Record<string, readonly string[]> = {
+  install: [
+    "package_lock_wait", "package_lookup", "artifact_select", "artifact_download_or_cache",
+    "database_mark_installed", "download_and_register", "sandbox_ensure", "sandbox_load",
+    "persist_variants", "catalog_notify",
+  ],
+  update: [
+    "package_lock_wait", "package_lookup", "artifact_select", "artifact_download_or_cache",
+    "database_mark_updated", "sandbox_ensure", "download_and_register", "sandbox_unload",
+    "sandbox_load", "persist_variants",
+  ],
+  uninstall: ["sandbox_ensure", "sandbox_unload", "database_uninstall"],
+  install_external: ["temp_path_create", "external_download", "sandbox_ensure", "download_and_register"],
+  sideload: ["sandbox_inspect_file", "repository_lookup", "database_upsert", "database_mark_installed"],
+  artifact: ["cache_or_download"],
+  install_file: ["multipart_parse", "temp_path_create", "temporary_file_write", "sandbox_ensure", "sideload_register"],
+};
+const EXTENSION_PERFORMANCE_STATUSES = new Set(["success", "error", "cache_hit", "downloaded"]);
 const samples: PerformanceSample[] = [];
 const requests = new Map<string, MutableRequestSummary>();
 let nextSampleId = 1;
@@ -258,6 +277,56 @@ export function buildPerformanceMetricsReport(
       status: sample.status,
       recordedAt: sample.recordedAt,
     })),
+  }, null, 2);
+}
+
+
+interface ExtensionPerformanceEntry {
+  operation: string;
+  stage: string;
+  durationMs: number;
+  status: string;
+}
+
+/** Parses only known Tsunagu extension timing events; arbitrary log fields are ignored. */
+function parseExtensionPerformanceEvent(line: string): ExtensionPerformanceEntry | null {
+  const match = /(?:^|\\s)extension_perf operation=([a-z][a-z0-9_]*) stage=([a-z][a-z0-9_]*) duration_ms=(\\d{1,12}) status=([a-z_]+)(?:\\s|$)/.exec(line);
+  if (!match) return null;
+  const [, operation, stage, durationText, status] = match;
+  if (!operation || !stage || !durationText || !status) return null;
+  if (!EXTENSION_PERFORMANCE_STAGES[operation]?.includes(stage)) return null;
+  if (!EXTENSION_PERFORMANCE_STATUSES.has(status)) return null;
+  const durationMs = Number(durationText);
+  if (!Number.isSafeInteger(durationMs) || durationMs < 0) return null;
+  return { operation, stage, durationMs, status };
+}
+
+/** True only for a supported extension timing line. */
+export function isExtensionPerformanceEvent(line: string): boolean {
+  return parseExtensionPerformanceEvent(line) !== null;
+}
+
+/**
+ * Builds a shareable report from known extension timing events only.
+ * Package names, URLs, paths, file names, raw log lines and all other fields are omitted.
+ */
+export function buildExtensionPerformanceReport(
+  lines: readonly string[],
+  generatedAt = new Date().toISOString(),
+): string | null {
+  const entries: ExtensionPerformanceEntry[] = [];
+  for (const line of lines) {
+    const entry = parseExtensionPerformanceEvent(line);
+    if (entry) entries.push(entry);
+  }
+  const recentEntries = entries.slice(-MAX_EXTENSION_PERFORMANCE_ENTRIES);
+  if (recentEntries.length === 0) return null;
+  return JSON.stringify({
+    schemaVersion: 1,
+    source: "Tsunagu extension_perf",
+    generatedAt,
+    eventCount: recentEntries.length,
+    entries: recentEntries,
   }, null, 2);
 }
 

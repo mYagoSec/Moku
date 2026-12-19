@@ -2176,6 +2176,9 @@
       "paused": "Paused",
       "jumpToLatest": "Jump to latest",
       "copyAll": "Copy all",
+      "copyPerformance": "Copy extension timings",
+      "performanceCopied": "Extension timings copied",
+      "performanceCopyFailed": "Could not copy extension timings",
       "closeEsc": "Close (Esc)",
       "empty": "Waiting for server output…"
     }

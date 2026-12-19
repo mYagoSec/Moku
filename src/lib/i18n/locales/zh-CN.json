@@ -162,6 +162,9 @@
     "backendLog": {
       "closeEsc": "关闭（Esc）",
       "copyAll": "复制全部",
+      "copyPerformance": "复制扩展耗时",
+      "performanceCopied": "扩展耗时已复制",
+      "performanceCopyFailed": "无法复制扩展耗时",
       "empty": "等待服务器输出…",
       "jumpToLatest": "跳到最新",
       "label": "服务器日志",
