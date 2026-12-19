@@ -207,7 +207,7 @@ import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourc
   }
 
   let pulledMediaId: string | null = null
-  async function pullTracker(id: string, initialChapterLoad: Promise<void>) {
+  async function pullTracker(id: string, initialChapterLoad: Promise<boolean>) {
     if (pulledMediaId === id || trackLinks.length === 0) return
     pulledMediaId = id
     try {

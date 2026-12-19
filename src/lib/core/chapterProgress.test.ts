@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { Chapter, ReadingProgress } from "#lib/server-adapters/types.ts";
-import { readingProgressFromChapters } from "#lib/core/chapterProgress.ts";
+import type { Chapter as LocalChapter } from "#lib/types/chapter.ts";
+import type { Chapter, ReadingProgress, TrackLink } from "#lib/server-adapters/types.ts";
+import { readingProgressFromChapters, trackerSyncNeedsChapterRefresh } from "#lib/core/chapterProgress.ts";
 
 function progress(chapterId: string, completed = false): ReadingProgress {
   return {
@@ -56,9 +57,6 @@ test("preserves unfinished and completed progress without recalculating values",
   assert.equal(result[1].completed, true);
 });
 
-import type { Chapter as LocalChapter } from "#lib/types/chapter.ts";
-import type { TrackLink } from "#lib/server-adapters/types.ts";
-import { trackerSyncNeedsChapterRefresh } from "#lib/core/chapterProgress.ts";
 
 function localChapter(sourceChapterNumber: number | null, read: boolean): Pick<LocalChapter, "sourceChapterNumber" | "read"> {
   return { sourceChapterNumber, read };
