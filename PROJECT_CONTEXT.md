@@ -3840,3 +3840,27 @@ Nenhum dado original do Suwayomi foi alterado; nenhuma obra ou backup foi import
 - Quando o run #18 terminar, conferir artifact ID, ZIP digest, extrair o NSIS, validar MZ/PE e SHA-256; documentar os valores e compartilhar o instalador verificado.
 - Ainda não houve validação manual de leitura com extensões reais. Após instalar Moku Test, sem importar backup e sem escolher o banco original, testar a abertura de uma obra fora da biblioteca, detalhes, inventário, retry, leitor, variantes de idioma e primeira carga de capas.
 - Se restar erro, capturar somente o texto de erro da obra e os relatórios filtrados de Settings → Performance → Copy JSON e Backend Log → Copy extension timings. Não compartilhar logs integrais, cookies, URLs privadas ou tokens.
+
+
+## 108. Instalador #18 publicado e distribuição somente por Setup (19/12/2026)
+
+### Resultado final da compilação
+- Windows Test Installer #18: run 50483851829 — https://github.com/mYagoSec/Moku/actions/runs/50483851829
+- Resultado: `completed / success`; as 15 etapas principais, incluindo Build isolated Windows desktop app e Upload installer, terminaram com sucesso.
+- Commit Moku usado: `b948c977f148bce04a0f2dc08c7d0ddd7d712595`.
+- Tsunagu pinado no workflow: `4b38a4907a0f15e7301f18a18dd349b326761e9a`.
+- Artefato GitHub: ID `17309180279`, nome `Moku-Test-Windows-x64-b948c977f148bce04a0f2dc08c7d0ddd7d712595`, tamanho `126796571` bytes, expiração `2027-01-02T12:04:58Z`, digest SHA-256 `a4bbfa449be6d9aabf859f86e359cbab9a27ac765e1d2009072fedee206e4313`.
+- O contêiner de transferência automático do GitHub é um ZIP, mas seu conteúdo foi conferido: existe exatamente um arquivo, `Moku Test_0.16.0_x64-setup.exe`. Não é um build portátil nem uma opção ZIP do aplicativo.
+- Executável extraído: `Moku Test_0.16.0_x64-setup.exe`, 127060020 bytes. Assinaturas estruturais verificadas: MZ (`4D5A`) e PE (`50450000`). SHA-256 do EXE: `54bfe3e1bdb4fcf77b34cf78089f69fd930dd5a5f11d7dd97a800d57c9c241d6`.
+- O workflow já publica somente o padrão `src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe`; não foi criado nem é necessário manter um segundo pacote ZIP.
+
+### Decisão de distribuição (preferência permanente)
+- Entregar e manter apenas o instalador Windows normal `.exe` (Setup), como nas builds anteriores.
+- Não gastar tempo implementando, compilando, mantendo ou oferecendo uma edição portátil/alternativa ZIP.
+- O ZIP automático usado internamente pelo GitHub Actions para armazenar/transportar o artefato não muda essa decisão; a entrega ao usuário é o EXE Setup.
+
+### Isolamento e limites de validação
+- Continua sendo a build `Moku Test`, com identificador `io.github.MokuProject.Moku.Test` e diretório de dados separado do Moku normal.
+- O build e a estrutura PE foram verificados, mas a aplicação ainda não foi executada manualmente na máquina do usuário. Não afirmar que a abertura real de obras/capítulos, FlareSolverr ou o primeiro carregamento de capas estão validados.
+- Próximo teste do usuário: instalar lado a lado com o Moku normal, manter os dados originais intocados, não importar backup e não selecionar perfil/banco antigo; testar uma obra fora da biblioteca, detalhes, inventário e atualização de capítulos, leitor, variantes de idioma e primeira carga de capas.
+- Se houver falha, coletar a mensagem da obra e os relatórios filtrados de Settings → Performance → Copy JSON e Backend Log → Copy extension timings; não enviar logs integrais nem tokens/cookies.
