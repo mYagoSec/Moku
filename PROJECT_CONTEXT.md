@@ -3820,3 +3820,23 @@ Nenhum dado original do Suwayomi foi alterado; nenhuma obra ou backup foi import
 - Nenhuma execução manual da nova build foi presumida. CI verde prova compilação/testes, não que a fonte real do usuário forneça detalhes/capítulos.
 - Depois do Tsunagu CI completo: atualizar o pin no workflow windows-test-build.yml, gerar um único instalador Moku Test com as duas correções, validar o perfil de dados isolado e fazer teste real de obra, capítulos, leitor, variantes e capas.
 - Não importar backup, não selecionar dados originais, não alterar main/upstream e manter os dois PROJECT_CONTEXT.md byte a byte idênticos.
+
+## 107. Validação final de código e status do instalador integrado #18 (19/12/2026)
+
+### CI final concluído
+- Tsunagu CI #228, run 50483260847, commit de código 4b38a4907a0f15e7301f18a18dd349b326761e9a: sucesso integral. Backend build/vet/test, sandbox Gradle e cross-compile aprovados.
+- Moku Desktop Validation #328, run 50483851851: sucesso integral. Svelte/TypeScript, checagens de tradução, testes unitários e build de produção aprovados.
+- A autenticação de capas do Thumbnail está incluída no código e no build validado do Moku.
+
+### Windows Test Installer #18
+- Workflow: 50483851829 — https://github.com/mYagoSec/Moku/actions/runs/50483851829
+- Commit Moku checkout: b948c977f148bce04a0f2dc08c7d0ddd7d712595.
+- Pin Tsunagu: 4b38a4907a0f15e7301f18a18dd349b326761e9a.
+- Checkout dos dois forks, Go, Rust, pnpm, Node, dependências frontend, compilação Go do Tsunagu, Java 21, configuração Gradle, JAR do sandbox e download/verificação SHA-256 do runtime: concluídos com sucesso.
+- Na última verificação, a etapa Build isolated Windows desktop app ainda estava in_progress e Upload installer pendente; nenhum artefato estava disponível. Não declarar o instalador concluído nem oferecer link até o workflow publicar o ZIP.
+- A build mantém o nome Moku Test, identifier io.github.MokuProject.Moku.Test e diretório de dados isolado conforme a configuração. Não usa os dados do Moku normal.
+
+### Próximo passo de validação
+- Quando o run #18 terminar, conferir artifact ID, ZIP digest, extrair o NSIS, validar MZ/PE e SHA-256; documentar os valores e compartilhar o instalador verificado.
+- Ainda não houve validação manual de leitura com extensões reais. Após instalar Moku Test, sem importar backup e sem escolher o banco original, testar a abertura de uma obra fora da biblioteca, detalhes, inventário, retry, leitor, variantes de idioma e primeira carga de capas.
+- Se restar erro, capturar somente o texto de erro da obra e os relatórios filtrados de Settings → Performance → Copy JSON e Backend Log → Copy extension timings. Não compartilhar logs integrais, cookies, URLs privadas ou tokens.
