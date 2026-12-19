@@ -325,7 +325,10 @@
       "statusEmpty": "no results",
       "statusPartial": "partial",
       "statusCacheHit": "cache hit",
-      "measurementOverlapNote": "Request counts are captured during each phase and can include unrelated background work when tasks overlap."
+      "measurementOverlapNote": "Request counts are captured during each phase and can include unrelated background work when tasks overlap.",
+      "copyMeasurements": "Copy JSON",
+      "measurementsCopied": "Copied",
+      "measurementsCopyFailed": "Clipboard unavailable"
     },
     "player": {
       "playbackTitle": "Playback",

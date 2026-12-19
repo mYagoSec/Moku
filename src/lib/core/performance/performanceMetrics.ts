@@ -230,6 +230,37 @@ export async function measurePerformanceAsync<T>(
   }
 }
 
+/**
+ * Serializes only the low-sensitivity fields needed to compare a test session.
+ * GraphQL payloads, variables, URLs, exception messages and library data are never included.
+ */
+export function buildPerformanceMetricsReport(
+  snapshot: PerformanceMetricsSnapshot,
+  generatedAt = new Date().toISOString(),
+): string {
+  return JSON.stringify({
+    schemaVersion: 1,
+    generatedAt,
+    totalRequests: snapshot.totalRequests,
+    failedRequests: snapshot.failedRequests,
+    operations: snapshot.operations.map((item) => ({
+      operation: item.operation,
+      count: item.count,
+      failures: item.failures,
+      averageDurationMs: item.averageDurationMs,
+      maxDurationMs: item.maxDurationMs,
+      lastDurationMs: item.lastDurationMs,
+    })),
+    samples: snapshot.samples.map((sample) => ({
+      name: sample.name,
+      durationMs: sample.durationMs,
+      requestCount: sample.requestCount,
+      status: sample.status,
+      recordedAt: sample.recordedAt,
+    })),
+  }, null, 2);
+}
+
 export function getPerformanceMetricsSnapshot(
   sampleLimit = 24,
   operationLimit = 12,

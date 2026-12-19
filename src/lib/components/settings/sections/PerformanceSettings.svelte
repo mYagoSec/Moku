@@ -1,7 +1,8 @@
 <script lang="ts">
   import { settingsState, updateSettings } from '#lib/state/settings.svelte.ts'
   import { cache } from '#lib/core/cache/queryCache.ts'
-  import { clearPerformanceMetrics, getPerformanceMetricsSnapshot } from '#lib/core/performance/performanceMetrics.ts'
+  import { buildPerformanceMetricsReport, clearPerformanceMetrics, getPerformanceMetricsSnapshot } from '#lib/core/performance/performanceMetrics.ts'
+  import { ClipboardText, Check, WarningCircle } from 'phosphor-svelte'
   import { t } from '#lib/i18n/index.svelte.ts'
 
   interface PerfSnapshot {
@@ -15,9 +16,22 @@
   let activitySnapshot = $state(getPerformanceMetricsSnapshot())
   let clearing     = $state(false)
   let cleared      = $state(false)
+  let exportState  = $state<'idle' | 'copied' | 'error'>('idle')
 
   function refreshActivityMetrics() {
     activitySnapshot = getPerformanceMetricsSnapshot()
+    exportState = 'idle'
+  }
+
+  async function copyPerformanceReport() {
+    exportState = 'idle'
+    try {
+      const snapshot = getPerformanceMetricsSnapshot(160, 80)
+      await navigator.clipboard.writeText(buildPerformanceMetricsReport(snapshot))
+      exportState = 'copied'
+    } catch {
+      exportState = 'error'
+    }
   }
 
   function clearActivityMetrics() {
@@ -214,6 +228,11 @@
         </div>
         <div class="s-btn-row">
           <button class="s-btn-icon" onclick={refreshActivityMetrics} title={t('common.refresh')}>↺</button>
+          <button class="s-btn" onclick={copyPerformanceReport} disabled={activitySnapshot.samples.length === 0 && activitySnapshot.totalRequests === 0}>
+            {#if exportState === 'copied'}<Check size={13} />{t('settings.performance.measurementsCopied')}
+            {:else if exportState === 'error'}<WarningCircle size={13} />{t('settings.performance.measurementsCopyFailed')}
+            {:else}<ClipboardText size={13} />{t('settings.performance.copyMeasurements')}{/if}
+          </button>
           <button class="s-btn" onclick={clearActivityMetrics} disabled={activitySnapshot.samples.length === 0 && activitySnapshot.totalRequests === 0}>{t('settings.performance.clearMeasurements')}</button>
         </div>
       </div>

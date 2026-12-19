@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   clearPerformanceMetrics,
+  buildPerformanceMetricsReport,
   getPerformanceMetricsSnapshot,
   measurePerformanceAsync,
   graphQLOperationName,
@@ -86,6 +87,33 @@ test("measures async phases separately and preserves success and failure outcome
   assert.equal(orphanedSample.requestCount, 1);
   assert.ok(foldersSample.durationMs >= 0);
   assert.ok(orphanedSample.durationMs >= 0);
+});
+
+test("exports a safe, complete performance report without request payloads or internal IDs", () => {
+  clearPerformanceMetrics();
+  const finishFailure = startGraphQLRequest("ResolveMedia");
+  finishFailure(42, false, "SOURCE_UNAVAILABLE");
+  recordPerformanceSample("library.load.folders", 18, "success", 1);
+
+  const reportText = buildPerformanceMetricsReport(
+    getPerformanceMetricsSnapshot(160, 80),
+    "2026-12-19T00:00:00.000Z",
+  );
+  const report = JSON.parse(reportText);
+
+  assert.equal(report.schemaVersion, 1);
+  assert.equal(report.generatedAt, "2026-12-19T00:00:00.000Z");
+  assert.equal(report.totalRequests, 1);
+  assert.equal(report.failedRequests, 1);
+  assert.equal(report.operations[0].operation, "ResolveMedia");
+  assert.deepEqual(Object.keys(report.samples[0]), [
+    "name", "durationMs", "requestCount", "status", "recordedAt",
+  ]);
+  assert.equal("id" in report.samples[0], false);
+  assert.equal(reportText.includes("query"), false);
+  assert.equal(reportText.includes("variables"), false);
+  assert.equal(reportText.includes("url"), false);
+  assert.equal(reportText.includes("SOURCE_UNAVAILABLE"), true);
 });
 
 test("keeps a bounded recent sample list and clears metrics independently", () => {

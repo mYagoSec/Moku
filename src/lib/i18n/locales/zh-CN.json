@@ -1736,7 +1736,10 @@
       "statusEmpty": "无结果",
       "statusPartial": "部分完成",
       "statusCacheHit": "命中缓存",
-      "measurementOverlapNote": "请求数按测量阶段的时间窗口统计；当任务并行时，可能包含其他后台请求。"
+      "measurementOverlapNote": "请求数按测量阶段的时间窗口统计；当任务并行时，可能包含其他后台请求。",
+      "copyMeasurements": "复制 JSON",
+      "measurementsCopied": "已复制",
+      "measurementsCopyFailed": "剪贴板不可用"
     },
     "player": {
       "autoplayNext": "自动播放下一集",
