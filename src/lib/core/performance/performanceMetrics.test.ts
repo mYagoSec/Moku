@@ -340,4 +340,13 @@ test("adds only safe GraphQL field paths to generic failure categories", () => {
     errors: [{ path: ["media", "private/path", 2, { title: "private" }] }],
   });
   assert.equal(graphQLFailureCategory(invalidPath), "REQUEST_ERROR_PATH_media");
+
+  const laterPath = Object.assign(new Error("private first error"), {
+    name: "GraphQLError",
+    errors: [
+      { message: "private first error without a path" },
+      { message: "private second error", path: ["media", "sources", 0, "chapters"] },
+    ],
+  });
+  assert.equal(graphQLFailureCategory(laterPath), "REQUEST_ERROR_PATH_media_sources_chapters");
 });
