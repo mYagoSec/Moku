@@ -4863,3 +4863,24 @@ A rodada se concentrou em reduzir trabalho concorrente especulativo, publicar re
 - Quando existem dispositivos pareados, a cadência base volta a 2 segundos e as conexões de observação mantêm trocas abertas; o runner também pode ser acordado imediatamente por `Wake()` quando o app retorna ao primeiro plano ou há uma alteração relevante.
 - A recuperação de inventários de fontes ausentes tem fallback de 10 minutos, mas alterações remotas podem acioná-la imediatamente. A compactação de tombstones também é limitada a uma execução a cada 10 minutos.
 - Esta revisão é estática: não houve medição de CPU/IO no Windows nem mudança no código do sync. Não reduzir a cadência sem validar latência de sincronização e os testes de mesh/convergência.
+
+
+## 60. Cache de StorageInfo: refresh único e invalidação após movimentação (19/12/2026)
+
+### Tsunagu — correção funcional
+- Commit `20ee5b822756a6d6e17a1dedc50271e228ac6c7b` (`fix(storage): serialize cache refresh and invalidate after moves`) altera apenas `backend/internal/api/graph/storage.go`, `backend/internal/api/graph/relocate.go` e adiciona `backend/internal/api/graph/storage_test.go`.
+- A geração de `StorageInfo` agora acontece sob o mutex do cache. Consultas simultâneas que chegam após a expiração aguardam a primeira geração e reutilizam o mesmo snapshot em vez de iniciar caminhadas duplicadas nas categorias do disco.
+- A invalidação também usa o mesmo mutex; portanto, uma leitura que já está calculando não pode terminar depois e sobrescrever uma invalidação concluída.
+- O cache é invalidado ao terminar a operação de movimentação de downloads, inclusive no caminho de erro, para que o próximo pedido recalcule os caminhos/tamanhos após o commit da movimentação.
+- Foram adicionados três testes: coalescência de 24 consultas concorrentes em um único refresh; invalidação aguardando um refresh em andamento e evitando reutilização do snapshot antigo; erros de leitura não são armazenados como cache.
+- A expiração normal continua em 20 segundos; não foram alteradas regras de downloads, fila, aviso de espaço, formato de armazenamento ou política de movimentação.
+
+### CI por SHA
+- Moku head `07ae613748fe86c99bd13b846b9d19c61ae504ef`: workflow #420 **success** (diagnósticos Svelte/TypeScript, traduções, testes unitários e build de produção).
+- Tsunagu checkpoint 58 `8ffe85c5b01f06572f7183449e9bb68bf8b3081c`: PR workflow #350 **success**, incluindo backend build/vet/test, cross-compile e Gradle/sandbox.
+- A correção funcional `20ee5b8...` disparou push #352 e PR #353. Ambos estavam **in progress/queued** na hora deste registro; a nova alteração ainda exige CI verde no próprio SHA.
+- Tsunagu PR #1 permanece aberto, draft, base `main`, sem merge. Não mesclar.
+
+### Validação restante
+- O CI de Linux/Nix não substitui execução Windows. Continua pendente medir CPU/RAM de WebView, backend e JVM em repouso/atividade e testar no app real a alteração do caminho, limpeza de categoria e o aviso de espaço.
+- Nenhum instalador foi gerado; nenhum banco, backup ou dado original do Suwayomi foi acessado ou modificado.
