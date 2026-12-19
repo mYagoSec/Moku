@@ -379,11 +379,18 @@ export async function loadSeriesMetadata(m: SeriesRef, force = false): Promise<M
   const finishMeasurement = startPerformanceSpan("series.metadata")
   try {
     const manga = await cache.get(key, async () => {
-      // Resolve unconfirmed source membership without requesting chapters.
+      // Resolve an unconfirmed source entry directly into the full detail model.
+      // The previous flow awaited mangaInfo() and then queried media(id), duplicating
+      // the same source resolution and adding a full network round trip to every open.
+      let entry: LibraryEntry | null = null
       if (m.inLibrary !== true && m.extensionId && m.sourceEntryId) {
-        await tsunagu.mangaInfo(m.extensionId, m.sourceEntryId, false).catch(e => console.warn('series: source details failed', e))
+        try {
+          entry = await tsunagu.resolveMediaEntry(m.extensionId, m.sourceEntryId)
+        } catch (e) {
+          console.warn('series: source details failed; falling back to stored media', e)
+        }
       }
-      const entry = await tsunagu.libraryEntry(m.id)
+      entry ??= await tsunagu.libraryEntry(m.id)
       if (!entry) throw new Error(`Media ${m.id} not found`)
       if (entry.extensionId) adoptLegacyKeys([[ `${entry.extensionId}:${entry.externalId}`, entry.id ]])
       if (force) seriesState.invalidateChapters(m.id)

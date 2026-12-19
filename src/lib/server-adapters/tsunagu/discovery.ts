@@ -1,8 +1,54 @@
 import { gql, baseUrl } from './gql'
-import type { SearchResponse, SourceDetails, PreviewChapter, RecentChapter, FilterNode, FilterInput, SourcePreference, MangaInfo, LibraryUpdateStatus, LibraryUpdateTrigger } from '#lib/server-adapters/types.ts'
+import { GraphQLError } from '#lib/graphql/client.ts'
+import type { SearchResponse, SourceDetails, PreviewChapter, RecentChapter, FilterNode, FilterInput, SourcePreference, MangaInfo, LibraryEntry, LibraryUpdateStatus, LibraryUpdateTrigger } from '#lib/server-adapters/types.ts'
 import { buildFilterNodeSelectionSet, hasFilterNodesBeyondQueryDepth, normalizeFilterNodes, FILTER_NODE_MAX_GROUP_DEPTH } from './filterQuery.ts'
 
+const resolvedMediaSourcesSupport = new Map<string, boolean>()
+
+function isValidationError(e: unknown): boolean {
+	return e instanceof GraphQLError && e.code === 'GRAPHQL_VALIDATION_FAILED'
+}
+
 export const discovery = {
+	/**
+	 * Resolves a source entry and returns the complete detail-page model in one
+	 * GraphQL round trip. This avoids resolving source metadata and then querying
+	 * media(id) again for folders, progress, trackers and source variants.
+	 */
+	async resolveMediaEntry(extensionId: string, sourceEntryId: string): Promise<LibraryEntry | null> {
+		const server = baseUrl()
+		const withSources = resolvedMediaSourcesSupport.get(server) !== false
+		const query = (includeSources: boolean) => gql<{ resolveMedia: LibraryEntry | null }>(
+			`query ResolveMediaEntry($extensionId: ID!, $externalId: String!) {
+					resolveMedia(extensionId: $extensionId, externalId: $externalId, syncChapters: false) {
+						id extensionId extensionName externalId contentType title inLibrary
+						thumbnailUrl hasCoverOverride description status author artist genres tags extensionRemovedAt addedAt sourceName
+						unreadCount downloadCount: downloadedCount downloadFolderPath
+						source { id repositoryId packageName name displayName version contentType lang iconUrl isNsfw supportsLatest apkUrl jarUrl jarPath installed enabled discoveredAt installedAt installedVersion needsUpdate }
+						readingProgress { id mediaId chapterId progress completed positionSeconds durationSeconds updatedAt }
+						folders { id name kind systemKey parentFolderId sortOrder includeInUpdate includeInDownload }
+						trackLinks {
+							id mediaId trackerKey remoteId title url status statusName lastChapterRead totalChapters score
+							startedAt finishedAt private lastSyncedAt
+						}
+						metadata { mediaId provider providerId url coverUrl malId malUrl confidence locked matchedAt }
+						${includeSources ? 'sources { id kind extensionId sourceId extensionName extensionIconUrl extensionLang packageName externalId title coverUrl active priority chapterCount available extensionRemovedAt chaptersSyncedAt addedAt } names { name origin kind }' : ''}
+					}
+				}`,
+			{ extensionId, externalId: sourceEntryId },
+			server
+		)
+		try {
+			const entry = await query(withSources)
+			if (withSources) resolvedMediaSourcesSupport.set(server, true)
+			return entry.resolveMedia
+		} catch (e) {
+			if (!withSources || !isValidationError(e)) throw e
+			resolvedMediaSourcesSupport.set(server, false)
+			return (await query(false)).resolveMedia
+		}
+	},
+
 	async mangaInfo(extensionId: string, sourceEntryId: string, includeChapters: boolean): Promise<MangaInfo> {
 		const data = await gql<{ resolveMedia: MangaInfo }>(
 			includeChapters
