@@ -23,13 +23,14 @@
     sourceCacheEnrichRemaining: number;
     sourceCacheRevision: number;
     onRetryGenreEnrichment: () => void;
+    onSearchActivity:     (active: boolean) => void;
     onPreview:            (m: Manga) => void;
   }
   let {
     allSources, sourceCache,
     sourceCacheReady, sourceCacheLoading, sourceCacheEnriching,
     sourceCacheEnrichErrorCount, sourceCacheEnrichRemaining, sourceCacheRevision, onRetryGenreEnrichment,
-    onPreview,
+    onSearchActivity, onPreview,
   }: Props = $props();
 
   const SEARCH_LIMIT   = 300;
@@ -131,6 +132,8 @@
       tag_unverifiedResults = 0;
     }
 
+    onSearchActivity(true);
+    try {
     const srcs = allSources;
     const seenIds    = new Set(tag_fanOut.map((m) => m.id));
     const seenTitles = new Set(tag_fanOut.map((m) => normalizeTitle(m.title)).filter(Boolean));
@@ -317,6 +320,9 @@
     tag_hasMore = anySourceHasMore && tag_fanOut.length < SEARCH_LIMIT;
     tag_loading = false;
     tag_loadingMore = false;
+    } finally {
+      onSearchActivity(false);
+    }
   }
 
   function tagLoadMore() {

@@ -14,6 +14,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   import { filterEnabledSources, filterSourcesByGlobalLanguages, normalizeGlobalSourceLanguageSettings, orderSourcesByGlobalLanguage } from "#lib/components/browse/lib/sourceParticipation.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
   import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/performance/performanceMetrics.ts";
+  import { createActivityGate } from "#lib/components/browse/lib/activityGate.ts";
 
   import KeywordTab from "#lib/components/browse/KeywordTab.svelte";
   import TagTab     from "#lib/components/browse/TagTab.svelte";
@@ -348,6 +349,17 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   // Keep the speculative Popular cache work behind active tag/source searches.
   const SOURCE_CACHE_ENRICH_BATCH_LIMIT = 24;
   const SOURCE_CACHE_BACKGROUND_CONCURRENCY = 2;
+  const tagSearchActivityGate = createActivityGate();
+
+  function onTagSearchActivity(active: boolean) {
+    if (active) {
+      tagSearchActivityGate.begin();
+      return;
+    }
+    if (!tagSearchActivityGate.end()) return;
+    const signal = sourceCacheAbort?.signal;
+    if (sourceCacheReady && signal && !signal.aborted) void enrichGenres(signal);
+  }
   const sourceCacheEnrichQueues = new Map<string, CachedManga[]>();
   const sourceCacheEnrichCursors = new Map<string, number>();
   const sourceCacheEnrichFailed = new Map<string, CachedManga>();
@@ -358,6 +370,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
       for (let p = 1; p <= POPULAR_CACHE_PAGES; p++) tasks.push({ src, page: p });
     }
     await runConcurrent(tasks, async ({ src, page: p }) => {
+      await tagSearchActivityGate.waitForIdle(signal);
       if (signal.aborted) return;
       try {
         const result = await tsunagu.popularManga(src.id, p, signal);
@@ -401,7 +414,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   }
 
   async function enrichGenres(signal: AbortSignal, retryFailures = false) {
-    if (signal.aborted || sourceCacheEnriching) return;
+    if (signal.aborted || sourceCacheEnriching || tagSearchActivityGate.isActive()) return;
     sourceCacheEnriching = true;
     try {
       let queues: Array<{ sourceId: string; tasks: CachedManga[] }>;
@@ -439,6 +452,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
       sourceCacheEnrichInFlight = tasks.length;
       updateSourceCacheEnrichProgress();
       await runConcurrent(tasks, async ({ sourceId, task }) => {
+        await tagSearchActivityGate.waitForIdle(signal);
         if (signal.aborted) {
           sourceCacheEnrichFailed.set(`${sourceId}:${task.id}`, task);
           return;
@@ -632,6 +646,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
       {sourceCacheEnrichRemaining}
       {sourceCacheRevision}
       onRetryGenreEnrichment={retryGenreEnrichment}
+      onSearchActivity={onTagSearchActivity}
       onPreview={(m) => { seriesState.previewManga = m }}
     />
   {:else}
