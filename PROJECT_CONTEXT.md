@@ -4177,3 +4177,40 @@ Nenhum instalador foi gerado nesta etapa. Nenhum dado original do Suwayomi foi a
 - Na próxima build integrada deliberada, atualizar o pin para `43811305c7c7bebbad5c1e4ac58f9b0fa852a495` para incluir o backend com concorrência limitada e telemetria de sincronização. Não fazer essa troca isoladamente só para diagnóstico.
 - Nenhuma alteração em resolver GraphQL/Media foi feita: ainda falta evidência do teste real que identifique o campo e a causa. A telemetria melhorou a capacidade de detectar o caminho, mas não constitui correção do erro Media.
 - Nenhum instalador foi gerado. Nenhuma alteração em `main`, upstream, repositório original ou dados do Suwayomi. Distribuição Windows continua somente Setup `.exe`.
+
+## 40. Cancelamento dos downloads de extensões e auditoria dos eventos de desempenho (19/12/2026)
+
+### Correção Tsunagu em validação
+
+- Auditoria confirmou que `repository.DownloadExtensionFile` usava `http.Client.Get` sem o contexto do pedido. Portanto, fechar/cancelar uma ação GraphQL durante o download de APK/JAR não interrompia a requisição; ela podia continuar até concluir ou atingir o timeout do cliente.
+- Criada `DownloadExtensionFileContext(ctx, ...)`, com `http.NewRequestWithContext` / `repoClient.Do`, checagens de cancelamento antes do download e antes de finalizar o arquivo, e remoção do arquivo temporário em caso de cancelamento durante a leitura.
+- `DownloadExtensionFile` permanece como wrapper compatível baseado em `context.Background()`.
+- `InstallExtension` e `UpdateExtension` agora passam o contexto real da operação para o download. O caminho de instalação por URL externa já utiliza `outbound.DownloadFile(ctx, ...)` e não precisou de mudança.
+- Testes novos verificam cancelamento antes da requisição e cancelamento enquanto o servidor de teste mantém o download aberto. O teste pré-existente continua verificando a compatibilidade do wrapper antigo e o destino seguro dentro do cache.
+- Commit Tsunagu: `0af6788f88f14038bf0e6d2061e3a5adbaa686ad`.
+- Essa alteração corrige cancelamento de operações abandonadas; não prova nem promete redução do tempo de um download normal. O gargalo real da instalação ainda deve ser identificado com os tempos de estágio.
+
+### Auditoria cruzada da telemetria
+
+- Conferidos os emissores de eventos no backend Go: `backend/internal/sync/sync.go`, `backend/internal/repository/client.go`, `backend/internal/api/graph/schema.resolvers.go` e `backend/internal/api/rest/extension_upload.go`.
+- Os estágios/combinações emitidos para instalação, atualização, desinstalação, URL externa, sideload, arquivo local e cache/artifact correspondem às listas allowlist de `EXTENSION_PERFORMANCE_STAGES` no Moku.
+- O botão dedicado do Backend Log usa `buildBackendPerformanceReport(lines)`; o botão de copiar o log integral é separado. O relatório dedicado não exporta linhas brutas nem dados de repositórios, pacotes, URLs ou caminhos.
+- Moku #348 / run `50496695879` passou integralmente para o código que trata caminhos GraphQL encontrados em itens posteriores de `errors[]`.
+- Moku #349 / run `50496836630` passou integralmente para o HEAD documental que registra essa correção.
+
+### CI Tsunagu — estado no momento deste registro
+
+- Push CI #254 / run `50497140186`, commit `0af6788`: backend build/vet/test e sandbox Gradle ainda em execução na última captura.
+- PR CI #255 / run `50497143867`, mesmo commit: backend build/vet/test e sandbox Gradle ainda em execução na última captura.
+- PR #252 / run `50496242481`, commit documental anterior, concluiu com sucesso integral.
+- Não declarar a correção de cancelamento validada pelo CI até #254 e #255 terminarem com sucesso.
+
+### Estado e continuidade
+
+- `PROJECT_CONTEXT.md` dos dois forks permanece sincronizado byte a byte.
+- O pin do workflow Windows do Moku permanece em Tsunagu `4b38a4907a0f15e7301f18a18dd349b326761e9a`; atualizar para `43811305c7c7bebbad5c1e4ac58f9b0fa852a495` somente quando for deliberada a próxima build integrada com correções funcionais agrupadas.
+- Não gerar Setup para esta instrumentação nem para a correção isolada de cancelamento. A próxima build integrada deve continuar usando somente Setup EXE.
+- A próxima coleta manual no Moku Test #18 ainda pode usar o botão legado `Copy extension timings` para investigar fases de instalação; a instrumentação de sincronização e o caminho GraphQL mais recente não estão incluídos no binário #18.
+- Continuar sem modificar `main`, upstreams, repositórios originais ou dados/banco da instalação Suwayomi.
+
+Nenhum instalador gerado nesta etapa.
