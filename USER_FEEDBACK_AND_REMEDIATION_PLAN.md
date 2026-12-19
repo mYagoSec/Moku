@@ -610,3 +610,17 @@ Nenhum instalador normal foi gerado; nenhum dado ou banco original do Suwayomi f
 
 ### Próxima tarefa
 - Capturar/registrar o erro GraphQL da abertura e seguir sua origem até o resolver/backend. Em paralelo, investigar o custo da hidratação de gêneros e Tags no carregamento da busca; não eliminar metadados necessários para filtros.
+
+
+## 19. Implementação — recuperação de Tags e redução de trabalho em segundo plano (19/12/2026)
+
+- A falha ao consultar `filterOptions` de uma extensão deixou de eliminar aquela fonte da busca. Quando a árvore nativa não está disponível, a consulta continua pelo endpoint textual; a filtragem/verificação local de metadados permanece.
+- Criado cache compartilhado de árvores de filtros por 15 minutos (máximo 256 entradas), com deduplicação in-flight, expiração, ordem de uso e retry após falha.
+- Montagem do cache Popular e enriquecimento secundário de gêneros agora usam concorrência 2; busca direta mantém o padrão 4. O primeiro lote automático de enriquecimento caiu de 80 para 24; lotes adicionais continuam acessíveis pelo botão atual.
+- O worker pool foi movido para módulo sem dependências Svelte para permitir teste isolado; cobertura inclui limite de concorrência, deduplicação, sucesso e retry.
+- Commits: `4c7475f1fe94e399374b48799436a58eea7df3a7`, `c7b0a5c1243e081c9914fe8c633d9ecc595d4a40`, `ebe086a7b75b621ddcbe1fa5a6bac6f24781fcc3`, `98a128492fbcd75d3946cb9ac91c56e967aa896d`, `be45768a5f3158e029bf8dc8f1f83e40bc43bf04`, `f22f29b927d6bc8cb0fe5779cd4178d5780e27e9`, `246fffc57ecfa13c3f385eb0130fc4b115f52fb4`, `380d20453e97ef7fc5716e5121593d3634486d17`, `6b5a4e1fdbac6cb6d7ab604102cb841f9995c499`, `9f4210c476e4f03fd66ea26b1c341c897787ac80`, `3a24715b8aca51f16591a844da5ff6f1e2396ac7`.
+- CI final #288 / run `50436497102`: **success** — diagnósticos Svelte/TypeScript, checagens i18n, testes e build estático. A falha intermediária #285 foi resolvida pela extração do worker pool puro.
+- Sem instalador, sem teste manual no Windows e sem alteração dos dados do Suwayomi.
+
+### Próxima tarefa
+- Exibir o estado de erro da sincronização de capítulos na página de obra e permitir tentar novamente. Depois, investigar mensagens GraphQL concretas e melhorar a telemetria da instalação de extensões.
