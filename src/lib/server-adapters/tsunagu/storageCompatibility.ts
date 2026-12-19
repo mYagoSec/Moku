@@ -6,7 +6,9 @@ export function sameStoragePath(a: string | null | undefined, b: string | null |
 		const value = path.trim()
 		const windowsPath = value.includes(String.fromCharCode(92)) || /^[a-z]:/i.test(value) || value.startsWith('//')
 		let clean = value.replaceAll(String.fromCharCode(92), '/')
-		while (clean.length > 1 && clean.endsWith('/')) clean = clean.slice(0, -1)
+		// Keep C:/ distinct from C:, which is drive-relative rather than a root.
+		const isDriveRoot = /^[a-z]:\/$/i.test(clean)
+		while (!isDriveRoot && clean.length > 1 && clean.endsWith('/')) clean = clean.slice(0, -1)
 		return windowsPath ? clean.toLowerCase() : clean
 	}
 	return normalize(a) === normalize(b)
