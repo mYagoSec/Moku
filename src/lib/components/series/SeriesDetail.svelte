@@ -16,7 +16,7 @@
   import { tsunagu } from '#lib/server-adapters/tsunagu/index.ts'
   import { downloadStore }             from '#lib/state/downloads.svelte.ts'
   import { saveScroll, getScroll }     from '#lib/state/app.svelte.ts'
-  import { seriesState, seriesHref, loadSeries, resolveMediaId } from '#lib/state/series.svelte.ts'
+  import { seriesState, seriesHref, loadSeriesMetadata, resolveMediaId } from '#lib/state/series.svelte.ts'
   import { readerState } from '#lib/state/mangaReader.svelte.ts'
   import { settingsState, updateSettings } from '#lib/state/settings.svelte.ts'
   import { libraryState, loadLibrary, isInLibrary, foldersOf, setInLibrary, setInFolder, createFolder, adoptLegacyKeys } from '#lib/state/library.svelte.ts'
@@ -179,11 +179,14 @@
       mediaId = id
       // An empty library can be fully loaded. Only defer source sync while the load is in progress.
       const inLibrary = libraryState.loading ? undefined : isInLibrary({ id, inLibrary: false })
-      const m = await loadSeries({ id, inLibrary, extensionId: hasSource ? extensionId : undefined, sourceEntryId }, force)
+      // Render the title as soon as its stored metadata is ready. Remote chapter
+      // synchronization continues independently and updates the list when it finishes.
+      const m = await loadSeriesMetadata({ id, inLibrary, extensionId: hasSource ? extensionId : undefined, sourceEntryId }, force)
       if (ctrl.signal.aborted) return null
       manga = m
       seriesState.activeManga = m
       trackLinks = m.trackLinks ?? []
+      void seriesState.loadChapters(id)
       void pullTracker(id)
       return m
     } catch (e: any) {
