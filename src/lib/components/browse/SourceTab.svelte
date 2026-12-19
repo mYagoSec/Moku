@@ -912,26 +912,30 @@
             </button>
           {/if}
         </div>
+
+        {#if src_activeSource.id !== localSource?.id}
+          <div class="nativeFilterBar">
+            <button class="filterToggle" class:filterToggleActive={src_filterPanelOpen || src_appliedFilters.length > 0}
+              onclick={() => src_filterPanelOpen = !src_filterPanelOpen} disabled={src_filterLoading || !hasInteractiveFilters(src_filterNodes)}>
+              <span>{t("browse.source.filters")}</span>
+              {#if src_filterLoading}<span class="filterTinySpinner"></span>{:else}<span class="filterCount">{src_filterNodes.length}</span>{/if}
+              <span class="filterChevron">{src_filterPanelOpen ? "▴" : "▾"}</span>
+            </button>
+            {#if src_filterError}
+              <span class="filterLoadError">{src_filterError}</span>
+              <button class="filterRetry" onclick={() => src_activeSource && srcLoadFilterOptions(src_activeSource)}>{t("common.retry")}</button>
+            {:else if !src_filterLoading && src_filterNodes.length === 0}
+              <span class="filterHint">{t("browse.source.noNativeFilters")}</span>
+            {/if}
+          </div>
+        {/if}
+
         <button class="hideSavedToggle" class:hideSavedToggleActive={src_hideSavedResults} onclick={srcToggleHideSavedResults}>
           {src_hideSavedResults ? t("browse.source.showSaved") : t("browse.source.hideSaved")}
         </button>
       </div>
 
       {#if src_activeSource.id !== localSource?.id}
-        <div class="nativeFilterBar">
-          <button class="filterToggle" class:filterToggleActive={src_filterPanelOpen || src_appliedFilters.length > 0}
-            onclick={() => src_filterPanelOpen = !src_filterPanelOpen} disabled={src_filterLoading || !hasInteractiveFilters(src_filterNodes)}>
-            <span>{t("browse.source.filters")}</span>
-            {#if src_filterLoading}<span class="filterTinySpinner"></span>{:else}<span class="filterCount">{src_filterNodes.length}</span>{/if}
-            <span class="filterChevron">{src_filterPanelOpen ? "▴" : "▾"}</span>
-          </button>
-          {#if src_filterError}
-            <span class="filterLoadError">{src_filterError}</span>
-            <button class="filterRetry" onclick={() => src_activeSource && srcLoadFilterOptions(src_activeSource)}>{t("common.retry")}</button>
-          {:else if !src_filterLoading && src_filterNodes.length === 0}
-            <span class="filterHint">{t("browse.source.noNativeFilters")}</span>
-          {/if}
-        </div>
         {#if src_filterPanelOpen && hasInteractiveFilters(src_filterNodes)}
           <div class="nativeFilterPanel" bind:this={src_filterPanelEl}>
             <SourceFilters nodes={src_filterNodes} onChange={(next) => src_filterNodes = next} />
@@ -1174,14 +1178,14 @@
   .searchBtn          { padding: 6px 14px; border-radius: var(--radius-md); border: 1px solid var(--border-dim); background: var(--bg-raised); font-family: var(--font-ui); font-size: var(--text-xs); letter-spacing: var(--tracking-wide); color: var(--text-muted); cursor: pointer; transition: background var(--t-base), color var(--t-base), border-color var(--t-base); flex-shrink: 0; }
   .searchBtn:hover:not(:disabled) { background: var(--bg-overlay); color: var(--text-secondary); border-color: var(--border-strong); }
   .searchBtn:disabled { opacity: 0.4; cursor: default; }
-  .nativeFilterBar    { display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-4) var(--sp-2); flex-shrink: 0; }
+  .nativeFilterBar    { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; max-width: 100%; flex-shrink: 0; margin-left: auto; }
   .filterToggle       { display: inline-flex; align-items: center; gap: var(--sp-2); padding: 5px 9px; border: 1px solid var(--border-dim); border-radius: var(--radius-md); background: var(--bg-raised); color: var(--text-muted); font-family: var(--font-ui); font-size: var(--text-xs); cursor: pointer; }
   .filterToggle:hover:not(:disabled), .filterToggleActive { color: var(--accent-fg); border-color: var(--accent-dim); background: var(--accent-muted); }
   .filterToggle:disabled { opacity: .5; cursor: default; }
   .filterCount         { color: var(--text-faint); font-size: 10px; }
   .filterChevron       { opacity: .7; }
   .filterTinySpinner   { width: 9px; height: 9px; border: 1px solid var(--border-strong); border-top-color: var(--accent-fg); border-radius: 50%; animation: anim-spin .8s linear infinite; }
-  .filterLoadError     { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-error); font-size: var(--text-xs); }
+  .filterLoadError     { max-width: min(220px, 28vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-error); font-size: var(--text-xs); }
   .filterRetry         { border: 0; background: none; color: var(--accent-fg); font-size: var(--text-xs); cursor: pointer; }
   .filterHint          { color: var(--text-faint); font-family: var(--font-ui); font-size: var(--text-2xs); }
   .nativeFilterPanel   { flex-shrink: 0; max-height: 300px; overflow: auto; padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--border-dim); background: var(--bg-surface); }
@@ -1200,7 +1204,7 @@
   .recentSourceSearchApply { min-width: 0; overflow: hidden; padding: 5px 8px; border: 0; background: none; color: var(--text-secondary); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
   .recentSourceSearchRemove { flex-shrink: 0; padding: 3px 6px; border: 0; border-left: 1px solid var(--border-dim); border-radius: 0 var(--radius-md) var(--radius-md) 0; background: none; color: var(--text-faint); font-size: 13px; cursor: pointer; }
   .recentSourceSearchRemove:hover { color: var(--color-error); background: var(--bg-overlay); }
-  .sourceModeBar       { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: 0 var(--sp-4) var(--sp-2); flex-shrink: 0; }
+  .sourceModeBar       { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--sp-2); padding: 0 var(--sp-4) var(--sp-2); flex-shrink: 0; }
   .sourceModeTabs      { display: flex; align-items: center; gap: 3px; }
   .sourceModeTab       { padding: 5px 10px; border: 1px solid var(--border-dim); border-radius: var(--radius-md); background: none; color: var(--text-muted); font-family: var(--font-ui); font-size: var(--text-xs); cursor: pointer; }
   .sourceModeTabActive { background: var(--accent-muted); border-color: var(--accent-dim); color: var(--accent-fg); }
