@@ -4553,3 +4553,44 @@ A rodada se concentrou em reduzir trabalho concorrente especulativo, publicar re
 - Conferir o resultado completo do Actions #314 (build/vet/test, cross-compile e sandbox, conforme jobs do workflow). Se passar, seguir com auditoria focada dos trabalhos automáticos restantes durante idle e medir o consumo do Windows com a instalação isolada já existente; não gerar Setup por esta mudança pequena.
 - A próxima validação funcional integrada deve conferir a configuração efetiva `metadata_backfill`, além de pesquisa global/por fonte, primeira abertura e reabertura de obra, inventário de capítulos sincronizado/não sincronizado, leitor e migração. O teste de capítulos faltantes deve preservar a distinção entre dados incompletos e zero real.
 - Manter o foco em remover trabalho redundante comprovado, não adicionar recursos de diagnóstico ou funcionalidades que o usuário não pediu. As duas cópias deste documento devem permanecer byte a byte idênticas.
+
+
+## 49. Adição à Biblioteca com pasta obrigatória e revisão de desempenho em idle (19/12/2026)
+
+### Moku — pasta obrigatória implementada
+
+- Commit de código: \`dc22b8c2377108967fcff9f9ce649c69b4ccf948\` — \`fix(library): require a folder when adding a title\`.
+- Foi criado \`src/lib/components/shared/manga/LibraryFolderPicker.svelte\`. Os dois pontos de entrada — botão da página de detalhes (\`SeriesDetail.svelte\`) e botão da prévia (\`MediaPreview.svelte\`) — agora abrem o seletor sempre que a obra ainda não está na Biblioteca. Não há mais adição direta sem pasta nesses fluxos.
+- Escolher uma pasta existente usa \`setInFolder(mediaId, folderId, true)\`, operação já existente que associa a obra à pasta e a inclui na Biblioteca. Se não houver pasta, a pessoa pode criar uma e a obra é adicionada nela. A criação de pasta e a associação reutilizam as funções existentes do estado da Biblioteca/Tsunagu.
+- Remover da Biblioteca mantém o fluxo anterior, incluindo confirmação quando a obra pertence a pastas. O seletor suporta carregamento/erro/repetição, Escape, foco e bloqueio de ações durante a gravação.
+- Moku Desktop Validation #384 (run \`50532767201\`), no commit \`dc22b8c\`: **success**. Passaram diagnóstico Svelte/TypeScript, verificação de traduções, testes unitários e build de produção do frontend.
+- A validação funcional no Windows ainda é necessária: adicionar pela página de detalhes, adicionar pela prévia, criar a primeira pasta, escolher uma pasta existente e remover da Biblioteca.
+
+### Revisão de desempenho — conclusões verificadas
+
+- A Biblioteca do Moku mantém o conjunto completo de obras e virtualiza os elementos montados no DOM; a lista de capítulos também usa janela virtualizada. Não foi encontrado um limite arbitrário que descarte as obras depois de quatro/cinco resultados. O objetivo de carregamento progressivo não requer truncar a coleção.
+- Os caches do leitor e do inventário de capítulos já têm limites/LRU registrados nas seções anteriores. A comparação com o Suwayomi confirma que o Tsunagu já possui índices para ordenação/listagem de capítulos (\`0016\`, \`0017\`, \`0026\`), leitura/conclusão (\`0017\`), capítulos sem número (\`0029\`) e relações de exclusão (\`0031\`). Não foi acrescentado índice redundante sem medição/EXPLAIN.
+- Uma fonte importante de consumo em repouso foi removida do caminho normal: Moku passa \`MOKU_AUTO_FLARESOLVERR=1\`; o Tsunagu não inicia/instala o navegador gerenciado no startup. O supervisor só é criado quando uma requisição real encontra um desafio Cloudflare; após a última requisição, o FlareSolverr gerenciado é encerrado depois de dois minutos ocioso. O teste \`TestManagedSupervisorRestartsExitedProcess\` cobre inicialização sob demanda, recuperação de processo e permanência desligado após o timeout. Tsunagu CI #310/#311, nos commits de FlareSolverr anteriores, passou em backend, cross-compile e sandbox.
+- O padrão \`MetadataBackfill\` foi alterado para desligado por padrão nos commits Tsunagu \`456c5737722faa649c9c61f74de97dae50da4bcd\` e \`df46752ea50173a37ffc3dcc38278814cf5a6856\`. O teste \`TestMetadataBackfillDefaultsOffAndCanBeEnabled\` verifica o default desligado e preserva \`metadata_backfill = true\` quando explicitamente configurado. Configurações existentes com valor explícito não são reescritas pelo código.
+- Nos arquivos auditados, a automação aguarda dois minutos após o startup e depois verifica tarefas a cada dez minutos; a limpeza de cache ocorre a cada minuto, removendo somente entradas expiradas do LRU; tracker e backup usam intervalos em horas. O polling do downloader em idle é de baixa frequência e corresponde ao upstream Moku. Não há evidência de um loop agressivo contínuo na Biblioteca.
+- Ainda não existe medição real do consumo de CPU/RAM no Windows nesta etapa. O navegador gerenciado em idle e o backfill automático eram trabalhos evitáveis; a redução efetiva deve ser confirmada no PC, especialmente se a configuração existente mantiver \`metadata_backfill = true\`.
+
+### Próximo alvo de otimização — abertura de obras com tracker
+
+- Foi identificado um caminho que pode fazer trabalho duplicado em obras com AniList/MAL vinculado: \`SeriesDetail.open()\` inicia \`seriesState.loadChapters()\` e, em paralelo, \`pullTracker()\`; o resolver Tsunagu \`PullTracker\` executa \`SyncMediaProgress\` remotamente, e depois a interface força \`seriesState.loadChapters(id, true)\` para refletir o progresso atualizado.
+- Isso pode provocar uma segunda consulta GraphQL/leitura do inventário após a primeira carga. Não foi removido: a sincronização remota mantém o progresso de leitura correto. Próxima otimização deve medir a frequência/custo e avaliar atualizar apenas o progresso local a partir do retorno do tracker, sem atrasar a primeira exibição dos capítulos nem perder progresso.
+- Continuam prioritários: busca global rápida, contagem de capítulos disponíveis, identificação correta de lacunas (diferenciar zero real de inventário não sincronizado), abertura rápida do detalhe/leitor e migração. A migração ainda precisa de teste funcional completo no Windows.
+
+### Estado dos branches, CI e segurança dos dados
+
+- Moku \`work/windows-desktop\`: código funcional em \`dc22b8c2377108967fcff9f9ce649c69b4ccf948\`; o HEAD consultado antes desta sincronização documental era \`77a27ea2914b17a8aea2f35988f9b827a8698c00\` (docs-only após o commit funcional). Actions #384: **success**.
+- Tsunagu \`work/windows-desktop\`: código funcional inclui \`c7d0e8d1cd1cf6817ea8c5f40f326163d9ac022a\` (FlareSolverr sob demanda) e \`df46752ea50173a37ffc3dcc38278814cf5a6856\` (default/teste do backfill). O HEAD consultado antes desta sincronização documental era \`e60d8ab5180d73623561ba4fbe654edda27a0716\` (docs-only após esses commits).
+- Na última consulta, os workflows de PR #314 (run \`50532856393\`, head \`df46752\`) e #315 (run \`50532910875\`, head \`e60d8ab\`) estavam **in progress**; os jobs de sandbox já haviam passado, mas ainda faltava conclusão do backend/cross-compile. Não marcar como aprovados até o estado terminal.
+- Nenhum instalador foi gerado. Nenhuma base, backup ou arquivo original do Suwayomi foi acessado, importado, modificado ou sobrescrito. Nenhuma alteração foi feita em \`main\`, upstream ou repositórios originais. Este documento deve permanecer byte a byte idêntico nos dois forks.
+
+### Próxima tarefa
+
+- Conferir o resultado terminal dos Actions #314/#315 e atualizar este estado se necessário.
+- Fazer a validação manual do seletor obrigatório de pasta e medir CPU/RAM no Windows com Moku parado na Biblioteca, sem downloads e sem abrir leitor. Capturar o JSON de Performance e Backend Log para separar WebView, processo Go, JVM/sandbox, extensões e cache.
+- Medir abertura de uma obra com e sem tracker vinculado; confirmar se a segunda carga dos capítulos é necessária e otimizar sem atrasar a primeira lista nem alterar progresso.
+- Validar migração, pesquisa global e lacunas de capítulos com inventário sincronizado e não sincronizado. Manter as duas cópias de \`PROJECT_CONTEXT.md\` byte a byte idênticas.
