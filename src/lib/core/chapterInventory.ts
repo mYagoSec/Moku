@@ -10,17 +10,30 @@ export interface ChapterInventory {
   missingChapterRanges: ChapterGapRange[];
 }
 
+export type ChapterInventoryPriority = "background" | "interactive";
+
+export interface ChapterInventoryLoadOptions {
+  /** Cancel a queued request when its last consumer is no longer interested. */
+  signal?: AbortSignal;
+  /** User-driven work can move ahead of speculative card enrichment. */
+  priority?: ChapterInventoryPriority;
+}
+
 type InventoryTask = {
   key: string;
   promise: Promise<ChapterInventory>;
   fetch: () => Promise<MangaInfo>;
   resolve: (value: ChapterInventory) => void;
   reject: (reason: unknown) => void;
+  priority: number;
+  state: "queued" | "active" | "settled" | "cancelled";
+  consumers: number;
 };
 
 type CachedInventory = {
   promise: Promise<ChapterInventory>;
   expiresAt: number;
+  task?: InventoryTask;
 };
 
 const MAX_CONCURRENT_INVENTORIES = 3;
@@ -33,6 +46,12 @@ let activeInventories = 0;
 
 function inventoryKey(extensionId: string, sourceEntryId: string): string {
   return `${extensionId}\u0000${sourceEntryId}`;
+}
+
+function createAbortError(): Error {
+  const error = new Error("Chapter inventory request was cancelled.");
+  error.name = "AbortError";
+  return error;
 }
 
 /** Shared analysis used by search cards, migration review and the series detail. */
@@ -56,12 +75,101 @@ function trimInventoryCache(): void {
   }
 }
 
+function insertQueuedTask(task: InventoryTask): void {
+  const insertAt = inventoryQueue.findIndex((queued) => queued.priority < task.priority);
+  if (insertAt === -1) inventoryQueue.push(task);
+  else inventoryQueue.splice(insertAt, 0, task);
+}
+
+function promoteQueuedTask(task: InventoryTask, priority: number): void {
+  if (task.state !== "queued" || priority <= task.priority) return;
+  const currentIndex = inventoryQueue.indexOf(task);
+  if (currentIndex !== -1) inventoryQueue.splice(currentIndex, 1);
+  task.priority = priority;
+  insertQueuedTask(task);
+}
+
+function cancelUnusedQueuedTask(task: InventoryTask): void {
+  if (task.state !== "queued" || task.consumers > 0) return;
+
+  const queueIndex = inventoryQueue.indexOf(task);
+  if (queueIndex !== -1) inventoryQueue.splice(queueIndex, 1);
+  task.state = "cancelled";
+
+  if (inventoryCache.get(task.key)?.promise === task.promise) {
+    inventoryCache.delete(task.key);
+  }
+
+  task.reject(createAbortError());
+}
+
+function subscribeToTask(
+  task: InventoryTask,
+  signal?: AbortSignal,
+): Promise<ChapterInventory> {
+  if (signal?.aborted) return Promise.reject(createAbortError());
+
+  task.consumers++;
+
+  if (!signal) {
+    return task.promise.then(
+      (inventory) => {
+        task.consumers--;
+        return inventory;
+      },
+      (error: unknown) => {
+        task.consumers--;
+        throw error;
+      },
+    );
+  }
+
+  return new Promise<ChapterInventory>((resolve, reject) => {
+    let settled = false;
+
+    const release = (): boolean => {
+      if (settled) return false;
+      settled = true;
+      signal.removeEventListener("abort", onAbort);
+      task.consumers--;
+      return true;
+    };
+
+    const onAbort = (): void => {
+      if (!release()) return;
+      reject(createAbortError());
+      cancelUnusedQueuedTask(task);
+    };
+
+    signal.addEventListener("abort", onAbort, { once: true });
+
+    // Close the small race between the initial check and listener registration.
+    if (signal.aborted) {
+      onAbort();
+      return;
+    }
+
+    task.promise.then(
+      (inventory) => {
+        if (release()) resolve(inventory);
+      },
+      (error: unknown) => {
+        if (release()) reject(error);
+      },
+    );
+  });
+}
+
 function drainInventoryQueue(): void {
   while (activeInventories < MAX_CONCURRENT_INVENTORIES && inventoryQueue.length > 0) {
     const task = inventoryQueue.shift()!;
+    if (task.state !== "queued") continue;
+
+    task.state = "active";
     activeInventories++;
 
-    void task.fetch()
+    void Promise.resolve()
+      .then(() => task.fetch())
       .then((details) => {
         const analysis = analyzeChapterInventory(details.chapters ?? []);
         const inventory: ChapterInventory = {
@@ -76,10 +184,12 @@ function drainInventoryQueue(): void {
             expiresAt: Date.now() + CACHE_TTL_MS,
           });
         }
+        task.state = "settled";
         task.resolve(inventory);
       })
       .catch((error: unknown) => {
         if (inventoryCache.get(task.key)?.promise === task.promise) inventoryCache.delete(task.key);
+        task.state = "settled";
         task.reject(error);
       })
       .finally(() => {
@@ -91,17 +201,28 @@ function drainInventoryQueue(): void {
 
 /**
  * Shares full source chapter inventories between search cards and the migration
- * confirmation flow. Requests are bounded globally and successful inventories
- * are cached briefly; failures are not cached so a later attempt can retry.
+ * confirmation flow. User-driven requests take priority over card enrichment.
+ * Background requests can be removed from the queue when their last consumer
+ * leaves the viewport; successful inventories are cached briefly.
  */
 export function loadChapterInventory(
   extensionId: string,
   sourceEntryId: string,
   fetch: () => Promise<MangaInfo>,
+  options: ChapterInventoryLoadOptions = {},
 ): Promise<ChapterInventory> {
+  const { signal, priority = "interactive" } = options;
+  if (signal?.aborted) return Promise.reject(createAbortError());
+
   const key = inventoryKey(extensionId, sourceEntryId);
+  const priorityValue = priority === "interactive" ? 1 : 0;
   const existing = inventoryCache.get(key);
+
   if (existing && (existing.expiresAt === 0 || existing.expiresAt > Date.now())) {
+    if (existing.task) {
+      promoteQueuedTask(existing.task, priorityValue);
+      return subscribeToTask(existing.task, signal);
+    }
     return existing.promise;
   }
   if (existing) inventoryCache.delete(key);
@@ -115,8 +236,20 @@ export function loadChapterInventory(
     reject = rej;
   });
 
-  inventoryCache.set(key, { promise, expiresAt: 0 });
-  inventoryQueue.push({ key, promise, fetch, resolve, reject });
+  const task: InventoryTask = {
+    key,
+    promise,
+    fetch,
+    resolve,
+    reject,
+    priority: priorityValue,
+    state: "queued",
+    consumers: 0,
+  };
+
+  inventoryCache.set(key, { promise, expiresAt: 0, task });
+  insertQueuedTask(task);
+  const consumerPromise = subscribeToTask(task, signal);
   drainInventoryQueue();
-  return promise;
+  return consumerPromise;
 }
