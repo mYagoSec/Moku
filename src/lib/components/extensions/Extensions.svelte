@@ -58,7 +58,6 @@
     settingsState.settings.enabledExtensionLangs,
     settingsState.settings.extensionLanguageOrder,
   ));
-  const enabledSourceLanguages = $derived(sourceLanguageSettings.enabledExtensionLangs);
   const matchesType = (ct: string | null | undefined) => contentTypeFilter === "all" || ct === contentTypeFilter;
   let localMedia = $state<{ contentType: string }[]>([]);
   const localMangaCount = $derived(String(localMedia.filter((m) => matchesType(m.contentType)).length));
@@ -585,10 +584,9 @@
   });
 
   $effect(() => {
-    const enabled = enabledSourceLanguages;
     const order = sourceLanguageSettings.extensionLanguageOrder;
-    // Keep local catalogue language selection independent from global search settings.
-    enabled; order;
+    // Global language preferences may affect variant priority, never catalogue visibility.
+    order;
     untrack(() => rebuildSources());
   });
 
