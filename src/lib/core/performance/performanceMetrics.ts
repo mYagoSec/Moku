@@ -82,15 +82,21 @@ export function graphQLOperationName(query: string): string {
  */
 function safeGraphQLFailurePath(error: Error): string | null {
   const detail = error as Error & { errors?: unknown[] };
-  const first = detail.errors?.[0];
-  if (!first || typeof first !== "object" || Array.isArray(first)) return null;
+  const errors = Array.isArray(detail.errors) ? detail.errors.slice(0, 10) : [];
 
-  const path = (first as { path?: unknown }).path;
-  if (!Array.isArray(path)) return null;
-  const fields = path
-    .filter((part): part is string => typeof part === "string" && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(part))
-    .slice(0, 5);
-  return fields.length > 0 ? fields.join("_").slice(0, 120) : null;
+  // A response can contain multiple GraphQL errors; the first may not carry a path.
+  for (const candidate of errors) {
+    if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) continue;
+
+    const path = (candidate as { path?: unknown }).path;
+    if (!Array.isArray(path)) continue;
+    const fields = path
+      .filter((part): part is string => typeof part === "string" && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(part))
+      .slice(0, 5);
+    if (fields.length > 0) return fields.join("_").slice(0, 120);
+  }
+
+  return null;
 }
 
 function recordCompletedGraphQLRequest(
