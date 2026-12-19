@@ -3864,3 +3864,33 @@ Nenhum dado original do Suwayomi foi alterado; nenhuma obra ou backup foi import
 - O build e a estrutura PE foram verificados, mas a aplicação ainda não foi executada manualmente na máquina do usuário. Não afirmar que a abertura real de obras/capítulos, FlareSolverr ou o primeiro carregamento de capas estão validados.
 - Próximo teste do usuário: instalar lado a lado com o Moku normal, manter os dados originais intocados, não importar backup e não selecionar perfil/banco antigo; testar uma obra fora da biblioteca, detalhes, inventário e atualização de capítulos, leitor, variantes de idioma e primeira carga de capas.
 - Se houver falha, coletar a mensagem da obra e os relatórios filtrados de Settings → Performance → Copy JSON e Backend Log → Copy extension timings; não enviar logs integrais nem tokens/cookies.
+
+
+## 31. Falha de runtime após Setup #18 e correções adicionais de desempenho (19/12/2026)
+
+### Relato de teste real
+- O usuário instalou/testou o Setup #18 e confirmou que os mesmos problemas de abertura de obras continuam: falha ao obter detalhes completos (exibe dados em cache), erro interno ao abrir a série e inventário de capítulos indisponível.
+- Também percebeu o carregamento de obras e a instalação/adição de extensões/fontes mais lentos que antes.
+- Portanto, as correções da seção 28 não resolveram o defeito principal em runtime. Não declarar a abertura de obras corrigida apenas porque os CIs passaram.
+
+### Regressões adicionais identificadas e corrigidas no código
+- Moku: SeriesStore.loadChapters consultava a entrada da biblioteca e forçava a mutação SyncChapters em cada abertura fria de obra com extensão, mesmo quando Tsunagu já tinha capítulos persistidos. A nova implementação lê capítulos locais e progresso em paralelo; só chama sync remoto quando o inventário está vazio na primeira carga, ou quando o usuário executa refresh/retry explicitamente. Atualizações após leitor/download/tracker permanecem locais. Uma lista vazia recente não bloqueia a primeira sincronização.
+- Moku commits: e4b3fc034738a25b3cdcb3e05a3e60db8f6ae156 e follow-up 8ed265e2509b46c3e9caedec5679fa74535ad4ff.
+- Tsunagu: InstallExtension/UpdateExtension já carregam o JAR no sandbox. A consulta subsequente InstalledExtensions poderia tentar carregar novamente a extensão recém-instalada no mesmo processo porque o ID não era registrado em extensionVariantsAttempted. Agora o resolver marca o ID como carregado após a instalação/atualização bem-sucedida, evitando a segunda carga.
+- Importante: NÃO pular o carregamento dos JARs após reiniciar o backend. As variantes persistidas no SQLite não carregam o código da extensão no sandbox runtime; cada novo processo ainda precisa abrir os JARs uma vez.
+- Tsunagu commits: 89efcbf2091a3978050eedcccf55aaa6c5c5df12 e follow-up bc0cdbcdac412cb0624f616c10f9e7b59275b7cd.
+
+### Validação automatizada atual
+- Moku Desktop Validation run 50488038945, commit final 8ed265e2509b46c3e9caedec5679fa74535ad4ff: sucesso integral; Svelte/TypeScript, traduções, testes unitários e build de produção passaram.
+- Tsunagu CI para o commit final bc0cdbcdac412cb0624f616c10f9e7b59275b7cd: runs 50488042898 (push) e 50488048408 (pull_request) ainda estavam executando backend/cross-compile na última captura; não declarar conclusão antes do resultado final.
+- Setup #18 continua contendo o código anterior. Não reutilizar esse instalador como se incluísse os novos ajustes.
+
+### Erro principal ainda aberto e instrumentação necessária
+- O erro de detalhes pode acontecer antes da sincronização de capítulos, no caminho GraphQL ResolveMedia -> Syncer.ResolveMediaForSource -> sandbox GetDetails. Busca funcionando não prova que GetDetails da mesma extensão/variante esteja funcionando.
+- Ainda não há métricas/logs de runtime fornecidos pelo usuário que identifiquem categoria de falha, origem, timeout ou etapa lenta.
+- Próxima coleta usando o Moku Test já instalado (#18), sem instalar outro build: Configurações -> Desempenho -> Copy Measurements (após ao menos uma abertura de obra e uma instalação/adição de fonte) e Backend Log -> Copy extension timings. Enviar somente esses relatórios filtrados, não o log integral.
+- O relatório de desempenho inclui durações de series.resolve_media_id, series.metadata, series.chapter_inventory, extensões e categorias graphql.failure.*; extension_perf registra etapas da instalação sem URLs/tokens.
+- Não gerar Setup #19 até examinar esses dados e agrupar a correção da falha principal com as melhorias de desempenho em uma build integrada.
+
+### Distribuição Windows
+- Manter somente o Setup normal .exe. Nenhuma versão portátil deve ser criada ou distribuída; o ZIP do GitHub Actions é apenas invólucro interno do artefato.

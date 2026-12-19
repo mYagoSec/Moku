@@ -795,3 +795,30 @@ Nenhum instalador normal foi gerado; nenhum dado ou banco original do Suwayomi f
 - Decisão do usuário: distribuir apenas o instalador normal `.exe` (Setup). Não implementar, compilar, manter ou oferecer uma edição portátil/alternativa ZIP. O invólucro ZIP automático da plataforma de artefatos do GitHub é somente transporte e não é um formato de distribuição do Moku.
 - O workflow atual já filtra e envia apenas `*-setup.exe`; nenhuma alteração no processo de build é necessária para remover uma opção portátil.
 - A build Moku Test permanece isolada. O teste manual real ainda está pendente: instalar ao lado do Moku normal sem importar backup nem selecionar dados antigos; testar abertura de obra, detalhes, inventário/capítulos, leitor, variantes e capas. CI e inspeção PE não equivalem a validação em runtime na máquina do usuário.
+
+
+## 31. Falha persistente após Moku Test #18 — coleta antes da próxima build (19/12/2026)
+
+### Feedback confirmado
+- O usuário testou o Setup #18 e relatou que a falha de detalhes, o erro interno de abertura da série e o inventário de capítulos indisponível continuam iguais.
+- O carregamento das obras e a instalação/adição de extensões/fontes ficaram mais lentos que na versão anterior.
+- Tratar o teste #18 como falha de runtime. CI verde não equivale a validação funcional.
+
+### Correções adicionais já comprometidas
+- Moku: leitura do inventário de capítulos local primeiro; sincronização remota somente para inventário vazio ou refresh/retry manual. Progresso de leitura preservado em consulta leve paralela. Corrigida também a condição de cache vazio recente.
+- Tsunagu: evitar que InstalledExtensions carregue novamente, no mesmo processo, uma extensão que InstallExtension/UpdateExtension acabou de carregar. O carregamento de todos os JARs continua necessário após reiniciar o backend.
+- Commits Moku: e4b3fc034738a25b3cdcb3e05a3e60db8f6ae156, 8ed265e2509b46c3e9caedec5679fa74535ad4ff.
+- Commits Tsunagu: 89efcbf2091a3978050eedcccf55aaa6c5c5df12, bc0cdbcdac412cb0624f616c10f9e7b59275b7cd.
+
+### CI
+- Moku Desktop Validation run 50488038945: sucesso no commit final Moku 8ed265e2509b46c3e9caedec5679fa74535ad4ff.
+- Tsunagu CI runs 50488042898 (push) e 50488048408 (PR) para o commit final bc0cdbcdac412cb0624f616c10f9e7b59275b7cd: backend/cross-compile ainda em execução na última captura. Esperar a conclusão integral.
+
+### Diagnóstico obrigatório antes do Setup seguinte
+- A falha de detalhes pode estar em ResolveMedia/GetDetails, antes do inventário de capítulos; a causa concreta ainda não foi isolada.
+- Antes de disparar Setup #19, usar o Moku Test #18 já instalado para copiar Configurações -> Desempenho -> Copy Measurements depois de abrir uma obra e adicionar/instalar uma extensão/fonte, e Backend Log -> Copy extension timings.
+- Analisar series.resolve_media_id, series.metadata, series.chapter_inventory, extensions.*, graphql.failure.* e extension_perf para identificar a etapa/categoria que falha.
+- Não pedir log integral e não enviar outro instalador apenas para mudanças pequenas. Agrupar a correção do erro principal e das regressões de desempenho em uma única build integrada.
+
+### Formato de distribuição
+- Somente instalador normal .exe (Setup). Não gerar, manter ou oferecer versão portátil ZIP.
