@@ -3696,3 +3696,26 @@ Nenhum dado original do Suwayomi foi alterado; nenhuma obra ou backup foi import
 2. Confirmar o CI Moku #322.
 3. Se o artefato for publicado, registrar nome/tamanho/expiração e deixar a próxima validação integrada acontecer no perfil Moku Test isolado; não importar backup nem apontar para a biblioteca original.
 4. Usar a nova build para coletar os dois relatórios filtrados e a métrica de abertura de obra, então selecionar a correção funcional baseada na evidência.
+
+
+## 103. Rechecagem da execução Windows Test Installer #17 (19/12/2026)
+
+### Estado confirmado do Windows Test Installer
+- Run #17 / `50450744952`, head Moku `b04112653be62128b17c85000527786a20966f10`, branch `work/windows-desktop`.
+- O GitHub continua reportando o job `Build isolated Moku Test installer` como `in_progress`. O job começou em `2026-12-19T05:47:38Z`; a etapa **Build isolated Windows desktop app** começou em `2026-12-19T05:51:24Z` e permanece sem `completed_at`.
+- Todas as etapas anteriores, incluindo compilação do backend Go, sandbox JAR e verificação SHA-256 do runtime Java, seguem concluídas com sucesso. **Upload installer** continua pendente.
+- A API da execução não atualiza `updated_at` desde `2026-12-19T05:47:39Z`, apesar de a etapa Tauri constar como ativa. A consulta de logs não disponibilizou o conteúdo e retornou `BlobNotFound`; a listagem de artefatos segue vazia.
+- O workflow declara `timeout-minutes: 60`, mas a API ainda não marcou timeout, falha ou conclusão. Tratar como estado anômalo/sem atualização verificável: não afirmar que compilou, falhou, travou definitivamente ou publicou instalador sem evidência nova.
+- Não foi iniciada uma segunda build nem alterado o workflow/código enquanto a execução #17 aparece ativa, para evitar misturar snapshots ou sobrepor execuções.
+
+### CI e branches revalidados
+- Moku Desktop Validation #322 / run `50450744930`: **success**, no mesmo head `b04112653be62128b17c85000527786a20966f10`.
+- Tsunagu CI #214 / run `50449780800`, #215 / run `50450454762` e #216 / run `50450495622`: **success**.
+- Comparação com `main`: Moku **400 à frente / 0 atrás**; Tsunagu **244 à frente / 0 atrás**. Heads antes desta atualização documental: Moku `7e7207de5945606cd65826edaec56996fa74b0ad`; Tsunagu `7f0b487de29b8a734a59f9c75008693c03c48b2a`.
+- Os dois `PROJECT_CONTEXT.md` foram novamente verificados byte a byte antes desta atualização e permanecem sincronizados.
+
+### Limites e próxima ação
+1. Não disponibilizar nem recomendar o instalador #17 enquanto não houver artefato real associado ao run.
+2. Reconsultar a execução e o upload; se continuar sem atualização, será necessário resolver a execução no GitHub Actions antes de iniciar um novo snapshot.
+3. Quando houver artefato publicado, conferir nome, tamanho, expiração e SHA do build; a validação de runtime continua pendente no perfil isolado **Moku Test**.
+4. Não importar backup, não apontar para a biblioteca original do Suwayomi e não alterar banco/dados da instalação normal. Nenhum código foi enviado para `main` ou upstream.
