@@ -2,7 +2,7 @@ import { orderKeywordSources, rankSearchResultsByTitle } from "#lib/components/b
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { reconcileShuffledOrder, shuffleItems } from "#lib/components/browse/lib/shuffle.ts";
-import { runConcurrent } from "#lib/components/browse/lib/searchFilter.ts";
+import { runConcurrent } from "#lib/components/browse/lib/concurrentTasks.ts";
 import {
   buildTagSearchPlans,
   isNativeTagFilterAuthoritative,
