@@ -3938,3 +3938,60 @@ No Moku Desktop Windows, o painel não é uma seção de Configurações: abrir/
 4. Depois da confirmação de CI, medir novamente `SyncRepositories` para verificar o efeito real da concorrência limitada. Não prometer redução exata de tempo antes da medição.
 
 Não houve alteração em `main`, nos repositórios originais, nem em dados da biblioteca original do Suwayomi. Nenhum instalador foi gerado.
+
+
+## 33. Telemetria segura das etapas de sincronização de repositórios (19/12/2026)
+
+### Fechamento da etapa anterior
+
+- A otimização de SyncAllRepositories do Tsunagu, com até quatro buscas concorrentes e aplicação sequencial ao SQLite, passou integralmente:
+  - CI #240 / run 50490239689 (push, commit 92c81eb136650c79a523dcbab67914b6aca39fcf): sucesso.
+  - CI #241 / run 50490243397 (pull request, mesmo commit): sucesso.
+  - CI #242 / run 50490574987 (pull request, commit documental): sucesso.
+  - Os runs #238/#239 do commit adb32022b7a3f3c740512f6a92502dd0eaa5891e também terminaram com sucesso.
+- Moku Desktop Validation #336 / run 50490565265, commit 7addbebbf7747cfaa2264a62a1a51a45dcb78ba5: sucesso integral.
+- A confirmação funcional de redução de tempo ainda depende de uma nova execução no Moku Test; os 10,22 s do JSON recebido são a medição anterior à concorrência limitada. Não afirmar uma redução numérica ainda.
+
+### Tsunagu — telemetria interna do SyncRepositories
+
+- Commit 853b6163fc8fa01cc117eb908bb7f6f1b4bd0cdc: instrumenta a mutação agregada com linhas de log de formato fixo e sem dados de identificação:
+  - repository_sync_perf stage=list_repositories
+  - repository_sync_perf stage=fetch_indexes
+  - repository_sync_perf stage=apply_indexes
+  - repository_sync_perf stage=total
+- Cada evento registra apenas duration_ms, count, failures, status e concurrency. Não inclui URLs, nomes de repositórios, nomes/pacotes de extensões, caminhos ou conteúdo do índice.
+- O teste de concorrência também verifica que, apesar das buscas simultâneas, o pacote repetido continua pertencendo ao primeiro repositório na ordem devolvida pelo banco. Isso protege a regra de propriedade já existente.
+- Commit 43811305c7c7bebbad5c1e4ac58f9b0fa852a495: simplifica a contagem de resultados das buscas sem procurar repetidamente o índice dos repositórios.
+- A aplicação de índices segue sequencial, na ordem original. O limite de quatro workers, o tratamento de falhas individuais e o cancelamento HTTP permanecem.
+- Não houve alteração em schema, backup, dados da biblioteca, nem em arquivos do Moku nesta parte.
+
+### Moku — exportação filtrada da telemetria
+
+- Commit 04ce26f75e1931289b5d20285de3bc6b727f77db: amplia o relatório copiado pelo painel Backend Log para juntar eventos allowlisted de instalação de extensões e de sincronização de repositórios.
+- Commit 5a6c014e1f838feceac2aa76eaf8deecff8b66fa: corrige as expressões de parsing dos eventos repository_sync_perf.
+- Commit ae876ac514185cc27a275458e62da172fadbd2db: cobre o caso de falha ao listar repositórios quando não há linhas a contar; inclui teste de limites e validação de contadores.
+- O botão de exportação foi renomeado na tradução inglesa para Copy performance timings. Ele exporta somente:
+  - extensionEntries: operações/etapas de extensão já allowlisted;
+  - repositorySyncEntries: operação, estágio, duração, quantidade, falhas, estado e concorrência.
+- O JSON não contém linhas de log cruas, URLs, nomes de repositórios, nomes de pacotes, caminhos, mensagens de erro, tokens ou dados da biblioteca. Cada categoria mantém um limite de eventos recentes.
+- O contador do botão e a habilitação agora reconhecem ambos os tipos de evento. O botão de copiar log integral continua separado.
+- Testes de Moku adicionados para estágios/status permitidos, rejeição de entradas inválidas, descarte de campos extras sensíveis, limites do relatório e erros sem lista de repositórios.
+
+### Estado exato do GitHub Actions no snapshot
+
+- Moku branch work/windows-desktop, HEAD ae876ac514185cc27a275458e62da172fadbd2db. Desktop Validation #339 / run 50493352180 (push, esse HEAD): em execução na última checagem. Os runs #337 e #338, de commits intermediários substituídos rapidamente, foram cancelados; não representam falha do HEAD atual.
+- Tsunagu branch work/windows-desktop, HEAD 43811305c7c7bebbad5c1e4ac58f9b0fa852a495.
+  - #243 / run 50493089717 (push) e #244 / run 50493093104 (pull request), commit 853b6163: ainda em execução no job backend build/vet/test; os jobs sandbox já haviam passado.
+  - #245 / run 50493112537 (push) e #246 / run 50493117001 (pull request), HEAD 43811305: ainda em execução no job backend build/vet/test; os jobs sandbox já haviam passado.
+- Comparação recente com main: Moku 420 commits à frente / 0 atrás; Tsunagu 264 à frente / 0 atrás.
+- Não declarar a integração nova aprovada até Moku #339 e Tsunagu #245/#246 terminarem com sucesso no HEAD indicado.
+
+### Próxima tarefa exata
+
+1. Conferir o resultado de Moku #339 e Tsunagu #245/#246; corrigir qualquer falha antes de avançar.
+2. Não gerar instalador para esta alteração de diagnóstico. Agrupar uma build integrada futura somente depois da confirmação das correções funcionais e da coleta necessária.
+3. No próximo teste real de Moku Test, acionar uma sincronização de repositórios e copiar Copy performance timings no Backend Log (Ctrl + Shift + I). O relatório filtrado agora deve conter as quatro fases de repository_sync_perf junto dos tempos de extensões.
+4. Comparar fetch_indexes com apply_indexes e total. Confirmar o efeito real da concorrência limitada usando a mesma lista de repositórios e condições comparáveis; não prometer percentual de ganho antes dessa medição.
+5. Para investigar os erros GraphQL de Media, manter a coleta de Performance → Copy JSON e capturar a mensagem específica exibida pela obra, sem compartilhar o log integral nem credenciais. O relatório de tempos não substitui a mensagem de erro do backend.
+
+Não houve alteração em main, nos repositórios originais ou na biblioteca original do Suwayomi. Nenhum instalador foi gerado.
