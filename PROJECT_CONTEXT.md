@@ -4109,3 +4109,46 @@ Moku e Tsunagu permanecem exclusivamente em work/windows-desktop. Nenhuma modifi
 - Depois da evidência, trabalhar na correção funcional específica; agrupar qualquer ajuste em uma única próxima build integrada e manter os dados originais do Suwayomi intocados.
 
 Comparação no momento deste snapshot: Moku 425 commits à frente e 0 atrás de main; Tsunagu 268 à frente e 0 atrás. Nenhuma alteração em main/upstream. Nenhum instalador gerado.
+
+## 38. Revisão final do CI e preparação controlada da próxima build integrada (19/12/2026)
+
+### Estado confirmado dos forks
+
+- Os dois `PROJECT_CONTEXT.md` estavam byte a byte idênticos antes desta atualização: blob `e0849fd53e142b7e7f07f4a6a1accdd1ee9516f4`, 4.112 linhas.
+- Moku: código mais recente `1bae24c813d1cf047894e76a64369ace03f84f8d`; HEAD documental `7dcfc879c52145a43416b5362c4d019702fe86e8`.
+- Tsunagu: código mais recente `43811305c7c7bebbad5c1e4ac58f9b0fa852a495`; HEAD documental `0679f4efa3e63e2cc1a11110741bea5f0864f7d9`.
+- Comparação com `main`: Moku 426 à frente / 0 atrás; Tsunagu 269 à frente / 0 atrás.
+- Nenhum commit foi feito em `main`, upstream ou nos repositórios originais.
+
+### CI verificado integralmente
+
+- Moku Desktop Validation #343 / run `50493858824`: sucesso para o código `1bae24c`, incluindo Svelte/TypeScript, i18n, testes e build.
+- Moku Desktop Validation #345 / run `50493995704`: sucesso no HEAD documental atual.
+- Tsunagu CI #245 / run `50493112537` (push) e #246 / run `50493117001` (PR): sucesso integral, ambos com backend e sandbox/Gradle concluídos.
+- Tsunagu CI #251 / run `50494003373`: sucesso no HEAD documental atual, ambos os jobs backend e sandbox concluídos.
+- Runs documentais intermediários cancelados foram substituídos pelos runs seguintes; não representam falha de código.
+
+### Atenção à referência usada pela próxima build Windows
+
+- O workflow Moku `.github/workflows/windows-test-build.yml` ainda fixa o checkout do Tsunagu em `4b38a4907a0f15e7301f18a18dd349b326761e9a`, que é o backend usado no Setup #18.
+- O código atual do Tsunagu, incluindo sincronização concorrente e telemetria `repository_sync_perf`, está em `43811305c7c7bebbad5c1e4ac58f9b0fa852a495`. Portanto, uma próxima build que não atualize o pin não conterá a telemetria de sincronização recém-validada.
+- Não atualizar o workflow nem disparar build nesta etapa: o próprio workflow declara que alterações nele acionam automaticamente o Windows Test Installer. Atualizar o pin para `43811305...` somente na próxima build integrada deliberada, após decidir a correção funcional a agrupar, e então fazer dispatch explícito.
+- O Setup #18 instalado permanece anterior aos commits de telemetria Moku `1bae24c` e Tsunagu `853b6163`/`43811305`. Não esperar que ele exporte `repository_sync_perf` ou `REQUEST_ERROR_PATH_*`.
+
+### Evidência de desempenho já coletada e limite atual
+
+- A medição conhecida do teste #18 contém 701 requests e 2 falhas; `SyncRepositories` levou 10.221 ms, mas não havia decomposição interna `fetch_indexes` / `apply_indexes` nesse build.
+- As duas falhas de `Media` aparecem como `REQUEST_ERROR` (441 ms e 521 ms); `ResolveMedia` teve duas chamadas sem erro. Também foram observadas falhas em `series.metadata` e `preview.metadata`.
+- O JSON não identifica o resolver nem a causa remota dessas falhas. Não alterar resolvers de mídia por hipótese.
+- Moku `1bae24c` agora exporta os tempos de sincronização do Backend Log e preserva apenas segmentos seguros de `errors[].path` na categoria GraphQL, quando o servidor os fornece. Tsunagu `43811305` emite durações fixas de `list_repositories`, `fetch_indexes`, `apply_indexes` e `total`; CI passou.
+- A documentação detalhada `USER_FEEDBACK_AND_REMEDIATION_PLAN.md` está mais atualizada no fork Moku (até a seção 31) do que a cópia ainda presente no fork Tsunagu (até a seção 14). A diferença foi identificada; o contexto compartilhado continua sendo o registro canônico idêntico. Não sincronizar a cópia automaticamente sem uma decisão de escopo para esse documento específico.
+
+### Próxima execução integrada
+
+1. Quando houver uma correção funcional fundamentada para agrupar, atualizar o pin do workflow Windows para Tsunagu `43811305...` e produzir somente o Setup EXE isolado.
+2. No Moku Test, executar `SyncRepositories`, copiar Backend Log → `Copy performance timings` e Configurações → Desempenho → `Copy JSON`.
+3. Reproduzir a abertura da obra com falha e comparar `series.resolve_media_id`, `series.metadata`, `series.chapter_inventory`, `graphql.failure.*` e os caminhos GraphQL seguros. Correlacionar `fetch_indexes`, `apply_indexes` e `total` com o tempo externo de `SyncRepositories`.
+4. Só então seguir o resolver/campo identificado e fazer a correção específica. Não confundir sucesso do CI com validação funcional no Windows.
+5. Preservar o perfil de teste isolado; não importar backup nem selecionar/alterar dados da instalação original do Suwayomi. Distribuição Windows continua somente Setup `.exe`, sem variante portátil.
+
+Nenhum instalador foi gerado nesta etapa. Nenhum dado original do Suwayomi foi acessado ou alterado.
