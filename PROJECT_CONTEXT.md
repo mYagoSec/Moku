@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 18/12/2026  
-**Estado atual:** biblioteca real validada em perfil de teste isolado (453 obras; backup auditado com 67.185 capítulos, 820 históricos e 423 capas em cache); biblioteca original do Suwayomi permanece intacta. Moku: migração individual global, 12 resultados iniciais por fonte/debounce 450 ms, feedback de busca parcial, ícones Plus/Check alinhados, ContextMenu com foco/teclado/submenus e focus trap em Quick Add/Configurações da extensão. Commits desta sequência `ecb034a`, `151617e`, `f7fcd2c`, `a736453`, `544b88b` e `17feda8`; Actions #245–#250 **success**. Blocos anteriores #228–#244 também aprovados no estado final. P1s anteriores incluem Quick Add seguro, menu de pastas em portal, Diagnostics, ficha rápida, catálogo compartilhado, medição local de desempenho e heurística de credenciais. Tsunagu: retry seguro em `b9d4abd`; Actions #188–#191 **success**; nenhum código funcional alterado nesta sequência. Ambos os forks permanecem em `work/windows-desktop`; validação manual no Moku Test/Windows continua pendente (migração/retorno Show entry, Quick Add do antigo HTTP 404, lacunas/menu, Diagnostics, credenciais, busca/arraste em ultrawide, cache frio/quente, fontes rápidas/lentas/Cloudflare e foco/teclado/toggles). PR #1 do Tsunagu continua draft e não deve ser mesclado. Nenhum instalador foi gerado e nenhum dado original do Suwayomi foi alterado.
+**Estado atual:** biblioteca real validada em perfil de teste isolado (453 obras; backup auditado com 67.185 capítulos, 820 históricos e 423 capas em cache); biblioteca original do Suwayomi permanece intacta. Moku: migração individual global, 12 resultados iniciais por fonte/debounce 450 ms, feedback de busca parcial, Plus/Check alinhados, ContextMenu com foco/teclado/submenus, focus trap em Quick Add/Configurações da extensão e nomes acessíveis nos toggles/botões de pastas. Commits desta sequência ecb034a, 151617e, f7fcd2c, a736453, 544b88b, 17feda8 e c049b6a; Actions #245–#251 **success**. Blocos anteriores #228–#244 também aprovados no estado final. P1s anteriores incluem Quick Add seguro, menu de pastas em portal, Diagnostics, ficha rápida, catálogo compartilhado, medição local de desempenho e heurística de credenciais. Tsunagu: retry seguro em b9d4abd; Actions #188–#191 **success**; nenhum código funcional alterado nesta sequência. Ambos os forks permanecem em work/windows-desktop; validação manual no Moku Test/Windows continua pendente (migração/retorno Show entry, Quick Add do antigo HTTP 404, lacunas/menu, Diagnostics, credenciais, busca/arraste em ultrawide, cache frio/quente, fontes rápidas/lentas/Cloudflare, foco/teclado, toggles e tecnologias assistivas). PR #1 do Tsunagu continua draft e não deve ser mesclado. Nenhum instalador foi gerado e nenhum dado original do Suwayomi foi alterado.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -3145,11 +3145,38 @@ Nenhum código funcional do Tsunagu foi alterado neste bloco.
 - Esses checks são de compilação/testes automatizados e não substituem testar o comportamento real de foco no WebView do Windows.
 - Validar mouse/teclado: abrir menu contextual, navegar por itens/submenus, Escape passo a passo, Tab saindo do menu, retorno de foco e foco visível; verificar item desabilitado e submenu próximo às bordas da janela.
 - Validar Quick Add e Configurações da extensão com Tab/Shift+Tab, foco inicial, tentativas de foco fora, fechar por Escape/Cancelar/backdrop e restauração do acionador. Repetir durante carregamento e com erro.
-- Ainda falta auditar a semântica dos toggles (nome acessível, `role="switch"`, `aria-checked`, Space, estados disabled e foco visível) e executar a rodada manual no Moku Test/Windows.
+- A auditoria de código dos toggles e botões de ícone foi concluída no bloco 84: switches com aria-label e aria-checked, nomes derivados dos títulos das preferências; botões icon-only de pastas com nomes acessíveis e sem papel interativo aninhado. Actions #251 **success**.
+- Ainda falta validar no WebView do Moku Test/Windows foco, Tab/Shift+Tab, Escape, estados disabled, leitura de nomes/estados e contorno de foco em zoom/janela estreita. Os Actions aprovados não substituem essa validação manual.
 - Nenhum código funcional do Tsunagu foi alterado. Nenhum instalador foi gerado e nenhum dado da instalação original do Suwayomi foi tocado.
 
 ### Próxima tarefa
-- Auditar toggles e preferências interativas para confirmar nomes/labels, estado acessível e operação por teclado; corrigir lacunas reproduzíveis com testes.
-- Depois terminar a validação integrada do Moku Test/Windows para todos os blocos pendentes de migração, busca, Quick Add, capítulos, pastas, Diagnostics, credenciais, desempenho e acessibilidade.
+- Executar a validação integrada no Moku Test/Windows para migração/carryover, busca/erros parciais, Quick Add, capítulos, pastas, Diagnostics, credenciais, desempenho, ContextMenu, focus trap e toggles; corrigir apenas regressões reproduzíveis.
+- Após validar esse marco, retomar itens funcionais do plano que ainda tenham evidência e prioridade concreta.
 
 Nenhum repositório upstream, branch `main`, PR #1 draft, instalação normal ou dado original do Suwayomi foi alterado.
+
+
+## 84. Nomes acessíveis para toggles e botões de ícone — 19/12/2026
+
+### Implementação Moku
+- Commit c049b6a6fec41daf5b5973d913536eb5a912c6f7.
+- FoldersSettings agora fornece aria-label explícito para chips de tipo de conteúdo (com tipo e ação), botões ocultar/mostrar abas, botões disabled das pastas internas, renomear/salvar, atualizar, baixar e excluir pasta.
+- ExtensionSettingsPanel: switches de preferências de extensão agora têm aria-label com o título da preferência, além de role=switch e aria-checked.
+- A linha de identidade da pasta não anuncia mais role=button em volta de outro botão; o nome da pasta continua sendo um botão real, com Enter/Space nativos, evitando controles interativos aninhados.
+- A auditoria dos outros switches examinados em General, Appearance, Library, Reader, Player, Automation, Server e Performance encontrou nomes/estados acessíveis já presentes; não foram alterados sem necessidade.
+
+### Testes e CI
+- Moku Actions #251 / run 50415907094, commit c049b6a: **success** — Svelte/TypeScript diagnostics, translation checks, unit tests e production frontend build.
+- Os blocos de foco relacionados foram aprovados imediatamente antes: #249 / 544b88b (ContextMenu com foco real e navegação de submenu) e #250 / 17feda8 (contenção/restauração de foco em Quick Add e Configurações da extensão).
+- Não houve alteração funcional no Tsunagu.
+
+### Validação manual pendente
+- No Moku Test/Windows, usar teclado para acionar switches e chips, conferir Space/Enter, foco visível e estado anunciado; checar toggles desabilitados enquanto salvam.
+- Com leitor de tela, confirmar nomes de tipo de pasta, ocultar/mostrar, atualizar/download/excluir, salvar e switch de preferência da extensão.
+- Repetir em 100%, 125% e 150% e viewport estreito; verificar que a linha de pasta não captura foco como botão duplicado.
+
+### Próxima etapa
+- O P2.14 está implementado no código e aprovado no CI. Falta o teste manual integrado no WebView do Windows para confirmar foco/teclado/tecnologias assistivas.
+- Depois executar a lista integrada de aceite pendente sem tocar na instalação normal nem nos dados originais do Suwayomi.
+
+Nenhum instalador foi gerado. Nenhum repositório upstream, branch main, PR #1 draft ou dado original do Suwayomi foi alterado.
