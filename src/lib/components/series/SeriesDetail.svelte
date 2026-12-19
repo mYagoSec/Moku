@@ -31,6 +31,7 @@
   import { openMangaFolder }           from '#lib/core/filesystem.ts'
   import { pickResume, readProgress }  from '#lib/core/chapterList.ts'
   import { analyzeChapterInventory } from '#lib/core/chapterInventory.ts'
+  import { trackerSyncNeedsChapterRefresh } from '#lib/core/chapterProgress.ts'
 import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourceChapterStats.ts'
   import { confirmLibraryRemoval }     from '#lib/components/shared/manga/lib/confirmRemoval.ts'
   import type { Manga, Chapter } from '#lib/types/index.ts'
@@ -192,8 +193,8 @@ import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourc
       trackLinks = m.trackLinks ?? []
       const hasActiveSource = !!m.extensionId && !m.extensionRemovedAt
       const chaptersSyncedAt = findSourceChapterSyncTimestamp(m.sources, m.extensionId, m.sourceEntryId)
-      void seriesState.loadChapters(id, false, hasActiveSource ? 'if-empty' : 'never', chaptersSyncedAt)
-      void pullTracker(id)
+      const chapterLoad = seriesState.loadChapters(id, false, hasActiveSource ? 'if-empty' : 'never', chaptersSyncedAt)
+      void pullTracker(id, chapterLoad)
       return m
     } catch (e: any) {
       if (e?.name === 'AbortError') return null
@@ -206,12 +207,17 @@ import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourc
   }
 
   let pulledMediaId: string | null = null
-  async function pullTracker(id: string) {
+  async function pullTracker(id: string, initialChapterLoad: Promise<void>) {
     if (pulledMediaId === id || trackLinks.length === 0) return
     pulledMediaId = id
     try {
       trackLinks = await tsunagu.pullTracker(id)
-      await seriesState.loadChapters(id, true)
+      // Let the first list appear immediately. Only make a second local read when
+      // tracker sync actually left numbered chapters unread within its progress.
+      await initialChapterLoad
+      if (trackerSyncNeedsChapterRefresh(seriesState.chaptersFor(id), trackLinks)) {
+        await seriesState.loadChapters(id, true)
+      }
     } catch (e) {
       console.error('pullTracker', e)
     }

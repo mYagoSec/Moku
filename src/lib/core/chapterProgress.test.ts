@@ -55,3 +55,58 @@ test("preserves unfinished and completed progress without recalculating values",
   assert.equal(result[1].progress, 1);
   assert.equal(result[1].completed, true);
 });
+
+import type { Chapter as LocalChapter } from "#lib/types/chapter.ts";
+import type { TrackLink } from "#lib/server-adapters/types.ts";
+import { trackerSyncNeedsChapterRefresh } from "#lib/core/chapterProgress.ts";
+
+function localChapter(sourceChapterNumber: number | null, read: boolean): Pick<LocalChapter, "sourceChapterNumber" | "read"> {
+  return { sourceChapterNumber, read };
+}
+
+function trackerLink(lastChapterRead: number): Pick<TrackLink, "lastChapterRead"> {
+  return { lastChapterRead };
+}
+
+test("skips a second chapter fetch when chapters already reflect tracker progress", () => {
+  assert.equal(trackerSyncNeedsChapterRefresh([
+    localChapter(1, true),
+    localChapter(2, true),
+    localChapter(3, false),
+  ], [trackerLink(2)]), false);
+});
+
+test("refreshes when tracker progress covers an unread numbered chapter", () => {
+  assert.equal(trackerSyncNeedsChapterRefresh([
+    localChapter(1, true),
+    localChapter(2, false),
+    localChapter(3, false),
+  ], [trackerLink(2)]), true);
+});
+
+test("does not refresh chapters above the synced watermark", () => {
+  assert.equal(trackerSyncNeedsChapterRefresh([
+    localChapter(1, true),
+    localChapter(2, false),
+    localChapter(3, false),
+  ], [trackerLink(1.5)]), false);
+});
+
+test("uses original source numbers and ignores title-inferred or unnumbered chapters", () => {
+  assert.equal(trackerSyncNeedsChapterRefresh([
+    localChapter(null, false),
+    localChapter(0, false),
+  ], [trackerLink(20)]), false);
+});
+
+test("uses the highest synchronized tracker progress", () => {
+  assert.equal(trackerSyncNeedsChapterRefresh([
+    localChapter(1, true),
+    localChapter(2, false),
+  ], [trackerLink(1), trackerLink(2)]), true);
+});
+
+test("keeps a retry when the initial chapter list is empty", () => {
+  assert.equal(trackerSyncNeedsChapterRefresh([], [trackerLink(0)]), true);
+  assert.equal(trackerSyncNeedsChapterRefresh([], []), false);
+});
