@@ -3468,3 +3468,23 @@ Nenhum dado original do Suwayomi foi alterado; nenhuma obra ou backup foi import
 1. Instrumentar tempo de download, registro do pacote, carregamento no sandbox e atualização do catálogo usando métricas locais seguras.
 2. Verificar a captura de erro GraphQL de abertura de obra e seguir a causa real com logs do ambiente.
 3. Validar a posição dos filtros em tamanhos de janela diferentes e alternância entre Popular/Recent/Busca; consolidar uma rodada integrada depois.
+
+
+## 94. Sétima rodada — medição local da instalação e atualização de extensões (19/12/2026)
+
+### Moku — amostras em Configurações → Desempenho
+- Adicionado `measureExtensionPhase()` em `Extensions.svelte`, usando o coletor de métricas local existente. A função finaliza a amostra como sucesso/erro e propaga a falha original.
+- Instalar, atualizar e desinstalar pelo catálogo agora registram `extensions.<op>.server_mutation`. Instalação externa e instalação de arquivo geram `extensions.install_external.server_mutation` e `extensions.install_file.server_mutation`.
+- O refresh posterior é medido separadamente como `extensions.catalog_refresh`. A camada de estado já registra `extensions.installed_catalog`; a carga de contagens da biblioteca registra `extensions.library_counts`. As requisições GraphQL são contadas separadamente por nome de operação, sem reter consultas nem variáveis.
+- As amostras são locais, limitadas pelo coletor já existente e visíveis em Configurações → Desempenho. Não enviam telemetria, URLs, nomes de arquivo ou conteúdo de extensões.
+- Commit: `fbdcb7cbe53ad4bac7964b2fde0a3ee434d3a150`.
+- CI Moku #297 / run `50437428873`: **success** — diagnóstico Svelte/TypeScript, checagens de idioma, testes unitários e build de produção.
+
+### Decomposição de backend ainda pendente
+- A mutação GraphQL do servidor ainda representa uma duração total que inclui lookup/download/registro e carregamento no sandbox. A decomposição detalhada deve aparecer no Backend Log local em linhas de duração por fase; ainda não foi implementada nesta rodada.
+- CI Tsunagu #200 / run `50437229696` estava com backend `build / vet / test` em execução e sandbox concluído com sucesso na última consulta. Não alterar a branch enquanto essa execução ainda estiver ativa.
+
+### Próxima etapa
+1. Acrescentar logs de duração sem URL, caminho, pacote ou outros dados variáveis para lookup do pacote, resolução do artefato, download/cache, gravação no banco, inicialização do sandbox e carregamento da extensão.
+2. Depois de validar os logs, usar uma instalação real para identificar qual fase está lenta.
+3. Capturar a mensagem GraphQL real da abertura da obra e associá-la à operação/resolver falho.
