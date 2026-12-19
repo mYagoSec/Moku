@@ -8,7 +8,7 @@
   import { resolvedCover } from "#lib/core/cover/coverResolver.ts";
   import Thumbnail               from "#lib/components/shared/manga/Thumbnail.svelte";
   import type { Manga, Source }  from "#lib/types/index.ts";
-  import type { FilterNode }     from "#lib/server-adapters/types.ts";
+  import { loadCachedFilterOptions } from "#lib/components/browse/lib/filterOptionsCache.ts";
   import { t }                   from "#lib/i18n/index.svelte.ts";
   import { readTagSearchSnapshot, saveTagSearchSnapshot, clearTagSearchSnapshot } from "#lib/components/browse/lib/searchTabSessions.ts";
 
@@ -61,15 +61,9 @@
   let tag_metadataFailures = $state(restoredTagSearch?.metadataFailures ?? 0);
   let tag_unverifiedResults = $state(restoredTagSearch?.unverifiedResults ?? 0);
 
-  const filterNodeCache = new Map<string, FilterNode[]>();
-
-  // Throws when the filters don't load, and the failure isn't cached, so the next search asks again.
-  async function getFilterNodes(sourceId: string): Promise<FilterNode[]> {
-    const cached = filterNodeCache.get(sourceId);
-    if (cached) return cached;
-    const nodes = await tsunagu.filterOptions(sourceId);
-    filterNodeCache.set(sourceId, nodes);
-    return nodes;
+  // Cached outside this component so switching tabs does not refetch source filter trees.
+  async function getFilterNodes(sourceId: string) {
+    return loadCachedFilterOptions(sourceId, () => tsunagu.filterOptions(sourceId));
   }
 
   $effect(() => {
@@ -174,8 +168,10 @@
         try {
           nodes = await getFilterNodes(src.id);
         } catch {
-          if (!ctrl.signal.aborted) failedSources.push(src.displayName);
-          return;
+          if (ctrl.signal.aborted) return;
+          // Some extensions do not expose a usable native filter tree. Keep the
+          // source in the search and fall back to its text-search endpoint below.
+          nodes = null;
         }
       }
       if (ctrl.signal.aborted) return;
