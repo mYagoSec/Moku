@@ -37,7 +37,7 @@ jobs:
         with:
           repository: mYagoSec/Tsunagu
           # Pin backend and sandbox to the same reviewed source revision.
-          ref: b9d4abdfcaba197db115bfae653e9c9d2151488d
+          ref: 988d5e9d1e359e990d92bade3dc195b8ef66732c
           path: tsunagu-src
 
       - name: Install Go
