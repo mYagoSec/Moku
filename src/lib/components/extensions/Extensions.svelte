@@ -10,7 +10,7 @@
   import { matchesFilter, groupExtensions, validateUrl, type Filter, type Panel } from "#lib/components/extensions/lib/extensionHelpers.ts";
   import { libraryCountByPkg, type LibraryManga } from "#lib/components/extensions/lib/extensionLibrary.ts";
   import { canonicalLang, LANG_ALL } from "#lib/core/lang.ts";
-  import { filterSourcesByGlobalLanguages, normalizeGlobalSourceLanguageSettings, orderSourcesByGlobalLanguage } from "#lib/components/browse/lib/sourceParticipation.ts";
+  import { normalizeGlobalSourceLanguageSettings, orderSourcesByGlobalLanguage } from "#lib/components/browse/lib/sourceParticipation.ts";
   import { sourceErrorInfo } from "#lib/core/sourceErrors.ts";
   import type { ExtensionHealthRecord } from "#lib/types/settings.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
@@ -153,7 +153,8 @@
       browseOffset += items.length;
       browseTotal = total;
       browseExhausted = items.length === 0 || browseOffset >= total;
-      const enabledItems = filterSourcesByGlobalLanguages(items, enabledSourceLanguages);
+      // Catalogue discovery is independent from global search participation.
+      const enabledItems = items;
       const seen = new Set(browse.map((e) => `${e.packageName}::${canonicalLang(e.lang)}`));
       browse = [...browse, ...enabledItems.filter((e) => {
         const key = `${e.packageName}::${canonicalLang(e.lang)}`;
@@ -164,7 +165,7 @@
       if (!langFilter && languages?.length) {
         const available = new Set(languages.map(canonicalLang));
         browseLanguages = sourceLanguageSettings.extensionLanguageOrder.filter(
-          (lang) => lang !== LANG_ALL && enabledSourceLanguages.includes(lang) && available.has(lang),
+          (lang) => lang !== LANG_ALL && available.has(lang),
         );
       }
     } catch (e) {
@@ -194,7 +195,7 @@
   function rebuildSources() {
     const byPkg: Record<string, SourceEntry[]> = {};
     const visible = orderSourcesByGlobalLanguage(
-      filterSourcesByGlobalLanguages(installedExts, enabledSourceLanguages),
+      installedExts,
       sourceLanguageSettings.extensionLanguageOrder,
     );
     for (const e of visible) {
@@ -543,7 +544,7 @@
     (searchKey === "" || "localsource".includes(searchKey))
   );
 
-  const allGroups = $derived(groupExtensions(extensions, enabledSourceLanguages, sourceLanguageSettings.extensionLanguageOrder));
+  const allGroups = $derived(groupExtensions(extensions, sourceLanguageSettings.extensionLanguageOrder));
 
   const groups = $derived(allGroups.filter(({ primary, variants }) => {
     const all = [primary, ...variants];
@@ -560,15 +561,13 @@
     const discovered = serverTab
       ? browseLanguages
       : [...new Set(
-          filterSourcesByGlobalLanguages(
-            extensions
-              .filter((e) => matchesFilter(e, filter))
-              .filter((e) => contentTypeFilter === "all" || e.contentType === contentTypeFilter),
-            enabledSourceLanguages,
-          ).map((e) => canonicalLang(e.lang)),
+          extensions
+            .filter((e) => matchesFilter(e, filter))
+            .filter((e) => contentTypeFilter === "all" || e.contentType === contentTypeFilter)
+            .map((e) => canonicalLang(e.lang)),
         )];
     return sourceLanguageSettings.extensionLanguageOrder.filter(
-      (lang) => lang !== LANG_ALL && enabledSourceLanguages.includes(lang) && discovered.includes(lang),
+      (lang) => lang !== LANG_ALL && discovered.includes(lang),
     );
   });
 
@@ -579,8 +578,7 @@
   let searchDebounce: ReturnType<typeof setTimeout> | undefined;
   $effect(() => {
     const active = serverTab;
-    const languagesKey = enabledSourceLanguages.join(",");
-    search; contentTypeFilter; langFilter; filter; languagesKey;
+    search; contentTypeFilter; langFilter; filter;
     if (!active) return;
     clearTimeout(searchDebounce);
     searchDebounce = setTimeout(() => { resetBrowse(); }, 250);
@@ -589,9 +587,7 @@
   $effect(() => {
     const enabled = enabledSourceLanguages;
     const order = sourceLanguageSettings.extensionLanguageOrder;
-    if (langFilter && !enabled.includes(canonicalLang(langFilter))) {
-      untrack(() => { langFilter = null; });
-    }
+    // Keep local catalogue language selection independent from global search settings.
     enabled; order;
     untrack(() => rebuildSources());
   });
