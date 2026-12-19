@@ -77,9 +77,27 @@ export function graphQLOperationName(query: string): string {
   return anonymous ? `anonymous-${anonymous[1]}` : "unknown";
 }
 
+// Only stable GraphQL schema fields are safe to include in diagnostic categories.
+// GraphQL aliases are arbitrary identifiers, so a character-pattern check alone can leak
+// user-provided text when a client constructs an alias dynamically.
+const SAFE_GRAPHQL_FAILURE_PATH_FIELDS = new Set([
+  "about", "active", "addedAt", "artist", "author", "available", "bookmarkedCount",
+  "chapter", "chapterCount", "chapters", "chaptersSyncedAt", "completed", "coverUrl",
+  "description", "detailsFetchedAt", "download", "downloaded", "downloadedCount",
+  "downloadFolderPath", "durationSeconds", "externalId", "extensionId", "extensionIconUrl",
+  "extensionLang", "extensionName", "extensionRemovedAt", "folders", "genres", "id",
+  "inLibrary", "latestChapter", "library", "localSourceSearch", "malId", "malUrl",
+  "media", "mediaId", "metadata", "nextUnreadChapter", "number", "pages", "pageCount",
+  "pdfSource", "popularManga", "positionSeconds", "progress", "readingProgress",
+  "resolveMedia", "search", "source", "sourceId", "sourceName", "sources", "status",
+  "syncChapters", "tags", "thumbnailUrl", "title", "trackLinks", "unreadCount",
+  "updatedAt", "uploadedAt", "url",
+]);
+
 /**
- * Extracts only GraphQL response field names from an error path.
- * Numeric list indices, messages, aliases containing user data and all other values are omitted.
+ * Extracts only known GraphQL schema field names from an error path.
+ * Numeric list indices are skipped. Unknown fields and aliases stop the path so arbitrary
+ * identifiers never enter the diagnostic report.
  */
 function safeGraphQLFailurePath(error: Error): string | null {
   const detail = error as Error & { errors?: unknown[] };
@@ -91,9 +109,13 @@ function safeGraphQLFailurePath(error: Error): string | null {
 
     const path = (candidate as { path?: unknown }).path;
     if (!Array.isArray(path)) continue;
-    const fields = path
-      .filter((part): part is string => typeof part === "string" && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(part))
-      .slice(0, 5);
+    const fields: string[] = [];
+    for (const part of path) {
+      if (typeof part === "number") continue;
+      if (typeof part !== "string" || !SAFE_GRAPHQL_FAILURE_PATH_FIELDS.has(part)) break;
+      fields.push(part);
+      if (fields.length >= 5) break;
+    }
     if (fields.length > 0) return fields.join("_").slice(0, 120);
   }
 
