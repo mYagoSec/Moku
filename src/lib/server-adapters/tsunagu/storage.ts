@@ -1,6 +1,7 @@
 import { gql, baseUrl } from './gql'
 import { GraphQLError } from '#lib/graphql/client.ts'
 import type { StorageInfo, DatabaseBackup, BackupImportResult } from '#lib/server-adapters/types.ts'
+import { legacyDownloadsFreeBytes } from './storageCompatibility'
 
 const STORAGE_FIELDS = `
 	usedBytes totalBytes freeBytes downloadsFreeBytes dataDir mediaDir databasePath
@@ -19,31 +20,14 @@ function isMissingDownloadsFreeBytes(error: unknown): boolean {
 		error.message.includes('StorageInfo')
 }
 
-function sameStoragePath(a: string, b: string): boolean {
-	const normalize = (path: string) => {
-		const windowsPath = path.includes(String.fromCharCode(92)) || /^[a-z]:/i.test(path)
-		const clean = path.trim().replaceAll(String.fromCharCode(92), '/').replace(/\/+$/, '')
-		return windowsPath ? clean.toLowerCase() : clean
-	}
-	return normalize(a) === normalize(b)
-}
-
 async function withStorageFieldFallback(fetchInfo: (fields: string) => Promise<StorageInfo>): Promise<StorageInfo> {
 	try {
 		return await fetchInfo(STORAGE_FIELDS)
 	} catch (error) {
 		if (!isMissingDownloadsFreeBytes(error)) throw error
 		const info = await fetchInfo(LEGACY_STORAGE_FIELDS)
-		const downloadsPath = info.categories?.find(category => category.key === 'downloads')?.path
-		const mediaPath = info.mediaDir
-		// Older servers can safely reuse MediaDir capacity only when both paths match.
-		// A separate path may be another volume, so report capacity as unknown instead.
-		return {
-			...info,
-			downloadsFreeBytes: downloadsPath && mediaPath && sameStoragePath(downloadsPath, mediaPath)
-				? info.freeBytes
-				: null,
-		}
+		// Do not guess when the old server cannot prove Downloads shares MediaDir.
+		return { ...info, downloadsFreeBytes: legacyDownloadsFreeBytes(info) }
 	}
 }
 
