@@ -528,7 +528,7 @@
         _priority: index < 12 ? 12 - index : 0,
       })),
     })));
-    return groups.filter((row) => shouldShowKeywordSource(kw_showOnlyResults, row.mangas.length, row.loading));
+    return groups.filter((row) => shouldShowKeywordSource(kw_showOnlyResults, row.mangas.length, row.loading, row.error));
   });
   const pop_orderedResults = $derived.by(() => {
     if (!pop_isShuffled) return popularResults;
@@ -905,7 +905,7 @@
                     {#if isInLibrary(m)}<span class="inLibBadge">{t("browse.common.saved")}</span>{/if}
                     <div class="srchFooter">
                       <p class="srchTitle">{m.title}</p>
-                      {#if m.extensionId && m.sourceEntryId}
+                      {#if m.extensionId && m.sourceEntryId && !kw_anyLoading}
                         <ChapterCompleteness extensionId={m.extensionId} sourceEntryId={m.sourceEntryId} variant="overlay" />
                       {/if}
                     </div>

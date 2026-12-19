@@ -7,11 +7,14 @@ import {
   summarizeKeywordSourceStates,
 } from "#lib/components/browse/lib/searchRails.ts";
 
-test("only-with-results keeps requests visible while loading but hides empty and failed sources when done", () => {
-  assert.equal(shouldShowKeywordSource(true, 0, true), true);
-  assert.equal(shouldShowKeywordSource(true, 1, false), true);
+test("only-with-results shows only completed successful sources with matches", () => {
+  assert.equal(shouldShowKeywordSource(true, 0, true), false);
+  assert.equal(shouldShowKeywordSource(true, 1, true), false);
   assert.equal(shouldShowKeywordSource(true, 0, false), false);
-  assert.equal(shouldShowKeywordSource(false, 0, false), true);
+  assert.equal(shouldShowKeywordSource(true, 1, false), true);
+  assert.equal(shouldShowKeywordSource(true, 4, false, "Cloudflare"), false);
+  assert.equal(shouldShowKeywordSource(true, 0, false, "Cloudflare"), false);
+  assert.equal(shouldShowKeywordSource(false, 0, false, "Cloudflare"), true);
   assert.equal(shouldShowKeywordSource(false, 0, true), true);
 });
 

@@ -37,12 +37,14 @@ type CachedInventory = {
 };
 
 const MAX_CONCURRENT_INVENTORIES = 3;
+const MAX_CONCURRENT_BACKGROUND_INVENTORIES = 1;
 const MAX_CACHE_ENTRIES = 160;
 const CACHE_TTL_MS = 15 * 60 * 1000;
 
 const inventoryCache = new Map<string, CachedInventory>();
 const inventoryQueue: InventoryTask[] = [];
 let activeInventories = 0;
+let activeBackgroundInventories = 0;
 
 function inventoryKey(extensionId: string, sourceEntryId: string): string {
   return `${extensionId}\u0000${sourceEntryId}`;
@@ -162,11 +164,21 @@ function subscribeToTask(
 
 function drainInventoryQueue(): void {
   while (activeInventories < MAX_CONCURRENT_INVENTORIES && inventoryQueue.length > 0) {
-    const task = inventoryQueue.shift()!;
+    // Speculative card enrichment must not occupy the same budget as user-driven
+    // migration/detail work. Interactive tasks can still use the full pool.
+    const nextIndex = inventoryQueue.findIndex((task) =>
+      task.state === "queued" &&
+      (task.priority > 0 || activeBackgroundInventories < MAX_CONCURRENT_BACKGROUND_INVENTORIES)
+    );
+    if (nextIndex < 0) return;
+
+    const [task] = inventoryQueue.splice(nextIndex, 1);
     if (task.state !== "queued") continue;
 
+    const isBackground = task.priority === 0;
     task.state = "active";
     activeInventories++;
+    if (isBackground) activeBackgroundInventories++;
 
     void Promise.resolve()
       .then(() => task.fetch())
@@ -194,6 +206,7 @@ function drainInventoryQueue(): void {
       })
       .finally(() => {
         activeInventories--;
+        if (isBackground) activeBackgroundInventories--;
         drainInventoryQueue();
       });
   }

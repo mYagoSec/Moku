@@ -184,36 +184,42 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
       if (signal.aborted || popular_raw.length >= POPULAR_CEILING) break;
       const resultsBySource = new Map<string, Manga[]>();
 
-      await runConcurrent(batch, async (src) => {
-        if (signal.aborted || popular_raw.length >= POPULAR_CEILING || failedSourceIds.has(src.id)) return;
-        const page = getPopularNextPage(popular_nextPageBySource, src.id);
-        if (!page) return;
+      // Publish each group of four sources as soon as it finishes. Waiting for
+      // all twenty sources made the first Popular cards depend on the slowest source.
+      for (let offset = 0; offset < batch.length; offset += 4) {
+        const sourceBatch = batch.slice(offset, offset + 4);
+        await runConcurrent(sourceBatch, async (src) => {
+          if (signal.aborted || popular_raw.length >= POPULAR_CEILING || failedSourceIds.has(src.id)) return;
+          const page = getPopularNextPage(popular_nextPageBySource, src.id);
+          if (!page) return;
 
-        const finishSource = startPerformanceSpan(`browse.popular.source:${src.displayName}`);
-        let sourceStatus: PerformanceSampleStatus = "success";
-        try {
-          const result = await tsunagu.popularManga(src.id, page, signal);
-          if (signal.aborted) { sourceStatus = "cancelled"; return; }
-          setPopularPageResult(popular_nextPageBySource, src.id, page, result.hasNextPage);
-          resultsBySource.set(
-            src.id,
-            result.results.map((r) => toBrowseManga(r, src.id, undefined, src.contentType)),
-          );
-          sourceStatus = result.results.length > 0 ? "success" : "empty";
-        } catch {
-          sourceStatus = signal.aborted ? "cancelled" : "error";
-          // Keep the current page for a later load-more attempt, not this same round.
-          failedSourceIds.add(src.id);
-        } finally {
-          finishSource(sourceStatus);
-        }
-      }, signal);
+          const finishSource = startPerformanceSpan(`browse.popular.source:${src.displayName}`);
+          let sourceStatus: PerformanceSampleStatus = "success";
+          try {
+            const result = await tsunagu.popularManga(src.id, page, signal);
+            if (signal.aborted) { sourceStatus = "cancelled"; return; }
+            setPopularPageResult(popular_nextPageBySource, src.id, page, result.hasNextPage);
+            resultsBySource.set(
+              src.id,
+              result.results.map((r) => toBrowseManga(r, src.id, undefined, src.contentType)),
+            );
+            sourceStatus = result.results.length > 0 ? "success" : "empty";
+          } catch {
+            sourceStatus = signal.aborted ? "cancelled" : "error";
+            // Keep the current page for a later load-more attempt, not this same round.
+            failedSourceIds.add(src.id);
+          } finally {
+            finishSource(sourceStatus);
+          }
+        }, signal);
 
-      if (signal.aborted) return;
-      popular_push(interleavePopularResults(batch.map((source) => ({
-        sourceId: source.id,
-        items: coverFirst(resultsBySource.get(source.id) ?? []),
-      }))));
+        if (signal.aborted) return;
+        popular_push(interleavePopularResults(batch.slice(0, offset + sourceBatch.length).map((source) => ({
+          sourceId: source.id,
+          items: coverFirst(resultsBySource.get(source.id) ?? []),
+        }))));
+      }
+
       if (request === 0 && popularFirstPageFinish) {
         const firstPageCount = [...resultsBySource.values()].reduce((sum, items) => sum + items.length, 0);
         const firstPageStatus: PerformanceSampleStatus = firstPageCount > 0

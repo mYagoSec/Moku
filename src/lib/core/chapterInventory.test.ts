@@ -57,6 +57,36 @@ test("cancelling the last queued card consumer removes its pending inventory", a
   assert.equal(retried.details.id, "cancelled-card");
 });
 
+test("speculative background inventory is limited to one concurrent request", async () => {
+  const blockers = Array.from({ length: 4 }, () => deferred<MangaInfo>());
+  let active = 0;
+  let maximum = 0;
+  const requests = blockers.map((blocker, index) =>
+    loadChapterInventory(
+      "background-budget-test",
+      `entry-${index}`,
+      async () => {
+        active++;
+        maximum = Math.max(maximum, active);
+        try {
+          await blocker.promise;
+          return details(`entry-${index}`);
+        } finally {
+          active--;
+        }
+      },
+      { priority: "background" },
+    ),
+  );
+
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(maximum, 1);
+
+  blockers.forEach((blocker) => blocker.resolve(details("released")));
+  await Promise.all(requests);
+  assert.equal(maximum, 1);
+});
+
 test("interactive inventory jumps ahead of queued background card enrichment", async () => {
   const blockers = ["priority-a", "priority-b", "priority-c"].map(() => deferred<MangaInfo>());
   const blockerRequests = blockers.map((blocker, index) =>

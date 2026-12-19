@@ -144,7 +144,8 @@ import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/pe
       const full = await loadSeriesMetadata(focal);
       if (openedFor !== focal.id) { measurementStatus = "cancelled"; return; }
       manga = { ...full, contentType: full.contentType ?? focal.contentType };
-      void seriesState.loadChapters(focal.id);
+      const chapterSyncMode = focal.extensionId && focal.sourceEntryId && !focal.extensionRemovedAt ? "if-empty" : "never";
+      void seriesState.loadChapters(focal.id, false, chapterSyncMode);
     } catch (e) {
       if (openedFor !== focal.id) { measurementStatus = "cancelled"; return; }
       measurementStatus = "error";

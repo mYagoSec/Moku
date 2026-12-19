@@ -25,10 +25,10 @@ test("expands source rails by twelve and never exceeds the loaded result count",
   assert.equal(nextKeywordRenderCount(-1, 10), 10);
 });
 
-test("uses a responsive debounce that stays long enough to coalesce normal typing", () => {
-  assert.equal(KEYWORD_SEARCH_DEBOUNCE_MS, 450);
-  assert.ok(KEYWORD_SEARCH_DEBOUNCE_MS >= 300);
-  assert.ok(KEYWORD_SEARCH_DEBOUNCE_MS <= 600);
+test("keeps the keyword debounce short while still coalescing rapid keystrokes", () => {
+  assert.equal(KEYWORD_SEARCH_DEBOUNCE_MS, 220);
+  assert.ok(KEYWORD_SEARCH_DEBOUNCE_MS >= 150);
+  assert.ok(KEYWORD_SEARCH_DEBOUNCE_MS <= 300);
 });
 
 import { KEYWORD_SEARCH_CONCURRENCY, runKeywordTasks } from "#lib/components/browse/lib/keywordSearchPolicy.ts";

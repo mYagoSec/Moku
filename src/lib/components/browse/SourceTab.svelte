@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { isInLibrary, setInLibrary, setInFolder, foldersOf, loadLibrary, libraryState } from "#lib/state/library.svelte.ts";
+  import { isInLibrary, setInLibrary, setInFolder, foldersOf, loadLibrary, loadLibraryFolders, libraryState } from "#lib/state/library.svelte.ts";
   import { confirmLibraryRemoval } from "#lib/components/shared/manga/lib/confirmRemoval.ts";
   import { addToast } from "#lib/state/notifications.svelte.ts";
   import { onDestroy, untrack } from "svelte";
@@ -340,10 +340,9 @@
     src_quickAddError = null;
     srcSetLibraryBusy(key, true);
     try {
-      await loadLibrary(true);
+      const folders = await loadLibraryFolders();
       if (request !== src_quickAddLoadSeq || src_quickAddTarget !== target) return;
-      if (libraryState.error) throw new Error(libraryState.error);
-      src_quickAddFolders = compatibleQuickAddFolders(libraryState.folders, target.contentType) as Folder[];
+      src_quickAddFolders = compatibleQuickAddFolders(folders, target.contentType) as Folder[];
     } catch (error: unknown) {
       if (request === src_quickAddLoadSeq && src_quickAddTarget === target) {
         src_quickAddError = String((error as any)?.message ?? error);

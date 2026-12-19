@@ -9,8 +9,9 @@ export function shouldShowKeywordSource(
   showOnlyResults: boolean,
   resultCount: number,
   loading: boolean,
+  error: string | null = null,
 ): boolean {
-  return !showOnlyResults || loading || resultCount > 0;
+  return !showOnlyResults || (!loading && !error && resultCount > 0);
 }
 
 export function shouldStartHorizontalRailDrag(

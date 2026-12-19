@@ -1,5 +1,5 @@
 /** Delay after the last keystroke before querying all enabled search sources. */
-export const KEYWORD_SEARCH_DEBOUNCE_MS = 450;
+export const KEYWORD_SEARCH_DEBOUNCE_MS = 220;
 
 /** Number of results rendered per source before the rail grows on scroll. */
 export const KEYWORD_GROUP_RENDER_PAGE = 12;

@@ -41,6 +41,7 @@ class LibraryState {
   items   = $state.raw<Manga[]>([]);
   membership = $state.raw<Record<string, boolean>>({});
   folders = $state.raw<Folder[]>([]);
+  foldersLoaded = $state(false);
   folderMembership = $state.raw<Record<string, Manga[]>>({});
   loading    = $state(false);
   error      = $state<string | null>(null);
@@ -296,6 +297,7 @@ class LibraryState {
 
   setFolders(folders: Folder[]) {
     this.folders = folders;
+    this.foldersLoaded = true;
     if (!this.tabInitialized) {
       this.tabInitialized = true;
       if (this.defaultFolderId !== null && folders.some(f => f.id === this.defaultFolderId)) {
@@ -370,13 +372,32 @@ const LIBRARY_TTL_MS = 20_000;
 let lastLibraryLoad = 0;
 let inFlight: Promise<void> | null = null;
 let loadSeq = 0;
+let foldersInFlight: Promise<Folder[]> | null = null;
+
+export function loadLibraryFolders(force = false): Promise<Folder[]> {
+  if (!force && libraryState.foldersLoaded) return Promise.resolve(libraryState.folders);
+  if (foldersInFlight) return foldersInFlight;
+
+  const request = tsunagu.folders()
+    .then((folders) => {
+      libraryState.setFolders(folders);
+      return folders;
+    })
+    .finally(() => {
+      if (foldersInFlight === request) foldersInFlight = null;
+    });
+  foldersInFlight = request;
+  return request;
+}
 
 export function resetLibrary(): void {
   loadSeq++;
   inFlight = null;
   lastLibraryLoad = 0;
+  foldersInFlight = null;
   libraryState.items = [];
   libraryState.folders = [];
+  libraryState.foldersLoaded = false;
   libraryState.folderMembership = {};
   libraryState.membership = {};
   libraryState.resetTab();
@@ -462,7 +483,7 @@ export async function loadLibrary(force = false) {
       );
       const foldersRequest = measurePerformanceAsync(
         "library.load.folders",
-        () => tsunagu.folders(),
+        () => loadLibraryFolders(true),
       ).then(
         (folders) => ({ folders, error: null as unknown | null }),
         (error: unknown) => ({ folders: null, error }),
