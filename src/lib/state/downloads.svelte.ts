@@ -15,7 +15,7 @@ import { confirmStorageOverrun }                 from "#lib/core/ui/storageWarni
 import { hasActiveDownloadWork, hasPendingDownloadWork, hasAutoRetryWork, sameDownloaderStatus, shouldRefreshStorageInfo } from "#lib/core/downloadPolling.ts";
 
 const FULL_FETCH_IDLE_MS = 10_000;
-const STORAGE_INFO_REFRESH_MS = 10_000;
+const STORAGE_INFO_REFRESH_MS = 20_000; // Match Tsunagu's storageInfo cache TTL.
 const HISTORY_PAGE = 300;
 
 function fakeChapter(chapterId: string, mediaId: string): Chapter {

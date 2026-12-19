@@ -51,8 +51,8 @@ test("an open but idle downloads drawer uses a moderate polling interval", () =>
 
 test("storage capacity refreshes on path changes and is otherwise throttled", () => {
   assert.equal(shouldRefreshStorageInfo("", 0, "E:\\Downloads", 1_000, 10_000), true);
-  assert.equal(shouldRefreshStorageInfo("E:\\Downloads", 1_000, "E:\\Downloads", 10_999, 10_000), false);
-  assert.equal(shouldRefreshStorageInfo("E:\\Downloads", 1_000, "E:\\Downloads", 11_000, 10_000), true);
-  assert.equal(shouldRefreshStorageInfo("E:\\Downloads", 1_000, "F:\\Downloads", 1_001, 10_000), true);
+  assert.equal(shouldRefreshStorageInfo("E:\\Downloads", 1_000, "E:\\Downloads", 20_999, 20_000), false);
+  assert.equal(shouldRefreshStorageInfo("E:\\Downloads", 1_000, "E:\\Downloads", 21_000, 20_000), true);
+  assert.equal(shouldRefreshStorageInfo("E:\\Downloads", 1_000, "F:\\Downloads", 1_001, 20_000), true);
   assert.equal(shouldRefreshStorageInfo("E:\\Downloads", 1_000, "", 1_001, 10_000), false);
 });
