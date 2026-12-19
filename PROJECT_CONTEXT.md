@@ -4294,7 +4294,7 @@ Nenhum instalador gerado nesta etapa.
 
 ### Atualização documental
 
-- Os dois `PROJECT_CONTEXT.md` foram atualizados com as conclusões desta rodada e permanecem byte a byte idênticos no blob `7911131384e5380087ab4aaeffc4904149e1a84b`, com 4.278 linhas.
+- Os dois `PROJECT_CONTEXT.md` foram atualizados com as conclusões desta rodada, usando o mesmo conteúdo completo nos dois forks.
 - Os commits documentais que registraram a seção 42 são Moku `3ccd06768c85abf1002ff11445b2611e970743c8` e Tsunagu `0bc55eb65313780bac602e06bd59ab9ab84e5e0e`.
 - As validações acionadas por esses commits documentais estavam em execução na última captura: Moku #354 / run `50500708888` (build de produção frontend) e Tsunagu PR #289 / run `50500718194` (backend e sandbox). Esses runs documentais não alteram a aprovação integral dos commits de código #353 e #287/#288.
 
