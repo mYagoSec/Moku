@@ -4084,3 +4084,28 @@ Sem alterações em main/upstream, sem mistura de projetos e sem qualquer modifi
 5. Somente depois desse dado investigar e corrigir o resolver responsável; não assumir que o erro Media foi resolvido pela instrumentação.
 
 Moku e Tsunagu permanecem exclusivamente em work/windows-desktop. Nenhuma modificação em main/upstream ou em dados originais do Suwayomi. Nenhum instalador gerado.
+
+
+## 37. Fechamento da validação Moku e do push Tsunagu (19/12/2026)
+
+### Resultados confirmados
+
+- Moku Desktop Validation #343 / run 50493858824, commit 828b1dc4cc905e23d069d8f9989dc7007e060a75: sucesso integral. Este commit documental contém o código validado 1bae24c813d1cf047894e76a64369ace03f84f8d, incluindo exportação de repository_sync_perf e classificação de caminhos GraphQL seguros.
+- Tsunagu CI #245 / run 50493112537, push do commit 43811305c7c7bebbad5c1e4ac58f9b0fa852a495: sucesso integral. Build/vet/test, cross-compile e Gradle passaram.
+- Tsunagu CI #246 / run 50493117001, pull request do mesmo commit: sandbox Gradle e backend build/vet/test passaram; cross-compile ainda estava em execução na última captura, sem falha registrada.
+- Tsunagu #243/#244 para o commit de instrumentação 853b6163 também passaram integralmente.
+
+### Workflows restantes no snapshot
+
+- Moku HEAD documental ed26de99792fa0ac7b5457b682377864d02baf9c; o push #344 / run 50493939792 estava queued na última captura. O código nele é o mesmo já validado em #343.
+- Tsunagu HEAD documental e842a8dced6394afb07650de86f2fbd09a5c86f1e; os PR runs #247 / 50493553298, #248 / 50493785280 e #249 / 50493868167 permaneciam em execução nas etapas backend/sandbox na última captura. #246 ainda aguardava cross-compile.
+- PROJECT_CONTEXT.md permanece sincronizado byte a byte entre os dois forks.
+
+### Continuidade
+
+- Confirmar o cross-compile do Tsunagu #246; não marcar o PR como verde antes disso.
+- Não gerar Setup por esta instrumentação. O objetivo agora é obter uma coleta manual com Copy performance timings e Copy JSON no Moku Test isolado.
+- A coleta deve confirmar se a concorrência reduziu o estágio fetch_indexes e se o caminho REQUEST_ERROR_PATH_ revela a falha de campo no Media.
+- Depois da evidência, trabalhar na correção funcional específica; agrupar qualquer ajuste em uma única próxima build integrada e manter os dados originais do Suwayomi intocados.
+
+Comparação no momento deste snapshot: Moku 425 commits à frente e 0 atrás de main; Tsunagu 268 à frente e 0 atrás. Nenhuma alteração em main/upstream. Nenhum instalador gerado.
