@@ -4884,3 +4884,22 @@ A rodada se concentrou em reduzir trabalho concorrente especulativo, publicar re
 ### Validação restante
 - O CI de Linux/Nix não substitui execução Windows. Continua pendente medir CPU/RAM de WebView, backend e JVM em repouso/atividade e testar no app real a alteração do caminho, limpeza de categoria e o aviso de espaço.
 - Nenhum instalador foi gerado; nenhum banco, backup ou dado original do Suwayomi foi acessado ou modificado.
+
+
+## 61. Intervalo do cliente de StorageInfo alinhado ao cache do servidor (19/12/2026)
+
+### Moku
+- Commit `deb4a3b643ea6f4ccec35f38ef8f8e3aee56bf38` (`perf(storage): align capacity polling with server cache`) eleva `STORAGE_INFO_REFRESH_MS` de 10 s para 20 s, o mesmo TTL de `storageInfoCacheTTL` no backend Tsunagu.
+- A mudança evita a chamada GraphQL intermediária que antes costumava receber o mesmo snapshot em cache do servidor. Com a gaveta de downloads aberta, a cadência da consulta de capacidade cai de até 6/min para até 3/min, conforme os intervalos configurados; esta é uma redução teórica de chamadas, não uma medição de CPU/RAM.
+- Mudanças de caminho continuam provocando refresh imediato. O aviso de espaço continua sendo recalculado em cada atualização da fila usando `freeBytes` em cache, então não precisa refazer a consulta ao disco para refletir uma mudança na estimativa da fila.
+- O teste de política de refresh foi atualizado para validar o limite de 20 s e a troca imediata de caminho.
+
+### CI por SHA
+- Moku checkpoint 60 `b94927174dc1916397d4f911f38110a686623172`: workflow #421 **success**. A alteração funcional do checkpoint 61 `deb4a3b...` disparou workflow #422, ainda **queued/in progress** no início deste registro.
+- Tsunagu correção funcional `20ee5b822756a6d6e17a1dedc50271e228ac6c7b`: push #352 e PR #353 continuam **in progress**; o backend build/vet/test e Gradle começaram e ainda não tinham resultados finais na última consulta.
+- Tsunagu workflow #354 está validando o head documental `872b5f9e62f07d0c5d20be0d1112fdb182e14390`; também estava **in progress**. Nenhum desses novos runs tinha falha reportada na última consulta.
+- A alteração funcional do Tsunagu permanece restrita ao cache de `StorageInfo`; o intervalo de cache continua 20 s. Não foram alteradas as cadências de downloads, sync ou sandbox JVM.
+
+### Validação restante
+- Os testes de CI precisam concluir nos SHA funcionais acima. Depois, ainda é necessária validação no Windows real, incluindo downloads com fila ociosa/ativa, mudança de caminho, limpeza de categoria e aviso de espaço.
+- Não foram gerados instaladores. Nenhum upstream, banco, backup ou dado original do Suwayomi foi modificado.
