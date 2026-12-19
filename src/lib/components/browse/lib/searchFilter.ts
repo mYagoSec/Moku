@@ -9,7 +9,7 @@ import { t, type MessageKey } from "#lib/i18n/index.svelte.ts";
 export const PAGE_SIZE     = 50;
 export const INITIAL_PAGES = 3;
 export const MAX_SOURCES   = 12;
-export const CONCURRENCY   = 4;
+export { DEFAULT_CONCURRENCY as CONCURRENCY, runConcurrent } from "./concurrentTasks.ts";
 
 export function parseTags(f: string): string[] {
   return f.split("+").map((x) => x.trim()).filter(Boolean);
@@ -18,24 +18,6 @@ export function parseTags(f: string): string[] {
 export function tagsLabel(tags: string[]): string {
   if (tags.length === 1) return tags[0];
   return t("browse.genre.tagList", { list: tags.slice(0, -1).join(", "), last: tags[tags.length - 1] });
-}
-
-export async function runConcurrent<T>(
-  items:       T[],
-  fn:          (item: T) => Promise<void>,
-  signal:      AbortSignal,
-  concurrency = CONCURRENCY,
-): Promise<void> {
-  let i = 0;
-  async function worker() {
-    while (i < items.length) {
-      if (signal.aborted) return;
-      await fn(items[i++]).catch(() => {});
-    }
-  }
-  const requestedWorkers = Number.isFinite(concurrency) ? Math.floor(concurrency) : CONCURRENCY;
-  const workerCount = Math.min(Math.max(1, requestedWorkers), items.length);
-  await Promise.all(Array.from({ length: workerCount }, worker));
 }
 
 export { buildTagSearchPlans, isNativeTagFilterAuthoritative, type TagMode, type TagSearchPlan } from "./tagSearch.ts";
