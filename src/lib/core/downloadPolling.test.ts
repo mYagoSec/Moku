@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hasActiveDownloadWork, hasPendingDownloadWork } from "#lib/core/downloadPolling.ts";
+import { hasActiveDownloadWork, hasPendingDownloadWork, hasAutoRetryWork } from "#lib/core/downloadPolling.ts";
 
 function status(isRunning: boolean, queuedCount: number, downloadingCount: number) {
   return { isRunning, queuedCount, downloadingCount };
@@ -24,4 +24,11 @@ test("an in-flight download remains active while the queue is being paused", () 
   const current = status(false, 1, 1);
   assert.equal(hasPendingDownloadWork(current), true);
   assert.equal(hasActiveDownloadWork(current), true);
+});
+
+test("failed downloads are tracked in the background only when auto-retry is enabled", () => {
+  const failed = { failedCount: 2 };
+  assert.equal(hasAutoRetryWork(failed, false), false);
+  assert.equal(hasAutoRetryWork(failed, true), true);
+  assert.equal(hasAutoRetryWork({ failedCount: 0 }, true), false);
 });
