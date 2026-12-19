@@ -4275,3 +4275,35 @@ Nenhum instalador gerado nesta etapa.
 - `PROJECT_CONTEXT.md` permanece byte a byte idêntico nos dois forks. Nenhum commit em `main`, upstream ou repositórios originais; nenhum dado/banco da instalação original do Suwayomi foi acessado ou alterado.
 - Nenhum instalador foi gerado nesta etapa.
 
+## 43. Aprovação integral do HEAD de código e fechamento da rodada (19/12/2026)
+
+### CI final confirmado
+
+- Tsunagu HEAD de código `a8d7406eaa0aa3fe61ca2de2515eb07aa8114f02` passou integralmente:
+  - Push CI #287 / run `50500154867`: backend `build / vet / test`, cross-compile e sandbox/Gradle **success**.
+  - PR CI #288 / run `50500162065`: backend `build / vet / test`, cross-compile e sandbox/Gradle **success**.
+- O HEAD inclui:
+  - Regeneração GraphQL de `MediaSource` e teste de serialização dos campos `sourceId`, `extensionIconUrl`, `extensionLang`.
+  - Download de artefato de extensão com cancelamento por contexto.
+  - Limites para startup/health do FlareSolverr gerenciado e limite de espera por requisição.
+  - Catálogo de extensões que não espera o JVM/sandbox e coordenação da carga de startup para não duplicar chamadas.
+  - Testes de ReadyClient e de consulta GraphQL sem sandbox disponível.
+  - Telemetria local das fases de recarga de extensões.
+- O teste reforçado `TestInstalledExtensionsDoesNotWaitForSandboxStartup` usa sandbox externo inalcançável com timeout de 2 segundos e exige resposta em menos de 500ms.
+- Moku HEAD de código `abd15028102a8d8a73573a6d70e8db33a907da2e`: Desktop Validation #353 / run `50499912805` passou em Svelte/TypeScript, checagens de tradução, testes unitários e build de produção. Inclui a allowlist e os testes dos novos eventos `extension_perf operation=startup`.
+
+### Atualização documental
+
+- Os dois `PROJECT_CONTEXT.md` foram atualizados com as conclusões desta rodada e permanecem byte a byte idênticos no blob `7911131384e5380087ab4aaeffc4904149e1a84b`, com 4.278 linhas.
+- Os commits documentais que registraram a seção 42 são Moku `3ccd06768c85abf1002ff11445b2611e970743c8` e Tsunagu `0bc55eb65313780bac602e06bd59ab9ab84e5e0e`.
+- As validações acionadas por esses commits documentais estavam em execução na última captura: Moku #354 / run `50500708888` (build de produção frontend) e Tsunagu PR #289 / run `50500718194` (backend e sandbox). Esses runs documentais não alteram a aprovação integral dos commits de código #353 e #287/#288.
+
+### Estado das branches e próxima build
+
+- Comparação com `main` após os commits desta rodada: Moku 435 à frente / 0 atrás; Tsunagu 294 à frente / 0 atrás.
+- Próximo pin para o workflow Windows, somente na próxima build integrada deliberada: Tsunagu `a8d7406eaa0aa3fe61ca2de2515eb07aa8114f02`.
+- O workflow de Windows ainda aponta para o backend antigo do Setup #18. Não alterá-lo antes de agrupar os ajustes e decidir a nova build; uma alteração no workflow dispara automaticamente o instalador.
+- A próxima build de teste deve conter a correção do serializador GraphQL, a recarga sem chamada duplicada, a contenção de FlareSolverr, o cancelamento de downloads e os eventos de tempo do startup. Depois será necessário validar em Windows o acesso a detalhes/leitor, a abertura de MediaSource, o aparecimento imediato do catálogo e o tempo real de recarga.
+- Os tempos de startup permitirão separar `list_installed`, `sandbox_ensure`, `load_extensions`, `persist_variants` e `total`; o erro de saúde do FlareSolverr continua exigindo confirmação em runtime.
+- Nenhum instalador foi gerado. Nenhuma alteração em `main`, upstream ou repositórios originais; nenhum dado/banco do Suwayomi normal foi acessado ou alterado. Distribuição Windows permanece somente Setup `.exe`.
+
