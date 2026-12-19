@@ -4928,3 +4928,12 @@ A rodada se concentrou em reduzir trabalho concorrente especulativo, publicar re
 - O código de proteção contra capacidade desatualizada passou pelo CI do Moku; é necessário validar no app Windows a troca de diretório, abrir/fechar Downloads, iniciar lotes e confirmar comportamento do aviso com diferentes volumes.
 - Continua pendente medir CPU/RAM por processo (WebView, backend Go e JVM) em repouso e atividade; não declarar ganhos medidos antes da captura no Windows.
 - Nenhum instalador foi gerado. Nenhum upstream ou dado original, banco, backup ou cache Suwayomi foi modificado.
+
+
+## 63. Limitação restante: volume reportado para a guarda de downloads (19/12/2026)
+
+- A inspeção de `backend/internal/api/graph/storage.go` confirmou que `StorageInfo.freeBytes` e `totalBytes` são calculados com `diskStats(r.MediaDir)`.
+- A categoria `downloads`, por outro lado, mede `r.Dm.DownloadsDir()`; o backend também permite configurar `downloads_dir`/realocar Downloads para outro caminho. Se essa pasta estiver em **outro volume**, o `freeBytes` atual não representa a capacidade livre daquele volume.
+- Portanto, os checkpoints 60–62 corrigem consultas redundantes, coalescem leituras concorrentes, invalidam o cache após relocação e evitam usar um snapshot antigo antes de enfileirar. **Eles ainda não resolvem a diferença entre o volume de `MediaDir` e o volume de Downloads quando forem distintos.** A guarda pode continuar usando o espaço livre do volume de `MediaDir` nesse cenário.
+- Próxima correção de API recomendada: adicionar um campo explícito `downloadsFreeBytes` (medido por `diskStats(r.Dm.DownloadsDir())`) em `StorageInfo`, gerar novamente os modelos/servidor GraphQL e atualizar a query/tipos do Moku; usar esse campo apenas para `DownloadStore`/aviso de fila e manter `freeBytes` para o resumo geral de `MediaDir`. Incluir testes para paths diferentes e invalidação depois de relocate.
+- Não foi feita alteração de schema nem em arquivos gerados nesta etapa: a mudança atravessa gqlgen, modelo Go, servidor GraphQL, tipo/query TypeScript e testes; não deve ser feita por edição manual parcial. O código atual continua coberto pelos checks verdes citados na seção 62.
