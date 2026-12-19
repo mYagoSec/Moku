@@ -8,6 +8,7 @@
   import { resolvedCover } from "#lib/core/cover/coverResolver.ts";
   import Thumbnail               from "#lib/components/shared/manga/Thumbnail.svelte";
   import type { Manga, Source }  from "#lib/types/index.ts";
+  import type { FilterNode }     from "#lib/server-adapters/types.ts";
   import { loadCachedFilterOptions } from "#lib/components/browse/lib/filterOptionsCache.ts";
   import { t }                   from "#lib/i18n/index.svelte.ts";
   import { readTagSearchSnapshot, saveTagSearchSnapshot, clearTagSearchSnapshot } from "#lib/components/browse/lib/searchTabSessions.ts";
