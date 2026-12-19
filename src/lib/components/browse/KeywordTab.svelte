@@ -66,23 +66,34 @@
   let kw_localQuery     = $state(restoredKeywordSearch?.localQuery ?? "");
   let kw_pending        = $state(false);
   let kw_resultsEl: HTMLDivElement | undefined = $state();
-  const sourceRailPointers = new WeakMap<HTMLElement, HorizontalRailPointerState>();
+  const sourceRailPointers = new WeakMap<HTMLElement, {
+    state: HorizontalRailPointerState;
+    captureTarget: HTMLElement;
+  }>();
 
   function sourceRailPointerDown(event: PointerEvent) {
     if (event.button !== 0) return;
     const rail = event.currentTarget as HTMLElement;
+    // Capture on the actual card, not the rail container. Capturing the parent
+    // retargets pointerup/click to the rail and can prevent the card button
+    // from receiving its click handler.
+    const captureTarget = (event.target as HTMLElement).closest<HTMLElement>(".srchCard") ?? rail;
     sourceRailPointers.set(rail, {
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      startScrollLeft: rail.scrollLeft,
-      dragged: false,
+      state: {
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startScrollLeft: rail.scrollLeft,
+        dragged: false,
+      },
+      captureTarget,
     });
-    try { rail.setPointerCapture(event.pointerId); } catch { /* The rail may have been removed during navigation. */ }
+    try { captureTarget.setPointerCapture(event.pointerId); } catch { /* The card may have been removed during navigation. */ }
   }
 
   function sourceRailPointerMove(event: PointerEvent) {
     const rail = event.currentTarget as HTMLElement;
-    const state = sourceRailPointers.get(rail);
+    const tracked = sourceRailPointers.get(rail);
+    const state = tracked?.state;
     if (!state || state.pointerId !== event.pointerId) return;
     if (!state.dragged && !shouldStartHorizontalRailDrag(state.startX, event.clientX)) return;
     state.dragged = true;
@@ -93,8 +104,9 @@
 
   function sourceRailPointerUp(event: PointerEvent, suppressClick = true) {
     const rail = event.currentTarget as HTMLElement;
-    const state = sourceRailPointers.get(rail);
-    if (!state || state.pointerId !== event.pointerId) return;
+    const tracked = sourceRailPointers.get(rail);
+    const state = tracked?.state;
+    if (!state || !tracked || state.pointerId !== event.pointerId) return;
     sourceRailPointers.delete(rail);
     rail.classList.remove("sourceGroupGridDragging");
     if (state.dragged && suppressClick) {
@@ -102,7 +114,9 @@
       setTimeout(() => { delete rail.dataset.suppressNextCardClick; }, 0);
     }
     try {
-      if (rail.hasPointerCapture(event.pointerId)) rail.releasePointerCapture(event.pointerId);
+      if (tracked.captureTarget.hasPointerCapture(event.pointerId)) {
+        tracked.captureTarget.releasePointerCapture(event.pointerId);
+      }
     } catch { /* Pointer capture may already have been released by the browser. */ }
   }
 
