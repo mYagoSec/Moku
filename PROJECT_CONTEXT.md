@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 19/12/2026  
-**Estado atual:** Rodada de desempenho/funcionalidade 19/12/2026. Moku código funcional HEAD `a8d6a470d8b0bd592dcf468aabe4c4cd794ca798` (polling do downloader ocioso reduzido para 30 segundos, sem reatribuir status reativo inalterado e preservando Auto Retry opt-in); Actions de código #409 e documentação #404/#411/#412: success; #409 passou diagnóstico Svelte/TypeScript, traduções, testes unitários e build de produção, e #412 validou a sincronização documental. Moku `work/windows-desktop`: 492 commits à frente / 0 atrás de `main` após esta sincronização. Tsunagu código funcional HEAD `02718f4da204441fe69d9584f7544a295dbc5751` (fila de downloads orientada a eventos e manutenção ociosa do Moku Sync reduzida); Actions de código #332–#337: success, incluindo backend/vet/test/cross-compile e sandbox no push #336. PRs documentais #338–#341: success; #342–#344 ainda estavam em andamento na última consulta. Tsunagu `work/windows-desktop`: 333 commits à frente / 0 atrás de `main` após esta sincronização. MetadataBackfill permanece desligado por padrão com opt-in explícito; sandbox JVM usa timeout padrão de cinco minutos sem sobrescrever valores explícitos. As duas cópias de `PROJECT_CONTEXT.md` permanecem byte a byte idênticas. Não foi gerado instalador nem realizada medição real de CPU/RAM no Windows; nenhum dado original do Suwayomi, `main`, upstream ou repositórios originais foi alterado.
+**Estado atual:** Rodada de performance e confiabilidade 19/12/2026. Moku: implementação mais recente `f91894e2bc3f9a264b48c17386caf3fe0ba53d7a` (`perf(downloads): slow visible idle drawer polling`), com atualização a cada 1,5 s durante downloads ativos, 10 s no painel Downloads aberto e ocioso e 30 s no repouso normal ou janela oculta. Moku Desktop Validation #414 (run `50537171939`): **success** em diagnósticos Svelte/TypeScript, traduções, testes unitários e build de produção. Branch Moku `work/windows-desktop`: 495 commits à frente / 0 atrás de `main` antes desta atualização documental. Tsunagu: correção somente de teste `15aba1eb4f4433de6b5c4b9955ce32e776bf84a4` (`test(sandbox): wait for call guard cleanup`) torna determinística a confirmação de remoção do CallGuard após o handler terminar; CI anterior #343 identificou a corrida e as novas validações #346 (push) e #347 (PR #1) estavam na fila. PR #1 segue aberto como draft, base `main`, sem merge. Branch Tsunagu `work/windows-desktop`: 336 commits à frente / 0 atrás de `main` antes desta atualização documental. O CI verde do Moku não substitui testes manuais no Windows: ainda não existe medição real de CPU/RAM. Não foi gerado instalador; nenhum dado original do Suwayomi, `main`, upstream ou repositórios originais foi alterado.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -4776,3 +4776,28 @@ A rodada se concentrou em reduzir trabalho concorrente especulativo, publicar re
 - Tsunagu #332–#338: success em backend/cross-compile/sandbox; #339–#341 também concluíram success. Os PRs documentais #342–#344 estavam em execução na última consulta.
 - A validação estática não mede o consumo real no Windows. Próximo passo operacional: medir CPU/RAM durante 2–3 minutos com Moku aberto na Biblioteca, sem downloads, sem leitor e sem tarefas de atualização; comparar com fila vazia e downloader habilitado, e repetir com o painel Downloads aberto para verificar a cadência rápida intencional.
 - Nenhum instalador foi gerado. Nenhum dado original do Suwayomi foi acessado, importado, modificado ou sobrescrito. Nenhuma alteração em main, upstream ou repositórios originais.
+
+
+## 56. Polling do painel Downloads em repouso e correção da corrida no teste CallGuard (19/12/2026)
+
+### Moku — cadência do painel visível
+
+- A auditoria do fluxo encontrou uma condição remanescente: `drawerOpen` participava do booleano `busy`, embora a visibilidade do painel não signifique que exista trabalho de download. Com Downloads aberto e fila vazia, isso mantinha status, fila completa e consulta de armazenamento na cadência de 1,5 segundo.
+- O commit `f91894e2bc3f9a264b48c17386caf3fe0ba53d7a` — `perf(downloads): slow visible idle drawer polling` — separa atividade de download da visibilidade do painel. `tickStatus()` continua atualizando a fila quando o painel está aberto, mas só retorna atividade rápida quando existe download real ou um ciclo de conclusão a terminar.
+- A política pura `downloadPollInterval(hidden, active, drawerOpen)` centraliza as cadências: 1,5 s para download ativo; 10 s para o painel aberto sem trabalho; 30 s para repouso com painel fechado e janela oculta. Ao abrir o painel, `pollNow()` ainda executa imediatamente. Enfileiramento e demais ações manuais continuam chamando `poll()` diretamente. Auto Retry e a semântica da fila pausada foram preservados.
+- Novo teste unitário cobre as quatro combinações (atividade, painel aberto, repouso e janela oculta). A estimativa de frequência com painel aberto e vazio passa de 40 para 6 consultas de status por minuto (85% menos), calculada pelos intervalos do código; não é uma medição de CPU/RAM.
+- Moku Desktop Validation #414 (run `50537171939`, commit `f91894e`): **success**. Passaram diagnóstico Svelte/TypeScript, verificações de tradução, testes unitários e build de produção.
+
+### Tsunagu — tornar determinístico o teste do CallGuard
+
+- O sandbox CI #343 (run `50536406873`) falhou em `CallGuardTest.aClientDeadlineStopsTheHandlerOverRealGrpc()`: 51 testes concluídos, um falhou em `CallGuardTest.kt:139`, na asserção imediata `watchdog.activeCount() == 0`.
+- A ordem do teste explica a corrida: `handlerDone` é liberado dentro do `finally` do handler, antes de o `finally` do interceptor executar a remoção de `Active` do Watchdog. O teste podia observar esse pequeno intervalo, sem indicar falha no cancelamento do handler.
+- O commit `15aba1eb4f4433de6b5c4b9955ce32e776bf84a4` — `test(sandbox): wait for call guard cleanup` — espera até cinco segundos, em intervalos curtos, pela limpeza do Watchdog antes da asserção final. Não muda o comportamento de produção do backend.
+- As novas execuções #346 (push, run `50537277595`) e #347 (PR #1, run `50537284583`) estavam **queued** no momento deste registro. A correção só será considerada validada quando backend, compilação cruzada e Gradle/sandbox terminarem com sucesso.
+
+### Estado, segurança e próxima tarefa
+
+- As duas cópias deste `PROJECT_CONTEXT.md` são atualizadas com o mesmo conteúdo e devem permanecer byte a byte idênticas. README dos dois projetos foi lido, sem necessidade de alteração.
+- Moku #414 está verde; Tsunagu PR #1 permanece draft e sem merge. Nenhuma branch `main` foi usada como destino de escrita.
+- Ainda falta validar no Windows: medir CPU/RAM por processo com Biblioteca aberta e inativa, comparar Downloads fechado versus aberto e fila vazia, confirmar a transição ativo/pausado e o Auto Retry opt-in. Também é necessário confirmar o resultado das novas execuções Tsunagu #346/#347.
+- Nenhum instalador foi gerado. Nenhum teste manual Windows foi presumido. Nenhum banco, backup ou dado original do Suwayomi foi acessado, importado, modificado ou sobrescrito.
