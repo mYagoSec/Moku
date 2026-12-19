@@ -3443,3 +3443,28 @@ Nenhum dado original do Suwayomi foi alterado; nenhuma obra ou backup foi import
 2. Reorganizar os filtros da busca para ficarem junto dos controles Popular/Recent, preservando a lógica e a acessibilidade.
 3. Instrumentar as fases de instalação de extensões e separar tempo de download, validação, escrita e atualização do catálogo.
 4. Fazer uma rodada integrada de alternância Keyword/Popular/Tags, navegação rápida, reabertura de obra e repetição de sync; só depois consolidar uma compilação Windows.
+
+
+## 93. Sexta rodada — filtros da fonte alinhados a Popular/Recent (19/12/2026)
+
+### Moku — reorganização do cabeçalho da aba Fontes
+- O botão de filtros nativos saiu da faixa independente abaixo do seletor Popular/Recent e passou para a própria `sourceModeBar`, junto dos botões Popular/Recent e Ocultar salvos.
+- Painel de filtros, contagem, estado ativo, indicador de carregamento, erro e Retry preservados; a mudança é apenas de hierarquia visual e posicionamento.
+- A barra agora permite quebra de linha para larguras menores; a mensagem de erro possui limite de largura e ellipsis para não empurrar os demais controles.
+- Commit: `bd7558c048220bacf295c4bfe15afefbdc81979c`.
+- CI Moku #294 / run `50437054558`: **success** — Svelte/TypeScript, checagens de idioma, testes unitários e build de produção.
+
+### Investigação seguinte — instalação de extensões
+- Moku já possui amostras de desempenho locais para o catálogo instalado (`extensions.installed_catalog`) e para contagem da biblioteca (`extensions.library_counts`), além da medição por requisição GraphQL.
+- O caminho do backend está dividido: `Syncer.InstallExtension` valida o nome, procura o pacote, seleciona URL/formato, baixa e grava o arquivo e registra o caminho no banco. O resolver GraphQL depois garante o sandbox, carrega a extensão, persiste `supportsLatest` e notifica a atualização do catálogo.
+- Próximo passo é medir explicitamente cada estágio sem registrar URLs privadas, credenciais ou conteúdo do arquivo. A medição só no cliente cobre a mutação como um todo; a decomposição interna exige instrumentação do backend.
+
+### Tsunagu e segurança
+- Nenhuma alteração funcional no Tsunagu nesta rodada.
+- O CI Tsunagu #199 / run `50436930265` ainda estava executando backend e sandbox na última consulta; #197 concluiu com sucesso antes da atualização documental.
+- Nenhum instalador ou teste manual do Windows; dados originais do Suwayomi intocados; nenhum backup importado.
+
+### Próximas etapas
+1. Instrumentar tempo de download, registro do pacote, carregamento no sandbox e atualização do catálogo usando métricas locais seguras.
+2. Verificar a captura de erro GraphQL de abertura de obra e seguir a causa real com logs do ambiente.
+3. Validar a posição dos filtros em tamanhos de janela diferentes e alternância entre Popular/Recent/Busca; consolidar uma rodada integrada depois.
