@@ -718,3 +718,32 @@ Nenhum instalador normal foi gerado; nenhum dado ou banco original do Suwayomi f
 
 ### Próxima tarefa
 - Na próxima rodada integrada, abrir Biblioteca após inicialização limpa e comparar `library.load.primary`, `library.load.auxiliary` e `library.load`. Usar a diferença para decidir se o gargalo está no backend/paginação, consultas auxiliares ou processamento/renderização do frontend. Na mesma sessão, reproduzir a abertura de obra problemática e guardar amostras GraphQL/chapters e Backend Log das instalações de extensão.
+
+
+## 27. Build Moku Test integrada concluída — próxima validação manual (19/12/2026)
+
+### Instalador disponível
+- Windows Test Installer #17 / run `50450744952`: **success**, incluindo build Tauri e upload do artefato. Commit Moku empacotado: `b04112653be62128b17c85000527786a20966f10`; Tsunagu/sandbox fixados em `988d5e9d1e359e990d92bade3dc195b8ef66732c`.
+- Artefato `Moku-Test-Windows-x64-b04112653be62128b17c85000527786a20966f10`, 126.800.471 bytes, expira em 2 de janeiro de 2027. SHA-256 ZIP: `5b65a901d71237f45cfc6828811a28f7e4d2bd111a8b84d10ecfa5c245f5a530`.
+- ZIP baixado e hash local conferido. Contém `Moku Test_0.16.0_x64-setup.exe`, 127.063.920 bytes; PE signature validada. SHA-256 do EXE extraído: `df1b10e62fdb4057ab28c6c3d9bca690bbd08e724925e223aef8a6def5836858`.
+- Um aviso não fatal do NSIS informa que `choowHowToInstall` não tem string inglesa na tabela de idioma. O setup foi gerado e enviado apesar do aviso.
+- Moku CI #322 e Tsunagu CI #214–#216: **success**.
+
+### Isolamento estático confirmado
+- A configuração Windows define `Moku Test` e identificador `io.github.MokuProject.Moku.Test`.
+- O workflow compila com `MOKU_TEST_BUILD=1`.
+- `backend.rs` usa o diretório de configuração da aplicação de teste e uma subpasta `Tsunagu`, em vez de reutilizar a pasta compartilhada do backend normal. Isso confirma a separação configurada no código, mas precisa ser conferida em execução.
+- Nunca importar backup nem selecionar os dados da instalação original durante esta bateria.
+
+### Roteiro da validação integrada
+1. Instalar Moku Test lado a lado com o normal, confirmar nome e diretório de dados exclusivo.
+2. Testar Biblioteca (inicialização fria), obra problemática, inventário/carga de capítulos e retry.
+3. Testar Keyword, Popular e Tags; catálogo de extensões e variantes EN/PT-BR/All.
+4. Testar os caminhos de instalação do catálogo, URL externa e arquivo local.
+5. Copiar apenas Configurações → Desempenho → Copy JSON e Backend Log → Copy extension timings. Compartilhar ambos e o resultado/erro resumido.
+6. Decidir a próxima correção pelas métricas de `library.load.*`, `series.resolve_media_id`, `graphql.failure.*`, `series.metadata`, `series.chapter_inventory`, `extensions.*` e `extension_perf`. Uma build aprovada no CI não substitui esse teste manual.
+7. Agrupar correções e fazer a próxima compilação integrada após a coleta, sem gerar instalador para mudanças pequenas isoladas.
+
+### Segurança
+- Nenhuma validação manual do Windows foi presumida. A aplicação ainda não foi executada na máquina do usuário.
+- Dados, banco, backups e biblioteca original do Suwayomi não foram tocados. `main` e upstreams permanecem intocados.
