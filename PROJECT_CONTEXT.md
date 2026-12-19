@@ -3374,3 +3374,25 @@ Nenhum dado original do Suwayomi foi alterado; nenhuma obra ou backup foi import
 3. Reduzir o enriquecimento/pré-carregamento de Tags e medir cada fase da instalação de extensões antes de otimizar.
 4. Revisar busca Keyword/Popular em alternância de abas, restauração de sessão e digitação rápida.
 5. Gerar um instalador Windows só depois de agrupar as correções prioritárias; não criar instalador por commit pequeno.
+
+
+## 90. Terceira rodada — abertura antecipada da página de obra (19/12/2026)
+
+### Moku — metadados e capítulos carregados separadamente
+- `SeriesDetail.svelte` agora chama `loadSeriesMetadata()` para resolver e renderizar os metadados armazenados da obra sem aguardar a sincronização de capítulos.
+- Assim que os metadados chegam, a tela atualiza cabeçalho/estado da obra e inicia `seriesState.loadChapters(id)` em paralelo. A lista de capítulos continua usando o estado `loadingChapters` existente, inclusive o indicador de carregamento quando ainda não há capítulos.
+- `loadSeries()` foi preservada para outros fluxos que ainda precisam do contrato antigo (metadados + capítulos antes do retorno). A alteração foi restrita ao fluxo da página SeriesDetail.
+- Isso melhora o tempo até a página aparecer, mas não comprova nem corrige a causa-raiz de mensagens GraphQL específicas. O erro real do ambiente do usuário ainda precisa ser capturado. O fluxo de capítulos existente faz fallback para os capítulos armazenados quando a sincronização remota falha.
+- Commit: `e2b9f27977d7752ddd1b210bacceb131f291641c`.
+- CI Moku #274 / run `50435800740`: **success** em Svelte/TypeScript, checagens de idioma, testes unitários e build de produção.
+
+### Tsunagu, CI e segurança
+- Nenhuma alteração funcional no Tsunagu nesta rodada. O documento compartilhado foi sincronizado; o Actions #196 / `50435735480` ainda estava em execução na última consulta.
+- Sem instalador e sem teste de runtime no Windows nesta sessão.
+- Nenhum dado original do Suwayomi foi alterado; nenhum backup/biblioteca foi importado.
+
+### Próxima etapa
+1. Investigar o erro real da abertura com mensagem GraphQL completa e logs do Tsunagu, sem presumir falha da extensão ou do banco.
+2. Avaliar o pré-carregamento de gêneros/Tags: identificar se a hidratação global está competindo com navegação e busca, e só então alterar a política com testes.
+3. Instrumentar cada fase da instalação de extensões e reduzir o trabalho que roda antes de a interface estar utilizável.
+4. Validar alternância Keyword/Popular e restauração de sessão; depois mover filtros para a posição acordada junto de Popular/Recent.
