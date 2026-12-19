@@ -4525,3 +4525,31 @@ A rodada se concentrou em reduzir trabalho concorrente especulativo, publicar re
 - A CI mede correção e compilação, não o ganho real de CPU/RAM. A próxima validação manual isolada no Windows deve comparar pesquisa fria/quente, abertura de detalhe, inventário sincronizado e não sincronizado, e sincronização inicial de uma obra com centenas de capítulos. Capturar \`Settings → Performance → Copy JSON\` e Backend Log para separar consulta remota, gravação SQLite e renderização.
 - Não remover funcionalidades de tags, cache, busca ou inventário. A análise completa de capítulos faltantes permanece disponível sob interação deliberada; os dados de capítulos e progresso continuam completos.
 - Nenhum dado da instalação original do Suwayomi foi acessado, importado, modificado ou sobrescrito. Nenhum commit foi feito em \`main\`, upstream ou repositórios originais. Os dois arquivos de contexto devem continuar byte a byte idênticos.
+
+
+## 48. Reduzir trabalho automático em background para priorizar responsividade (19/12/2026)
+
+### Auditoria e decisão
+
+- O relato atualizado do usuário reforça a prioridade máxima: baixo consumo e resposta rápida também quando o aplicativo está parado na Biblioteca, sem sacrificar migração, pesquisa, capítulos disponíveis/ausentes ou leitura.
+- A Biblioteca Moku já mantém o conjunto completo carregado e virtualiza os cards/linhas montados na tela; capas fora da janela usam carregamento lazy. Não foi identificado um timer de atualização contínua da Biblioteca que explique, por si só, CPU alta em idle.
+- Foi confirmado um trabalho automático não essencial no Tsunagu: `config.Defaults()` definia `MetadataBackfill: true`; no startup, `server.go` chamava `metadataMgr.EnrichLibrary(life)`. Esse worker procura metadados/capas e tenta associações externas para obras ainda não vinculadas, além de completar nomes e tags. Ele pode continuar consumindo rede, SQLite e CPU depois que a tela já está utilizável.
+- A decisão é desativar esse enriquecimento em novas configurações por padrão. Uma opção explicitamente salva `metadata_backfill = true` continua habilitando o recurso; não sobrescrever configurações explícitas do usuário. A mudança não remove o recurso, não toca em capítulos, fontes, biblioteca importada nem dados do Suwayomi.
+
+### Tsunagu — implementação
+
+- Commit `456c5737722faa649c9c61f74de97dae50da4bcd` — `perf(config): disable automatic metadata backfill by default`: altera somente o default de `MetadataBackfill` para false.
+- Commit `df46752ea50173a37ffc3dcc38278814cf5a6856` — `test(config): preserve explicit metadata backfill opt-in`: adiciona teste que verifica default desligado e preservação do opt-in via `metadata_backfill = true` no TOML.
+- GitHub Actions do commit `df46752ea50173a37ffc3dcc38278814cf5a6856`: CI push #314 / run `50532856393` foi localizado em estado **queued** na última consulta. Não declarar a mudança aprovada até conferir o resultado terminal e seus jobs.
+
+### Limites da conclusão
+
+- O worker de metadados é um candidato real de trabalho desnecessário no repouso, mas não está demonstrado que seja a única causa do alto uso de CPU/RAM observado pelo usuário. É necessária medição em Windows para separar consumo do WebView, backend Go, JVM/sandbox, extensões e cache/imagens.
+- Configurações já gravadas explicitamente com `metadata_backfill = true` continuam ativas por escolha/configuração prévia; o código não altera o arquivo de configuração do usuário. Configurações sem essa chave passam a herdar o novo default desligado.
+- Nenhum instalador foi gerado. Nenhuma base ou conteúdo original do Suwayomi foi acessado, modificado, importado ou sobrescrito. Nenhuma alteração em `main`, upstream ou repositórios originais.
+
+### Próxima tarefa
+
+- Conferir o resultado completo do Actions #314 (build/vet/test, cross-compile e sandbox, conforme jobs do workflow). Se passar, seguir com auditoria focada dos trabalhos automáticos restantes durante idle e medir o consumo do Windows com a instalação isolada já existente; não gerar Setup por esta mudança pequena.
+- A próxima validação funcional integrada deve conferir a configuração efetiva `metadata_backfill`, além de pesquisa global/por fonte, primeira abertura e reabertura de obra, inventário de capítulos sincronizado/não sincronizado, leitor e migração. O teste de capítulos faltantes deve preservar a distinção entre dados incompletos e zero real.
+- Manter o foco em remover trabalho redundante comprovado, não adicionar recursos de diagnóstico ou funcionalidades que o usuário não pediu. As duas cópias deste documento devem permanecer byte a byte idênticas.
