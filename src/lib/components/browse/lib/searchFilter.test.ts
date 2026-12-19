@@ -2,6 +2,7 @@ import { orderKeywordSources, rankSearchResultsByTitle } from "#lib/components/b
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { reconcileShuffledOrder, shuffleItems } from "#lib/components/browse/lib/shuffle.ts";
+import { runConcurrent } from "#lib/components/browse/lib/searchFilter.ts";
 import {
   buildTagSearchPlans,
   isNativeTagFilterAuthoritative,
@@ -11,7 +12,6 @@ import {
   needsTagSearchDetails,
   matchesTagSearchResult,
   takeFairSourceTasks,
-  runConcurrent,
 } from "#lib/components/browse/lib/tagSearch.ts";
 
 test("AND queries one candidate tag and verifies every selected tag", () => {
