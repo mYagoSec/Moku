@@ -13,6 +13,9 @@
 </script>
 
 <script lang="ts">
+  import { onMount } from "svelte";
+  import { nextMenuItemIndex } from "#lib/core/ui/menuNavigation.ts";
+
   interface Props {
     x:       number;
     y:       number;
@@ -28,6 +31,8 @@
   let pos      = $state({ left: 0, top: 0 });
   let subOpen  = $state(-1);
   let subEls   = $state<(HTMLDivElement | null)[]>([]);
+  let subFocused = $state(-1);
+  let previousFocus: HTMLElement | null = null;
 
   const actionable = $derived(
     items
@@ -77,46 +82,141 @@
     });
   });
 
+  function mainButton(index: number): HTMLButtonElement | null {
+    return el?.querySelector<HTMLButtonElement>(`[data-menu-item-index="${index}"]`) ?? null;
+  }
+
+  function focusMain(index: number): void {
+    if (index < 0) {
+      focused = -1;
+      requestAnimationFrame(() => el?.focus());
+      return;
+    }
+    focused = index;
+    subFocused = -1;
+    requestAnimationFrame(() => mainButton(index)?.focus());
+  }
+
+  function submenuButtons(): HTMLButtonElement[] {
+    const submenu = subOpen >= 0 ? subEls[subOpen] : null;
+    return submenu ? Array.from(submenu.querySelectorAll<HTMLButtonElement>(".item:not(:disabled)")) : [];
+  }
+
+  function focusSubmenu(index: number): void {
+    const buttons = submenuButtons();
+    if (!buttons.length) return;
+    subFocused = index;
+    requestAnimationFrame(() => buttons[subFocused]?.focus());
+  }
+
+  function openSubmenu(index: number, moveFocus: boolean): void {
+    const item = items[index];
+    if (!item || "separator" in item || !item.children?.length) return;
+    focused = index;
+    subOpen = index;
+    subFocused = -1;
+    if (moveFocus) requestAnimationFrame(() => focusSubmenu(0));
+  }
+
+  function closeMenu(restoreFocus = true): void {
+    const target = previousFocus;
+    onClose();
+    if (restoreFocus && target?.isConnected) {
+      requestAnimationFrame(() => {
+        if (target.isConnected) target.focus();
+      });
+    }
+  }
+
+  onMount(() => {
+    previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const frame = requestAnimationFrame(() => {
+      if (actionable.length) focusMain(actionable[0]);
+      else el?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  });
+
   function onMouseDown(e: MouseEvent) {
     const inMain = el?.contains(e.target as Node);
     const inSub  = subOpen >= 0 && subEls[subOpen]?.contains(e.target as Node);
-    if (!inMain && !inSub) onClose();
+    if (!inMain && !inSub) closeMenu(false);
   }
 
   function onTouchStartOutside(e: TouchEvent) {
     const inMain = el?.contains(e.target as Node);
     const inSub  = subOpen >= 0 && subEls[subOpen]?.contains(e.target as Node);
-    if (!inMain && !inSub) onClose();
+    if (!inMain && !inSub) closeMenu(false);
+  }
+
+  function onFocusIn(e: FocusEvent) {
+    if (!el?.contains(e.target as Node)) closeMenu(false);
   }
 
   function onKey(e: KeyboardEvent) {
+    if (!el?.contains(document.activeElement)) return;
+    const activeSubmenu = subOpen >= 0 && !!subEls[subOpen]?.contains(document.activeElement);
+    const mainKeys = ["ArrowDown", "ArrowUp", "Home", "End"];
+
     if (e.key === "Escape") {
       e.stopPropagation();
-      if (subOpen >= 0) { subOpen = -1; } else { onClose(); }
+      if (activeSubmenu || subOpen >= 0) {
+        const parent = subOpen;
+        subOpen = -1;
+        focusMain(parent);
+      } else if (el?.contains(document.activeElement)) {
+        closeMenu();
+      }
       return;
     }
-    if (e.key === "ArrowDown") {
+
+    if (activeSubmenu) {
+      if (mainKeys.includes(e.key)) {
+        e.preventDefault();
+        const buttons = submenuButtons();
+        const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
+        const next = e.key === "Home"
+          ? 0
+          : e.key === "End"
+            ? buttons.length - 1
+            : nextMenuItemIndex(current, buttons.map((_, index) => index), e.key === "ArrowDown" ? 1 : -1);
+        focusSubmenu(next);
+        return;
+      }
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        const parent = subOpen;
+        subOpen = -1;
+        focusMain(parent);
+      }
+      return;
+    }
+
+    if (mainKeys.includes(e.key)) {
       e.preventDefault();
-      const cur = actionable.indexOf(focused);
-      focused = actionable[(cur + 1) % actionable.length] ?? actionable[0];
+      const next = e.key === "Home"
+        ? actionable[0] ?? -1
+        : e.key === "End"
+          ? actionable[actionable.length - 1] ?? -1
+          : nextMenuItemIndex(focused, actionable, e.key === "ArrowDown" ? 1 : -1);
+      focusMain(next);
       return;
     }
-    if (e.key === "ArrowUp") {
+
+    if (e.key === "ArrowLeft" && subOpen >= 0) {
       e.preventDefault();
-      const cur = actionable.indexOf(focused);
-      focused = actionable[(cur - 1 + actionable.length) % actionable.length] ?? actionable[0];
+      const parent = subOpen;
+      subOpen = -1;
+      focusMain(parent);
       return;
     }
+
     if (e.key === "ArrowRight" && focused >= 0) {
-      const item = items[focused] as MenuItem;
-      if (item?.children?.length) { subOpen = focused; return; }
-    }
-    if (e.key === "ArrowLeft") { subOpen = -1; return; }
-    if (e.key === "Enter" && focused >= 0) {
-      e.preventDefault();
-      const item = items[focused] as MenuItem;
-      if (item?.children?.length) { subOpen = focused; return; }
-      if (item && !item.disabled) { item.onClick(); onClose(); }
+      const item = items[focused];
+      if (item && !("separator" in item) && item.children?.length) {
+        e.preventDefault();
+        openSubmenu(focused, true);
+      }
     }
   }
 
@@ -124,10 +224,12 @@
     document.addEventListener("mousedown",  onMouseDown,         true);
     document.addEventListener("touchstart", onTouchStartOutside, true);
     document.addEventListener("keydown",    onKey,               true);
+    document.addEventListener("focusin",     onFocusIn,           true);
     return () => {
       document.removeEventListener("mousedown",  onMouseDown,         true);
       document.removeEventListener("touchstart", onTouchStartOutside, true);
       document.removeEventListener("keydown",    onKey,               true);
+      document.removeEventListener("focusin",     onFocusIn,           true);
     };
   });
 </script>
@@ -148,14 +250,22 @@
           class:disabled={mi.disabled}
           class:focused={focused === i}
           class:has-sub={hasSub}
+          data-menu-item-index={i}
+          role="menuitem"
+          aria-haspopup={hasSub ? "menu" : undefined}
+          aria-expanded={hasSub ? subOpen === i : undefined}
           disabled={mi.disabled}
           onclick={() => {
             if (mi.disabled) return;
-            if (hasSub) { subOpen = subOpen === i ? -1 : i; return; }
-            mi.onClick(); onClose();
+            if (hasSub) {
+              if (subOpen === i) { subOpen = -1; focusMain(i); }
+              else openSubmenu(i, true);
+              return;
+            }
+            mi.onClick(); closeMenu();
           }}
+          onfocus={() => { focused = i; }}
           onmouseenter={() => { if (!mi.disabled) { focused = i; subOpen = hasSub ? i : -1; } }}
-          onmouseleave={() => { focused = -1; }}
         >
           <span class="icon" class:icon-danger={mi.danger}>
             {#if mi.icon}<mi.icon size={13} weight="light" />{/if}
@@ -164,19 +274,23 @@
           {#if hasSub}<span class="sub-arrow">›</span>{/if}
         </button>
         {#if hasSub && subOpen === i}
-          <div bind:this={subEls[i]} class="menu submenu" role="menu" tabindex="-1"
+          <div bind:this={subEls[i]} class="menu submenu" role="menu" tabindex="-1" aria-label={mi.label}
             onmouseenter={() => { subOpen = i; }}>
             {#each mi.children as child}
               {#if "separator" in child}
                 <div class="sep"></div>
               {:else}
                 {@const sc = child as MenuItem}
+                {@const subIndex = mi.children!.slice(0, mi.children!.indexOf(child)).filter(entry => !("separator" in entry) && !(entry as MenuItem).disabled).length}
                 <button
                   class="item"
+                  role="menuitem"
+                  data-submenu-action-index={subIndex}
                   class:danger={sc.danger}
                   class:disabled={sc.disabled}
                   disabled={sc.disabled}
-                  onclick={() => { if (!sc.disabled) { sc.onClick(); onClose(); } }}
+                  onclick={() => { if (!sc.disabled) { sc.onClick(); closeMenu(); } }}
+                  onfocus={() => { subFocused = subIndex; }}
                 >
                   <span class="icon" class:icon-danger={sc.danger}>
                     {#if sc.icon}<sc.icon size={13} weight="light" />{/if}
@@ -225,6 +339,7 @@
   .item:hover:not(.disabled), .item.focused:not(.disabled) { background: var(--bg-overlay); color: var(--text-primary); }
   .item.danger { color: var(--color-error); }
   .item.danger:hover:not(.disabled), .item.danger.focused:not(.disabled) { background: var(--color-error-bg); }
+  .item:focus-visible:not(.disabled) { outline: 2px solid var(--accent); outline-offset: -2px; }
   .item.disabled { opacity: 0.3; cursor: default; pointer-events: none; }
   .icon { display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; flex-shrink: 0; color: var(--text-faint); border-radius: var(--radius-sm); }
   .icon-danger { color: var(--color-error); opacity: 0.7; }
