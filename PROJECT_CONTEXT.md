@@ -4222,3 +4222,56 @@ Nenhum instalador gerado nesta etapa.
 - Portanto, quando for autorizada/decidida a próxima build integrada, o pin em `.github/workflows/windows-test-build.yml` deverá apontar para `0af6788f88f14038bf0e6d2061e3a5adbaa686ad`, não para `4b38...` do Setup #18 nem para o ancestral `43811305`.
 - Não alterar o workflow nem disparar instalador neste momento: a validação CI do commit `0af6788` ainda está em andamento, e a build deve continuar agrupada com a correção funcional apoiada pelas métricas reais.
 
+## 42. Regressão GraphQL de MediaSource, recarga de extensões e telemetria de startup (19/12/2026)
+
+### Evidência recebida do Moku Test #18
+
+- O Backend Log copiado pelo usuário mostrou repetidamente `unknown field "sourceId"` e panic em `executionContext._MediaSource` dentro de `backend/internal/api/graph/generated.go`, durante a serialização da lista `MediaSource`.
+- Causa-raiz confirmada no histórico: o commit Tsunagu `b9199ee53c0e9957d0ede42e7dfcedc974d550f5` adicionou `sourceId`, `extensionIconUrl` e `extensionLang` ao schema/modelo, mas não regenerou o serializador GraphQL.
+- A saída foi regenerada com a versão de gqlgen fixada pelo próprio backend. O workflow de uso único foi removido pelo próprio commit ao final da execução; não permanece em `.github/workflows`.
+- Commit de geração Tsunagu: `b745289a83454f38840d9cf0bd6245370a486173`. O novo `generated.go` contém os três campos e seus serializadores.
+- Adicionado teste GraphQL end-to-end em `backend/internal/api/graph/media_source_graphql_test.go`, cobrindo os três campos na resposta real do servidor gqlgen. PR CI #270 / run `50498995436`, commit `9087d4567c9f492592749a3fb26d94a88187e5e0`: backend e sandbox concluídos com sucesso.
+- O panic de `MediaSource` não é hipótese e não depende da telemetria: o código gerado anterior estava efetivamente desatualizado. O Setup #18 contém essa saída antiga; somente uma build integrada posterior a incluirá.
+
+### FlareSolverr — contenção de espera, causa de health ainda não comprovada
+
+- O usuário também reportou FlareSolverr gerenciado sem responder ao `/health` dentro do timeout original de 45 segundos, com tentativas e backoff de 2s/4s. A implementação usa o endpoint correto `/health`.
+- A revisão da versão oficial FlareSolverr v3.5.2 mostrou que o serviço faz pré-inicialização do Chrome/WebDriver antes de abrir o endpoint HTTP. Isso pode ultrapassar 45 segundos em uma máquina lenta, mas o log disponível não identifica por que o processo específico do usuário não ficou saudável. Não registrar isso como causa-raiz comprovada.
+- Tsunagu commits `d2329573c5c918071a7c9bcf14f0c3c4ae797cdf` e `2861380ff1ed38514c59dd988d7b7e2530944de2`: ampliado o prazo do health check/startup gerenciado para 120s; cada requisição que aguarda o serviço tem limite independente de 45s; se uma falha de startup já é conhecida e não há processo/download em andamento, a requisição retorna erro genérico em vez de esperar os ciclos de retry.
+- Foram adicionados testes para erro de startup já conhecido e timeout individual. O CI push #262 / run `50498872803` passou em backend e sandbox para a alteração de import; a validação consolidada da branch atual continua sendo #287/#288. Não afirmar que o FlareSolverr já inicia com sucesso no Windows: falta testar a próxima build integrada.
+
+### Recarga duplicada de extensões — causa e correção
+
+- O log mostrou `reloading 3 installed extensions` no início e `reloaded installed extensions in 2m15s` ao fim. Nesse intervalo, uma consulta GraphQL permaneceu aberta por `1m55s`.
+- A causa do bloqueio foi confirmada no código: o backend já carregava em lote as extensões instaladas em background no startup, enquanto `InstalledExtensions` chamava `Sc.Ensure` e tentava carregar as mesmas variantes novamente. O mutex mantido durante a chamada gRPC podia prender consultas concorrentes; o sandbox também serializa operações por pacote.
+- `SupervisedClient.ReadyClient()` foi adicionado para consultar o cliente do sandbox sem iniciar/esperar o JVM. `InstalledExtensions` agora devolve os dados persistidos sem aguardar o boot; só faz fallback de carregamento quando o sandbox já está pronto.
+- O resolver compartilha a reserva dos IDs de extensões carregadas/tentadas. O servidor faz a leitura rápida do snapshot antes de aceitar requisições, reserva os IDs que serão carregados e executa a carga única em background. Se a carga falhar, remove as reservas para permitir retry; quando termina, notifica `ExtensionsChanged()` para atualizar o catálogo. O mutex do resolver não fica retido durante a chamada gRPC.
+- Testes adicionados para `ReadyClient` antes/depois do boot e para `InstalledExtensions` não bloquear quando o sandbox externo está indisponível. O segundo teste usa um host externo inalcançável e timeout de 2s; o comportamento anterior aguardaria a conexão, enquanto a nova consulta deve terminar antes de 500ms.
+- Teste de encerramento corrigido: `newFakeSupervised` já registra `t.Cleanup(sc.Shutdown)`; remover o `defer sc.Shutdown()` adicional evita duplo fechamento de canal no helper de teste.
+
+### Telemetria da recarga inicial
+
+- Tsunagu registra agora eventos locais `extension_perf operation=startup` para `list_installed`, `sandbox_ensure`, `load_extensions`, `persist_variants` e `total`, cada um com duração e status fixos. Nenhum nome de pacote, caminho, URL ou conteúdo é incluído.
+- Moku aceita esses cinco estágios no exportador filtrado `Copy performance timings`; foi adicionado teste que valida a inclusão dos estágios e rejeita estágio não permitido.
+- Moku Desktop Validation #353 / run `50499912805`, HEAD de Moku `abd15028102a8d8a73573a6d70e8db33a907da2e`: **success** em diagnósticos Svelte/TypeScript, i18n, testes e build de produção.
+- Na próxima build integrada, a captura poderá distinguir quanto tempo é gasto em iniciar o sandbox, executar a carga dos três JARs e persistir variantes, em vez de mostrar apenas os 2m15 totais.
+
+### CI consolidado do HEAD atual do Tsunagu
+
+- HEAD atual: `a8d7406eaa0aa3fe61ca2de2515eb07aa8114f02`.
+- Push #287 / run `50500154867`: sandbox/Gradle **success**; backend `build / vet / test` **success**; cross-compile ainda em execução na última captura.
+- PR #288 / run `50500162065`: sandbox/Gradle **success**; backend `build / vet / test` **success**; cross-compile ainda em execução na última captura.
+- Runs intermediários que falharam foram diagnosticados:
+  - #273–#277 incluíram commits parciais da migração do helper de startup; o #277 falhou porque a chamada antiga ainda não passava o snapshot de extensões. A chamada foi corrigida em `6286e8aa5f2b4654041cd3b782938c0191ee9615`.
+  - #278, #280 e #283 incluíram o teste que encerrava duas vezes o mesmo `SupervisedClient`; a causa foi corrigida em `11e27c1ae66ac5cf21fd53efd750bab0ae4ef301`.
+  - O HEAD #a8 adiciona ainda um cenário mais forte para o teste de catálogo não bloqueante. É #287/#288 que devem determinar a aprovação final da branch.
+- Não considerar o Tsunagu integralmente verde até o cross-compile terminar com sucesso nos dois workflows.
+
+### Build integrada e segurança dos dados
+
+- O workflow Windows do Moku ainda fixa o Tsunagu antigo de Setup #18 (`4b38a4907a0f15e7301f18a18dd349b326761e9a`). Não alterar o pin ainda: quando a validação do HEAD atual estiver completa e a próxima build integrada for deliberada, atualizar o pin para o Tsunagu validado mais recente (no momento deste registro, `a8d7406eaa0aa3fe61ca2de2515eb07aa8114f02`).
+- Não gerar Setup apenas para esta telemetria. A próxima build deve agrupar a geração GraphQL corrigida, a recarga sem duplicação, o limite FlareSolverr, o cancelamento de downloads e os diagnósticos de startup. Distribuição Windows continua somente Setup `.exe`.
+- Comparação com `main` no momento deste registro: Moku 434 à frente / 0 atrás; Tsunagu 293 à frente / 0 atrás.
+- `PROJECT_CONTEXT.md` permanece byte a byte idêntico nos dois forks. Nenhum commit em `main`, upstream ou repositórios originais; nenhum dado/banco da instalação original do Suwayomi foi acessado ou alterado.
+- Nenhum instalador foi gerado nesta etapa.
+
