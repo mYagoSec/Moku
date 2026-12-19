@@ -694,13 +694,13 @@ Nenhum instalador normal foi gerado; nenhum dado ou banco original do Suwayomi f
 
 ## 25. Telemetria de instalações externas e sideload por arquivo (19/12/2026)
 
-- Tsunagu commit `988d5e9d1e359e990d92bade3dc195b8ef66732c` completa a medição de instalação:
+- Tsunagu commit `988d5e9d1e359e990d92bade3dc195b8ef66732c` completa a medição:
   - URL externa: temporário, download, inspeção no sandbox, repositório sideload e gravação no banco.
-  - Upload de arquivo REST: multipart, temporário, escrita, sandbox ensure e registro; a rotina de sideload mede também inspeção, repositório e banco.
-- Novos logs continuam usando apenas operação, etapa, duração e sucesso/erro; sem URL, nome de arquivo, caminho, pacote ou conteúdo.
-- CI #206 / run `50439390591` (push) e #207 / run `50439394887` (PR): sandbox passou; backend `build / vet / test` ainda em execução e cross-compile pendente na última verificação.
-- Não considerar a cobertura completa validada até os dois workflows concluírem.
-- Sem alteração funcional da instalação, sem instalador, sem teste manual Windows e sem alteração dos dados do Suwayomi.
+  - Upload de arquivo REST: multipart, temporário, escrita, sandbox ensure e registro; a rotina sideload mede também inspeção, repositório e banco.
+- Logs registram somente operação, etapa, duração e sucesso/erro; não incluem URL, nome de arquivo, caminho, pacote ou conteúdo.
+- CI push #206 / run `50439390591` e PR #207 / run `50439394887`: **success** em backend `build / vet / test`, cross-compile e sandbox Gradle.
+- CI dos documentos Moku #305 / `50439716385` e Tsunagu #208 / `50439724549`: **success**.
+- Commit de código validado por CI; execução real e tempos de instalação ainda não foram medidos no Windows. Nenhum instalador criado, nenhum teste manual alegado e os dados originais do Suwayomi permanecem intocados.
 
 ### Próxima tarefa
-- Fechar CI #206/#207 e então coletar medidas reais dos três caminhos de instalação. Ajustar gargalos com dados, não com suposição.
+- Na próxima build integrada de teste, usar os três fluxos (catálogo, URL externa e arquivo local) e comparar `extension_perf` do Backend Log com as amostras cliente em Configurações → Desempenho. Aproveitar a mesma rodada para reproduzir a abertura de uma obra problemática e correlacionar `series.resolve_media_id`, `graphql.failure.*`, `series.metadata` e `series.chapter_inventory`. Corrigir a causa indicada pelos dados, sem suposições e sem gerar instalador para cada ajuste pequeno.
