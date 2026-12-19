@@ -264,6 +264,12 @@ test("exports only allowlisted repository sync timings and strips unrelated log 
     "repository_sync_perf stage=fetch_indexes duration_ms=3 count=1 failures=0 status=success concurrency=99",
     "ordinary backend line containing repository_sync_perf but not a supported event",
     "extension_perf operation=install stage=package_lookup duration_ms=42 status=success package=private",
+    "extension_perf operation=startup stage=list_installed duration_ms=4 status=success",
+    "extension_perf operation=startup stage=sandbox_ensure duration_ms=900 status=success",
+    "extension_perf operation=startup stage=load_extensions duration_ms=120000 status=success",
+    "extension_perf operation=startup stage=persist_variants duration_ms=18 status=success",
+    "extension_perf operation=startup stage=total duration_ms=120922 status=success",
+    "extension_perf operation=startup stage=private duration_ms=999 status=success",
   ], "2026-12-19T00:00:00.000Z");
 
   assert.ok(reportText);
@@ -271,7 +277,7 @@ test("exports only allowlisted repository sync timings and strips unrelated log 
   assert.equal(report.schemaVersion, 1);
   assert.equal(report.source, "Tsunagu backend performance timings");
   assert.equal(report.generatedAt, "2026-12-19T00:00:00.000Z");
-  assert.equal(report.eventCount, 5);
+  assert.equal(report.eventCount, 10);
   assert.deepEqual(report.repositorySyncEntries, [
     { operation: "repository_sync", stage: "list_repositories", durationMs: 2, count: 8, failures: 0, status: "success", concurrency: 4 },
     { operation: "repository_sync", stage: "fetch_indexes", durationMs: 1200, count: 7, failures: 1, status: "partial", concurrency: 4 },
@@ -280,9 +286,16 @@ test("exports only allowlisted repository sync timings and strips unrelated log 
   ]);
   assert.deepEqual(report.extensionEntries, [
     { operation: "install", stage: "package_lookup", durationMs: 42, status: "success" },
+    { operation: "startup", stage: "list_installed", durationMs: 4, status: "success" },
+    { operation: "startup", stage: "sandbox_ensure", durationMs: 900, status: "success" },
+    { operation: "startup", stage: "load_extensions", durationMs: 120000, status: "success" },
+    { operation: "startup", stage: "persist_variants", durationMs: 18, status: "success" },
+    { operation: "startup", stage: "total", durationMs: 120922, status: "success" },
   ]);
   assert.equal(isBackendPerformanceEvent("repository_sync_perf stage=fetch_indexes duration_ms=12 count=2 failures=0 status=success concurrency=4"), true);
   assert.equal(isBackendPerformanceEvent("repository_sync_perf stage=private duration_ms=12 count=2 failures=0 status=success concurrency=4"), false);
+  assert.equal(isBackendPerformanceEvent("extension_perf operation=startup stage=load_extensions duration_ms=12 status=success"), true);
+  assert.equal(isBackendPerformanceEvent("extension_perf operation=startup stage=private duration_ms=12 status=success"), false);
   assert.equal(reportText.includes("private"), false);
   assert.equal(reportText.includes("https://"), false);
 });
