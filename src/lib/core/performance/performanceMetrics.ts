@@ -382,7 +382,7 @@ const REPOSITORY_SYNC_PERFORMANCE_STATUSES = new Set([
 
 /** Parses only fixed, low-sensitivity repository-sync timing fields. */
 function parseRepositorySyncPerformanceEvent(line: string): RepositorySyncPerformanceEntry | null {
-  const match = /(?:^|\\s)repository_sync_perf stage=([a-z][a-z0-9_]*) duration_ms=(\\d{1,12}) count=(\\d{1,9}) failures=(\\d{1,9}) status=([a-z_]+) concurrency=(\\d{1,3})(?:\\s|$)/.exec(line);
+  const match = /(?:^|\s)repository_sync_perf stage=([a-z][a-z0-9_]*) duration_ms=(\d{1,12}) count=(\d{1,9}) failures=(\d{1,9}) status=([a-z_]+) concurrency=(\d{1,3})(?:\s|$)/.exec(line);
   if (!match) return null;
   const [, stage, durationText, countText, failuresText, status, concurrencyText] = match;
   if (!stage || !durationText || !countText || !failuresText || !status || !concurrencyText) return null;
