@@ -212,10 +212,10 @@ import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourc
     pulledMediaId = id
     try {
       trackLinks = await tsunagu.pullTracker(id)
-      // Let the first list appear immediately. Only make a second local read when
-      // tracker sync actually left numbered chapters unread within its progress.
-      await initialChapterLoad
-      if (trackerSyncNeedsChapterRefresh(seriesState.chaptersFor(id), trackLinks)) {
+      // A cache hit may predate a source sync, so retain the confirmation read
+      // unless the first request actually refreshed the backend inventory.
+      const firstLoadRefreshedBackend = await initialChapterLoad
+      if (!firstLoadRefreshedBackend || trackerSyncNeedsChapterRefresh(seriesState.chaptersFor(id), trackLinks)) {
         await seriesState.loadChapters(id, true)
       }
     } catch (e) {

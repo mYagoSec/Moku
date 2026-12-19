@@ -157,13 +157,14 @@ class SeriesStore {
     force = false,
     syncMode: ChapterSyncMode = 'never',
     chaptersSyncedAt?: string | null,
-  ): Promise<void> {
+  ): Promise<boolean> {
     if (!force && this.#isFresh(mediaId)
       && !shouldSyncRemoteChapterInventory(syncMode, this.chaptersFor(mediaId).length, chaptersSyncedAt)) {
       recordPerformanceSample('series.chapter_inventory', 0, 'cache_hit')
-      return
+      return false
     }
 
+    let loadedFromBackend = false
     const finishMeasurement = startPerformanceSpan('series.chapter_inventory')
     let measurementStatus: 'success' | 'error' | 'cancelled' | 'partial' = 'success'
 
@@ -190,7 +191,7 @@ class SeriesStore {
           chapters = await tsunagu.syncChapters(mediaId)
           storedChapters = chapters
         } catch (error) {
-          if (ctrl.signal.aborted) { measurementStatus = 'cancelled'; return }
+          if (ctrl.signal.aborted) { measurementStatus = 'cancelled'; return false }
           syncError = error
           measurementStatus = 'partial'
           storedChapters = await tsunagu.chapters(mediaId)
@@ -204,17 +205,18 @@ class SeriesStore {
             // Older servers without source sync metadata use the local list as a fallback.
             chapters = await tsunagu.syncChapters(mediaId)
           } catch (error) {
-            if (ctrl.signal.aborted) { measurementStatus = 'cancelled'; return }
+            if (ctrl.signal.aborted) { measurementStatus = 'cancelled'; return false }
             syncError = error
             measurementStatus = 'partial'
             chapters = storedChapters
           }
         }
       }
-      if (ctrl.signal.aborted) { measurementStatus = 'cancelled'; return }
+      if (ctrl.signal.aborted) { measurementStatus = 'cancelled'; return false }
 
       const readingProgress = readingProgressFromChapters(chapters)
       this.#setChapters(mediaId, applyProgress(chapters.map((c, i) => mapChapter(c, mediaId, i)), readingProgress))
+      loadedFromBackend = true
       void this.#loadResumePoint(mediaId)
 
       if (syncError) {
@@ -225,7 +227,7 @@ class SeriesStore {
         this.#errors = new Map(this.#errors).set(mediaId, msg)
       }
     } catch (e: unknown) {
-      if ((e as { name?: string }).name === 'AbortError') { measurementStatus = 'cancelled'; return }
+      if ((e as { name?: string }).name === 'AbortError') { measurementStatus = 'cancelled'; return false }
       measurementStatus = 'error'
       const info = sourceErrorInfo(e)
       const msg = info
@@ -244,6 +246,7 @@ class SeriesStore {
         this.#pruneChapterCache()
       }
     }
+    return loadedFromBackend
   }
 
   #touchChapterCache(mediaId: string) {
