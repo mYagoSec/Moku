@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 18/12/2026  
-**Estado atual:** Moku Test #16 / run `50417227322` foi concluído com **success** e publicou artefato Windows x64 de 126.795.844 bytes, compilado com Tsunagu `b9d4abdf`; o usuário testou esse build e relatou regressões bloqueantes: carregamento muito lento, busca global sem resultados/até ~3 min, detalhe de obra falhando, inventário de capítulos indisponível e tags lentas. Causa de idioma confirmada no catálogo de extensões: a tela de instalação aplica indevidamente as preferências globais de idioma; `All` continua sendo uma variante exata no código de busca, conforme decisão anterior. Auditoria também encontrou concorrência não limitada na Keyword, Popular continuando enquanto a pesquisa é digitada e consultas remotas de inventário disparadas pelos cards. A origem exata dos erros `internal system error`/`could not load series` ainda exige logs do Moku Test. Nenhuma obra foi adicionada/importada e a biblioteca original do Suwayomi não foi tocada. Correções propostas estão registradas na seção 87 e no plano complementar seção 15; nenhum código funcional foi alterado nesta etapa.
+**Estado atual:** Moku Test #16 foi gerado com sucesso usando Tsunagu `b9d4abdf`; usuário reportou falhas bloqueantes em busca, extensões, detalhes e inventário. Diagnóstico e feedback registrados na seção 87/plano seção 15. Implementada primeira rodada no Moku: catálogo de extensões agora mostra variantes independentemente dos idiomas globais, preservando ordenação e filtro local; busca Keyword usa worker pool com concorrência máxima 4 e notifica o pai imediatamente para cancelar/resetar Popular enquanto a consulta está ativa. Testes novos/atualizados cobrem agrupamento de variantes, limite de concorrência e cancelamento. Último CI funcional relevante #266 / run `50435115816` ainda estava **pending/queued** na última consulta; #261 falhou por expectativa de ordem incorreta no teste, já corrigida no commit `1424353a`. Nenhum instalador novo foi gerado. A correção de detalhe/abertura e inventário permanece pendente; nenhuma obra foi adicionada/importada e dados originais do Suwayomi seguem intactos.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -3314,3 +3314,36 @@ Nenhum instalador foi declarado válido nesta etapa; nenhum repositório upstrea
 ### Limite desta investigação
 - Código e workflows foram inspecionados, mas não foi possível reproduzir a instalação Windows nem coletar os logs do processo local a partir desta sessão. As causas A e B são confirmadas no código; C/D/F são mecanismos concretos que podem explicar a carga; E permanece sem causa-raiz até observar a mensagem/stack real.
 - Nenhum código funcional foi alterado neste registro. Nenhuma obra foi adicionada, nenhum backup foi importado e nenhum dado original do Suwayomi foi lido ou modificado.
+
+
+## 88. Primeira rodada de correções de regressão: catálogo de idiomas e concorrência da Keyword — 19/12/2026
+
+### Moku — implementação
+- `src/lib/components/extensions/lib/extensionGrouping.ts`: removido o filtro por `enabledExtensionLangs`. O agrupamento recebe todas as variantes e usa somente `extensionLanguageOrder` para escolher a variante principal e ordenar as demais.
+- `src/lib/components/extensions/Extensions.svelte`: removida a filtragem global da resposta do catálogo e da lista de extensões instaladas apresentada nesta tela. O seletor local continua enviando `langFilter` ao catálogo; a lista de idiomas disponíveis é derivada das variantes encontradas, não das preferências globais. Alterações globais não resetam mais a paginação do catálogo. A ordem global continua sendo aproveitada como prioridade visual, sem controlar visibilidade.
+- A semântica de `All` na busca global não foi alterada: continua sendo variante real e independente. O filtro local da tela de instalação não mostra `All` como opção de idioma separado, seguindo a UI anterior; a variante continua presente no catálogo.
+- Commits: `c2c5dca6a799926c07f33f8edddbed8363d8cb2f`, `25c0e8d1190a9b28f74090107e8a69773e060a81`, `64cacc1ed6b8104df50d7dfcbb513664ca693400`.
+- Testes de agrupamento existentes foram atualizados para a nova regra; novo `extensionGrouping.test.ts` cobre variantes EN/PT-BR/All e separação por tipo de conteúdo. Commits de teste: `2f6e44e05b18897f614e57d05eb870029067758a`, `33d63e56ea5c59d2f588beebe4660187bb7ba201`, correção de ordenação `1424353a99169995fe7701220d379181ddaabb27`.
+
+### Moku — busca Keyword/Popular
+- `keywordSearchPolicy.ts`: criado `runKeywordTasks()` com worker pool limitado a quatro tarefas simultâneas, cancelamento cooperativo e constante `KEYWORD_SEARCH_CONCURRENCY`.
+- `KeywordTab.svelte`: pesquisa por fonte agora passa pelo worker pool, em vez de iniciar todas as fontes via `Promise.allSettled(visible.map(...))`. A atualização da query na URL é notificada imediatamente ao digitar; a execução da busca continua respeitando o debounce de 450 ms.
+- `Search.svelte`: quando há query ativa na aba Keyword, o batch Popular é abortado/resetado. Ao limpar a query, Popular pode iniciar novamente a partir do estado limpo. Isso elimina a disputa concorrente entre Popular e Keyword, evitando reaproveitar cursores de uma batch cancelada.
+- Testes em `keywordSearchPolicy.test.ts` cobrem teto de concorrência e não agendamento de tarefas adicionais depois do cancelamento.
+- Commits: `938dc174b6864a8d7ef3959e40f31f79709e5939`, `14921a9e447024cb8162049401e33e77ed87d90c`, `4f438a7842902434390f2983df51ba8b5259381c`, `145bd8c704f22204d3330ba75af944fa39c68c4e`.
+
+### CI e validação
+- Run #261 / `50434996305` executou diagnósticos e 207/208 testes passaram; um teste falhou porque a expectativa de ordem do catálogo estava invertida. A asserção foi corrigida em `1424353a`.
+- Runs #257–#265 foram cancelados por commits mais novos enquanto a fila de CI era atualizada. Último run correspondente ao HEAD validado até aqui: #266 / `50435115816`, commit `1424353a`, ainda **pending/queued** na última consulta; não declarar os testes finais aprovados antes de conferir seu resultado.
+- Nenhuma build/instalador Windows foi gerada para essas alterações. Nenhum teste de runtime local foi possível nesta sessão.
+- Tsunagu não recebeu alteração funcional nesta rodada; foi atualizado somente o documento compartilhado.
+
+### Próxima sequência obrigatória
+1. Confirmar CI #266; corrigir qualquer erro antes de novas mudanças.
+2. Revisar o comportamento do cancelamento Popular/Keyword em troca de aba, limpar query, restauração de sessão e digitação rápida.
+3. Em etapa separada, tornar o inventário de capítulos um trabalho secundário com fila limitada/cancelável, sem bloquear a busca nem a abertura.
+4. Capturar o erro GraphQL/log real de `could not load series` / `internal system error` e corrigir a causa-raiz, preservando leitura de dados já armazenados.
+5. Reduzir o pré-carregamento/enriquecimento de Tags e instrumentar o tempo de instalação das extensões.
+6. Só gerar um novo instalador Windows quando as correções P0 relevantes estiverem agrupadas; não gerar instalador por cada commit pequeno.
+
+Nenhum dado original do Suwayomi foi alterado; nenhuma obra ou backup foi importado nesta rodada.
