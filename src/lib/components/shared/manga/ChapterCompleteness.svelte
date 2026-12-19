@@ -16,6 +16,7 @@
   let chapterCount: number | null = $state(null);
   let missingChapterCount: number | null = $state(null);
   let generation = 0;
+  let activeController: AbortController | null = null;
 
   async function loadInventory() {
     if (loadState !== "idle") return;
@@ -24,15 +25,19 @@
       return;
     }
 
+    const controller = new AbortController();
+    activeController = controller;
     loadState = "loading";
     const requestGeneration = ++generation;
+
     try {
       const inventory = await loadChapterInventory(
         extensionId,
         sourceEntryId,
         () => tsunagu.mangaInfo(extensionId, sourceEntryId, true),
+        { signal: controller.signal, priority: "background" },
       );
-      if (requestGeneration !== generation) return;
+      if (requestGeneration !== generation || controller.signal.aborted) return;
 
       const total = inventory.details.chapterCount;
       chapterCount = typeof total === "number" && Number.isFinite(total)
@@ -40,27 +45,51 @@
         : null;
       missingChapterCount = inventory.missingChapterCount;
       loadState = "ready";
-    } catch {
-      if (requestGeneration === generation) loadState = "unavailable";
+    } catch (error) {
+      if (requestGeneration !== generation) return;
+      if (controller.signal.aborted || (error instanceof Error && error.name === "AbortError")) {
+        loadState = "idle";
+      } else {
+        loadState = "unavailable";
+      }
+    } finally {
+      if (activeController === controller) activeController = null;
     }
   }
 
   function observeNearViewport(node: HTMLElement) {
     if (typeof IntersectionObserver === "undefined") {
       void loadInventory();
-      return { destroy: () => { generation++; } };
+      return {
+        destroy() {
+          generation++;
+          activeController?.abort();
+          activeController = null;
+        },
+      };
     }
 
     const observer = new IntersectionObserver((entries) => {
-      if (!entries.some((entry) => entry.isIntersecting)) return;
-      observer.disconnect();
-      void loadInventory();
+      for (const entry of entries) {
+        if (entry.target !== node) continue;
+
+        if (entry.isIntersecting) {
+          if (loadState === "idle") void loadInventory();
+        } else if (loadState === "loading" && activeController) {
+          generation++;
+          activeController.abort();
+          activeController = null;
+          loadState = "idle";
+        }
+      }
     }, { rootMargin: "160px 0px" });
 
     observer.observe(node);
     return {
       destroy() {
         generation++;
+        activeController?.abort();
+        activeController = null;
         observer.disconnect();
       },
     };
