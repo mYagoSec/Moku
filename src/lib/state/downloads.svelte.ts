@@ -12,7 +12,7 @@ import {
 import { startAutoRetry, type AutoRetryHandle } from "#lib/core/autoRetry.ts";
 import { runBulk, reportBulkFailures }           from "#lib/core/runBulk.ts";
 import { confirmStorageOverrun }                 from "#lib/core/ui/storageWarning.ts";
-import { hasActiveDownloadWork, hasPendingDownloadWork, hasAutoRetryWork } from "#lib/core/downloadPolling.ts";
+import { hasActiveDownloadWork, hasPendingDownloadWork, hasAutoRetryWork, sameDownloaderStatus } from "#lib/core/downloadPolling.ts";
 
 const FULL_FETCH_IDLE_MS = 10_000;
 const HISTORY_PAGE = 300;
@@ -111,7 +111,7 @@ class DownloadStore {
     this.syncAutoRetry();
     try {
       const status = await tsunagu.downloaderStatus();
-      this.downloaderStatusVal = status;
+      if (!sameDownloaderStatus(this.downloaderStatusVal, status)) this.downloaderStatusVal = status;
       // isRunning only means the downloader is not paused. An empty, enabled
       // queue is idle and must not keep the global poll loop on its 1.5s cadence.
       const active = hasActiveDownloadWork(status);
@@ -178,7 +178,7 @@ class DownloadStore {
       this.queue               = active;
       this.completed           = done;
       seriesState.reconcileDownloadsCompleted(new Set(done.map(d => d.chapterId)));
-      this.downloaderStatusVal = status;
+      if (!sameDownloaderStatus(this.downloaderStatusVal, status)) this.downloaderStatusVal = status;
       this.updateSpeed();
       await this.syncFreeBytes();
     } catch { } finally {
