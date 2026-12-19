@@ -4025,3 +4025,33 @@ Não houve alteração em main, nos repositórios originais ou na biblioteca ori
 5. Não gerar instalador para as alterações de telemetria. Fazer uma única build integrada somente depois de agrupar uma correção funcional comprovada.
 
 Nenhuma alteração em main/upstream, repositórios originais ou dados do Suwayomi. Nenhum instalador foi gerado.
+
+
+## 35. Snapshot atualizado dos workflows e do caminho GraphQL seguro (19/12/2026)
+
+### Código Moku
+
+- HEAD de código desta etapa: 1bae24c813d1cf047894e76a64369ace03f84f8d, com extração de nomes de campos GraphQL de errors[].path para categorias REQUEST_ERROR_PATH_..., ignorando índices e mensagens.
+- O commit ae876ac514185cc27a275458e62da172fadbd2db passou no Desktop Validation #339 / run 50493352180.
+- O commit documental e5a5c704d8645b20ce6f1875ffeae8ce62064863 passou no #340 / run 50493544580.
+- O workflow #341 / run 50493700769 foi cancelado porque o commit de documentação posterior substituiu o head e disparou a execução do HEAD novo. Não é uma falha de código.
+- O workflow atual #342 / run 50493775063, HEAD documental 112a1b30331bd2f6cf31b738861d34a122ee8e26 (que contém o código 1bae24c), estava em execução na etapa pnpm setup na última checagem. A última execução completa do código 1bae24c ainda não terminou.
+
+### Código Tsunagu
+
+- Commit 853b6163fc8fa01cc117eb908bb7f6f1b4bd0cdc, que adiciona telemetria interna de list/fetch/apply/total, passou integralmente:
+  - #243 / run 50493089717 (push): sucesso.
+  - #244 / run 50493093104 (pull request): sucesso.
+- No commit 43811305c7c7bebbad5c1e4ac58f9b0fa852a495, os workflows #245 / run 50493112537 e #246 / run 50493117001 já concluíram build/vet/test e Gradle; o cross-compile permanecia em execução.
+- O HEAD documental atual é 061095f698c9e05e9c12f3d7833d5d0c295d19df. O CI #248 / run 50493785280 estava preparando os jobs backend e sandbox (magic-nix-cache-action) na última checagem.
+- O CI anterior #247 / run 50493553298, commit documental a1fcea9046cb27920e2f24f8590fe33938274857, estava com backend build/vet/test em execução e sandbox já concluído com sucesso.
+
+### Continuidade
+
+- Os relatórios filtrados do Backend Log agora incluem repository_sync_perf e extension_perf.
+- O Copy JSON de Performance pode agora identificar, quando o servidor fornecer errors[].path, o subcampo GraphQL que falhou, sem transportar a mensagem.
+- Próxima tarefa: terminar de verificar os workflows Moku #342 e Tsunagu #245/#246/#247/#248; corrigir somente falhas reproduzíveis; manter os dois PROJECT_CONTEXT.md byte a byte idênticos.
+- Depois, aguardar nova execução real de Moku Test para medir SyncRepositories após a concorrência limitada e correlacionar a etapa fetch_indexes com apply_indexes. Não gerar instalador para telemetria isolada.
+- Para o erro Media, analisar o caminho GraphQL seguro que aparecer no próximo Copy JSON e então inspecionar o resolver/caminho correspondente. Não alterar o resolver antes de obter esse dado.
+
+Sem alterações em main/upstream, sem mistura de projetos e sem qualquer modificação nos dados originais do Suwayomi. Nenhum instalador foi gerado.
