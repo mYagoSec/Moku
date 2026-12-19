@@ -596,3 +596,17 @@ Nenhum instalador normal foi gerado; nenhum dado ou banco original do Suwayomi f
 
 ### Próxima tarefa
 - Investigar a falha de abertura de obras a partir de erro GraphQL/log real. Depois, avaliar renderizar metadados imediatamente e carregar capítulos em segundo plano, sem remover a indicação de progresso nem descartar capítulos em cache. Em seguida, reduzir o pré-carregamento de Tags e instrumentar a instalação de extensões.
+
+
+## 18. Implementação — abertura da obra sem aguardar sincronização de capítulos (19/12/2026)
+
+- Alterado somente o fluxo `SeriesDetail.open()`: agora aguarda `loadSeriesMetadata()`, aplica os metadados à página e dispara `seriesState.loadChapters()` sem bloquear o retorno da abertura.
+- O indicador de carregamento da lista já existente continua ativo enquanto não há capítulos. A sincronização continua usando o fallback para capítulos previamente armazenados.
+- A API antiga `loadSeries()` permanece intacta para outros consumidores.
+- Commit Moku: `e2b9f27977d7752ddd1b210bacceb131f291641c`.
+- CI #274 / run `50435800740`: **success** — diagnósticos Svelte/TypeScript, checagens i18n, testes unitários e build de produção.
+- Não é uma correção comprovada do erro GraphQL original: ainda falta uma captura do erro real no ambiente onde ocorre.
+- Nenhum instalador, teste manual de Windows ou alteração nos dados originais do Suwayomi.
+
+### Próxima tarefa
+- Capturar/registrar o erro GraphQL da abertura e seguir sua origem até o resolver/backend. Em paralelo, investigar o custo da hidratação de gêneros e Tags no carregamento da busca; não eliminar metadados necessários para filtros.
