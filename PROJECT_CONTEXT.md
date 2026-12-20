@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 20/12/2026  
-**Estado atual:** Etapa 75 concluída. Moku permanece sem alteração funcional nesta etapa; Desktop Validation #455 (run `50690723380`) passou em Svelte/TypeScript, traduções, testes unitários e build de produção, mas Setup #19 continua bloqueado pelos relatórios reais do Moku Test. Tsunagu avançou ao commit de teste `1b398ac627a57114201f46d50cb98e86acab408e`, com cobertura de lease/uninstall e preservação de extensões quando os bytes recebidos são idênticos. Os workflows push #50691520457 e PR #50691524693 para o head final ainda estão em execução; não declarar os testes aprovados até concluírem. Tsunagu PR #1 permanece aberta como draft, base `main`, sem merge. Nenhum instalador foi gerado; dados Suwayomi, `main` e upstreams não foram alterados.
+**Estado atual:** Etapa 76 concluída. Moku Desktop Validation #456 (run `50691687230`) passou em Svelte/TypeScript, traduções, testes unitários e build de produção. Tsunagu no head funcional `1b398ac627a57114201f46d50cb98e86acab408e`: push #50691520457 e PR #50691524693 concluíram com **success** em Gradle, backend build/vet/test e cross-compile. O commit documental atual da PR #1, `79b3e373074bcd67514a060b43f621bfd9886a1f`, também passou no PR CI #50691696722. PR #1 continua aberta como draft, base `main`, sem merge. Não há nova build Moku Test: a próxima instalação integrada continua bloqueada pelo diagnóstico real da falha persistente e da lentidão reportadas no Setup #18. Nenhum instalador foi gerado; dados Suwayomi, `main` e upstreams não foram alterados.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -5318,7 +5318,7 @@ A rodada se concentrou em reduzir trabalho concorrente especulativo, publicar re
 - A alteração é exclusivamente de testes. Nenhum código de produção do registry/loader foi alterado nesta etapa; os fixtures usam diretórios temporários e são removidos.
 - Validação no head final `1b398ac627a57114201f46d50cb98e86acab408e`:
   - Push #50691520457 e PR #50691524693 estão em execução.
-  - Na última consulta, `sandbox / gradle test` e `backend / build / vet / test` estavam em andamento; `backend / cross-compile` ainda aguardava o job de build/test. Não registrar como sucesso até a conclusão dos dois workflows.
+  - Push #50691520457 e PR #50691524693 concluíram com **success** no head `1b398ac627a57114201f46d50cb98e86acab408e`, incluindo `sandbox / gradle test`, `backend / build / vet / test` e `backend / cross-compile`.
   - O workflow documental anterior Tsunagu PR #496 (run `50690732698`) concluiu com **success** após Gradle, build/vet/test e cross-compile.
 - PR Tsunagu #1 continua aberta como draft, base `main`, head `1b398ac627a57114201f46d50cb98e86acab408e`, sem merge.
 
@@ -5335,3 +5335,39 @@ A rodada se concentrou em reduzir trabalho concorrente especulativo, publicar re
 - Nenhum instalador/Setup foi gerado. Nenhum banco, backup, biblioteca, capítulo, arquivo de mídia ou dado original do Suwayomi foi lido ou modificado.
 - Nenhum commit foi enviado a `main` ou aos repositórios upstream. Não mesclar a PR #1 do Tsunagu.
 - Próxima continuidade: aguardar o resultado integral dos workflows do head `1b398ac` e prosseguir a auditoria de ciclo de vida do Tsunagu com base em lacunas concretas. No Moku, não fazer correções de abertura/instalação/performance sem os relatórios do Moku Test.
+
+## 76. Auditoria de prontidão para a próxima build integrada Moku Test (20/12/2026)
+
+### Validação automatizada concluída
+- Moku Desktop Validation #456 (run `50691687230`), no commit documental `16918b334de99f78c1d0e254e0c5b895e3b0e84e`: **success** em Svelte/TypeScript, traduções, testes unitários e build de produção.
+- Tsunagu head funcional `1b398ac627a57114201f46d50cb98e86acab408e`:
+  - Push #50691520457: **success** em `sandbox / gradle test`, `backend / build / vet / test` e `backend / cross-compile`.
+  - PR #50691524693: **success** nos mesmos três jobs.
+- Tsunagu head documental da PR #1 `79b3e373074bcd67514a060b43f621bfd9886a1f`: PR CI #50691696722 **success** em Gradle, backend build/vet/test e cross-compile.
+- Os dois testes novos permanecem somente em `ExtensionRegistryLifecycleTest.kt`: espera do uninstall por lease ativo e preservação da extensão quando o artefato recebido tem bytes idênticos. Nenhum código de produção foi alterado nesta etapa.
+- PR Tsunagu #1 segue aberta como draft, base `main`, sem merge.
+
+### Estado funcional: o que já está implementado
+- As frentes principais do Moku registradas no plano estão implementadas e aprovadas por CI: busca global por fonte, filtros nativos/Tags, separação Popular vs. pesquisa global, variantes de idioma, histórico recente por extensão, contagens/análise conservadora de capítulos, abertura progressiva de detalhes, Quick Add com escolha de pasta, migração individual e migração em lote multi-fonte com seleção manual, persistência, retomada e retry.
+- Também estão no código: diagnósticos de biblioteca/duplicatas/fontes, heurísticas para configurações de credenciais, Home responsiva ao zoom, instrumentação local de desempenho e gestão Managed/External do FlareSolverr.
+- Isso significa que não há uma grande reescrita de produto pendente antes da próxima build. A principal diferença entre “implementado no código” e “pronto para uso” agora é a validação integrada real no Windows. A matriz manual continua necessária para filtros, idiomas, navegação/scroll, migração e bookmarks, pastas, Home/zoom, credenciais e FlareSolverr.
+- Limites deliberados que não devem ser tratados como defeitos sem evidência: a busca de correspondências em lote percorre até três páginas por fonte e retém um conjunto limitado de candidatos; o detector de lacunas ignora decimais/especiais e só afirma intervalos quando a numeração oferece evidência confiável; os diagnósticos de capas identificam referências ausentes, não fazem uma verificação de rede de cada imagem.
+
+### Bloqueio real da próxima instalação
+- O usuário testou o Setup #18 e confirmou que continuam: falha ao abrir detalhes completos/obra (incluindo erro interno e conteúdo parcialmente vindo do cache), inventário de capítulos indisponível e lentidão maior no carregamento de obras e na instalação/adição de extensões.
+- Não corrigir por hipótese e não gerar outra instalação antes de analisar os relatórios filtrados do Moku Test:
+  1. `Settings → Performance → Copy Measurements`, depois de reproduzir a abertura da obra problemática e uma instalação/adição de extensão ou fonte.
+  2. `Backend Log → Copy extension timings`, depois de reproduzir a instalação/adição.
+- Não solicitar novamente o `measurements.json` baseline já recebido. Não pedir o log integral. A build #18 antecede parte da instrumentação nova; campos ausentes dessa versão não devem ser interpretados como medições zeradas nem como prova de que uma etapa não ocorreu.
+- A análise deve separar falha de resolução/GraphQL/detalhes de lentidão de extensão e de trabalho secundário; somente depois aplicar correção ligada à evidência.
+
+### Preparação da próxima build e testes restantes
+- O workflow `.github/workflows/windows-test-build.yml` está funcional, mas atualmente fixa Tsunagu em `a8d7406eaa0aa3fe61ca2de2515eb07aa8114f02`, anterior ao ciclo de vida/limpeza e testes recentes. Quando o diagnóstico liberar a build integrada, atualizar o pin para a revisão Tsunagu revisada e validada — no estado deste checkpoint, `1b398ac627a57114201f46d50cb98e86acab408e` — e compilar backend e sandbox do mesmo SHA.
+- A build de validação deve continuar sendo **Moku Test**, Windows x64, com identificador/diretório próprios e distribuição somente por Setup `.exe`. Não gerar portátil ZIP, não instalar sobre o Moku normal e não importar/apontar para a biblioteca original do Suwayomi.
+- Após o novo Setup, executar uma única bateria integrada: abrir obra/detalhes/leitor e inventário; busca Keyword/Popular/Tag/Source com filtros/idiomas e retorno preservando estado; instalação por catálogo/URL/arquivo; migração em lote com vários destinos, escolha manual, cancelamento, retry e fechar/reabrir; Quick Add/pastas; FlareSolverr Managed/External/shutdown; Home em 100/125/150/200% e 1920×1080/2560×1080; atualização de extensão com mesmo tamanho e bytes diferentes; substituição de plugin JS; troca de caminho/volume de Downloads.
+- Medir CPU/RAM separadamente para WebView, backend e JVM, em repouso e durante ações, além de comparar cache frio/quente. Nenhuma alegação de melhora numérica deve ser feita sem as medições Windows reais.
+- Heads antes deste checkpoint documental: Moku `16918b334de99f78c1d0e254e0c5b895e3b0e84e`, 537 commits à frente / 0 atrás de `main`; Tsunagu `79b3e373074bcd67514a060b43f621bfd9886a1f`, 436 à frente / 0 atrás. Merge-bases permanecem Moku `e8b252e0890be2f6391604bee47e069190ad7607` e Tsunagu `0ff8d647c4ff88593045ee0fcbc123be2b468357`.
+- As duas cópias do `PROJECT_CONTEXT.md` devem permanecer byte a byte idênticas. Nenhum Setup foi gerado; nenhum dado original do Suwayomi foi lido ou modificado; `main` e upstreams continuam intocados.
+
+### Próxima tarefa
+- Aguardar/analisar os dois relatórios filtrados do Moku Test para fechar o único bloqueio de diagnóstico que impede a próxima build integrada. Em paralelo, manter a auditoria do Tsunagu baseada em falhas/lacunas reproduzíveis, sem acrescentar testes redundantes por volume.
