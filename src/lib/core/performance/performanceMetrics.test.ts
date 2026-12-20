@@ -376,3 +376,19 @@ test("adds only safe GraphQL field paths to generic failure categories", () => {
   });
   assert.equal(graphQLFailureCategory(aliasedRoot), "REQUEST_ERROR");
 });
+
+test("prefers the most informative sanitized path across GraphQL errors", () => {
+  const multiplePaths = Object.assign(new Error("private backend detail"), {
+    name: "GraphQLError",
+    errors: [
+      { path: ["media"] },
+      { path: ["media", "sources", 0, "chapters"] },
+      { path: ["media", "sources", 0, "chapters", "PrivateAlias_123", "id"] },
+    ],
+  });
+
+  assert.equal(
+    graphQLFailureCategory(multiplePaths),
+    "REQUEST_ERROR_PATH_media_sources_chapters",
+  );
+});
