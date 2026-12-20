@@ -5189,3 +5189,62 @@ A rodada se concentrou em reduzir trabalho concorrente especulativo, publicar re
 - Nenhum Setup/instalador foi gerado. Nenhum banco, backup, biblioteca, capítulo, arquivo de mídia ou dado real do Suwayomi foi lido, importado, modificado ou sobrescrito.
 - Setup #19 do Moku continua bloqueado até analisar os relatórios atuais: Backend Log → Copy extension timings durante reprodução da instalação/adição de extensão ou fonte; também é útil um novo Settings → Performance → Copy Measurements. Não solicitar novamente o measurements.json baseline já recebido.
 - A validação de runtime no Windows continua pendente: atualização de artefato com mesmo tamanho e bytes diferentes, remoção/substituição de plugin JS, volumes de armazenamento distintos e medições CPU/RAM separadas de WebView/backend/JVM. CI não substitui teste manual real no Windows.
+
+
+## 72. Fechamento de caches transitórios e referências de classloader (20/12/2026)
+
+### Tsunagu — ciclo de vida dos gates e APIs de extensão
+- Head funcional atual: `eb50275f62069539ee6b627cd7f7e76545e2d734`.
+- O conjunto iniciado no checkpoint 71 foi aprofundado até o head atual:
+  - `ExtensionAccessGate` agora conta referências retidas por leitores, escritores e waiters; `ExtensionRegistry` cria/reutiliza/remove o gate atomicamente via operações `ConcurrentHashMap.compute`.
+  - Gates ociosos são removidos apenas depois que o último holder/waiter libera sua referência, evitando vazamento permanente por ID e evitando que uma chamada nova use um segundo lock enquanto uma atualização aguarda no primeiro.
+  - Liberação combinada de gate/lease é idempotente.
+  - `loadLocks` são removidos ao fazer eviction; loaders e acessores que devolviam `LoadedExtension` sem lease foram tornados privados/internos ou removidos. Os caminhos usados pelo serviço ficam em `acquire`, `acquireAll`, `installAndUse` e `uninstall`.
+  - `ExtensionLoader.load` e `NovelPluginLoader.load` são internos; `LoadedExtension` é interno. `ExtensionRegistry.get/load/list` não são APIs públicas.
+  - Os métodos `install` e `installFromUrl` que devolviam objetos após liberar o lock foram removidos; o caminho de download HTTP obsoleto foi retirado do registro.
+- `GetSource.unregisterAllSources()` usa a mesma limpeza por extensão do unload/replace, executada sob o gate exclusivo.
+
+### Tsunagu — limpeza de objetos e locks transitórios
+- Durante replace, unload e invalidação legada, sob o gate exclusivo, são removidos:
+  - Objetos transitórios de manga, anime, capítulo e episódio em `EntryModelCache`, incluindo variantes `packageName@sourceId`.
+  - Requisições HTTP guardadas por `PageRequests`, inclusive variantes.
+  - Mapas de memos em memória de `MemoStore`; os arquivos JSONL em disco permanecem intactos e são relidos sob demanda.
+  - Locks em memória de `PluginStorage`; os arquivos JSON persistentes dos plugins permanecem intactos.
+  - Mutexes por entrada em `EntryOperationLocks`, compartilhados entre instâncias de `ExtensionServiceImpl` e removidos por extensão/variante.
+- A rotina é chamada em `loadExtensions`, `peekExtension`, `unloadExtension` e `GetSource.unregisterAllSources`, antes de descartar o objeto antigo e ainda dentro da seção exclusiva.
+- Foram adicionados testes para limpeza de modelos, requisições, memos, locks do armazenamento de plugins e serialização de operações por entrada entre instâncias de serviço.
+
+### Tsunagu — evitar referências fortes a classloaders e completar cleanup
+- `AnimeVideoLoader` usa chaves fracas por classe e valores booleanos, evitando que o cache de detecção de hosters prenda classes de extensões.
+- `NovelSources` usa chaves fracas e referências fracas aos métodos refletidos (com sentinel negativo estável), evitando que o cache de detecção de fontes novel mantenha classloaders vivos.
+- `NovelPluginLoader.buildPlugin` fecha o contexto GraalVM se qualquer etapa da inicialização falhar; o caminho de sucesso mantém o contexto vivo para o plugin.
+- O cleanup de JAR/APK, `URLClassLoader`, `ApkFile` e leases do checkpoint 71 continua aplicado.
+- A revisão dos principais caches/reflection helpers não encontrou outro mapa estático que retenha diretamente classes/métodos de extensões.
+
+### Teste Go de AttachSandbox
+- O teste `TestStartDeferredThenAttach` não libera mais uma porta efêmera antes de testar um host inválido. Mantém um listener no endereço reservado e fecha conexões sem oferecer o serviço gRPC.
+- Isso elimina a janela em que outro pacote de `go test ./...` poderia reutilizar a porta e fazer o teste passar incorretamente.
+- Falha intermediária observada em PR #427: `TestStartDeferredThenAttach` reportou `AttachSandbox succeeded with no host listening` devido à reutilização possível da porta liberada. A alteração está em `6d84cfda840c8dd3ffc0327127dc26b7c31c0012` e o head atual passou.
+- Também houve uma falha intermediária de compilação sandbox em uma execução de commit parcial (referência `clearExtension` ainda não presente naquele commit da sequência de alterações); ela foi corrigida antes do head atual e não permanece no código.
+
+### Validação atual e limites
+- Tsunagu push #487 (run `50601257275`) e PR #488 (run `50601261665`), no mesmo head `eb50275f62069539ee6b627cd7f7e76545e2d734`: **success** em todos os jobs:
+  - `sandbox / gradle test`.
+  - `backend / build / vet / test`.
+  - `backend / cross-compile`.
+- Histórico funcional relevante após o checkpoint 71 inclui:
+  - `6d84cfda840c8dd3ffc0327127dc26b7c31c0012` — teste de attach sem corrida de porta.
+  - `88792ccfdd8b05bdcb29102bad2bb2e16ebc6a71` — restringe mutações do registro ao módulo.
+  - `2f27b7e144dc69048a4a59d93077c810fe5d1f7e`, `ee091831cb9c58ca460d8a6dfbf376900df9905d`, `ae72c1928e5931dee4e2abcb8036fbea5dc70b39` e `eb50275f62069539ee6b627cd7f7e76545e2d734` — referência/remoção segura de gates e teste de retenção/idempotência.
+  - `6171ba614fdb86fe99ca7c58406f12bd47034f9b`, `f8c5e81b073c3603bc7e2fceb85c2c83347324aa`, `9b3aaf894217841ad59c812b67e2829f936cd57b`, `12d39df211cfd8fe57061f3cafcfd3d8df912730` — limpeza do cache em memória de memos, preservando JSONL e testes.
+  - `7a5b682c8c98fd0fef24a88d0a4ef03062199860`, `2c0c98582edaf670d7a26a60456dd6dd5ce2405e`, `5baae13b6a9973487281c605a4c8b01c1742700e` — caches de reflexão associados ao ciclo de vida das classes.
+  - `dbf6af0636db4bde685c7729955e6a3fb9063f32`, `c9cc4113c8c250df5919e56af2d400a7c551d19f`, `b4c71b022f1542812f3c577f9d430583c5f5257a`, `35673c15b303270f415864420f4fe063df708a43`, `0d424fb0f957c26fe1472ee15a2e09c454887cf9` — locks compartilhados por entrada e testes.
+  - `7b439d5fba520c268bdf9f9d5607e5325eabeb53`, `475872a6895a47ae64b43cb4746fb2f20e28e9cc`, `0ad9dc8599ddf876aaca2f9c5e7723ae34b057c3`, `b346bcce89e9d13b7b05dfc8ed29da586f658510` — descarte de locks transitórios do armazenamento novel, preservando arquivos.
+- Branches antes do commit documental deste checkpoint:
+  - Moku `work/windows-desktop`: 533 commits à frente de `main`, 0 atrás; merge-base `e8b252e0890be2f6391604bee47e069190ad7607`; HEAD `e69e2d7caee5df18dc9f0edbffb0939545a3cad2`.
+  - Tsunagu `work/windows-desktop`: 427 commits à frente de `main`, 0 atrás; merge-base `0ff8d647c4ff88593045ee0fcbc123be2b468357`; HEAD funcional `eb50275f62069539ee6b627cd7f7e76545e2d734`.
+- PR Tsunagu #1 permanece aberta, draft, base `main`, sem merge. Nenhuma alteração foi enviada a `main` ou aos repositórios upstream.
+- Os `PROJECT_CONTEXT.md` de Moku e Tsunagu permanecem obrigatoriamente byte a byte idênticos.
+- Nenhum Setup/instalador foi gerado. Nenhum banco, backup, biblioteca, capítulo, arquivo de mídia ou dado real do Suwayomi foi modificado.
+- Setup #19 do Moku permanece bloqueado até analisar os relatórios reais atuais: Backend Log → Copy extension timings durante reprodução da instalação/adição de extensão ou fonte; também é útil novo Settings → Performance → Copy Measurements. Não solicitar novamente o baseline `measurements.json` já recebido.
+- A validação de runtime no Windows continua pendente; CI e testes Linux não substituem teste manual no Windows nem comprovam melhoria de CPU/RAM.
