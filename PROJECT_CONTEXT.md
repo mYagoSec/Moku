@@ -2,8 +2,8 @@
 
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
-**Última revisão:** 19/12/2026  
-**Estado atual:** Rodada de performance e confiabilidade 19/12/2026. Moku: otimização da consulta de espaço livre no downloader, código funcional HEAD `8c4ddc01d0dc90bb2593fe835d5182b969770254` (`fix(downloads): import and recalculate storage polling`), limita `storageInfo()` a uma chamada por caminho a cada 10 segundos, atualiza imediatamente quando o caminho/servidor muda e recalcula o aviso com a fila atual mesmo quando reutiliza a medição. Moku Desktop Validation #417 (run `50537993380`): **success** em diagnósticos Svelte/TypeScript, traduções, testes unitários e build de produção; a tentativa #416 foi corrigida após o diagnóstico identificar um import ausente. Moku `work/windows-desktop`: 498 commits à frente / 0 atrás de `main` antes desta atualização documental. Tsunagu: correção de teste `15aba1eb4f4433de6b5c4b9955ce32e776bf84a4` (`test(sandbox): wait for call guard cleanup`) aprovada no push #346 (run `50537277595`) e PR #347 (run `50537284583`), ambos com backend build/vet/test, cross-compile e Gradle/sandbox **success**; PR documental #348 também **success**. PR #1 permanece aberto como draft, base `main`, sem merge. Tsunagu `work/windows-desktop`: 337 commits à frente / 0 atrás de `main` antes desta atualização documental. Ainda não há medição real de CPU/RAM no Windows. Não foi gerado instalador; nenhum dado original do Suwayomi, `main`, upstream ou repositórios originais foi alterado.
+**Última revisão:** 20/12/2026  
+**Estado atual:** Etapa 74 concluída. Moku permanece no HEAD documental `f209962119525560ec4d1be857c249eb377a3a767`; Desktop Validation #454 (run `50663772950`) terminou em **success** nos diagnósticos Svelte/TypeScript, traduções, testes unitários e build de produção. Nenhuma alteração funcional foi feita no Moku nesta etapa; Setup #19 segue bloqueado até análise dos relatórios reais do Moku Test. Tsunagu avançou ao commit de teste `5d4cb3190a83572ddff8d744f9a473784c93ded9`, que cobre chamadas concorrentes já enfileiradas durante uma falha de lazy-load. Push #494 (run `50675663864`) e PR #495 (run `50675669686`) terminaram em **success**, incluindo sandbox/Gradle, backend build/vet/test e cross-compile. Branches `work/windows-desktop`: Moku 535 commits à frente / 0 atrás de `main`; Tsunagu 432 à frente / 0 atrás. Tsunagu PR #1 permanece aberta como draft, base `main`, sem merge. Não foi gerado instalador; nenhum dado do Suwayomi foi modificado; nenhuma alteração foi enviada a `main` ou aos upstreams.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -5277,3 +5277,34 @@ A rodada se concentrou em reduzir trabalho concorrente especulativo, publicar re
 - Nenhum Setup/instalador foi gerado. Nenhum banco, backup, biblioteca, capítulo, mídia ou dado real do Suwayomi foi modificado.
 - Setup #19 do Moku permanece bloqueado até analisar os relatórios reais atuais: Backend Log → Copy extension timings durante reprodução da instalação/adição de extensão ou fonte; também é útil novo Settings → Performance → Copy Measurements. Não solicitar novamente o baseline `measurements.json` já recebido.
 - A validação manual de runtime no Windows continua pendente; CI e testes Linux não substituem execução real no Windows nem comprovam melhoria de CPU/RAM.
+
+## 74. Cobertura concorrente das chamadas enfileiradas após falha de lazy-load (20/12/2026)
+
+### Tsunagu — teste de regressão concorrente
+- Commit: `5d4cb3190a83572ddff8d744f9a473784c93ded9` — `test(sandbox): cover queued callers after failed lazy load`.
+- O teste `ExtensionRegistryLifecycleTest.failedLazyLoadReleasesItsLockForAlreadyQueuedCallers` substitui a verificação de uma única chamada por um cenário concorrente:
+  - Oito threads de worker enviam dezesseis tentativas de aquisição para o mesmo ID.
+  - O teste segura o monitor por ID até que todos os workers estejam enfileirados no mesmo lock de lazy-load.
+  - A primeira tentativa falha porque o JAR de fixture não existe; as chamadas que já aguardavam devem terminar sem carregar uma extensão inexistente.
+  - Ao final, `pendingFiles`, `loadLocks` e `accessGates` precisam estar sem entrada para esse ID.
+- A alteração é somente de teste. O código de produção do registry, a lógica de instalação/remoção e os arquivos persistentes de PluginStorage não foram modificados nesta etapa. O teste usa diretório temporário e o remove ao terminar.
+- Validação no mesmo commit:
+  - Tsunagu push #494 (run `50675663864`): **success**.
+  - Tsunagu PR #495 (run `50675669686`): **success**.
+  - Nos dois workflows passaram `sandbox / gradle test`, `backend / build / vet / test` e `backend / cross-compile`.
+  - O log do job sandbox no push encerrou com `BUILD SUCCESSFUL`.
+- PR Tsunagu #1 segue aberta como draft, base `main`, head `5d4cb3190a83572ddff8d744f9a473784c93ded9`, sem merge.
+
+### Estado de Moku nesta etapa
+- HEAD da branch: `f20996211952560ec4d1be857c249eb377a3a767` (checkpoint documental 73); nenhum arquivo funcional do Moku foi alterado nesta etapa.
+- Moku Desktop Validation #454 (run `50663772950`): **success** em Svelte/TypeScript, validação de traduções, testes unitários e build de produção.
+- A tarefa de diagnóstico do Moku Test continua bloqueada até receber/analisar os relatórios filtrados: `Settings → Performance → Copy Measurements` após reproduzir abertura/instalação e `Backend Log → Copy extension timings`. O baseline `measurements.json` já recebido anteriormente não deve ser solicitado novamente. Não gerar Setup #19 antes desse diagnóstico.
+
+### Branches, documentação e limites
+- Heads após a implementação de teste e antes deste commit documental:
+  - Moku `work/windows-desktop`: `f209962119525560ec4d1be857c249eb377a3a767`, 535 commits à frente / 0 atrás de `main`; merge-base `e8b252e0890be2f6391604bee47e069190ad7607`.
+  - Tsunagu `work/windows-desktop`: `5d4cb3190a83572ddff8d744f9a473784c93ded9`, 432 commits à frente / 0 atrás de `main`; merge-base `0ff8d647c4ff88593045ee0fcbc123be2b468357`.
+- Antes da atualização, os dois `PROJECT_CONTEXT.md` tinham o mesmo blob SHA `7cab3670e8ae278c6e479cfe8b7cbe3ea6492f51` e conteúdo byte a byte idêntico. Esta seção e o cabeçalho atualizado são aplicados com o mesmo conteúdo nos dois forks.
+- Nenhum instalador foi gerado. Nenhum banco, backup, biblioteca, capítulo, arquivo de mídia ou dado original do Suwayomi foi lido ou modificado nesta etapa.
+- Nenhum commit foi enviado a `main` ou aos repositórios upstream. Não mesclar a PR #1 do Tsunagu.
+- Próxima tarefa: continuar a auditoria delimitada do ciclo de vida de extensões no Tsunagu, uma hipótese/teste por vez. No Moku, preservar o bloqueio de novas alterações de abertura/instalação/performance até analisar os relatórios do Moku Test.
