@@ -5248,3 +5248,32 @@ A rodada se concentrou em reduzir trabalho concorrente especulativo, publicar re
 - Nenhum Setup/instalador foi gerado. Nenhum banco, backup, biblioteca, capítulo, arquivo de mídia ou dado real do Suwayomi foi modificado.
 - Setup #19 do Moku permanece bloqueado até analisar os relatórios reais atuais: Backend Log → Copy extension timings durante reprodução da instalação/adição de extensão ou fonte; também é útil novo Settings → Performance → Copy Measurements. Não solicitar novamente o baseline `measurements.json` já recebido.
 - A validação de runtime no Windows continua pendente; CI e testes Linux não substituem teste manual no Windows nem comprovam melhoria de CPU/RAM.
+
+
+## 73. Eviction do mutex de lazy-load após falha de extensão (20/12/2026)
+
+### Tsunagu — fechar o último caso de retenção por ID
+- Head funcional atual: `31c592b154e9795ec66484390652b7ea85f73632`.
+- `ExtensionRegistry.get()` já removia `pendingFiles[packageName]` quando um carregamento preguiçoso falhava, mas mantinha o objeto de sincronização em `loadLocks`.
+- Agora o caminho de falha também executa `loadLocks.remove(packageName, lock)` enquanto ainda está dentro do bloco sincronizado. Waiters que já capturaram o lock antigo terminam nele; futuras chamadas não retêm o objeto depois que não existe mais arquivo pendente.
+- Novo teste `ExtensionRegistryLifecycleTest.failedLazyLoadReleasesItsLoadLockAndAccessGate` injeta um artefato ausente em `pendingFiles`, aciona `acquire()` e confirma que o arquivo pendente, o mutex por ID e o gate de acesso são removidos após a falha.
+- Commits:
+  - `8b19e6ab518e6788b6bc9ed4482e3a8f73611095` — libera o lock lazy após falha de carregamento.
+  - `31c592b154e9795ec66484390652b7ea85f73632` — teste de regressão para lock e gate.
+
+### Validação do head 31c592b
+- Tsunagu push #491 (run `50662965844`) e PR #492 (run `50662970177`) estão no head `31c592b154e9795ec66484390652b7ea85f73632`.
+- Nos dois workflows, o job sandbox / `gradle test` concluiu com sucesso.
+- Nos dois workflows, backend / `build / vet / test` concluiu com sucesso.
+- Backend / `cross-compile` ainda estava em execução na última consulta; não marcar os workflows como totalmente aprovados até o encerramento.
+- O PR #492 passou pela compilação e testes sandbox com o teste de regressão novo incluído; os logs do Gradle confirmam `BUILD SUCCESSFUL`.
+
+### Branches e segurança neste checkpoint
+- Antes do commit documental deste checkpoint:
+  - Moku `work/windows-desktop`: 534 commits à frente de `main`, 0 atrás; merge-base `e8b252e0890be2f6391604bee47e069190ad7607`; HEAD `5f4b25c762a748eec26f4fcc9c361e4602e289e4`.
+  - Tsunagu `work/windows-desktop`: 430 commits à frente de `main`, 0 atrás; merge-base `0ff8d647c4ff88593045ee0fcbc123be2b468357`; HEAD funcional `31c592b154e9795ec66484390652b7ea85f73632`.
+- PR Tsunagu #1 continua aberta, draft, base `main`, sem merge. Nenhuma alteração foi enviada a `main` ou aos repositórios upstream.
+- Os `PROJECT_CONTEXT.md` continuam obrigatoriamente byte a byte idênticos.
+- Nenhum Setup/instalador foi gerado. Nenhum banco, backup, biblioteca, capítulo, mídia ou dado real do Suwayomi foi modificado.
+- Setup #19 do Moku permanece bloqueado até analisar os relatórios reais atuais: Backend Log → Copy extension timings durante reprodução da instalação/adição de extensão ou fonte; também é útil novo Settings → Performance → Copy Measurements. Não solicitar novamente o baseline `measurements.json` já recebido.
+- A validação manual de runtime no Windows continua pendente; CI e testes Linux não substituem execução real no Windows nem comprovam melhoria de CPU/RAM.
