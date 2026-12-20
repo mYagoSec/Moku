@@ -5100,3 +5100,45 @@ A rodada se concentrou em reduzir trabalho concorrente especulativo, publicar re
 - Os dois `PROJECT_CONTEXT.md` foram lidos e estavam byte a byte idênticos antes desta atualização; esta seção é aplicada com o mesmo texto nos dois forks.
 - README dos dois projetos conferidos novamente nesta continuação; não exigiram mudanças.
 - Nenhum instalador foi gerado. Nenhum banco, backup, capítulo, mídia ou dado original do Suwayomi foi lido, importado, modificado ou sobrescrito. Nenhum commit foi direcionado a `main` ou upstream.
+
+## 70. Comparação real de artefatos de extensão, descarte de plugins e diagnóstico GraphQL mais informativo (20/12/2026)
+
+### Tsunagu — atualização e descarte corretos de extensões
+- A revisão do ciclo de instalação encontrou que install(sourceFile, ...) e installFromUrl(...) tratavam um artefato como atualizado só porque o tamanho coincidia. APK/JAR/JS diferentes com exatamente o mesmo comprimento podiam preservar a extensão anterior em disco e em memória.
+- O Tsunagu agora compara os bytes do arquivo existente com o arquivo de origem (ou com os bytes baixados) antes de pular a cópia e manter a instância carregada. A comparação local usa Files.mismatch após validar arquivo e tamanho; a comparação com os bytes baixados lê em blocos e confere o conteúdo integral.
+- A revisão do descarte encontrou também que ExtensionRegistry.evict fechava apenas o classloader. Plugins de novel JavaScript implementam AutoCloseable e mantêm um contexto GraalVM e executor próprios; as fontes descartáveis de variantes de idioma também precisam ser liberadas.
+- O helper de descarte agora fecha cada instância em LoadedExtension.sources que implemente AutoCloseable e depois fecha o classloader quando ele é Closeable. As falhas de fechamento continuam isoladas via runCatching, para não interromper a substituição/desinstalação.
+- Commits Tsunagu:
+  - 3fba8eafd3cc5b5bc0d9da413ee1dcf21291f30b: compara conteúdo de artefatos ao decidir se instalação pode ser ignorada.
+  - 959d21518c8b990ffb12525184e6b4146fb93cd3: testa arquivos distintos com mesmo tamanho e comparação de bytes baixados.
+  - ca0e1640b9ce47128ae7d63f7eac434c7f30b8f9: fecha instâncias AutoCloseable das fontes ao fazer eviction.
+  - fca42866597a0a9b38aac000bd3dda87fa97e04a: adiciona teste para descarte das variantes e classloader.
+  - f6d509d72c02a40d0069939815a8b0f9965861a9: ajuste inicial da fixture de classloader no teste.
+  - 7d994875abf985f90ce1e0e46523a1291b705ecf: fixture implementa explicitamente java.io.Closeable, corrigindo o erro Kotlin "close overrides nothing".
+- O primeiro head após os testes de lifecycle (f6d509d...) teve uma falha legítima de compilação em compileTestKotlin: a fixture derivava de ClassLoader, mas não implementava Closeable ao sobrescrever close(). O backend passou; a falha era apenas de compilação de teste. A interface foi adicionada explicitamente no commit seguinte; não mascarar nem omitir essa tentativa falha no histórico.
+- Tsunagu CI push #384 (run 50564140766) e PR #385 (run 50564144425), ambos no head final 7d994875...: success. Nos dois workflows passaram gradle test, backend build / vet / test e cross-compile, incluindo encerramento dos jobs. O Gradle compilou e executou ExtensionRegistryContentTest e ExtensionRegistryLifecycleTest.
+- Os workflows intermediários #382/#383 no SHA f6d509d... falharam somente pelo erro de fixture acima. Os workflows #378–#381 em commits intermediários anteriores foram aprovados; a confirmação de head é #384/#385.
+- PR Tsunagu #1 segue aberta, draft, base main, head 7d994875..., sem merge. Não mesclar.
+
+### Moku — caminho GraphQL diagnóstico mais informativo sem vazar aliases
+- A sanitização GraphQL introduzida no checkpoint 69 já aceitava apenas campos fixos do schema; nesta continuação, foi aprimorada para examinar vários GraphQL errors e escolher o caminho sanitizado com maior profundidade, em vez de retornar o primeiro caminho superficial.
+- O limite permanece em dez erros, cinco campos permitidos por caminho e allowlist fixa. Índices numéricos são ignorados; aliases/campos desconhecidos interrompem a extração, então texto arbitrário continua fora dos diagnósticos.
+- O teste novo apresenta caminhos media, media.sources[0].chapters e um caminho mais longo com alias privado; o diagnóstico escolhido é REQUEST_ERROR_PATH_media_sources_chapters, sem incluir o alias.
+- Commits Moku:
+  - 0cd31c990fd21662b757a479516777bab5fa57f8: prefere o caminho GraphQL seguro mais informativo entre múltiplos erros.
+  - e8ae5ab8604827b450d096ddbc32007f62e4966e: teste para escolher caminho sanitizado mais profundo.
+- Moku Desktop Validation #449 (run 50564266715, head e8ae5ab...): success. Diagnósticos Svelte/TypeScript, traduções, testes unitários e build estático/de produção passaram. O log confirma execução do novo teste "prefers the most informative sanitized path across GraphQL errors".
+
+### Heads, branches, PR e documentação
+- Moku work/windows-desktop: HEAD e8ae5ab8604827b450d096ddbc32007f62e4966e; comparação com main: 530 commits à frente / 0 atrás, merge-base e8b252e0890be2f6391604bee47e069190ad7607.
+- Tsunagu work/windows-desktop: HEAD 7d994875abf985f90ce1e0e46523a1291b705ecf; comparação com main: 363 commits à frente / 0 atrás, merge-base 0ff8d647c4ff88593045ee0fcbc123be2b468357.
+- Tsunagu PR #1 permanece aberta/draft e não foi mesclada. Nenhum commit foi enviado a main ou aos repositórios upstream.
+- Os dois README.md e os dois PROJECT_CONTEXT.md foram relidos nesta continuação. Antes do checkpoint 70, as cópias de PROJECT_CONTEXT.md tinham blob SHA 71386200ff56bc1c23c54cb022f58314390e3a82, 5103 linhas e conteúdo byte a byte idêntico. Esta seção deve ser aplicada com texto idêntico nos dois forks.
+- Nenhum instalador foi gerado. Nenhum banco, backup, biblioteca, capítulo, arquivo de mídia ou dado original do Suwayomi foi lido, importado, modificado ou sobrescrito.
+
+### Diagnóstico do Moku Test e próximos limites
+- O measurements.json baseline já recebido em 19/12/2026 e analisado no checkpoint 32 não deve ser solicitado novamente.
+- A coleta ainda pendente é Backend Log → Copy extension timings durante reprodução de instalação/adição de extensão ou fonte. Para validar a instrumentação atual, também é útil um novo Settings → Performance → Copy Measurements depois de reproduzir a abertura problemática e a instalação. Enviar apenas os relatórios filtrados, não o log integral.
+- O Moku Test #18 antecede a instrumentação de repository_sync_perf e REQUEST_ERROR_PATH_*; não esperar esses campos no binário #18.
+- Não alterar resolvers, carregamento de obras ou fluxo de instalação por hipótese. Setup #19 continua bloqueado até análise dos relatórios reais e agrupamento das correções comprovadas. Quando houver build integrada, distribuir somente o Setup .exe; não gerar portátil ZIP.
+- Ainda dependem de runtime no Windows real: validar atualização de extensão com artefato diferente e mesmo tamanho, remoção/substituição de plugin JavaScript sem resíduos de thread/contexto, teste de armazenamento em volumes distintos e medições CPU/RAM separadas de WebView/backend/JVM. CI e testes de unidade não substituem essas medições.
