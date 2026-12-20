@@ -3,7 +3,7 @@
 > Documento principal de continuidade do projeto. Deve ser lido no início de qualquer nova conversa que continue este trabalho. Existe uma cópia deste arquivo na raiz dos dois forks. As duas cópias devem permanecer coerentes e ser atualizadas sempre que houver uma mudança importante, decisão, requisito, teste ou descoberta.
 
 **Última revisão:** 20/12/2026  
-**Estado atual:** Etapa 74 concluída. Moku permanece no HEAD documental `f209962119525560ec4d1be857c249eb377a3a767`; Desktop Validation #454 (run `50663772950`) terminou em **success** nos diagnósticos Svelte/TypeScript, traduções, testes unitários e build de produção. Nenhuma alteração funcional foi feita no Moku nesta etapa; Setup #19 segue bloqueado até análise dos relatórios reais do Moku Test. Tsunagu avançou ao commit de teste `5d4cb3190a83572ddff8d744f9a473784c93ded9`, que cobre chamadas concorrentes já enfileiradas durante uma falha de lazy-load. Push #494 (run `50675663864`) e PR #495 (run `50675669686`) terminaram em **success**, incluindo sandbox/Gradle, backend build/vet/test e cross-compile. Branches `work/windows-desktop`: Moku 535 commits à frente / 0 atrás de `main`; Tsunagu 432 à frente / 0 atrás. Tsunagu PR #1 permanece aberta como draft, base `main`, sem merge. Não foi gerado instalador; nenhum dado do Suwayomi foi modificado; nenhuma alteração foi enviada a `main` ou aos upstreams.
+**Estado atual:** Etapa 75 concluída. Moku permanece sem alteração funcional nesta etapa; Desktop Validation #455 (run `50690723380`) passou em Svelte/TypeScript, traduções, testes unitários e build de produção, mas Setup #19 continua bloqueado pelos relatórios reais do Moku Test. Tsunagu avançou ao commit de teste `1b398ac627a57114201f46d50cb98e86acab408e`, com cobertura de lease/uninstall e preservação de extensões quando os bytes recebidos são idênticos. Os workflows push #50691520457 e PR #50691524693 para o head final ainda estão em execução; não declarar os testes aprovados até concluírem. Tsunagu PR #1 permanece aberta como draft, base `main`, sem merge. Nenhum instalador foi gerado; dados Suwayomi, `main` e upstreams não foram alterados.
 **Branch de trabalho:** \`work/windows-desktop\` nos dois repositórios.  
 **Destino:** Windows Desktop x64 como plataforma principal.
 
@@ -5308,3 +5308,30 @@ A rodada se concentrou em reduzir trabalho concorrente especulativo, publicar re
 - Nenhum instalador foi gerado. Nenhum banco, backup, biblioteca, capítulo, arquivo de mídia ou dado original do Suwayomi foi lido ou modificado nesta etapa.
 - Nenhum commit foi enviado a `main` ou aos repositórios upstream. Não mesclar a PR #1 do Tsunagu.
 - Próxima tarefa: continuar a auditoria delimitada do ciclo de vida de extensões no Tsunagu, uma hipótese/teste por vez. No Moku, preservar o bloqueio de novas alterações de abertura/instalação/performance até analisar os relatórios do Moku Test.
+
+## 75. Cobertura integrada de leases, remoção e instalação idempotente de extensões (20/12/2026)
+
+### Tsunagu — integração entre registry e ciclo de vida
+- Foram adicionados dois testes em `sandbox/src/test/kotlin/tsunagu/registry/ExtensionRegistryLifecycleTest.kt`:
+  - Commit `7829c6402df06422e9a86099d0eff6e9667a5766` — `uninstallWaitsForActiveLeaseBeforeClosingExtensionResources`: cria uma extensão carregada com fonte/classloader rastreáveis, adquire um lease, inicia `uninstall()` em outra thread e comprova que o writer fica bloqueado; callback, fechamento dos recursos e exclusão do artefato só ocorrem depois que o lease é liberado. Também verifica a remoção do gate ocioso.
+  - Commit `1b398ac627a57114201f46d50cb98e86acab408e` — `identicalArtifactKeepsLoadedExtensionWithoutEviction`: comprova que `installAndUse()` com bytes idênticos preserva a mesma instância carregada, não executa `beforeReplace`, não fecha fonte/classloader e remove o gate exclusivo temporário.
+- A alteração é exclusivamente de testes. Nenhum código de produção do registry/loader foi alterado nesta etapa; os fixtures usam diretórios temporários e são removidos.
+- Validação no head final `1b398ac627a57114201f46d50cb98e86acab408e`:
+  - Push #50691520457 e PR #50691524693 estão em execução.
+  - Na última consulta, `sandbox / gradle test` e `backend / build / vet / test` estavam em andamento; `backend / cross-compile` ainda aguardava o job de build/test. Não registrar como sucesso até a conclusão dos dois workflows.
+  - O workflow documental anterior Tsunagu PR #496 (run `50690732698`) concluiu com **success** após Gradle, build/vet/test e cross-compile.
+- PR Tsunagu #1 continua aberta como draft, base `main`, head `1b398ac627a57114201f46d50cb98e86acab408e`, sem merge.
+
+### Estado de Moku
+- Nenhum arquivo funcional do Moku foi alterado.
+- Desktop Validation #455 (run `50690723380`) concluiu com **success** em diagnósticos Svelte/TypeScript, validação de traduções, testes unitários e build de produção.
+- Setup #19 continua bloqueado até análise dos relatórios filtrados do Moku Test: `Settings → Performance → Copy Measurements` após reproduzir abertura/instalação e `Backend Log → Copy extension timings`. O baseline `measurements.json` anterior não deve ser solicitado novamente.
+
+### Branches, documentação e limites
+- Heads antes dos commits documentais deste checkpoint:
+  - Moku `work/windows-desktop`: `241cd98c96739d00ef4392b713a0e312477241a7`, 536 commits à frente / 0 atrás de `main`; merge-base `e8b252e0890be2f6391604bee47e069190ad7607`.
+  - Tsunagu `work/windows-desktop`: `1b398ac627a57114201f46d50cb98e86acab408e`, 435 à frente / 0 atrás de `main`; merge-base `0ff8d647c4ff88593045ee0fcbc123be2b468357`.
+- Antes desta atualização, ambos os `PROJECT_CONTEXT.md` tinham o mesmo blob SHA `bc641034b3b0e83be1b15ddd8b23e9283c22bf17` e conteúdo byte a byte idêntico. Esta seção e o cabeçalho são aplicados com texto idêntico nos dois forks.
+- Nenhum instalador/Setup foi gerado. Nenhum banco, backup, biblioteca, capítulo, arquivo de mídia ou dado original do Suwayomi foi lido ou modificado.
+- Nenhum commit foi enviado a `main` ou aos repositórios upstream. Não mesclar a PR #1 do Tsunagu.
+- Próxima continuidade: aguardar o resultado integral dos workflows do head `1b398ac` e prosseguir a auditoria de ciclo de vida do Tsunagu com base em lacunas concretas. No Moku, não fazer correções de abertura/instalação/performance sem os relatórios do Moku Test.
