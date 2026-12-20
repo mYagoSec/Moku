@@ -102,8 +102,10 @@ const SAFE_GRAPHQL_FAILURE_PATH_FIELDS = new Set([
 function safeGraphQLFailurePath(error: Error): string | null {
   const detail = error as Error & { errors?: unknown[] };
   const errors = Array.isArray(detail.errors) ? detail.errors.slice(0, 10) : [];
+  let bestFields: string[] = [];
 
-  // A response can contain multiple GraphQL errors; the first may not carry a path.
+  // A response can contain multiple GraphQL errors with different path depths.
+  // Prefer the most informative sanitized path, not merely the first error with a path.
   for (const candidate of errors) {
     if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) continue;
 
@@ -116,10 +118,10 @@ function safeGraphQLFailurePath(error: Error): string | null {
       fields.push(part);
       if (fields.length >= 5) break;
     }
-    if (fields.length > 0) return fields.join("_").slice(0, 120);
+    if (fields.length > bestFields.length) bestFields = fields;
   }
 
-  return null;
+  return bestFields.length > 0 ? bestFields.join("_").slice(0, 120) : null;
 }
 
 function recordCompletedGraphQLRequest(
