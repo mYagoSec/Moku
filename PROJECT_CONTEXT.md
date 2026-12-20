@@ -5130,9 +5130,9 @@ A rodada se concentrou em reduzir trabalho concorrente especulativo, publicar re
 - Moku Desktop Validation #449 (run 50564266715, head e8ae5ab...): success. Diagnósticos Svelte/TypeScript, traduções, testes unitários e build estático/de produção passaram. O log confirma execução do novo teste "prefers the most informative sanitized path across GraphQL errors".
 
 ### Heads, branches, PR e documentação
-- Moku work/windows-desktop: HEAD e8ae5ab8604827b450d096ddbc32007f62e4966e; comparação com main: 530 commits à frente / 0 atrás, merge-base e8b252e0890be2f6391604bee47e069190ad7607.
-- Tsunagu work/windows-desktop: HEAD 7d994875abf985f90ce1e0e46523a1291b705ecf; comparação com main: 363 commits à frente / 0 atrás, merge-base 0ff8d647c4ff88593045ee0fcbc123be2b468357.
-- Tsunagu PR #1 permanece aberta/draft e não foi mesclada. Nenhum commit foi enviado a main ou aos repositórios upstream.
+- Moku work/windows-desktop: HEAD funcional validado antes da sincronização documental, e8ae5ab8604827b450d096ddbc32007f62e4966e; nesse ponto, comparação com main: 530 commits à frente / 0 atrás, merge-base e8b252e0890be2f6391604bee47e069190ad7607.
+- Tsunagu work/windows-desktop: HEAD funcional validado antes da sincronização documental, 7d994875abf985f90ce1e0e46523a1291b705ecf; nesse ponto, comparação com main: 363 commits à frente / 0 atrás, merge-base 0ff8d647c4ff88593045ee0fcbc123be2b468357.
+- Os commits de documentação deste checkpoint avançam cada branch sem alterar os heads funcionais. Tsunagu PR #1 permanece aberta/draft, com a documentação sincronizada no head, e não foi mesclada. Nenhum commit foi enviado a main ou aos repositórios upstream.
 - Os dois README.md e os dois PROJECT_CONTEXT.md foram relidos nesta continuação. Antes do checkpoint 70, as cópias de PROJECT_CONTEXT.md tinham blob SHA 71386200ff56bc1c23c54cb022f58314390e3a82, 5103 linhas e conteúdo byte a byte idêntico. Esta seção deve ser aplicada com texto idêntico nos dois forks.
 - Nenhum instalador foi gerado. Nenhum banco, backup, biblioteca, capítulo, arquivo de mídia ou dado original do Suwayomi foi lido, importado, modificado ou sobrescrito.
 
