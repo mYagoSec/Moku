@@ -5142,3 +5142,50 @@ A rodada se concentrou em reduzir trabalho concorrente especulativo, publicar re
 - O Moku Test #18 antecede a instrumentação de repository_sync_perf e REQUEST_ERROR_PATH_*; não esperar esses campos no binário #18.
 - Não alterar resolvers, carregamento de obras ou fluxo de instalação por hipótese. Setup #19 continua bloqueado até análise dos relatórios reais e agrupamento das correções comprovadas. Quando houver build integrada, distribuir somente o Setup .exe; não gerar portátil ZIP.
 - Ainda dependem de runtime no Windows real: validar atualização de extensão com artefato diferente e mesmo tamanho, remoção/substituição de plugin JavaScript sem resíduos de thread/contexto, teste de armazenamento em volumes distintos e medições CPU/RAM separadas de WebView/backend/JVM. CI e testes de unidade não substituem essas medições.
+
+
+## 71. Leases para o ciclo de vida completo das extensões e cleanup de carregamento (20/12/2026)
+
+### Tsunagu — evitar fechamento de extensão durante RPCs
+- Foi identificada uma condição de corrida: métodos gRPC obtinham uma referência por registry.get() e continuavam usando fontes enquanto install/uninstall podia executar eviction e fechar a fonte ou o classloader.
+- Adicionado ExtensionAccessGate com ReentrantReadWriteLock justo e ExtensionLease idempotente:
+  - Chamadas RPC mantêm lease de leitura até terminar a operação.
+  - install, installFromUrl, uninstall e invalidações de extensões carregadas usam acesso exclusivo; eviction só fecha recursos depois que as chamadas ativas liberam seus leases.
+  - acquire reconhece packageName@sourceId, reutiliza gates existentes durante atualização/remoção e não cria entradas permanentes para IDs desconhecidos.
+  - acquireAll percorre extensões carregadas em ordem determinística e libera aquisições parciais se alguma falhar.
+- ExtensionServiceImpl passou a proteger os 12 callsites anteriormente baseados em registry.get(): dez métodos RPC de acesso à extensão e os helpers handle/handleAnime. A enumeração listLoadedExtensions agora mantém leases enquanto constrói a resposta.
+- loadExtensions e peekExtension agora usam installAndUse: a serialização dos metadados/protobuf é executada dentro do lock exclusivo da instalação, sem devolver fontes para uso posterior à liberação do lock.
+- A revisão final confirmou que ExtensionServiceImpl não tem mais acessos diretos a registry.get(), registry.list() ou registry.install(); os caminhos usados são acquire/withExtension, acquireAll, installAndUse e uninstall.
+- ExtensionAccessGateTest verifica que o writer aguarda uma chamada de leitura ativa e que novas leituras aguardam o término da operação exclusiva.
+
+### Tsunagu — limpeza em falhas de carregamento e handles APK
+- ExtensionLoader agora fecha o URLClassLoader se o carregamento de APK/JAR falhar depois de sua criação, preservando a exceção original. Em caso de sucesso, mantém o classloader aberto para a extensão instalada.
+- ExtensionLoaderLifecycleTest cobre fechamento em falha, ausência de fechamento em sucesso e preservação da falha original mesmo quando close() também lança exceção.
+- Os dois callsites que criam ApkFile para ler metadados/manifests agora usam use, fechando o parser antes de continuar.
+- Commits funcionais desta continuação:
+  - 93f00d93b2637e03e18659e42076ecb9a051e5df — serializa atualização/remoção com chamadas ativas.
+  - b33ce620015eb90c545d27c55d9417a409449b89 — leases ao longo das operações gRPC.
+  - 51ed0a36bb2d54df7946847b7453e67de07c6a05 — read/write gate e lease.
+  - fcc44279dd60d20aae6c61bc7c2bd81b4f2893a5 — teste de concorrência.
+  - 41d3eaf267c08d7f31703733388e47534ad33928 e 46841cf85f33af6d197a00ab34eb5e834937cd16 — visibilidade interna e formatação dos leases.
+  - 17100bea3757fa21d1c96f9086ef8e7a1cb6b98b e ae594172d4702af760b99ad053755940d7e32a91 — cleanup do classloader e teste.
+  - a2b61369277ad844ff4c034704d876883e369a1b — fechamento de ApkFile.
+  - 1d86ec9acc8efa79c3429fc0d52965a23e34d6ab — não reter gates para IDs desconhecidos.
+  - 132b55266e94c3680f2574e4ae308b1fe10a3701 — remove aviso de nulabilidade do teste.
+  - 0d831132cf9991bcaf6d6783a35cdb6377ef935a e 41c81ba920682db502cfafac68f7f8c003b35b9c — lease para a enumeração de extensões carregadas.
+  - cbf584582c6b20f960deb1b8732168c78251fbe8 e e0e4592e93d4cf2573c9dbd024aade35edbaa229 — mantêm conversão de resposta de load/peek dentro da seção exclusiva.
+  - 1a2d7e2bd263025a294005a82867fa8e2e3d6bed — remove variável obsoleta em peekExtension.
+- Validação no head funcional 1a2d7e2bd263025a294005a82867fa8e2e3d6bed:
+  - Tsunagu push #411 (run 50586827548) e PR #412 (run 50586832922): jobs sandbox/gradle test e backend build / vet / test concluíram com sucesso nos dois workflows.
+  - O passo cross-compile do backend ainda estava em execução na última verificação; não registrar o workflow completo como sucesso até seu encerramento.
+  - O log do Gradle não mostrou mais o aviso de safe-call desnecessário em ExtensionAccessGateTest. Permanecem avisos preexistentes em outros arquivos.
+- PR Tsunagu #1 permanece aberta, draft, base main, sem merge; não mesclar.
+
+### Branches, segurança e próximos limites
+- Antes do commit documental deste checkpoint, Moku work/windows-desktop estava 532 commits à frente de main e 0 atrás; merge-base e8b252e0890be2f6391604bee47e069190ad7607. Seu HEAD continua e1bce1b178da8d42c6a21f583bf2fed1c9485a79.
+- Antes do commit documental deste checkpoint, Tsunagu work/windows-desktop estava 381 commits à frente de main e 0 atrás; merge-base 0ff8d647c4ff88593045ee0fcbc123be2b468357. Seu HEAD funcional era 1a2d7e2bd263025a294005a82867fa8e2e3d6bed.
+- Os dois PROJECT_CONTEXT.md devem continuar byte a byte idênticos; esta seção foi aplicada com texto idêntico nos dois forks.
+- Nenhum commit foi enviado a main ou aos repositórios upstream. A PR #1 não foi mesclada.
+- Nenhum Setup/instalador foi gerado. Nenhum banco, backup, biblioteca, capítulo, arquivo de mídia ou dado real do Suwayomi foi lido, importado, modificado ou sobrescrito.
+- Setup #19 do Moku continua bloqueado até analisar os relatórios atuais: Backend Log → Copy extension timings durante reprodução da instalação/adição de extensão ou fonte; também é útil um novo Settings → Performance → Copy Measurements. Não solicitar novamente o measurements.json baseline já recebido.
+- A validação de runtime no Windows continua pendente: atualização de artefato com mesmo tamanho e bytes diferentes, remoção/substituição de plugin JS, volumes de armazenamento distintos e medições CPU/RAM separadas de WebView/backend/JVM. CI não substitui teste manual real no Windows.
