@@ -98,21 +98,29 @@
     }
   }
 
-  function observeUserInterest(node: HTMLElement, loadVisibleCard: boolean) {
+  function observeUserInterest(node: HTMLElement, initialLoadVisibleCard: boolean) {
     const card = node.closest<HTMLElement>(".srchCard") ?? node.parentElement ?? node;
     let hoverTimer: ReturnType<typeof setTimeout> | null = null;
     let visibilityObserver: IntersectionObserver | null = null;
+    let loadVisibleCard = initialLoadVisibleCard;
 
-    // In migration mode, enrich cards entering the viewport without querying every off-screen result.
-    if (loadVisibleCard && typeof IntersectionObserver !== "undefined") {
+    const observeVisibleCard = () => {
+      visibilityObserver?.disconnect();
+      visibilityObserver = null;
+      if (!loadVisibleCard || loadState !== "idle" || typeof IntersectionObserver === "undefined") return;
+
+      // In migration mode, enrich cards entering the viewport without querying every off-screen result.
       visibilityObserver = new IntersectionObserver((entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
           visibilityObserver?.disconnect();
+          visibilityObserver = null;
           void loadInventory("background");
         }
       }, { rootMargin: "120px 0px" });
       visibilityObserver.observe(card);
-    }
+    };
+
+    observeVisibleCard();
 
     const cancelHoverTimer = () => {
       if (hoverTimer === null) return;
@@ -121,11 +129,12 @@
     };
 
     const onPointerEnter = () => {
-      if (loadState !== "idle" || hoverTimer !== null) return;
+      if ((loadState !== "idle" && loadState !== "loading") || hoverTimer !== null) return;
       // Don't start remote work for a card the pointer merely passes over.
+      // Sustained hover promotes a queued background request to interactive priority.
       hoverTimer = setTimeout(() => {
         hoverTimer = null;
-        void loadInventory();
+        void loadInventory("interactive");
       }, 450);
     };
 
@@ -140,6 +149,11 @@
     card.addEventListener("focusin", onFocusIn);
 
     return {
+      update(_node: HTMLElement, nextLoadVisibleCard: boolean) {
+        if (nextLoadVisibleCard === loadVisibleCard) return;
+        loadVisibleCard = nextLoadVisibleCard;
+        observeVisibleCard();
+      },
       destroy() {
         cancelHoverTimer();
         visibilityObserver?.disconnect();
