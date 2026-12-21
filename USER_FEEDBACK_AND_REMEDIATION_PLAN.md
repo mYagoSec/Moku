@@ -747,3 +747,10 @@ O usuário confirmou que as fontes/obras de novels passaram a aparecer/carregar 
 - Confirmar todos os steps do Moku run #614, em especial Svelte/TypeScript, traduções, unit tests e production build.
 - Confirmar conclusão da build #27 e revisar artifact; validar se contém exatamente um Setup `.exe`, tamanho e estrutura do ZIP de transporte antes de apresentar o instalador.
 - Não considerar testado no Windows até o usuário executar a build isolada. Medir Popular e migração sem tocar na base principal/dados do Suwayomi.
+
+## 11. Validação Moku concluída no candidato #27 (21/12/2026)
+
+- Moku Desktop Validation run `50832681540` (#614), HEAD `38909d13b0d89e1dce07686ec43cfdfc52394358`: **completed/success**, job completo (diagnostics Svelte/TypeScript, traduções, unit tests e production frontend build). Inclui a assinatura corrigida da action e o teste de promoção do inventário compartilhado.
+- Windows Test Installer run `50832681517` (#27), mesmo HEAD `38909d13`: continua **in_progress**; na última consulta estava na etapa `Install Rust`, com 4/18 steps concluídos. Artifact ainda não publicado.
+- Tsunagu CI `50830349838` (#648): **completed/success** em backend build/vet/test/cross-compile e sandbox Gradle.
+- Não distribuir Setup até run #27 terminar e artifact ser inspecionado. CI verde não equivale a validação integrada no Windows.
