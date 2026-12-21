@@ -1,3 +1,5 @@
+const SNAPSHOT_TTL_MS = 5_000;
+
 interface CacheEntry<T> {
   promise: Promise<T>;
   expiresAt: number | null;
