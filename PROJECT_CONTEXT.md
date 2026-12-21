@@ -1453,3 +1453,29 @@ Esta seção registra a implementação funcional do histórico diário aprovada
 1. Confirmar a conclusão do cross-compile do Tsunagu e corrigir caso haja falha.
 2. Fazer uma rodada manual agregada no Windows para ActivityHeatmap, Recent Activity, Popular e seek, sem gerar instalador até o conjunto de validações estar pronto.
 3. Depois, retomar a integração da migração à Busca Global, preservando os contadores e sem reconsultar desnecessariamente as fontes.
+
+
+## 57. Busca Global como modo de migração individual — estado, contagens e inventário (21/12/2026)
+
+Este marco fecha uma parte do fluxo de migração de uma obra individual. Não representa a migração em lote da extensão inteira.
+
+### Implementação no Moku
+- Commit funcional 65f9bb669d456e102c8a91f905448fa00553b732 — fix(migration): isolate global search state and reuse chapter inventory.
+- Commit de correção 7bc30ae7505aaffc0b21e7d19801cfb3357b0f70 — fix(migration): stabilize scoped search teardown.
+- A busca por destino iniciada pela ficha continua na aba Keyword da Busca Global, em modo de migração: mantém o título consultado, exclui a fonte de origem e usa o conjunto/ordem de idiomas definidos para a Busca Global. O banner também informa o total de capítulos da fonte original.
+- O snapshot da Busca Global passou a ser separado por escopo: global para buscas normais e uma chave estável por migração (obra, extensão e entrada de origem). Até oito snapshots são mantidos em memória com LRU. Isso impede que navegar pelos candidatos sobrescreva resultados, páginas e scroll da busca normal.
+- O escopo é capturado na montagem do KeywordTab; ao cancelar, a limpeza ocorre após a navegação de retorno, evitando que o teardown recapture a sessão cancelada no escopo global.
+- Cada card visível do modo de migração continua usando o carregador compartilhado e limitado de inventário. A confirmação usa o mesmo ID canônico da extensão que os cards da Busca Global, compartilhando a chave extensionId + sourceEntryId do cache e evitando uma segunda consulta de inventário quando ele já está carregado/em voo.
+- A contagem de destino é baseada na lista completa de registros de capítulos quando disponível, preservando extras/duplicatas da fonte; se a lista não estiver disponível, usa o chapterCount retornado nos detalhes. A comparação não deduplica capítulos por número.
+- O total da fonte original é capturado da lista de capítulos já carregada na ficha e carregado junto da sessão de migração. A seleção do candidato e o retorno à busca preservam esse valor.
+
+### Testes e CI
+- Foi adicionado teste de isolamento: uma busca normal e uma migração com a mesma query mantêm resultados/scroll independentes; limpar a migração não remove o snapshot global.
+- Moku Actions #629 / run 50927959624 no commit 65f9bb6: falhou em Svelte/TypeScript por narrowing de nulabilidade na limpeza da sessão. Corrigido imediatamente em 7bc30ae.
+- Moku Actions #630 / run 50928262127 no commit 7bc30ae: completed/success. Diagnósticos Svelte/TypeScript, checagem de traduções, testes unitários e build frontend de produção passaram.
+- Não foi feita validação manual visual/funcional no Windows nem criado Setup. A rodada manual agregada ainda deve confirmar entrada em modo migração, contagem da origem/destino, navegação candidato → confirmar → voltar, cancelar e preservação da busca comum.
+
+### Limite de escopo e próxima auditoria
+- SourceMigrateModal.svelte é a migração em lote de várias obras para uma ou mais extensões-alvo; ela continua com seu próprio seletor/pesquisa/revisão e não foi alterada por estes commits.
+- Portanto, este marco fecha/fortalece apenas a migração individual iniciada na ficha. Antes de mexer no fluxo em lote, auditar se o pedido de reaproveitar a Busca Global também se aplica a ele e como manter a seleção/resultado por título sem lançar buscas redundantes.
+- Nenhum dado do Suwayomi foi tocado; nenhum Setup foi gerado.

@@ -1125,3 +1125,20 @@ Não conflitar com P0 anteriores do plano (seek, ActivityHeatmap, Recent Activit
 - Moku Actions #628 / run `50923481310`: **success** — zero erros Svelte/TypeScript, i18n passou, os quatro testes novos passaram e o build de produção estático foi concluído.
 - Tsunagu Actions #657 / run `50923189400`: sandbox **success** e backend `build / vet / test` **success**; o cross-compile ainda estava em andamento na última checagem. A confirmação final do workflow deve ser registrada assim que o job fechar.
 - Pendências manuais: comportamento visual/teclado do painel, dias vazios e importados, clique para abrir capítulo, zona local/zoom; o teste do seek com alvos anteriormente problemáticos continua obrigatório e não foi resolvido por este marco. Nenhum Setup foi criado.
+
+
+## 21. Busca Global como modo de migração individual — 21/12/2026
+
+Implementado e validado por CI; validação manual agregada no Windows pendente.
+
+- Moku commits 65f9bb669d456e102c8a91f905448fa00553b732 e 7bc30ae7505aaffc0b21e7d19801cfb3357b0f70.
+- A migração individual iniciada pela ficha usa a aba Keyword da Busca Global em modo de migração, exclui a fonte atual, respeita idiomas/conteúdo da busca global e mostra a contagem da obra de origem.
+- keywordSearchSession.ts agora mantém snapshots por escopo: global e uma chave por identidade de migração (mediaId, extensionId e sourceEntryId); LRU limitado a oito. A busca normal preserva seu próprio resultado/página/filtro/scroll enquanto o usuário consulta candidatos.
+- KeywordTab captura o escopo inicial; o cancelamento limpa o snapshot da migração após a navegação concluir, para não ser recriado no teardown sob outro escopo.
+- A confirmação usa o mesmo ID canônico da extensão que a contagem dos cards da Busca Global, reutilizando o cache/Promise de inventário por extensão + sourceEntryId. O total considera a lista completa, inclusive extras/duplicatas; usa chapterCount como fallback quando não há array de capítulos.
+- O total da fonte de origem vem da lista já carregada na ficha e acompanha a sessão durante a navegação.
+- Teste novo verifica isolamento de snapshots normal × migração e limpeza seletiva.
+- Moku Actions #629 (50927959624) falhou por erro de narrowing nullable em SeriesDetail; corrigido em 7bc30ae.
+- Moku Actions #630 (50928262127) success: Svelte/TypeScript, i18n, unit tests e production build passaram.
+- Pendências manuais: conferir contagem da obra atual e candidatos, retorno do candidato, voltar na confirmação, cancelar e verificar que a busca comum mantém seus resultados/scroll. Nenhum Setup criado.
+- Escopo não incluído: SourceMigrateModal.svelte é migração em lote de várias obras; não foi modificado. Fazer auditoria separada para decidir se esse fluxo também deve virar uma busca global, evitando misturar buscas por título ou fan-out de consultas.
