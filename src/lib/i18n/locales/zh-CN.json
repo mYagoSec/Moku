@@ -1670,7 +1670,10 @@
       "sourceLangPortugueseBrazil": "巴西葡萄牙语",
       "sourceLanguageToggle": "启用{{language}}",
       "sourceLanguageMoveUp": "将{{language}}上移",
-      "sourceLanguageMoveDown": "将{{language}}下移"
+      "sourceLanguageMoveDown": "将{{language}}下移",
+      "homeLayoutTitle": "首页布局",
+      "homeRecentCompact": "紧凑的最近活动",
+      "homeRecentCompactDesc": "将作品标题与最近阅读的章节或页码放在同一行，以减少垂直空间。"
     },
     "keybinds": {
       "hint": "点击绑定项后按下新按键组合即可重新绑定。",

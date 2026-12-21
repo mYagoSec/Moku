@@ -20,18 +20,22 @@ export function homeZoomCompensation(value: number): number {
 export function calculateHomeHeatmapLayout(width: number, height: number, zoomValue: number): HomeHeatmapLayout {
   const zoom = homeZoomCompensation(zoomValue);
   const rows = 7;
-  const physicalCellGap = 3;
-  const physicalDayGutter = 28;
-  const physicalOuterGap = 4;
-  const physicalPadding = 4;
-  const physicalLegendHeight = 20;
-  const physicalMonthHeight = 14;
+  const columns = 52;
+  const physicalCellGap = 2;
+  const physicalDayGutter = 20;
+  const physicalOuterGap = 3;
+  const physicalPadding = 2;
+  const physicalLegendHeight = 16;
+  const physicalMonthHeight = 12;
 
   const usableHeight = Math.max(0, height - physicalLegendHeight - physicalMonthHeight -
-    2 * physicalOuterGap - (rows - 1) * physicalCellGap);
-  const physicalCellSize = Math.max(11, Math.min(17, Math.floor(usableHeight / rows)));
-  const columns = Math.max(4, Math.floor((Math.max(0, width) - physicalDayGutter -
-    physicalCellGap * 3) / (physicalCellSize + physicalCellGap)));
+    2 * physicalOuterGap - (rows - 1) * physicalCellGap - 2 * physicalPadding);
+  const usableWidth = Math.max(0, width - physicalDayGutter -
+    2 * physicalOuterGap - 2 * physicalPadding - (columns - 1) * physicalCellGap);
+  const physicalCellSize = Math.max(6, Math.min(10,
+    Math.floor(usableHeight / rows),
+    Math.floor(usableWidth / columns),
+  ));
 
   return {
     cellSize: physicalCellSize / zoom,

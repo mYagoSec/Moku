@@ -190,6 +190,28 @@
   </div>
 
   <div class="s-section">
+    <p class="s-section-title">{t('settings.general.homeLayoutTitle')}</p>
+    <div class="s-section-body">
+      <label class="s-row">
+        <div class="s-row-info">
+          <span class="s-label">{t('settings.general.homeRecentCompact')}</span>
+          <span class="s-desc">{t('settings.general.homeRecentCompactDesc')}</span>
+        </div>
+        <button
+          role="switch"
+          aria-checked={settingsState.settings.homeRecentActivityCompact ?? false}
+          aria-label={t('settings.general.homeRecentCompact')}
+          class="s-toggle"
+          class:on={settingsState.settings.homeRecentActivityCompact ?? false}
+          onclick={() => updateSettings({ homeRecentActivityCompact: !(settingsState.settings.homeRecentActivityCompact ?? false) })}
+        >
+          <span class="s-toggle-thumb"></span>
+        </button>
+      </label>
+    </div>
+  </div>
+
+  <div class="s-section">
     <p class="s-section-title">{t('settings.general.windowTitle')}</p>
     <div class="s-section-body">
       <div class="s-row">

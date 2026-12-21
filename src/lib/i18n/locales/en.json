@@ -102,7 +102,10 @@
       "sourceLangPortugueseBrazil": "Portuguese (Brazil)",
       "sourceLanguageToggle": "Enable {{language}}",
       "sourceLanguageMoveUp": "Move {{language}} up",
-      "sourceLanguageMoveDown": "Move {{language}} down"
+      "sourceLanguageMoveDown": "Move {{language}} down",
+      "homeLayoutTitle": "Home layout",
+      "homeRecentCompact": "Compact Recent Activity",
+      "homeRecentCompactDesc": "Put each title and its latest chapter or page on one line to reduce vertical space."
     },
     "appearance": {
       "themeOriginal": "Original",

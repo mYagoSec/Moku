@@ -258,7 +258,7 @@
     display: flex; flex-direction: column;
     gap: calc(var(--sp-2) / var(--home-zoom-compensation));
     padding: calc(var(--sp-4) / var(--home-zoom-compensation)) calc(var(--sp-4) / var(--home-zoom-compensation)) calc(var(--sp-5) / var(--home-zoom-compensation));
-    flex: 1 0 auto; min-height: calc(220px / var(--home-zoom-compensation));
+    flex: 0 0 auto; height: calc(152px / var(--home-zoom-compensation)); min-height: calc(152px / var(--home-zoom-compensation)); max-height: calc(152px / var(--home-zoom-compensation));
   }
   .panel-label {
     display: inline-flex; align-items: center; gap: calc(var(--sp-2) / var(--home-zoom-compensation));

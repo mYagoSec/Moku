@@ -3,6 +3,7 @@
   import { timeAgo } from '#lib/core/util.ts'
   import Thumbnail from '#lib/components/shared/manga/Thumbnail.svelte'
   import { historyState } from '#lib/state/history.svelte.ts'
+  import { settingsState } from '#lib/state/settings.svelte.ts'
   import type { ReadSession } from '#lib/types/history.ts'
   import { t } from '#lib/i18n/index.svelte.ts'
 
@@ -23,7 +24,7 @@
   )
 </script>
 
-<div class="section">
+<div class="section" class:compact={settingsState.settings.homeRecentActivityCompact ?? false}>
   <div class="section-header">
     <span class="section-title"><Clock size={10} weight="bold" /> {t('home.feed.title')}</span>
     {#if entries.length > 0}
@@ -82,6 +83,17 @@
   .see-all:hover { color: var(--accent-fg); }
 
   .list { display: flex; flex-direction: column; padding: 0 calc(var(--sp-3) / var(--home-zoom-compensation, 1)) calc(var(--sp-2) / var(--home-zoom-compensation, 1)); overflow: hidden; min-height: calc(188px / var(--home-zoom-compensation, 1)); }
+  .section.compact .list { min-height: 0; }
+  .section.compact .row { gap: calc(8px / var(--home-zoom-compensation, 1)); padding: calc(4px / var(--home-zoom-compensation, 1)) calc(var(--sp-2) / var(--home-zoom-compensation, 1)); }
+  .section.compact :where(.row) :global(.row-thumb) { width: calc(25px / var(--home-zoom-compensation, 1)); height: calc(36px / var(--home-zoom-compensation, 1)); }
+  .section.compact .row-info { flex-direction: row; align-items: baseline; gap: calc(8px / var(--home-zoom-compensation, 1)); }
+  .section.compact .row-title { flex: 1 1 auto; min-width: 0; font-size: var(--text-sm); }
+  .section.compact .row-sub { flex: 0 1 42%; max-width: 42%; font-size: var(--text-xs); text-align: right; }
+  .section.compact .row-time { font-size: var(--text-xs); }
+  @media (max-width: 640px) {
+    .section.compact .row-info { flex-direction: column; align-items: flex-start; gap: 1px; }
+    .section.compact .row-sub { max-width: 100%; text-align: left; }
+  }
 
   .row {
     display: flex; align-items: center; gap: calc(var(--sp-3) / var(--home-zoom-compensation, 1));

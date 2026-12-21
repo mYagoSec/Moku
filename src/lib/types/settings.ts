@@ -260,6 +260,7 @@ export interface Settings {
 	systemThemeLight?: string
 	closeAction?: 'ask' | 'tray' | 'quit'
 	defaultView?: 'home' | 'library' | 'browse' | 'downloads' | 'recent' | 'extensions'
+	homeRecentActivityCompact?: boolean
 	windowControls: boolean
 	overlayBars?: boolean
 	tapToToggleBar?: boolean
@@ -372,5 +373,6 @@ export const DEFAULT_SETTINGS: Settings = {
 	chapterViewMode: 'list',
 	libraryViewMode: 'grid',
 	defaultView: 'home',
+	homeRecentActivityCompact: false,
 	contentTypeFilter: 'all',
 }

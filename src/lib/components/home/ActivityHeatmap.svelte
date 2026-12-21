@@ -172,7 +172,7 @@
   .heatmap-wrap {
     display: flex; flex-direction: column; justify-content: center;
     gap: var(--outer-gap); width: 100%; height: 100%;
-    min-width: 0; min-height: 0; overflow: hidden; box-sizing: border-box;
+    min-width: 0; min-height: 0; overflow-x: auto; overflow-y: hidden; box-sizing: border-box;
   }
 
   .month-row { display: flex; gap: var(--outer-gap); flex-shrink: 0; }
