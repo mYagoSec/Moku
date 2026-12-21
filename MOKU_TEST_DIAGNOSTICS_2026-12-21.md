@@ -72,5 +72,18 @@
 
 ### Limites e segurança do trabalho
 - Nenhuma preferência de capa, override, URL armazenada, banco do usuário, biblioteca do Suwayomi ou dado de leitura foi apagado, reescrito ou migrado.
-- Nenhum Setup/instalador novo foi gerado.
-- A causa raiz de `About`, das capas trocadas e de todos os relatos do leitor ainda requer captura integrada pós-correção. O parser/ordenação e a contenção de compaction foram corrigidos em código, mas o runtime do usuário ainda não foi validado.
+- Não foi gerado Setup de release/produção. Um candidato isolado Moku Test com pin anterior de Tsunagu (`18dba85`) foi construído, mas descartado como candidato final após a melhoria de `About`; não foi entregue para teste.
+- A causa raiz das capas trocadas e de todos os relatos do leitor ainda requer captura integrada pós-correção. O parser/ordenação e a contenção de compaction foram corrigidos em código, mas o runtime do usuário ainda não foi validado.
+
+### Tsunagu — About sem acesso SQLite desnecessário
+- Commit `3278274e13de13a6c6cec39cd218ed0677707bbd`: `Query.About` só lê/cria `instance_id` quando o cliente seleciona `instanceId`. O Moku pede apenas `name`, `version` e `buildTime`; portanto, essa operação deixa de fazer uma leitura/gravação SQLite desnecessária. A detecção usa `graphql.FieldRequested`, compatível com fragmentos e `@skip/@include`.
+- Testes: About sem `instanceId` funciona sem DB inicializado; seleção explícita continua criando/preservando o ID de 32 caracteres; chamada sem contexto GraphQL não tenta acessar SQLite.
+- Tsunagu CI push `50789737956`: **completed/success** (backend build/vet/test, cross-compile Windows/macOS/Linux x64/ARM64 e Gradle).
+- A hipótese de que essa dependência SQLite contribuiu para as 239/241 falhas anteriores é plausível e foi removida no código; só uma captura integrada pode confirmar se eliminou as falhas em runtime.
+
+### Moku Test — build integrada com a versão validada
+- Commit Moku `835447cbdadeed19185db3f5047e2cbe8763b512` atualiza `.github/workflows/windows-test-build.yml` para fixar Tsunagu em `3278274e13de13a6c6cec39cd218ed0677707bbd`.
+- Moku Desktop Validation run `50790833252`: **completed/success** (diagnósticos, traduções, testes e build frontend).
+- Windows Test Installer run `50790832989`: estava **in_progress** na última consulta, na etapa `pnpm tauri build`; backend, sandbox JAR, runtime e SHA-256 já haviam passado. Não considerar o artefato disponível até o upload e a inspeção do ZIP.
+- O build usa o identificador separado `io.github.MokuProject.Moku.Test` e aceita `TSUNAGU_DATA_DIR` para apontar exclusivamente para uma cópia offline do diretório de dados.
+- Nenhum dado/perfil do usuário foi aberto ou alterado durante CI/build. Teste integrado em Windows com cópia isolada ainda pendente.
