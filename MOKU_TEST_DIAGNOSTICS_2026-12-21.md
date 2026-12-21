@@ -44,3 +44,33 @@
 7. Sem novo Setup até fechar e validar os P0 com métricas equivalentes.
 
 **Estado desta rodada:** diagnóstico feito; nenhum código, dado do usuário ou instalador foi alterado. Nenhum teste novo ou CI novo foi iniciado.
+
+
+## Continuidade técnica — correções após o diagnóstico
+
+### Moku — identificação das operações GraphQL
+- Commit Moku `79a190ec44c1212f10f3b25803f1177367a0a5ab`: o cliente já extraía o nome da operação para as métricas locais, mas enviava o POST GraphQL sem o campo `operationName`. O gqlgen recebe `OperationName` pelo envelope HTTP; sem ele, o profiler do Tsunagu não conseguia classificar a chamada e os registros `graphql_operation_perf`/`graphql_field_perf` não eram emitidos para operações nomeadas.
+- O cliente agora envia `operationName` somente para operações nomeadas; consultas anônimas continuam sem esse campo. Testes cobrem os dois casos.
+- Moku CI run `50784928739`: **completed/success** (checagem frontend, testes e build estático).
+- Isso corrige a instrumentação; não prova nem corrige a causa funcional das 239 falhas de `About`. A próxima captura deve mostrar o erro do resolver/campo.
+
+### Tsunagu — inventário de capítulos
+- Commit `27257f2314ff73f287cb136d1be582cb4d47516d`: números são resolvidos a partir dos títulos antes de inferir se a extensão entregou a lista do mais recente para o mais antigo. Testes cobrem listas com números ausentes, ordem ascendente/descendente, decimais e números explícitos autoritativos.
+- Commit `18f052346dd1b12c0d11b2959edbaea23efb6a74`: parser reconhece prefixos PT-BR `Capítulo`, `Capitulo`, `Cap.`, `Episódio`, `Episodio` e `Ep.`; números fornecidos pela extensão continuam prioritários.
+- Tsunagu CI PR run `50784686391`: **completed/success** (backend build/vet/test, cross-compile e Gradle). O push run `50784677400` ainda estava em andamento na última consulta; não substituir a validação do PR por esse status parcial.
+
+### Tsunagu — contenção de escrita durante Moku Sync
+- Commit `8de14d23a7b2120b5949577d3269487825ae803f`: compaction passou de uma transação única para lotes de 64 tombstones, liberando o lock entre lotes.
+- Commit `0e72fdaf0382d8f5676918461215b57a3feaa52c`: pagina a leitura dos tombstones por cursor `(origin, seq)` e `ORDER BY origin, seq LIMIT 64`, evitando reiniciar a varredura desde o início a cada lote. Testes cobrem três lotes e o loop público.
+- CI push/PR de `8de14d2`: **completed/success** (backend build/vet/test, cross-compile e Gradle).
+- CI push/PR de `0e72fdaf`: **completed/success**. A melhoria limita o tempo de cada transação e dá oportunidade a gravações interativas entre lotes; ainda precisa de medição integrada no Windows para provar redução de espera e ausência de `SQLITE_BUSY`.
+
+### Tsunagu — proveniência das capas
+- Commit `18dba8513966de7a3231cc82ef9e08e14fb134a0`: adiciona `cover_source_perf` para registrar, sem URL ou título, a origem efetivamente servida (`cover_local_path`, `cover_override`, `media.cover_path`, `metadata.cover_url` ou cache da capa original), status e duração. O ID é o ID técnico já usado pelos logs anteriores.
+- Adiciona teste para garantir que a linha de diagnóstico identifica a origem sem expor URL.
+- CI push/PR `50785528148` / `50785520197`: **in_progress** na última consulta; não considerar aprovado até conclusão.
+
+### Limites e segurança do trabalho
+- Nenhuma preferência de capa, override, URL armazenada, banco do usuário, biblioteca do Suwayomi ou dado de leitura foi apagado, reescrito ou migrado.
+- Nenhum Setup/instalador novo foi gerado.
+- A causa raiz de `About`, das capas trocadas e de todos os relatos do leitor ainda requer captura integrada pós-correção. O parser/ordenação e a contenção de compaction foram corrigidos em código, mas o runtime do usuário ainda não foi validado.
