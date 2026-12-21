@@ -1005,3 +1005,31 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 - Aguardar CI e novo instalador Moku Test. O trecho adicional enviado mostra o PID 6088 alcançando Moku Sync/porta 6008 e `project_pending` em ~19s; isso reforça o timeout de 20s, mas ainda falta confirmar `TSUNAGU_READY`/HTTP 6007. No novo primeiro start, verificar `tsunagu.log` e identificar o último marcador `startup:` ou `database:` dentro da janela de 120 segundos.
 - Se o log continuar parando, verificar se o PID do servidor ainda existe e se há listener na porta 6007. Processo vivo por mais de 120s indicaria bloqueio dentro da fase registrada; processo encerrado com mensagem de timeout indicaria cold start demorado; erro posterior deverá aparecer no log.
 - Não remover, sobrescrever ou migrar dados da instalação normal. Moku Test continua usando diretório e banco independentes.
+
+## 42. Regressões graves após a build com descoberta de novels (21/12/2026)
+
+### Resultado positivo confirmado pelo usuário
+- Após a build com a correção de idioma LNReader, as fontes/obras de novels passaram a aparecer/carregar no Moku Test. Isso confirma avanço na descoberta do catálogo no ambiente do usuário, mas não valida todas as rotas de busca, detalhes e leitura.
+
+### Regressões reportadas na mesma sessão
+- P0 — capas trocadas: obras na biblioteca exibem capas pertencentes a outras obras ou diferentes da capa original. Algumas capas parecem ter sido alteradas/substituídas após a atualização. Tratar como possível corrupção de associação/override/cache, mas a causa ainda não foi identificada. Não limpar nem reescrever preferências, URLs, metadados ou dados de capa; preservar o estado para diagnóstico.
+- P0 — leitor inutilizável: capítulos avançam/são pulados indevidamente; abrir o capítulo 1 pode carregar conteúdo de outros capítulos; páginas não carregam ou aparecem fora de ordem/misturadas. O usuário descreve o leitor como totalmente desorganizado. É regressão funcional crítica, não apenas lentidão.
+- P1 — Popular Right Now: ainda carrega resultados/cartões/capas um por um, com demora acentuada, apesar do worker pool e da publicação progressiva implementados anteriormente. Medir separadamente tempo para primeira resposta, primeiro item, primeira capa e preenchimento da área visível; não assumir que a mudança de concorrência resolveu o problema.
+- P1 — ficha da obra: ao abrir uma obra, status, capítulos e demais informações demoram a aparecer.
+- Biblioteca: há percepção de melhora parcial na primeira carga das capas, mas a correção de velocidade não compensa as capas erradas.
+
+### Requisitos funcionais adicionais reiterados
+- Membership de biblioteca: ao mostrar/abrir uma obra que já está salva, informar claramente que ela já está na biblioteca e em quais pastas. A ação sobre uma membership existente deve pedir confirmação explícita para remover; ações devem oferecer Remover/Sim e Cancelar/Não. Cancelar mantém tudo intacto. Deve ser possível adicionar a obra a outra pasta sem criar duplicatas.
+- Escolha de capa por busca global: ampliar o editor de capa para permitir pesquisar uma obra usando o mesmo fluxo/escopo da pesquisa global ou migração, visualizar resultados e selecionar a capa de qualquer resultado como override da obra atual. Copiar somente a URL/imagem escolhida; não migrar a identidade, fonte, capítulos ou metadados da obra. A alteração deve ser explícita e confirmada.
+- Auditoria do backlog: revisar as solicitações antigas preservadas em USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md e marcar cada uma como implementada, parcial, pendente ou não validada no runtime. Não assumir que estar documentada significa já estar presente na build.
+
+### Inspeção inicial do código — sem causa confirmada
+- CoverPickerPanel.svelte atualmente monta candidatos da capa original, de títulos já presentes na biblioteca (IDs vinculados e aproximação fuzzy), além de candidatos da fonte/AniList. Não há, nesse painel, uma busca global por outra obra; o recurso pedido acima ainda precisa ser implementado.
+- NovelReader.svelte faz carregamento contínuo de segmentos próximos ao fim do conteúdo e sincroniza o capítulo ativo ao rolar. Esse caminho deve ser auditado junto ao contrato parseChapter/IDs/ordem de capítulos do bridge LNReader; a leitura automática de próximos segmentos não prova, por si só, a causa do salto relatado.
+- A correção LNReader de idioma em Moku/Tsunagu foi principalmente normalização de Português para pt-br; não há evidência até aqui de que ela tenha alterado o algoritmo do leitor de mangá ou escrito overrides de capa. Investigar a regressão através dos logs e dos diffs integrados, sem presumir causalidade temporal.
+
+### Coleta e critérios antes de outra build
+- Solicitar Session Performance/diagnostic JSON e Backend Log da mesma sessão, após reproduzir Popular, abrir uma ficha e tentar abrir/ler um capítulo problemático. Os dois arquivos são complementares.
+- Registrar fonte, título/obra, tipo de conteúdo (MANGA/NOVEL), capítulo selecionado e sequência observada. Se possível, anexar um vídeo curto da reprodução do salto e capturas das capas incorretas; não alterar o estado da biblioteca antes da coleta.
+- Não limpar caches, sobrescrever preferências de capa, refazer associações automaticamente, reinstalar ou apagar dados para tentar contornar o problema.
+- Não gerar/distribuir outro Setup até localizar e corrigir o problema de identidade/ordem do leitor e a origem das capas trocadas, validar Popular/ficha com métricas e adicionar testes de regressão para navegação entre capítulos e associação de imagens.

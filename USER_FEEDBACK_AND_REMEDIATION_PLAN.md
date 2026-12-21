@@ -603,3 +603,31 @@ Code review:
 - Segunda execução do Tsunagu (PID `6088`) iniciou em 06:52:24.201. Em 06:52:41.027, aos ~16,8s, registrou `ClaimNextQueuedDownload` do SQLite; em 06:52:41.129, aos ~16,9s, anunciou o listener de Moku Sync na porta 6008; em 06:52:43.414, aos ~19,2s, concluiu `project_pending` em 122 ms.
 - Isso demonstra que o processo avançou para trabalho real do servidor, quase no limite de Ready de 20s usado pelo Moku original. Reforça a hipótese de cold start acima de 20s, mas não prova que tenha sido encerrado nem que tenha sinalizado Ready/aberto HTTP 6007.
 - A mudança de timeout para 120s + marcadores de startup e migração está em CI; o novo Setup deve compilar Tsunagu `4c4631665083db1eb806db9b0fa34c9443a9fe49`.
+
+## 40. Regressões críticas de leitor/capas e lentidão após build com novels (21/12/2026)
+
+### Relato pós-instalação
+O usuário confirmou que as fontes/obras de novels passaram a aparecer/carregar após a correção de idiomas LNReader. Na mesma sessão reportou:
+1. P0 — Capas associadas incorretamente: obras na biblioteca mostram capas de outras obras ou capas diferentes das originais, aparentando alteração/substituição após a atualização. Preservar overrides, URLs e metadados existentes; não executar limpeza nem relink automático.
+2. P0 — Leitor quebrado: capítulos são pulados/avançam indevidamente; abrir capítulo 1 pode carregar outro conteúdo; páginas não carregam, aparecem fora de ordem ou misturadas. Leitura considerada inutilizável.
+3. P1 — Popular Right Now: conteúdo e capas continuam surgindo um por um e muito lentamente, apesar do worker pool/publicação progressiva já incorporados. Medir primeira resposta, primeiro item, primeira capa e preenchimento do viewport.
+4. P1 — Ficha: status, inventário/lista de capítulos e informações da obra continuam demorando.
+5. Biblioteca: há percepção de melhora parcial na primeira carga das capas, mas agora existe regressão de integridade visual.
+
+### Funcionalidades solicitadas, ainda a auditar
+- Ao indicar que uma obra já pertence à biblioteca, mostrar em quais pastas ela está e permitir adicionar a outras pastas sem duplicar a obra.
+- Ao acionar novamente a membership de uma obra já salva, pedir confirmação inequívoca para remover; Sim/Remover efetiva, Não/Cancelar não muda absolutamente nada.
+- O editor de capa deve pesquisar globalmente títulos/resultados (fluxo semelhante a Migration Search), permitir escolher qualquer resultado e aplicar apenas a imagem como override; não pode substituir a identidade da obra, fonte, capítulos ou metadados.
+- Fazer auditoria completa do backlog preservado no arquivo de archive e registrar por item se está implementado, parcial, pendente ou sem validação prática.
+
+### Inspeção preliminar
+- O commit Moku 886205a normaliza labels LNReader Português/portugues para pt-br; Tsunagu d95ad7b normaliza o idioma no parser do catálogo. Não há, nesse diff, alterações no algoritmo de leitura de páginas nem gravação automática de capas. Essa observação não exclui interação indireta com o conteúdo/IDs retornados pelo plugin ou regressões introduzidas por commits integrados anteriores.
+- O CoverPickerPanel.svelte existente oferece capa da própria fonte, imagens de obras já na biblioteca (IDs vinculados e fuzzy match) e candidatos AniList/fonte; não oferece busca global de obras. Logo, o recurso de busca global para selecionar capa ainda está pendente.
+- NovelReader.svelte agrega segmentos de capítulos próximos ao fim e sincroniza o capítulo ativo conforme a rolagem. Auditar IDs, ordenação/normalização do capítulo e respostas parseChapter do bridge LNReader; não declarar esse comportamento a causa até reproduzir.
+- O toggle/confirm de membership precisa ser comparado ao pedido antigo e ao fluxo atual de Source Search, Library e Series Detail, para evitar implementar uma duplicação ou um comportamento diferente do esperado.
+
+### Diagnóstico solicitado
+- Receber o Session Performance/diagnostic JSON e o Backend Log da mesma sessão do Moku Test, gerados depois de reproduzir Popular, abertura de uma ficha e um capítulo que pule conteúdo. São evidências complementares.
+- Juntar, se possível, fonte/nome da obra/tipo (MANGA ou NOVEL)/capítulo escolhido e um vídeo curto do salto, mais screenshots de exemplos de capas trocadas.
+- Não limpar cache, restaurar backup, reinstalar, apagar extensões/dados, substituir overrides ou executar re-associação automática antes de capturar as evidências.
+- Não gerar novo Setup enquanto os P0 estiverem abertos. Corrigir e testar leitores e identidade de capas primeiro; depois medir Popular/ficha com a mesma metodologia de baseline e fazer a auditoria do backlog antes da próxima distribuição.
