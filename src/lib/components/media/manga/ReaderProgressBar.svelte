@@ -2,6 +2,7 @@
   import { ArrowLeft, ArrowRight } from "phosphor-svelte";
   import { onDestroy }             from "svelte";
   import type { Chapter }          from "#lib/types/index.ts";
+  import { SeekActivationGuard } from "#lib/components/media/manga/lib/seekActivation.ts";
 
   interface Props {
     style:        string;
@@ -45,8 +46,14 @@
   // Jump only when the drag ends; jumping per page loads every page passed over.
   const shownPage = $derived(dragging && hoverSlot != null ? hoverSlot : sliderPage);
 
+  const seekActivation = new SeekActivationGuard();
+  let pointerClickTimer: ReturnType<typeof setTimeout> | null = null;
+
   function onSegDown(e: PointerEvent, slot: number) {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || !e.isPrimary) return;
+    seekActivation.beginPointer(e.pointerId);
+    if (pointerClickTimer) clearTimeout(pointerClickTimer);
+    pointerClickTimer = null;
     dragging = true;
     hoverSlot = slot;
   }
@@ -60,31 +67,52 @@
     if (hoverSlot === slot) hoverSlot = null;
   }
 
-  // A pointer press ends in endDrag; this is for keyboard activation.
+  // Pointer-up commits the seek. Consume the following native click so it
+  // cannot run a second seek against the still-updating slider state.
+  // Keyboard activation has no pointer-down and continues through this handler.
   function onSegClick(slot: number) {
+    if (seekActivation.consumeClick()) {
+      if (pointerClickTimer) clearTimeout(pointerClickTimer);
+      pointerClickTimer = null;
+      return;
+    }
     if (dragging || slot === sliderPage) return;
     onJumpToPage(slot);
   }
 
-  function endDrag() {
-    if (!dragging) return;
+  function finishPointer(e: PointerEvent, commit: boolean) {
+    if (!dragging || !seekActivation.finishPointer(e.pointerId)) return;
+    const target = hoverSlot;
     dragging = false;
-    if (hoverSlot != null && hoverSlot !== sliderPage) onJumpToPage(hoverSlot);
+    if (pointerClickTimer) clearTimeout(pointerClickTimer);
+    // A drag released outside a button has no click event. Expire the guard
+    // at the end of this event turn so the next keyboard activation is intact.
+    pointerClickTimer = setTimeout(() => {
+      seekActivation.clearClickPending();
+      pointerClickTimer = null;
+    }, 0);
+    if (commit && target != null && target !== sliderPage) onJumpToPage(target);
   }
 
-  function onWinUp() { endDrag(); }
+  function onWinUp(e: PointerEvent) { finishPointer(e, true); }
+  function onWinCancel(e: PointerEvent) { finishPointer(e, false); }
 
   $effect(() => {
     if (!dragging) return;
     window.addEventListener("pointerup", onWinUp);
-    window.addEventListener("pointercancel", onWinUp);
+    window.addEventListener("pointercancel", onWinCancel);
     return () => {
       window.removeEventListener("pointerup", onWinUp);
-      window.removeEventListener("pointercancel", onWinUp);
+      window.removeEventListener("pointercancel", onWinCancel);
     };
   });
 
-  onDestroy(() => { dragging = false; });
+  onDestroy(() => {
+    dragging = false;
+    seekActivation.reset();
+    if (pointerClickTimer) clearTimeout(pointerClickTimer);
+    pointerClickTimer = null;
+  });
 </script>
 
 {#snippet segment(slot: number)}

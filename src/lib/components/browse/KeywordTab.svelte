@@ -25,7 +25,7 @@
   import { t, tSplit } from "#lib/i18n/index.svelte.ts";
   import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/performance/performanceMetrics.ts";
   import { KEYWORD_GROUP_RENDER_PAGE, KEYWORD_SEARCH_DEBOUNCE_MS, initialKeywordRenderCount, nextKeywordRenderCount, runKeywordTasks } from "#lib/components/browse/lib/keywordSearchPolicy.ts";
-  import { horizontalRailScrollLeft, shouldShowKeywordSource, shouldStartHorizontalRailDrag, summarizeKeywordSourceStates, type HorizontalRailPointerState } from "#lib/components/browse/lib/searchRails.ts";
+  import { horizontalRailScrollLeft, shouldShowKeywordSource, shouldStartHorizontalRailDrag, shouldShowPopularLoadingSkeleton, summarizeKeywordSourceStates, type HorizontalRailPointerState } from "#lib/components/browse/lib/searchRails.ts";
 
   interface Props {
     allSources:        Source[];
@@ -83,6 +83,7 @@
       state: {
         pointerId: event.pointerId,
         startX: event.clientX,
+        startY: event.clientY,
         startScrollLeft: rail.scrollLeft,
         dragged: false,
       },
@@ -96,7 +97,7 @@
     const tracked = sourceRailPointers.get(rail);
     const state = tracked?.state;
     if (!state || state.pointerId !== event.pointerId) return;
-    if (!state.dragged && !shouldStartHorizontalRailDrag(state.startX, event.clientX)) return;
+    if (!state.dragged && !shouldStartHorizontalRailDrag(state.startX, state.startY, event.clientX, event.clientY)) return;
     state.dragged = true;
     rail.classList.add("sourceGroupGridDragging");
     rail.scrollLeft = horizontalRailScrollLeft(state.startScrollLeft, state.startX, event.clientX);
@@ -798,7 +799,7 @@
 </div>
 
 {#if !kw_localQuery.trim()}
-  {#if popularLoading && popularResults.length === 0}
+  {#if shouldShowPopularLoadingSkeleton(loadingSources, popularLoading, popularResults.length)}
     <div class="searchGrid" bind:this={pop_resultsEl}>
       {#each Array(24) as _, i (i)}<div class="skCard"><div class="skeleton skCover"></div></div>{/each}
     </div>

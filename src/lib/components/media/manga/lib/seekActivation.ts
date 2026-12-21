@@ -1,0 +1,31 @@
+/** Prevent a pointer seek's native click from committing the same seek twice. */
+export class SeekActivationGuard {
+  private activePointerId: number | null = null;
+  private clickPending = false;
+
+  beginPointer(pointerId: number): void {
+    this.activePointerId = pointerId;
+    this.clickPending = true;
+  }
+
+  finishPointer(pointerId: number): boolean {
+    if (this.activePointerId !== pointerId) return false;
+    this.activePointerId = null;
+    return true;
+  }
+
+  consumeClick(): boolean {
+    if (!this.clickPending) return false;
+    this.clickPending = false;
+    return true;
+  }
+
+  clearClickPending(): void {
+    this.clickPending = false;
+  }
+
+  reset(): void {
+    this.activePointerId = null;
+    this.clickPending = false;
+  }
+}

@@ -4,6 +4,7 @@ import {
   horizontalRailScrollLeft,
   shouldShowKeywordSource,
   shouldStartHorizontalRailDrag,
+  shouldShowPopularLoadingSkeleton,
   summarizeKeywordSourceStates,
 } from "#lib/components/browse/lib/searchRails.ts";
 
@@ -18,10 +19,20 @@ test("only-with-results shows only completed successful sources with matches", (
   assert.equal(shouldShowKeywordSource(false, 0, true), true);
 });
 
-test("horizontal rail drag requires a small pointer movement threshold", () => {
-  assert.equal(shouldStartHorizontalRailDrag(120, 123), false);
-  assert.equal(shouldStartHorizontalRailDrag(120, 125), true);
-  assert.equal(shouldStartHorizontalRailDrag(120, 115), true);
+test("horizontal rail drag requires deliberate horizontal movement", () => {
+  assert.equal(shouldStartHorizontalRailDrag(120, 100, 123, 100), false);
+  assert.equal(shouldStartHorizontalRailDrag(120, 100, 127, 100), false);
+  assert.equal(shouldStartHorizontalRailDrag(120, 100, 128, 100), true);
+  assert.equal(shouldStartHorizontalRailDrag(120, 100, 112, 100), true);
+  assert.equal(shouldStartHorizontalRailDrag(120, 100, 140, 125), false);
+  assert.equal(shouldStartHorizontalRailDrag(120, 100, 130, 110), false);
+});
+
+test("Popular shows a loading state instead of flashing an empty zero-source state", () => {
+  assert.equal(shouldShowPopularLoadingSkeleton(true, false, 0), true);
+  assert.equal(shouldShowPopularLoadingSkeleton(false, true, 0), true);
+  assert.equal(shouldShowPopularLoadingSkeleton(true, true, 12), false);
+  assert.equal(shouldShowPopularLoadingSkeleton(false, false, 0), false);
 });
 
 test("dragging the mouse moves only the active rail and clamps its left edge", () => {

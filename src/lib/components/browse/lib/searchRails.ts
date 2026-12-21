@@ -1,6 +1,7 @@
 export interface HorizontalRailPointerState {
   pointerId: number;
   startX: number;
+  startY: number;
   startScrollLeft: number;
   dragged: boolean;
 }
@@ -16,10 +17,24 @@ export function shouldShowKeywordSource(
 
 export function shouldStartHorizontalRailDrag(
   startX: number,
+  startY: number,
   currentX: number,
-  threshold = 5,
+  currentY: number,
+  threshold = 8,
 ): boolean {
-  return Math.abs(currentX - startX) >= threshold;
+  const deltaX = Math.abs(currentX - startX);
+  const deltaY = Math.abs(currentY - startY);
+  // Require a deliberate horizontal gesture; normal click jitter and vertical
+  // movement must not turn a card activation into a cancelled drag.
+  return deltaX >= threshold && deltaX >= deltaY * 1.2;
+}
+
+export function shouldShowPopularLoadingSkeleton(
+  loadingSources: boolean,
+  popularLoading: boolean,
+  resultCount: number,
+): boolean {
+  return resultCount === 0 && (loadingSources || popularLoading);
 }
 
 export function horizontalRailScrollLeft(

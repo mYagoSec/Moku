@@ -221,12 +221,17 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
           sourceId: source.id,
           items: coverFirst(resultsBySource.get(source.id) ?? []).slice(0, 4),
         }))));
+        // Commit source cursors only after their results are visible in the snapshot.
+        // If the user leaves mid-batch, completed groups resume at their next page
+        // instead of downloading the same first page again.
+        popular_batchStartPages = new Map(popular_nextPageBySource);
       }
 
       popular_push(interleavePopularResults(batch.map((source) => ({
         sourceId: source.id,
         items: coverFirst(resultsBySource.get(source.id) ?? []),
       }))));
+      popular_batchStartPages = new Map(popular_nextPageBySource);
 
       if (request === 0 && popularFirstPageFinish) {
         const firstPageCount = [...resultsBySource.values()].reduce((sum, items) => sum + items.length, 0);
