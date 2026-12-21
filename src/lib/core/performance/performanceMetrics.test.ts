@@ -10,6 +10,7 @@ import {
   getPerformanceMetricsSnapshot,
   measurePerformanceAsync,
   graphQLOperationName,
+  graphQLRequestOperationName,
   graphQLFailureCategory,
   recordGraphQLRequest,
   recordPerformanceSample,
@@ -22,6 +23,13 @@ test("extracts only named or anonymous GraphQL operation names", () => {
   assert.equal(graphQLOperationName("mutation { updateThing }"), "anonymous-mutation");
   assert.equal(graphQLOperationName("subscription Watch { updates }"), "Watch");
   assert.equal(graphQLOperationName("fragment Fields on Media { id }"), "unknown");
+});
+
+test("sends operationName only for explicitly named GraphQL operations", () => {
+  assert.equal(graphQLRequestOperationName("query About { about { name } }"), "About");
+  assert.equal(graphQLRequestOperationName("mutation SaveThing { saveThing }"), "SaveThing");
+  assert.equal(graphQLRequestOperationName("query { about { name } }"), undefined);
+  assert.equal(graphQLRequestOperationName("fragment Fields on Media { id }"), undefined);
 });
 
 test("records GraphQL counts, failures and latency aggregates without request payloads", () => {

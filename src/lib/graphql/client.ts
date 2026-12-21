@@ -1,6 +1,7 @@
 import { authHeaders, handleUnauthorized } from '#lib/state/auth.svelte.ts'
 import {
   graphQLOperationName,
+  graphQLRequestOperationName,
   graphQLFailureCategory,
   performanceNow,
   startGraphQLRequest,
@@ -41,7 +42,11 @@ export async function gql<T>(
     const res = await fetch(`${baseUrl}/api/graphql`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ query, variables }),
+      body: JSON.stringify({
+        query,
+        variables,
+        ...(graphQLRequestOperationName(query) ? { operationName: graphQLRequestOperationName(query) } : {}),
+      }),
       signal,
     })
 

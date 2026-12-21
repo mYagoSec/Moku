@@ -69,10 +69,16 @@ export function performanceNow(): number {
   return typeof performance !== "undefined" ? performance.now() : Date.now();
 }
 
-/** Extracts only the GraphQL operation name; query text and variables are never retained. */
-export function graphQLOperationName(query: string): string {
+/** Returns the GraphQL operation name only when the document declares one. */
+export function graphQLRequestOperationName(query: string): string | undefined {
   const match = /\b(query|mutation|subscription)\s+([_A-Za-z][_0-9A-Za-z]*)/.exec(query);
-  if (match) return match[2].slice(0, 80);
+  return match ? match[2].slice(0, 80) : undefined;
+}
+
+/** Extracts only a safe GraphQL operation label for local performance metrics. */
+export function graphQLOperationName(query: string): string {
+  const named = graphQLRequestOperationName(query);
+  if (named) return named;
   const anonymous = /\b(query|mutation|subscription)\b/.exec(query);
   return anonymous ? `anonymous-${anonymous[1]}` : "unknown";
 }
