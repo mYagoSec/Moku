@@ -36,10 +36,10 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: mYagoSec/Tsunagu
-          # Pin backend and sandbox to the latest CI-validated fork revision, including
-          # chapter-order normalization, batched SQLite compaction, cover provenance,
-          # lazy About resolution, accurate chapter-record totals, and visible migration candidate counts.
-          ref: 57f6e05042b8346fa93722be6f236acc7b9caf80
+          # Pin backend and sandbox to the exact CI-validated revision used for this integrated milestone.
+          # It includes the prior chapter-count, migration, and sync work plus cover-cache provenance,
+          # metadata-cover refresh protection, and the updated GraphQL/backend tests.
+          ref: 2b49df858754d14a38e9929ca5cd04e9eaa09d40
           path: tsunagu-src
 
       - name: Install Go
