@@ -342,6 +342,28 @@ Apenas depois de os critérios de aceite e a validação integrada passarem cons
 - CI do novo HEAD `e323df2`: push `50723428863` e PR `50723432876` estavam queued no último checkpoint. A PR #1 deve permanecer aberta como draft, base `main`, validation-only e sem merge.
 - Ainda não há evidência nova que justifique relaxar os critérios de verificação ou reutilizar um serviço cuja identidade/versão não foi confirmada. Não matar processos externos, não trocar configuração do usuário silenciosamente e não alegar que o conflito funcional foi resolvido sem teste integrado.
 
+## 19. Comparação com projetos de referência por marcos
+
+Esta é uma checagem de apoio ao desenvolvimento de curto prazo, não uma rotina mensal nem uma obrigação a cada commit.
+
+### Referências
+- **Moku original:** [moku-project/Moku](https://github.com/moku-project/Moku).
+- **Tsunagu original:** [moku-project/Tsunagu](https://github.com/moku-project/Tsunagu).
+- **Inspiração/referência funcional e arquitetural:** [Suwayomi/Suwayomi-Server](https://github.com/Suwayomi/Suwayomi-Server).
+
+### Quando comparar
+- Fazer uma revisão curta nos **marcos relevantes do projeto**: ao concluir um bloco funcional importante, antes da validação final/Setup de entrega ou quando surgir uma release, correção ou mudança upstream que afete diretamente a área em trabalho.
+- Durante o ciclo atual, basta comparar os componentes relacionados às tarefas em andamento; não abrir uma auditoria geral só por calendário.
+- **Não** comparar a cada commit, build, sessão ou pequena correção. Se não houver marco ou mudança relevante, continuar o trabalho sem interromper o fluxo.
+
+### Como comparar
+1. Comparar Moku com seu upstream e Tsunagu com seu upstream; consultar Suwayomi nas áreas equivalentes que inspiram ou sustentam nosso comportamento.
+2. Olhar releases, changelogs e commits relevantes desde a última checagem, priorizando bugs, desempenho, segurança, estabilidade, compatibilidade e fluxos funcionais.
+3. Classificar cada achado como **adaptar/aplicar**, **acompanhar**, **não relevante/incompatível** ou **adiar**.
+4. Adaptar somente mudanças justificadas para nossa branch, arquitetura e experiência Windows, com testes. Não fazer merge geral, cherry-pick em massa ou reescrita para igualar upstream.
+5. Registrar data, escopo e somente os achados acionáveis. Se nada for útil, registrar isso e encerrar.
+
+Nunca modificar os repositórios originais nem os dados/banco originais do Suwayomi. Essa checagem não substitui benchmarks, testes nem validação integrada no Windows.
 ## 19. Comparação periódica com os projetos de referência (21/12/2026)
 
 Esta é uma rotina de manutenção leve, não uma tarefa para executar a cada commit ou build. O objetivo é aproveitar correções, melhorias de desempenho, segurança e ideias úteis sem transformar o desenvolvimento em sincronização constante.
