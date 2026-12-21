@@ -72,13 +72,12 @@ Não reimplementar recursos já existentes sem primeiro auditar o código atual.
 - Branches ativas: `work/windows-desktop` nos dois forks.
 - Moku:
   - Último commit de código desta rodada: `20ebd70343f0a637410b49f1d5651ffd66c1473f`; Actions Desktop Validation run `50702632236` **success**.
-  - A validação documental Moku run `50708044135` passou; a validação da sincronização documental mais recente estava em execução no run `50708480571`.
+  - Documentação: os workflows de handoff Moku previamente verificados passaram; confira os HEADs reais antes de editar.
 - Tsunagu:
-  - Último commit de código: `4c1eb0265188b09e261f4979eda845d16354e15d` (diagnóstico de origem de capas + teste de privacidade).
-  - Actions push `50707603029` e PR `50707607047` para esse commit passaram completamente: backend build/vet/test, cross-compile e sandbox.
-  - O bloco de profiling SQLite/Library no commit `5289ba0a3c5b86e9597f6d879d538d1176dc7a1b` também passou nos Actions push `50706245161` e PR `50706251810`.
-  - A validação documental PR run `50708491534` estava em execução.
-- Os commits documentais que serviram de base a esta sincronização eram Moku `f78200eb7fda38e2cbfa5ddf7277b0230d1c190e` e Tsunagu `88bbff2d67a0686586679d66f106314ef4f1cc66`. Esta revisão atualiza os dois contextos com conteúdo byte a byte idêntico. Antes de editar, confira os HEADs reais diretamente no GitHub.
+  - Último commit com CI de código completo: `4c1eb0265188b09e261f4979eda845d16354e15d`; Actions push `50707603029` e PR `50707607047` **success** (backend build/vet/test, cross-compile e sandbox).
+  - Profiling adicional do DataLoader `ProgressByMedia`: commit `04dad54c9d434911055aef6a7401bf41cc191d1a`; push `50708849210` e PR `50708854176` estavam no cross-compile após build/vet/test e sandbox passarem.
+  - Extensão do profiling para a operação GraphQL `Media`: commit `8e0102a4ee0e06da0c578f1d63973ef3326babbe`; push `50708978027` e PR `50708983390` estavam no build/vet/test; sandbox passou.
+- Os dois `PROJECT_CONTEXT.md` ativos devem permanecer byte a byte idênticos. Antes de editar, confira os HEADs reais diretamente no GitHub.
 - A PR #1 do Tsunagu permanece aberta, draft, base `main`, sem merge.
 - Não foi gerado Setup #19. A validação integrada/manual no Windows e os benchmarks equivalentes continuam pendentes; CI de código não equivale a aceite funcional do Test #18.
 - Detalhes das alterações e próximos passos estão na seção 14.
@@ -151,15 +150,15 @@ Critérios gerais: nenhuma falha silenciosa, nenhum resultado inventado, nenhuma
 
 ## 11. Próxima tarefa exata
 
-1. Confirmar CI final do HEAD Tsunagu `4c1eb02` nos workflows push/PR.
-2. Fazer a próxima validação integrada no Windows, sem tocar nos dados originais do Suwayomi. Capturar o Backend Log e novos `Session performance measurements`.
-3. Analisar os novos sinais:
-   - `library_sql_perf`: separar count, seleção de IDs e hidratação da query raiz;
-   - `graphql_field_perf` e `graphql_loader_perf`: localizar resolver/DataLoader e SELECT caro;
-   - `sqlite_tx_perf`, `sqlite_write_perf` e `repository_apply_perf`: identificar quem espera pelo lock e quem mantém transações longas;
-   - `cover_candidate_perf`: descobrir se a URL local antiga veio de `cover_override`, `media.cover_path` ou `metadata.cover_url`.
-4. Comparar cache frio/quente com o baseline de Test #18. Corrigir somente gargalos confirmados, preservando campos, dados e comportamentos.
-5. Validar Popular/snapshots, busca, abertura da ficha, capítulos e seeking com os casos relatados.
+1. Confirmar o resultado final dos Actions push/PR para `04dad54` e `8e0102a`.
+2. Fazer a próxima validação integrada no Windows, sem tocar nos dados originais do Suwayomi. Capturar Backend Log e novos `Session performance measurements`.
+3. Analisar os logs:
+   - `library_sql_perf`: count, seleção da página de IDs e hidratação;
+   - `graphql_field_perf` + `graphql_loader_perf`: tempo por resolver e por SELECT em lote nas operações `Library`, `OrphanedDownloads` e `Media`;
+   - `sqlite_tx_perf`, `sqlite_write_perf` e `repository_apply_perf`: quem espera pelo lock e quem mantém transações/escritas longas;
+   - `cover_candidate_perf`: campo e host que originaram uma capa lenta/falha.
+4. Comparar cache frio/quente com o baseline do Test #18. Corrigir somente gargalos confirmados, preservando campos, dados e comportamentos.
+5. Validar Popular/snapshots, busca, ficha, capítulos e seeking com os casos originais.
 
 Apenas depois de os critérios de aceite e a validação integrada passarem considerar novo Setup, sempre somente como Setup `.exe` isolado. Nenhum instalador #19 foi criado nesta rodada.
 
@@ -222,4 +221,10 @@ Apenas depois de os critérios de aceite e a validação integrada passarem cons
 - A query da Biblioteca do Moku não seleciona `Media.chapters`; não atribuir o atraso de Library a sync remoto de capítulos sem evidência.
 - Ainda não há medição equivalente antes/depois nem confirmação de que Library, SQLite, startup ou capas ficaram mais rápidos. Os novos logs são instrumentação para localizar a causa, não prova de melhoria.
 - A próxima sessão integrada no Windows deve preservar os dados originais, reproduzir os caminhos de Library/Search/Popular/leitor e entregar Backend Log + Session performance measurements para análise. Nenhum Setup #19 foi gerado.
+
+### Complemento de cobertura dos DataLoaders (21/12/2026)
+
+- `04dad54c9d434911055aef6a7401bf41cc191d1a`: acrescenta medição de `ProgressByMedia` com `graphql_loader_perf` para a query de detalhes.
+- `8e0102a4ee0e06da0c578f1d63973ef3326babbe`: renomeia o helper para `logProfiledLoaderQuery` e habilita profiling nas operações `Library`, `OrphanedDownloads` e `Media`. Assim, a lista e a ficha podem ser comparadas sem misturar seus campos ou tempos.
+- Último estado de CI no momento deste handoff: para `04dad54`, push/PR `50708849210` / `50708854176` — backend build/vet/test e sandbox passaram, cross-compile estava em andamento; para `8e0102a`, push/PR `50708978027` / `50708983390` — sandbox passou, backend build/vet/test estava em execução. Confirmar status final antes de considerar esta extensão validada.
 

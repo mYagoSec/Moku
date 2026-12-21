@@ -116,11 +116,12 @@ Não confundir evidência temporal com causalidade. Inspecionar e testar cada hi
 
 ### Ainda aberto
 
-- O custo real de Library e os campos/resolvers lentos só serão conhecidos com uma nova amostra do profiler no cenário integrado.
+- O custo real de Library e os campos/resolvers lentos só serão conhecidos com uma nova amostra do profiler no cenário integrado. A cobertura também inclui o DataLoader `ProgressByMedia` na operação `Media`; commits `04dad54` e `8e0102a` aguardavam o resultado final do CI.
 - As fontes de `SQLITE_BUSY` e o custo dos resolvers ainda dependem da nova amostra integrada; os logs agora separam espera pelo lock e tempo do corpo.
 - Startup/reload das 76 extensões/sandbox ainda precisa de medição integrada na sessão do usuário.
 - O caminho `/media/` não existe no servidor Tsunagu atual. O backup Mihon pode persistir `ThumbnailUrl` como `cover_path`; a preferência `mangaPrefs.coverUrl` do Moku também pode substituir a capa. A origem exata no Test #18 ainda não foi confirmada; novo log identifica o campo.
 - A validação dos comportamentos no Windows, benchmarks frio/quente e aceite do usuário continuam pendentes.
+- Extensão do profiler: `04dad54` mede `ProgressByMedia`; `8e0102a` permite perfil de DataLoaders também na operação `Media`. Os Actions correspondentes estavam pendentes no handoff; consultar o GitHub antes de atualizar o status.
 
 ## 8. Critérios de aceite antes de novo Setup
 
