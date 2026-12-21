@@ -454,5 +454,11 @@ Diferenciar tempo gasto no SQL e nos resolvers de tempo de espera para obter uma
 - Campos novos: db_open, db_in_use, db_idle, db_wait_count_window, db_wait_ms_window.
 - Limite de interpretação: DB.Stats() é agregado ao processo; requisições simultâneas também contribuem para o delta. O dado sinaliza contenção na janela da operação, mas não atribui cada espera exclusivamente ao request identificado.
 - No primeiro PR CI, Go vet/test encontrou chamadas dos testes existentes com a assinatura antiga; corrigidas no HEAD atual. Nenhuma falha funcional no código de FlareSolverr/sandbox foi reportada.
-- CI do HEAD atual 83e0946: push run 50729548634 estava queued e PR run 50729556715 in_progress no último checkpoint; só marcar como validado quando ambos concluírem.
+- CI push `50729548634` do HEAD `83e0946` concluiu **success** em backend build/vet/test, cross-compile e sandbox/Gradle. No CI da PR `50729556715`, backend build/vet/test e sandbox/Gradle passaram; cross-compile ainda estava **in_progress** neste checkpoint.
 - A próxima sessão integrada deve comparar db_wait_count_window/db_wait_ms_window com library_sql_perf, graphql_field_perf, graphql_loader_perf e graphql_operation_perf.
+
+## 27. Auditoria do campo `downloadFolderPath` na Biblioteca (21/12/2026)
+
+- `LIST_ITEM_FIELDS` inclui `downloadFolderPath` nas consultas `Library` e `OrphanedDownloads`. Na tela `Library.svelte`, o uso observado do caminho é a ação do menu de contexto `openMangaFolder(m)`, não a renderização dos cards.
+- O DataLoader `downloadFolderPathByMediaFn` executa três SELECTs separados por lote: manga, novel e anime. A ficha também seleciona esse campo em `queryLibraryEntry`; portanto, não remover sua seleção globalmente nem quebrar a ficha/menu.
+- É candidato a busca sob demanda com query dedicada, mas a implementação fica condicionada aos novos logs `graphql_loader_perf` / `graphql_field_perf` da sessão integrada. Nenhuma alteração de código ou ganho de desempenho foi feito nesta auditoria.
