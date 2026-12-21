@@ -2272,6 +2272,13 @@
     },
     "preview": {
       "addToFolder": "加入文件夹",
+      "folderManagerTitle": "管理文件夹",
+      "folderManagerHint": "选择要包含此作品的所有文件夹。加入文件夹也会将作品保存到书库。",
+      "removeFromLibrary": "从书库移除",
+      "confirmRemoveFolderTitle": "移除此文件夹关联？",
+      "confirmRemoveFolderBody": "将 {{title}} 从“{{folder}}”中移除？作品仍会保留在书库中。",
+      "confirmRemoveLibraryTitle": "从书库移除作品？",
+      "confirmRemoveLibraryBody": "将 {{title}} 从书库及其所有文件夹（{{folders}}）中移除？",
       "artist": "作画",
       "author": "作者",
       "bookmarkedCount": "{{count}} 个书签",

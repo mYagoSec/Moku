@@ -46,6 +46,7 @@
     foldersLoading = true; foldersError = null
     try {
       folders = await tsunagu.folders()
+      libraryState.setFolders(folders)
     } catch (e: any) {
       foldersError = e?.message ?? t('settings.folders.loadFailed')
     } finally { foldersLoading = false }
@@ -71,6 +72,7 @@
       try {
         const updated = await tsunagu.renameFolder(editingId, editingName.trim())
         folders = folders.map(f => f.id === editingId ? updated : f)
+        libraryState.setFolders(libraryState.folders.map(f => f.id === editingId ? updated : f))
       } catch (e: any) { foldersError = e?.message ?? t('settings.folders.renameFailed') }
     }
     editingId = null; editingName = ''
@@ -81,6 +83,7 @@
     try {
       await tsunagu.deleteFolder(f.id)
       folders = folders.filter(x => x.id !== f.id)
+      libraryState.setFolders(libraryState.folders.filter(x => x.id !== f.id))
     } catch (e: any) { foldersError = e?.message ?? t('settings.folders.deleteFailed') }
   }
 
@@ -141,6 +144,7 @@
         reordered.splice(sToIdx, 0, moved)
         const optimistic = reordered.map((f, i) => ({ ...f, sortOrder: i + 1 }))
         folders = folders.map(f => optimistic.find(o => o.id === f.id) ?? f)
+        libraryState.setFolders(libraryState.folders.map(f => optimistic.find(o => o.id === f.id) ?? f))
         const serverPosition = sToIdx + 1
         tsunagu.reorderFolder(fromId, serverPosition)
           .catch(async (e: any) => {

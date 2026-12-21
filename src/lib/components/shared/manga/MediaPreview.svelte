@@ -23,7 +23,7 @@
   import { addToast }          from "#lib/state/notifications.svelte.ts";
   import { downloadStore }     from "#lib/state/downloads.svelte.ts";
   import { seriesState, seriesHref, loadSeriesMetadata } from "#lib/state/series.svelte.ts";
-  import { confirmLibraryRemoval } from "#lib/components/shared/manga/lib/confirmRemoval.ts";
+
   import type { Manga } from "#lib/types/index.ts";
   import type { Folder as TsunaguFolder } from "#lib/server-adapters/types.ts";
   import ModalBlur from '#lib/components/shared/ui/ModalBlur.svelte';
@@ -204,20 +204,7 @@ import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/pe
 
   async function toggleLibrary() {
     if (!manga || togglingLib || libraryFolderPickerOpen) return;
-    if (!inLibrary) {
-      libraryFolderPickerOpen = true;
-      return;
-    }
-    if (!confirmLibraryRemoval(mangaFolders)) return;
-    togglingLib = true;
-    try {
-      await setInLibrary(manga.id, false);
-      addToast({ kind: "success", title: t("series.detail.removedFromLibrary") });
-    } catch (e) {
-      addToast({ kind: "error", title: t("shared.preview.failed"), body: errorMessage(e) });
-    } finally {
-      togglingLib = false;
-    }
+    libraryFolderPickerOpen = true;
   }
 
   async function downloadAll() {
@@ -354,7 +341,7 @@ import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/pe
             class="action-btn"
             class:active={mangaFolders.length > 0}
             bind:this={folderTrigger}
-            onclick={() => folderOpen = !folderOpen}
+            onclick={() => { folderOpen = false; libraryFolderPickerOpen = true; }}
           >
             <span class="action-icon">
               <FolderSimplePlus size={13} weight={mangaFolders.length > 0 ? "fill" : "light"} />
@@ -623,7 +610,9 @@ import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/pe
     mediaId={mangaId}
     title={displayManga.title}
     onClose={() => libraryFolderPickerOpen = false}
+    inLibrary={inLibrary}
     onAdded={(folder) => addToast({ kind: "success", title: t("series.detail.addedToLibrary"), body: folder.name })}
+    onRemovedFromLibrary={() => addToast({ kind: "success", title: t("series.detail.removedFromLibrary") })}
   />
 {/if}
 

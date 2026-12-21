@@ -33,7 +33,7 @@
   import { analyzeChapterInventory } from '#lib/core/chapterInventory.ts'
   import { trackerSyncNeedsChapterRefresh } from '#lib/core/chapterProgress.ts'
 import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourceChapterStats.ts'
-  import { confirmLibraryRemoval }     from '#lib/components/shared/manga/lib/confirmRemoval.ts'
+
   import type { Manga, Chapter } from '#lib/types/index.ts'
   import type { Folder, TrackLink } from '#lib/server-adapters/types.ts'
   import AutomationPanel  from '#lib/components/series/panels/AutomationPanel.svelte'
@@ -324,20 +324,7 @@ import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourc
 
   async function toggleLibrary() {
     if (!manga || togglingLibrary || libraryFolderPickerOpen) return
-    if (!inLibrary) {
-      libraryFolderPickerOpen = true
-      return
-    }
-    if (!confirmLibraryRemoval(mangaFolders)) return
-    togglingLibrary = true
-    try {
-      await setInLibrary(manga.id, false)
-      addToast({ kind: 'success', title: t('series.detail.removedFromLibrary') })
-    } catch (e) {
-      addToast({ kind: 'error', title: t('series.detail.removeFailed'), body: errorMessage(e) })
-    } finally {
-      togglingLibrary = false
-    }
+    libraryFolderPickerOpen = true
   }
 
   async function enqueue(ch: Chapter, e: MouseEvent) {
@@ -638,7 +625,9 @@ import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourc
     mediaId={manga.id}
     title={manga.title}
     onClose={() => libraryFolderPickerOpen = false}
+    inLibrary={inLibrary}
     onAdded={(folder) => addToast({ kind: 'success', title: t('series.detail.addedToLibrary'), body: folder.name })}
+    onRemovedFromLibrary={() => addToast({ kind: 'success', title: t('series.detail.removedFromLibrary') })}
   />
 {/if}
 
