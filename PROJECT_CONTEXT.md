@@ -1377,3 +1377,46 @@ Manter tradução como possibilidade separada e muito mais complexa que upscale:
 A qualidade e velocidade continuam sendo requisitos centrais. Não liberar processamento em lote antes de medir qualidade visual, GPU/RAM/CPU/tempo e impacto de I/O no PC real. Desenvolver em blocos coerentes, CI após avanço funcional substancial e uma única validação manual agregada por marco; não gerar Setup por protótipo pequeno.
 
 **Status em 21/12/2026:** escopo aprovado e documentado; nenhuma funcionalidade nova foi implementada nesta atualização documental.
+
+
+## 55. Bloco funcional — Home, capas, seek e Popular (21/12/2026)
+
+Este bloco reúne correções P0 e uma correção de navegação relacionada. Os commits foram feitos somente em `mYagoSec/Moku`, branch `work/windows-desktop`; Tsunagu não precisou de alteração funcional neste bloco.
+
+### Recent Activity — capa atual da obra
+- Commit Moku `9791250d0d1da9392d50e6c84c406e7e493c3887`.
+- `ActivityFeed.svelte` deixou de usar exclusivamente o `thumbnailUrl` antigo salvo na sessão histórica. Para cada uma das cinco obras mais recentes, resolve a capa nesta ordem: override explícito da obra, capa atual na biblioteca carregada, URL histórica como fallback.
+- A miniatura recebe o ID da mídia para participar do mesmo mecanismo de cache-busting usado pelas outras capas.
+- Novo helper puro `activityFeedCover.ts` e testes para prioridade do override, capa atual e fallback de histórico.
+- CI Moku #623 / run `50916004475`: **success** (Svelte/TypeScript, traduções, unit tests e build).
+- Ainda requer confirmação visual na rodada integrada do Windows; não alterar histórico, IDs ou dados originais.
+
+### Home — ActivityHeatmap compacto
+- No mesmo commit `9791250`, o painel continua com altura fixa de 152 px; não foi aumentado para recuperar legibilidade.
+- A área do calendário agora cresce dentro do espaço restante do painel, sem pedir 100% da altura além do rótulo; reduzi o espaço consumido por legenda, rótulos, gaps e padding para oferecer mais altura útil às sete linhas de dias.
+- A legenda agora fica alinhada à esquerda, com texto não comprimível e fonte de 10 px.
+- `homeZoom.test.ts` cobre o uso da altura compacta; o novo teste confirma célula de 9 px em uma faixa de 720 × 100 CSS px, quando a largura permite.
+- CI #623 passou. A legibilidade real em 125% e na janela ultrawide ainda precisa de confirmação manual.
+- A interação de clicar num dia para abrir o histórico diário **não foi implementada neste bloco**; permanece pendente, incluindo a consulta de sessões do dia no backend.
+
+### Leitor — proteção do clique nativo após seek
+- Commit `7c41145cbdeaff249a82867f82f8f8a797531ed7` removeu a expiração de 0 ms da proteção contra o clique nativo posterior ao `pointerup`. Um timer de 0 ms poderia expirar entre os eventos `pointerup` e `click`, permitindo que o clique tardio tentasse aplicar um segundo seek no segmento pressionado originalmente.
+- O guard permanece até o clique de ponteiro correspondente ser consumido; cliques de teclado (`event.detail === 0`) continuam fora desse caminho. Novo teste valida que a proteção sobrevive a uma mudança de event loop.
+- A primeira execução Actions #624 / run `50916211538` falhou no Svelte/TypeScript porque duas referências antigas a `pointerClickTimer` continuaram no handler `onSegClick`. O log identificou exatamente os três erros; as referências foram removidas em Moku commit `abf815d2c6bae5226c537936d35abb6516ea8f38`.
+- O ajuste é uma proteção contra um caminho plausível de duplo commit; **não prova que encerra todos os saltos incorretos** relatados (13/36, 28 e 34/46). Geometria, mapeamento de slots, mudança de capítulo e atualização de página ainda exigem validação integrada.
+
+### Popular — ordem estável e restauração antecipada do viewport
+- Em `7c41145`, removi o botão Shuffle manual e seu estado/algoritmo. Os cards passam a manter a ordem original de resultados das fontes; a atualização de uma nova visita continua sendo responsabilidade do fluxo normal de carregamento.
+- Commits `b22b6cebf36e42205651ee09ccdd162f9505df56` e `f5b2e0beacfa75504bdb4c70381d0b8a2d367052` adicionaram `canRestorePopularScrollTop` e alteraram a restauração do scroll em `KeywordTab.svelte`.
+- Antes, a restauração aguardava `popularLoading === false`, mesmo quando os resultados já restaurados tinham altura suficiente para reproduzir a posição salva. Agora a posição é aplicada assim que a lista em cache consegue alcançá-la; se ainda não houver altura suficiente, aguarda mais resultados ou o fim do carregamento e então limita ao máximo possível.
+- Novo `searchTabSessions.test.ts` cobre altura disponível durante fetch, altura insuficiente e clamp após o fim.
+- O commit `abf815d` contém também a correção do handler de seek; o workflow final de validação para esse HEAD foi criado como run #627 (`50916534791`) e estava **queued** no momento deste registro. As execuções #625 e #626 foram canceladas pela chegada de commits subsequentes; não contam como validação aprovada.
+- A restauração de cards/ordem/scroll ainda precisa de confirmação na rodada manual. O snapshot de resultados e cursores já existia; este bloco corrige o bloqueio da restauração do viewport e remove a possibilidade de reordenação manual.
+
+### Estado consolidado e próxima tarefa
+- Código efetivamente alterado neste bloco: Recent Activity, cálculo/layout do ActivityHeatmap, guard de seek, remoção do Shuffle manual e restauração do viewport Popular.
+- CI #623 está verde. #624 documentado como falha de TypeScript e corrigido antes da próxima validação. O run #627 do HEAD `abf815d` ainda precisa terminar; não declarar o bloco integralmente verde até verificar todos os seus jobs.
+- Nenhum Setup Windows foi gerado. Não houve teste manual novo nem medição de desempenho neste bloco.
+- P0 permanecem em estado **implementado parcialmente / validação manual pendente**, não resolvidos universalmente. Próxima rodada integrada deve testar capa alterada na Recent Activity, heatmap em diferentes zooms/larguras, seek por clique/arraste nos alvos problemáticos e retorno de Popular com o mesmo conjunto/ordem/scroll.
+- Se o seek continuar errado, continuar a auditoria do cálculo geométrico e da sincronização de `pageNumber`/inventário; não retirar proteções nem mascarar o problema com repetição de cliques.
+- Depois de validar P0, fechar a restauração completa de Popular e implementar o histórico diário clicável. Nenhum dado original do Suwayomi foi tocado.

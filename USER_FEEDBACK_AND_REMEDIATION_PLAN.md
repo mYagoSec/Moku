@@ -1080,3 +1080,33 @@ Não conflitar com P0 anteriores do plano (seek, ActivityHeatmap, Recent Activit
 
 **Estado:** escopo aprovado e documentado; nenhuma mudança funcional, instalação local, processamento de páginas ou novo Setup foi realizado nesta atualização.
 
+
+
+## 19. Bloco funcional — correções de Home, capas, seek e Popular (21/12/2026)
+
+### Implementado
+- **Recent Activity / capas:** nova resolução por mídia prioriza override explícito, capa atual carregada da biblioteca e, por último, URL gravada na sessão histórica. ID da mídia é passado ao Thumbnail para cache-busting. Helpers e testes adicionados.
+- **ActivityHeatmap:** sem aumentar o painel de 152 px, o componente passa a ocupar apenas a altura restante depois do rótulo; o layout reserva menos espaço para linhas auxiliares e gaps; legenda alinhada à esquerda e não comprimível. Teste de dimensionamento compacto adicionado.
+- **Seek:** removida a expiração prematura de 0 ms do guard do clique nativo posterior ao pointerup. O clique físico correspondente é consumido pelo guard; teclado (detail 0) continua com seu fluxo próprio. Teste cobre persistência do guard após mudança de event loop.
+- **Popular:** Shuffle manual retirado; ordem original dos resultados é mantida e o snapshot não registra mais uma ordem embaralhada. A restauração do scroll deixa de esperar todas as fontes terminarem quando os resultados já carregados permitem restaurar o alvo. Helper e três testes adicionados.
+
+### Commits Moku
+- `9791250d0d1da9392d50e6c84c406e7e493c3887` — Recent Activity e ActivityHeatmap.
+- `7c41145cbdeaff249a82867f82f8f8a797531ed7` — guard de seek e remoção do Shuffle; o CI encontrou três referências antigas a `pointerClickTimer` no handler.
+- `b22b6cebf36e42205651ee09ccdd162f9505df56` — restauração do viewport Popular.
+- `f5b2e0beacfa75504bdb4c70381d0b8a2d367052` — registra `popularLoading` como dependência reativa do efeito de restauração.
+- `abf815d2c6bae5226c537936d35abb6516ea8f38` — remove as referências de timer remanescentes no `onSegClick`.
+
+### CI e limites
+- Moku Desktop Validation #623 / run `50916004475` no commit `9791250`: **completed/success**.
+- Moku Desktop Validation #624 / run `50916211538` no commit `7c41145`: **completed/failure**, por três erros TypeScript de referências antigas a `pointerClickTimer`; corrigido em `abf815d`.
+- Runs #625 e #626 foram cancelados após pushes seguintes, não aprovam nem reprovam a versão final.
+- Run #627 / `50916534791`, no HEAD `abf815d`: **queued** no momento desta atualização. Verificar resultado e atualizar o handoff quando terminar.
+- Não foi criado Setup. Nenhuma validação visual ou medição integrada do Windows ocorreu ainda.
+
+### Pendências que continuam abertas
+- **P0 Seek:** a proteção contra duplo clique foi corrigida, mas o bug de mapeamento/seleção ainda não pode ser considerado resolvido sem validar 13/36, 28 e 34/46. Caso persista, investigar track geometry, pointer coordinates, RTL, pageGroups, long-strip e sincronização com eventos do leitor.
+- **P0 ActivityHeatmap:** a correção de layout está em código/teste; falta confirmar legibilidade real em 125% e ultrawide. O painel histórico ao clicar num dia ainda não existe.
+- **P0 Recent Activity:** a nova resolução está em código/teste; falta confirmar atualização após alterar capa na ficha, mantendo override e cache corretos.
+- **P0 Popular:** remoção do Shuffle e restauração antecipada do viewport estão em código/teste; ainda falta testar retorno da ficha com os mesmos cards, ordem e scroll, inclusive quando fontes lentas continuam em background.
+- Não gerar outro instalador até finalizar um bloco substancial e obter CI integral verde. A rodada Windows deve ser agregada, não um teste manual por commit.
