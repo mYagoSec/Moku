@@ -84,6 +84,8 @@
 ### Moku Test — build integrada com a versão validada
 - Commit Moku `835447cbdadeed19185db3f5047e2cbe8763b512` atualiza `.github/workflows/windows-test-build.yml` para fixar Tsunagu em `3278274e13de13a6c6cec39cd218ed0677707bbd`.
 - Moku Desktop Validation run `50790833252`: **completed/success** (diagnósticos, traduções, testes e build frontend).
-- Windows Test Installer run `50790832989`: estava **in_progress** na última consulta, na etapa `pnpm tauri build`; backend, sandbox JAR, runtime e SHA-256 já haviam passado. Não considerar o artefato disponível até o upload e a inspeção do ZIP.
+- Windows Test Installer run `50790832989`: **completed/success**. Compilou o Tsunagu `3278274`, o sandbox JAR do mesmo checkout, validou SHA-256 do runtime Java e concluiu o Tauri/NSIS.
+- Artifact ID `17433647720`, `Moku-Test-Windows-x64-835447cbdadeed19185db3f5047e2cbe8763b512`; ZIP íntegro (um único arquivo, sem ZIP aninhado). Instalador extraído: `Moku Test_0.16.0_x64-setup.exe`, 124,937,764 bytes, SHA-256 `9827ea17abd9bc841ac16ea7d85102d6b71557905eac11722f80a177690efa7b`; assinatura PE/MZ validada.
+- O arquivo foi publicado como candidato de teste, não release de produção. A execução integrada com biblioteca copiada ainda depende de teste manual no Windows.
 - O build usa o identificador separado `io.github.MokuProject.Moku.Test` e aceita `TSUNAGU_DATA_DIR` para apontar exclusivamente para uma cópia offline do diretório de dados.
 - Nenhum dado/perfil do usuário foi aberto ou alterado durante CI/build. Teste integrado em Windows com cópia isolada ainda pendente.
