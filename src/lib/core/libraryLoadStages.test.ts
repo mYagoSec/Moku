@@ -11,7 +11,7 @@ test("publishes primary library entries before slower auxiliary data", async () 
 
   const loading = publishPrimaryBeforeAuxiliary(
     Promise.resolve("entries"),
-    auxiliary,
+    () => auxiliary,
     (value) => events.push(`primary:${value}`),
     (value) => events.push(`auxiliary:${value}`),
   );
@@ -24,14 +24,46 @@ test("publishes primary library entries before slower auxiliary data", async () 
   assert.deepEqual(events, ["primary:entries", "auxiliary:folders"]);
 });
 
-test("does not publish data when the primary request fails", async () => {
+test("does not start auxiliary work before the primary request is published", async () => {
+  let resolvePrimary!: (value: string) => void;
+  let auxiliaryStarted = false;
+  const events: string[] = [];
+  const primary = new Promise<string>((resolve) => {
+    resolvePrimary = resolve;
+  });
+
+  const loading = publishPrimaryBeforeAuxiliary(
+    primary,
+    async () => {
+      auxiliaryStarted = true;
+      events.push("auxiliary-started");
+      return "folders";
+    },
+    (value) => events.push(`primary:${value}`),
+    (value) => events.push(`auxiliary:${value}`),
+  );
+
+  await Promise.resolve();
+  assert.equal(auxiliaryStarted, false);
+  assert.deepEqual(events, []);
+
+  resolvePrimary("entries");
+  await loading;
+  assert.equal(auxiliaryStarted, true);
+  assert.deepEqual(events, ["primary:entries", "auxiliary-started", "auxiliary:folders"]);
+});
+
+test("does not start auxiliary work when the primary request fails", async () => {
   const error = new Error("primary failed");
   const events: string[] = [];
 
   await assert.rejects(
     publishPrimaryBeforeAuxiliary(
       Promise.reject(error),
-      Promise.resolve("folders"),
+      async () => {
+        events.push("auxiliary-started");
+        return "folders";
+      },
       () => events.push("primary"),
       () => events.push("auxiliary"),
     ),
@@ -47,7 +79,7 @@ test("publishes primary data before surfacing an auxiliary failure", async () =>
   await assert.rejects(
     publishPrimaryBeforeAuxiliary(
       Promise.resolve("entries"),
-      Promise.reject(error),
+      () => Promise.reject(error),
       () => events.push("primary"),
       () => events.push("auxiliary"),
     ),
