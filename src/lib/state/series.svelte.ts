@@ -467,18 +467,15 @@ export async function loadSeriesMetadata(m: SeriesRef, force = false): Promise<M
   const finishMeasurement = startPerformanceSpan("series.metadata")
   try {
     const manga = await cache.get(key, async () => {
-      // Resolve an unconfirmed source entry directly into the full detail model.
-      // The previous flow awaited mangaInfo() and then queried media(id), duplicating
-      // the same source resolution and adding a full network round trip to every open.
-      let entry: LibraryEntry | null = null
-      if (m.inLibrary !== true && m.extensionId && m.sourceEntryId) {
-        try {
-          entry = await tsunagu.resolveMediaEntry(m.extensionId, m.sourceEntryId)
-        } catch (e) {
-          console.warn('series: source details failed; falling back to stored media', e)
-        }
+      // Search and Popular results already carry the canonical Tsunagu media ID.
+      // Read the persisted title row first; resolving the source again can take
+      // seconds (or tens of seconds) and repeats data already stored by ForSources.
+      let entry: LibraryEntry | null = await tsunagu.libraryEntry(m.id)
+      // Keep a compatibility fallback for a legacy/remote reference that does
+      // not yet have a stored media row in this Tsunagu database.
+      if (!entry && m.inLibrary !== true && m.extensionId && m.sourceEntryId) {
+        entry = await tsunagu.resolveMediaEntry(m.extensionId, m.sourceEntryId)
       }
-      entry ??= await tsunagu.libraryEntry(m.id)
       if (!entry) throw new Error(`Media ${m.id} not found`)
       if (entry.extensionId) adoptLegacyKeys([[ `${entry.extensionId}:${entry.externalId}`, entry.id ]])
       if (force) seriesState.invalidateChapters(m.id)
