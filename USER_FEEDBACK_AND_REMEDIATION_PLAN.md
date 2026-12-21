@@ -778,3 +778,17 @@ O usuário confirmou que as fontes/obras de novels passaram a aparecer/carregar 
 - Próximo bloco recomendado: auditoria e resolução agrupada das regressões P0 de leitor e identidade/proveniência das capas, adicionando testes que protejam IDs, ordenação e overrides. Depois integrar Popular/ficha e migração/inventário em conjuntos coerentes; só então uma rodada abrangente de teste no Windows.
 - Não pedir Session Performance JSON/Backend Log a cada alteração pequena. Solicitar o par da mesma sessão somente ao fim de um marco integrado, se a medição for necessária para avaliar Popular/ficha ou uma suspeita concreta.
 - A última evidência manual continua sendo o teste do candidato c36e365: leitor/capas normais nas obras testadas, uma obra lenta isolada, Popular ainda sem terceira fileira completa. Não declarar resolvido universalmente.
+## 14. Marco funcional — proteção do leitor e integridade das capas (21/12/2026)
+
+- Moku 485977b8: long-strip passa a usar getPagesForChapter compartilhado (inclui PDF), cancela append antigo e valida identidade de mídia/capítulo/último bloco/próximo capítulo antes de inserir páginas. Testes puros de identidade do append.
+- Moku cf6d60f6: progress-bar seek captura contexto no início do arraste e descarta pointer-up quando capítulo/layout/inventário mudou ou reader está loading. O click nativo continua consumido; teclado permanece funcional. Cinco casos novos de regressão.
+- A auditoria confirmou que ReaderState.activeChapterList já usava a lista de capítulos ordenada pela fonte. O sort visual da Biblioteca não foi demonstrado como causa do salto; a hipótese inicial foi descartada.
+- Tsunagu eaf044ce: lock por media ID e compare-and-set da origem antes de persistir cache cover_local_path; mudança da capa da fonte invalida cache do proxy sem substituir override.
+- O CI #650 revelou mismatch de placeholder de UpdateSourcelessMedia; 4dea428f corrigiu a query fonte e o arquivo sqlc gerado. Push CI #652 terminou success.
+- Tsunagu 2b49df85: atualiza cover_path derivado de metadata apenas quando vazio/igual ao URL metadata anterior; limpa somente cache descartável com nome numérico do proxy. Preserva arquivo importado moku-*, capa explícita da fonte e override. Seis cenários de teste de integração.
+- Tsunagu PR CI #655 concluiu success no head 2b49df8 (backend/cross-compile e sandbox). Push CI #654 também terminou success no mesmo SHA.
+- Moku Validation #618 (head funcional cf6d60f) e #619 (workflow pin) terminaram success.
+- Windows Test Installer #28 (run 50870716123) foi iniciado com Moku funcional cf6d60f e pin Tsunagu 2b49df8. Checkout, Go, Rust, Node/pnpm, dependências frontend, Go build do Tsunagu, Gradle/sandbox JAR e verificação do runtime Java passaram; no checkpoint desta anotação, Tauri build continuava in progress e ainda não havia artifact.
+- Próxima etapa: concluir #28, conferir logs dos SHAs usados, inspecionar ZIP de transporte (deve conter exatamente um Setup .exe) e hash do executável. Não disparar build concorrente.
+- Sem teste de runtime Windows neste bloco. Quando Setup estiver pronto, executar uma única rodada abrangente de leitor/seek/long-strip/PDF, capas (metadata/fonte/importadas/override), Popular e migração visível. Não pedir testes de commits isolados.
+- Preservar IDs, progresso, ordem, overrides, capas importadas, perfil original e dados Suwayomi. Nenhuma mudança em main/upstream.
