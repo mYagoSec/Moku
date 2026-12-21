@@ -470,3 +470,22 @@ Diferenciar tempo gasto no SQL e nos resolvers de tempo de espera para obter uma
 - O upstream Tsunagu usa o mesmo DataLoader `DownloadFolderPathByMedia` com três consultas separadas para manga, novel e anime. Não há otimização equivalente que elimine a seleção eager.
 - A implementação upstream de `QueryLibrary` também preserva as etapas de contagem, seleção da página de IDs e hidratação por `ListMediaByIDs`. O resolver `Media` também executa `EnsureChapters` em background e `EnsureHydrated`, portanto não é uma alternativa leve para buscar somente o caminho de downloads.
 - **Decisão:** nenhuma alteração upstream foi considerada diretamente aplicável à lentidão da Biblioteca nesta etapa. Manter a instrumentação local e decidir a possível query lazy somente após a próxima captura integrada. Nenhum upstream/main foi alterado.
+
+## 29. Proteção do proxy de capas contra destinos internos (21/12/2026)
+
+### Problema encontrado
+- `CoverProxyHandler` tentava buscar `cover_override`, `media.cover_path` e `metadata.cover_url` com `image.DownloadToFile`, que criava um `http.Client` padrão sem o transporte `netguard`.
+- O proxy remoto de imagens já usava `publicImageClient` com `netguard.Transport(nil)`, e `publicHTTPURL` já existia para rejeitar esquemas não HTTP(S), `localhost` e IPs literais internos. A rota de capas de biblioteca não aplicava essas proteções antes do fetch.
+- URLs importadas de backups ou mantidas nos metadados podiam, portanto, levar o proxy a tentar acessar loopback ou redes privadas. O exemplo observado no Backend Log (`https://127.0.0.1/media/...`) é da classe agora rejeitada; a correção não afirma que essa era a única causa de capa 502.
+
+### Correção no Tsunagu
+- Commit `d1d4c79a1450129932b50d13144c255a5015cd1f` — `fix(covers): guard stored cover URLs from private targets`: filtra candidatos com `publicHTTPURL`, normaliza URLs protocol-relative/sem esquema e usa `image.DownloadToFileWith(publicImageClient, ...)`.
+- Se o transporte retornar `netguard.ErrBlocked` (incluindo destino resolvido para IP privado), a URL não é repetida através do cliente do sandbox. Candidatos públicos que falhem no fetch direto por bloqueio anti-bot continuam elegíveis ao fallback de extensão.
+- Commit `6707b304bd0b5a61091b99018a489afc85a05991` — `test(covers): reject private cover candidates`: testes para loopback, `localhost`, IPv4 privado, esquema FTP e normalização de URLs públicas.
+
+### CI e validação
+- CI push `50731877827` e PR `50731884401` do HEAD `6707b30` estavam **in_progress** no último checkpoint. Nos dois, Gradle/sandbox concluiu **success**; backend `build / vet / test` ainda executava e cross-compile estava pendente.
+- Um terceiro push `50731874052` cobriu o commit de implementação anterior `d1d4c79` e também estava em execução.
+- Ainda não declarar a alteração aprovada até backend, cross-compile e jobs finais concluírem nos eventos mais recentes.
+- Não altera nem limpa `cover_path`, overrides, backups ou dados do usuário. Se todos os candidatos de uma capa forem locais/privados, o proxy informa ausência de uma capa pública em vez de tentar acessar o host interno.
+- Validação manual posterior: confirmar capas externas normais e fallback Cloudflare, e que a URL local antiga `https://127.0.0.1/media/...` não dispara conexão em `127.0.0.1:443`. Sem Setup #19 até o aceite total do Test #18.
