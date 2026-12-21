@@ -90,3 +90,24 @@
 - O build usa o identificador separado `io.github.MokuProject.Moku.Test` e aceita `TSUNAGU_DATA_DIR` para apontar exclusivamente para uma cópia offline do diretório de dados.
 - Nenhum dado/perfil do usuário foi aberto ou alterado durante CI/build. Teste integrado em Windows com cópia isolada ainda pendente.
 - Helper local preparado: `Preparar-Moku-Test-Isolado.ps1` (PowerShell 5.1, SHA-256 `1a28d3e67fb3ad7147d9180243d44184d544b7431341f7f0ae599695a884564d`). Ele copia `%APPDATA%\\Tsunagu` uma única vez para `%APPDATA%\\Tsunagu-MokuTest-3278274`, recusa cópia enquanto Moku/Tsunagu estiverem ativos, cria atalho que sempre define `TSUNAGU_DATA_DIR` e reusa o diretório isolado em aberturas seguintes. O script ainda não foi executado na máquina do usuário.
+
+## Moku Test — retorno manual e próxima otimização de carregamento (21/12/2026)
+
+### Retorno do teste isolado do usuário
+- A Biblioteca abriu normalmente e, nesta sessão, as capas estavam associadas às obras corretas. Isso indica que a regressão visual anterior não foi reproduzida neste teste; não prova ainda que todos os casos estejam resolvidos.
+- O usuário conseguiu abrir capítulos e ler normalmente nas obras testadas. Uma obra específica apresentou lentidão, mas o problema não se repetiu ao abrir outras. Classificação atual: leitor sem falha reproduzível nesta sessão; manter sob observação, sem declarar validação completa.
+- O Popular Now permaneceu lento e irregular: a tela foi preenchida gradualmente; após esperar, só a primeira fileira e parte da segunda estavam carregadas, com a terceira ainda ausente. O usuário também relatou demora ao abrir a prévia/detalhes sem entrar na página completa da obra.
+- O usuário não prioriza novos ajustes de Novel: o funcionamento anterior já era suficiente para ele. Foco de desempenho permanece manga, manhwa, HQ e comics.
+- Este retorno foi verbal; não veio acompanhado de Session Performance JSON nem Backend Log da mesma execução. Portanto, não há medição numérica nova nem correlação por request.
+
+### Alterações de desempenho incorporadas no Moku
+- Commit `c3340c4d7c412eaa2808b4fa4ac986625a627d75`: o Popular deixa de publicar apenas um card por fonte concluída durante o fan-out. Agora publica um preview limitado a até seis itens por fonte, intercalados, conforme cada resposta chega. O pool continua limitado a quatro requisições simultâneas; cursores, checkpoints, deduplicação, cancelamento e paginação permanecem.
+- O teste `popularPagination.test.ts` foi atualizado para verificar a publicação de até seis cards por fonte e impedir que uma fonte isolada publique mais do que esse limite antes das demais.
+- `MediaPreview.svelte` inicia a leitura do inventário de capítulos já armazenado localmente em paralelo com a consulta de metadados. A atualização remota dos capítulos continua aguardando o timestamp autoritativo retornado pelos metadados; a alteração não força uma sincronização remota prematura.
+- Moku Desktop Validation run `50807753500`: **completed/success**. Svelte/TypeScript diagnostics, checagem de traduções, testes unitários e build de produção passaram.
+- Essas alterações ainda não foram medidas no Windows do usuário; CI verde valida compilação/testes, não comprova ganho perceptível em runtime. Nenhum novo Setup foi gerado neste registro.
+
+### Próxima validação
+- O próximo Moku Test deve medir se as primeiras fileiras do Popular aparecem mais cedo e se a prévia mostra capítulos armazenados sem esperar a consulta completa de metadados.
+- Comparar a abertura de uma obra da Biblioteca e uma do Popular; registrar a duração de `preview.metadata`, o carregamento de capítulos, `browse.popular.first_cover` e a conclusão da primeira página. Capturar Backend Log e Session Performance JSON da mesma sessão.
+- Continuar observando a integridade das capas e a leitura, mas não limpar cache, modificar overrides, relinkar obras ou apagar dados para tentar acelerar o teste.

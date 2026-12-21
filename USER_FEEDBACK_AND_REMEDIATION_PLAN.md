@@ -631,3 +631,18 @@ O usuário confirmou que as fontes/obras de novels passaram a aparecer/carregar 
 - Juntar, se possível, fonte/nome da obra/tipo (MANGA ou NOVEL)/capítulo escolhido e um vídeo curto do salto, mais screenshots de exemplos de capas trocadas.
 - Não limpar cache, restaurar backup, reinstalar, apagar extensões/dados, substituir overrides ou executar re-associação automática antes de capturar as evidências.
 - Não gerar novo Setup enquanto os P0 estiverem abertos. Corrigir e testar leitores e identidade de capas primeiro; depois medir Popular/ficha com a mesma metodologia de baseline e fazer a auditoria do backlog antes da próxima distribuição.
+
+## 41. Retorno do teste isolado e otimização do Popular/prévia (21/12/2026)
+
+### Resultado manual
+- A Biblioteca abriu normalmente e as capas estavam corretas nas obras verificadas. A troca de capas relatada na seção 40 não se repetiu nesta sessão; manter observação, sem declarar correção universal.
+- O usuário abriu capítulos e conseguiu ler normalmente nas obras testadas. Uma obra isolada demorou, mas a lentidão não se repetiu ao abrir outras. Não há evidência suficiente para declarar resolvidos todos os sintomas anteriores do leitor.
+- Popular Now continua sendo o principal gargalo perceptível: os cards/capas vão aparecendo gradualmente; depois de esperar, a primeira fileira e parte da segunda estavam disponíveis, enquanto a terceira ainda não tinha carregado. Abrir a prévia/detalhes de uma obra também demora, mesmo sem navegar à página completa.
+- O relato não veio acompanhado de Session Performance JSON/Backend Log; não inventar tempos nem identificar causa de rede/servidor sem essas evidências.
+- O usuário considera o comportamento atual de Novel satisfatório e não quer priorizar esse fluxo agora. Prioridade: manga, manhwa, HQ e comics.
+
+### Correção de carregamento no frontend
+- Moku commit `c3340c4d7c412eaa2808b4fa4ac986625a627d75` altera `popularPagination.ts`, `popularPagination.test.ts` e `Search.svelte`: cada fonte concluída pode publicar até seis itens da sua página durante o fan-out, em vez de apenas um. O limite de quatro requisições concorrentes, checkpoints, deduplicação, paginação e cancelamento foram mantidos.
+- O mesmo commit altera `MediaPreview.svelte`: começa a leitura do inventário local de capítulos em paralelo com os metadados; só inicia a atualização remota depois que os metadados fornecem o timestamp da fonte. O objetivo é não serializar uma consulta local de capítulos atrás da consulta completa da ficha.
+- CI Moku run `50807753500`: **completed/success** em Svelte/TypeScript, traduções, testes unitários e build de produção.
+- Não houve ainda validação de runtime dessas alterações no Windows nem novo Setup distribuído. Não afirmar que a lentidão foi resolvida antes da próxima comparação no Moku Test.
