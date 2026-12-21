@@ -38,7 +38,7 @@ jobs:
           repository: mYagoSec/Tsunagu
           # Pin backend and sandbox to the latest CI-validated fork revision, including
           # chapter-order normalization, batched SQLite compaction, cover provenance,
-          # lazy About resolution, and accurate chapter-record totals.
+          # lazy About resolution, accurate chapter-record totals, and visible migration candidate counts.
           ref: 57f6e05042b8346fa93722be6f236acc7b9caf80
           path: tsunagu-src
 
