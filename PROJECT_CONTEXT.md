@@ -331,3 +331,13 @@ Apenas depois de os critérios de aceite e a validação integrada passarem cons
 - Preservar o baseline de `Pasted text.txt` da seção 8 e o Backend Log já analisado na seção 9; não solicitar reenvio nem duplicar documentação desses materiais.
 - Na próxima amostra pós-instrumentação, comparar `graphql_operation_perf` com `graphql_field_perf`, `library_sql_perf` e os logs SQLite para separar tempo total de operação, resolvers/DataLoaders e consultas SQL. Observar especialmente `Library` e `OrphanedDownloads`.
 - Ainda não existe validação funcional integrada pós-instrumentação no Windows; sem Setup #19 e sem tocar nos dados originais do Suwayomi.
+
+
+## 18. Diagnóstico seguro do conflito de porta do FlareSolverr (21/12/2026)
+
+- A captura do Backend Log mostra que outro processo já respondia na porta 8191 e que o supervisor repetiu tentativas com backoff. O código já contém o caminho de reutilização de um FlareSolverr externo somente quando `/health` e a resposta de versão são verificadas; a captura antiga não prova que o processo da porta passou por ambas as validações.
+- Auditoria em `backend/internal/flaresolverr/manager.go`: `EnsureRunning` bloqueia o início de um processo filho quando `pingLocal` encontra um serviço no endpoint de saúde. Antes, a mensagem afirmava que o serviço encontrado era definitivamente FlareSolverr, embora essa checagem isolada não validasse a versão/identidade.
+- Commit `bc18fb48291a49a1836bfaaf9a3fc52026464e9e` — `fix(flaresolverr): clarify unverified port conflicts`: a mensagem agora informa corretamente que outro serviço ocupa a porta gerenciada mas não pôde ser verificado; o comportamento conservador permanece igual.
+- Commit `e323df20f7c71f9944c3ffcb1fb214fb1f547fc9` — `test(flaresolverr): preserve unverified local services`: teste cria uma instância local não verificável, confirma que `EnsureRunning` não a adota e que `Shutdown` não encerra o servidor externo.
+- CI do novo HEAD `e323df2`: push `50723428863` e PR `50723432876` estavam queued no último checkpoint. A PR #1 deve permanecer aberta como draft, base `main`, validation-only e sem merge.
+- Ainda não há evidência nova que justifique relaxar os critérios de verificação ou reutilizar um serviço cuja identidade/versão não foi confirmada. Não matar processos externos, não trocar configuração do usuário silenciosamente e não alegar que o conflito funcional foi resolvido sem teste integrado.
