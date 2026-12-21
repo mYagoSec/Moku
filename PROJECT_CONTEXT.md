@@ -126,6 +126,16 @@ Evidência direta:
 - Uma capa foi buscada como `https://127.0.0.1/media/...`; a conexão foi recusada em `127.0.0.1:443` e o proxy retornou 502. O servidor local usa HTTP; rastrear a origem dessa URL antes de corrigir.
 - Consultas GraphQL chegaram a dezenas de segundos, incluindo uma em ~55 s e o caminho de Library acima de 100 s.
 
+### Sequência detalhada do Backend Log enviado nesta conversa (captura de 20/12/2026, 20:14–20:18 BRT)
+
+- O processo Tsunagu iniciou às 20:14:03 e a API local já anunciou `TSUNAGU_READY` às 20:14:07. A listagem das extensões instaladas levou **759 ms**; portanto, enumerar as 76 extensões não explica o timeout observado.
+- A falha de inicialização concentrou-se em `extension_perf stage=sandbox_ensure`: **180.000 ms, status=error**, seguida por `context deadline exceeded (after 3m0s)`. O sandbox iniciou às 20:14:08; só registrou `sandbox listening` às 20:16:51. Após o timeout, houve nova inicialização às 20:17:43 e a mensagem `sandbox: ready` às 20:17:54. O log não prova por que a primeira tentativa demorou tanto, mas mostra que a API do Tsunagu já estava de pé enquanto o reload das extensões continuava bloqueado.
+- O request GraphQL que terminou às 20:17:09 levou **3 min 0,94 s**; outros requests terminaram com **55,55 s** e **54,68 s**. Há também requests de 5–6 s. As linhas registram apenas método, status HTTP e duração, não o nome da operação GraphQL; não atribuir esses tempos a Library, ficha ou outra operação sem correlação adicional. HTTP 200 também não comprova, por si só, sucesso semântico da operação.
+- A sincronização dos índices levou **5,27 s** no total. `apply_indexes` gastou **5,076 s**, terminou parcialmente e teve uma falha ao inserir/atualizar `eu.kanade.tachiyomi.extension.all.achymanga` por `SQLITE_BUSY`. Em paralelo temporal, Moku Sync falhou ao iniciar uma transação pendente, a limpeza de registros de deleção falhou ao iniciar outra transação e a fila de downloads não conseguiu reivindicar jobs por `database is locked`. Isso confirma contenção em mais de um subsistema, mas o log ainda não identifica qual transação reteve o lock nem quanto dessa contenção explica a latência GraphQL.
+- O backfill começou com **85 mídias sem correspondência confiável**; às 20:17:31 havia verificado 50/85 e encontrado 40 correspondências. O backfill se sobrepõe à janela de lentidão, mas a coincidência temporal não prova que ele causou os requests lentos ou os locks.
+- A capa 155 tentou acessar `https://127.0.0.1/media/...`; a conexão foi recusada em `127.0.0.1:443` e `GET /proxy/cover/155` retornou 502. Isso confirma o erro de scheme/porta no caminho observado, não identifica sozinho se a URL veio do backup, da preferência local ou de outra origem persistida.
+- FlareSolverr Managed tentou iniciar/revalidar repetidamente, de 2 s até retries de 30 s, porque a porta **8191 já estava servindo outro FlareSolverr**. O log não confirma se essa instância existente estava saudável nem se deveria ser tratada como serviço External; a resolução precisa respeitar ownership e não encerrar processo alheio.
+
 Hipóteses ainda não fechadas:
 - A carga GraphQL de Library pode estar dominada por resolvers/campos/dataloaders e/ou paginação, não pela consulta SQL principal; medir cada parte antes de mudar seleção ou semântica.
 - A disputa SQLite pode amplificar latência, mas é preciso identificar transações/escritores e provar a relação com Library.
@@ -151,7 +161,7 @@ Critérios gerais: nenhuma falha silenciosa, nenhum resultado inventado, nenhuma
 ## 11. Próxima tarefa exata
 
 1. Confirmar o resultado final dos Actions push/PR para `04dad54` e `8e0102a`.
-2. Fazer a próxima validação integrada no Windows, sem tocar nos dados originais do Suwayomi. Capturar Backend Log e novos `Session performance measurements`.
+2. Fazer a próxima validação integrada no Windows, sem tocar nos dados originais do Suwayomi. O Backend Log anterior já foi recebido; capturar um novo Backend Log e novos `Session performance measurements` após a instrumentação mais recente.
 3. Analisar os logs:
    - `library_sql_perf`: count, seleção da página de IDs e hidratação;
    - `graphql_field_perf` + `graphql_loader_perf`: tempo por resolver e por SELECT em lote nas operações `Library`, `OrphanedDownloads` e `Media`;
@@ -289,6 +299,6 @@ Apenas depois de os critérios de aceite e a validação integrada passarem cons
 - Moku não teve alteração de código nesta rodada. O contexto/documentação anterior `639d5bced1d04f9e11bc0e2e96c47b7da35c5e7d` passou no Actions `50717853326`; o handoff atualizado está no HEAD de documentação observado `ec25b3d100995b94542d86d564068296524cfb46`, com Actions push `50719117549` **in_progress**.
 - A documentação Tsunagu anterior `2005c034e7d71ccc4f79043085984dae0e9b4fc0` passou no Actions PR `50717861800`; o handoff atualizado está no HEAD `8655c5335f89909964d1a88c32d9fae7a3641d26`, com Actions PR `50719128918` **in_progress**.
 - O baseline real de Session performance measurements **já foi enviado e está na Library** como `Pasted text.txt` (criado em 20/12/2026 20:29:23 America/Sao_Paulo; 1.154 requests, 100 falhas). Ele está detalhado na seção 8 e deve ser reutilizado; não solicitar que o usuário reenvie esse JSON.
-- A próxima etapa precisa de uma **nova medição comparável, pós-instrumentação**, para observar os logs adicionados desde esse baseline. Comparar `graphql_field_perf operation=Media`, `graphql_field_perf operation=Chapters/SyncChapters`, `graphql_loader_perf operation=Media/Chapters/SyncChapters`, `library_sql_perf`, `sqlite_tx_perf` e `cover_candidate_perf`.
-- O usuário também informa que enviou um Backend Log em outro chat. A busca atual na Library não encontrou um log Moku/Tsunagu identificável. O `desktop.log` disponível, de 19/12, é do BitChord (linhas começam com `BitChord/D:`) e não serve como Backend Log do Tsunagu. Não o confundir nem pedir novamente o JSON; procurar o log no chat original ou na Library antes de solicitar reenvio.
+- A próxima etapa precisa de uma **nova sessão comparável, pós-instrumentação**, para capturar `Session performance measurements` e Backend Log com os eventos recentes. Além do baseline, analisar `graphql_field_perf operation=Media/Chapters/SyncChapters`, `graphql_loader_perf operation=Media/Chapters/SyncChapters`, `library_sql_perf`, `sqlite_tx_perf`, `sqlite_write_perf`, `repository_apply_perf` e `cover_candidate_perf`. A captura de 20/12 é evidência anterior à ampliação de profiling de capítulos do commit `363f5bf`; não substitui essa nova sessão.
+- O Backend Log foi agora fornecido diretamente nesta conversa em 21/12; a captura é de 20/12/2026, 20:14–20:18 BRT, e está analisada na seção 9. A busca anterior na Library não o localizou, mas isso não invalida o envio feito em outro chat. Não pedir reenvio desse log nem do JSON de Session performance.
 - Não afirmar melhoria de velocidade até medir a mesma bateria; sem Setup #19 e sem tocar nos dados originais do Suwayomi.
