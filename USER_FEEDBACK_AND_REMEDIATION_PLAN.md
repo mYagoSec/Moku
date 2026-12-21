@@ -710,3 +710,16 @@ O usuário confirmou que as fontes/obras de novels passaram a aparecer/carregar 
 - Confirmar se o run Windows #26 termina e revisar o artifact. Como seu HEAD é `dff04b62`, não o apresentar como contendo a redução do lote `POPULAR_SOURCE_BATCH_SIZE`.
 - Depois de CI verde e quando o conjunto justificar um teste integrado, produzir um Setup isolado do HEAD com oito fontes por lote; manter os dados de teste separados.
 - Medir Popular com o mesmo número de fontes: primeira resposta, primeiro card, primeiras oito capas, preenchimento da primeira/segunda/terceira fileira, fim da primeira rodada e comportamento de fontes lentas. Não inferir ganho apenas pelo tamanho do lote.
+
+## 9. Busca de inventário de capítulos nos candidatos visíveis de migração (21/12/2026)
+
+- Moku commit `99126966`: `ChapterCompleteness` ganhou a opção `eager`; em modo migração, cards que entram no viewport passam a solicitar inventário de capítulos em prioridade background, em vez de consultar todos os candidatos fora da tela. Reutiliza `loadChapterInventory`, cache de 15 minutos, uma única consulta background concorrente e limite total de três consultas; resultados interativos mantêm prioridade superior.
+- Moku commit `2101ee8d`: o foco pode criar um segundo consumidor da mesma chave para promover uma tarefa de inventário ainda enfileirada a prioridade interativa, sem iniciar um segundo fetch. `applyInventory` centraliza a atualização dos contadores.
+- Moku CI run `50831750258` no commit `99126966`: falhou em Svelte/TypeScript porque `observeUserInterest` exigia dois argumentos, mas o markup passava apenas um. Erro exato: `Expected 2 arguments, but got 1`; os demais warnings Svelte já existentes não foram a causa da falha.
+- Moku commit `4039d33c`: liga o argumento `eager` na action (`use:observeUserInterest={eager}`). Moku Validation run `50831934597` no commit `4039d33c`: **completed/success**, incluindo diagnostics, traduções, testes e build.
+- Moku commit `d50aa8ea`: o observer agora recebe atualizações quando `migrationMode` muda sem remontar o card; hover sustentado também pode promover a tarefa background para prioridade interativa. Moku commit `03aa538f`: adiciona teste que garante que consumidor background e consumidor interativo da mesma chave compartilham o único fetch.
+- Moku Validation run `50832319201` no HEAD `03aa538f`: **queued/in_progress na última consulta**; confirmar diagnostics, testes e build antes de marcar o bloco completo.
+
+### Limites e validação manual
+- O inventário completo só é solicitado para candidatos próximos/visíveis durante a migração, não para toda a lista remota. O serviço compartilhado preserva cache/deduplicação, prioriza trabalho interativo e limita background a uma requisição ativa.
+- O CI unitário valida compartilhamento/promoção da fila; ainda falta conferir na aplicação se a contagem aparece ao rolar os candidatos, se hover/foco responde rapidamente e se a migração continua preservando a identidade e os dados da obra original.
