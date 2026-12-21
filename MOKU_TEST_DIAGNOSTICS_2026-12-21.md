@@ -119,3 +119,10 @@
 - Obras que ainda não estão na Biblioteca continuam usando a consulta detalhada normal. A alteração não muda a navegação para a página completa da obra nem o fluxo de metadados de outros ecrãs.
 - Moku Desktop Validation run `50809071445`: **completed/success**; Svelte/TypeScript, traduções, testes unitários e build de produção passaram.
 - A melhoria ainda precisa de teste manual: comparar a ficha aberta a partir da Biblioteca com uma ficha de obra ainda não salva, e verificar se autor/artista/descrição continuam corretos. Não há medição runtime no Windows nem novo Setup distribuído neste registro.
+
+## Moku Test — instalador com otimizações de Popular e prévia (21/12/2026)
+
+- Moku code included in candidate: commits `c3340c4d7c412eaa2808b4fa4ac986625a627d75` (Popular progressive preview and concurrent local chapter inventory), `ad11ed041fea3336b63e0e6a24201afeef13b580` (Library quick-preview snapshot), and workflow/documentation tip `c36e3653981a843b0faabdbb3055d770efaa897c`.
+- Moku Desktop Validation run `50809569826`: **completed/success**. Windows Test Installer run `50809569788`: **completed/success**. The installer workflow compiled the pinned Tsunagu fork revision `3278274e13de13a6c6cec39cd218ed0677707bbd`, built its sandbox JAR, downloaded and validated the Java runtime, built Tauri/NSIS, and uploaded the installer successfully.
+- Artifact ID `17442606197`, name `Moku-Test-Windows-x64-c36e3653981a843b0faabdbb3055d770efaa897c`, ZIP size 124,674,816 bytes. ZIP integrity check passed and it contains exactly one installer: `Moku Test_0.16.0_x64-setup.exe` (124,938,917 bytes). Extracted Setup SHA-256: `1b1b1bd8311269c1342c6644eb5eb57552e3ae1e2c0db99382e5a5cd8addf031`. Artifact ZIP SHA-256: `0aa1b667be473cc2b27e40e0fb7c95c5afdadd8addc292785e54950dc44715e3`. The executable's MZ/PE signatures were checked.
+- This is an isolated Moku Test candidate, not a production release. No user profile/database was accessed during CI. Runtime speed improvements and the current cover/reader behavior still require the user's Windows test with the isolated data directory; do not mark them resolved from CI alone.

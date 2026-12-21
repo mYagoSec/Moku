@@ -654,3 +654,11 @@ O usuário confirmou que as fontes/obras de novels passaram a aparecer/carregar 
 - A leitura local dos capítulos começa junto com a abertura da prévia. A política de sync continua `if-empty`, baseada no inventário local quando o timestamp específico não veio no snapshot da Biblioteca. Obras não salvas continuam no caminho detalhado normal.
 - CI Moku run `50809071445`: **completed/success** em diagnostics Svelte/TypeScript, traduções, testes unitários e build de produção.
 - Próximo teste: abrir uma obra já salva a partir da Biblioteca, depois uma obra não salva do Popular. Conferir velocidade percebida e se autor/artista/descrição/status/capa e capítulos permanecem corretos. A redução do tempo ainda não foi provada em runtime.
+
+## 43. Novo Setup isolado para medir Popular e prévia (21/12/2026)
+
+- Candidate branch tip: `c36e3653981a843b0faabdbb3055d770efaa897c`, containing the Popular progressive preview change from `c3340c4` and Library quick-preview snapshot from `ad11ed0`.
+- Moku Desktop Validation run `50809569826`: success. Windows Test Installer run `50809569788`: success. Installer used Tsunagu backend/sandbox pin `3278274e13de13a6c6cec39cd218ed0677707bbd`.
+- Artifact `17442606197` contains one standalone Setup `Moku Test_0.16.0_x64-setup.exe`; 124,938,917 bytes; SHA-256 `1b1b1bd8311269c1342c6644eb5eb57552e3ae1e2c0db99382e5a5cd8addf031`. ZIP artifact 124,674,816 bytes, SHA-256 `0aa1b667be473cc2b27e40e0fb7c95c5afdadd8addc292785e54950dc44715e3`. Integrity test passed, one exe only, MZ/PE header validated.
+- Build is a test candidate, not production release. The existing desktop shortcut for isolated Moku Test can continue using the same isolated copy because the test app identity/data-dir convention was not changed. Close normal Moku/Tsunagu before opening Test.
+- User validation still required: measure Popular first rows/covers and opening a saved Library quick preview vs an unsaved Popular preview. Also observe reader and cover mapping. Send Backend Log and Session Performance JSON from the same new test session if symptoms remain; CI does not confirm runtime performance.
