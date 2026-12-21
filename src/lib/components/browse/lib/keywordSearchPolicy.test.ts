@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   initialKeywordRenderCount,
   POPULAR_INITIAL_RENDER_COUNT,
+  POPULAR_COVER_HIGH_PRIORITY_COUNT,
+  popularCoverPriority,
   KEYWORD_GROUP_RENDER_PAGE,
   KEYWORD_SEARCH_DEBOUNCE_MS,
   nextKeywordRenderCount,
@@ -68,4 +70,15 @@ test("keyword source worker pool stops scheduling queued work after cancellation
   }, controller.signal, 2);
 
   assert.ok(started.length <= 2);
+});
+
+
+test("limits high-priority Popular cover requests to the first eight cards", () => {
+  assert.equal(POPULAR_COVER_HIGH_PRIORITY_COUNT, 8);
+  for (let index = 0; index < POPULAR_COVER_HIGH_PRIORITY_COUNT; index++) {
+    assert.equal(popularCoverPriority(index), 1, "index " + index + " should be high priority");
+  }
+  for (const index of [8, 9, 47, 48, 49, -1, Number.NaN, 1.5]) {
+    assert.equal(popularCoverPriority(index), 0, "index " + index + " should use normal priority");
+  }
 });
