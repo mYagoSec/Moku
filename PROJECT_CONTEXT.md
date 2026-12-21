@@ -385,3 +385,11 @@ Objetivo: dividir a demora entre o processo JVM, o bootstrap do runtime, a index
 - São medições diagnósticas: **não afirmam que o startup ficou mais rápido** e não alteram consultas, banco, extensões, concorrência ou dados. A próxima captura integrada no Windows deve permitir decidir se existe uma fase realmente cara e qual correção é segura.
 - CI do HEAD `e4ed6b94b67073a3dd1afdaf0e61aa8fa4bbc345`: push run `50726357001` estava **queued** no último checkpoint; aguardar conclusão antes de marcar como aprovado. O run anterior `50726125920` também estava executando em um SHA intermediário e não valida sozinho o HEAD final.
 - Tsunagu PR #1 continua aberta, draft, base `main`, head `work/windows-desktop`; não mesclar. Nenhum Setup #19 foi gerado. Moku não recebeu alteração de código neste bloco. Os dados/banco originais do Suwayomi não foram acessados ou alterados.
+
+## 21. Navegação direta dos resultados da busca global (21/12/2026)
+
+- A auditoria identificou que os cards de resultados da aba Keyword chamavam `onPreview`, abrindo apenas o modal `MediaPreview`, em vez de navegar para a página completa da obra. Os resultados já trazem o ID canônico do Tsunagu, `extensionId` e `sourceEntryId`; a rota completa pode ser construída com `seriesHref`.
+- Moku commit `ef312c1b74885a310a4984fa38e9177a068f4731` altera o callback do card da busca global para `onOpenDetail`. Commit `4f6dfda58e2ea278f864008b1befddfc2f9f3bf7` conecta o callback à navegação `goto(seriesHref(m))`.
+- A alteração é restrita aos resultados de pesquisa global da aba Keyword. A prévia rápida dos cards Popular, Tag e Source permanece inalterada; o arraste horizontal da rail continua com a proteção de clique já existente.
+- CI Moku push `50726610200` estava **queued** no último checkpoint. Confirmar Svelte/TypeScript, traduções, testes unitários e build estático antes de marcar como validado.
+- A validação manual deve confirmar que selecionar um resultado abre a ficha correta e que voltar preserva a busca/posição quando aplicável. Não gerar Setup #19 antes dos demais critérios do Test #18.
