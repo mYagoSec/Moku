@@ -3,6 +3,7 @@
   import { readerState }       from "#lib/state/mangaReader.svelte.ts";
   import { settingsState }     from "#lib/state/settings.svelte.ts";
   import { getCachedAspect, clearResolvedUrl, reloadPage } from "#lib/components/media/manga/lib/pageLoader.ts";
+  import { alignElementToReadLine } from "#lib/components/media/manga/lib/scrollHandler.ts";
   import { revokeBlobUrl }     from "#lib/core/cache/imageCache.ts";
   import { t }                 from "#lib/i18n/index.svelte.ts";
   import { resolveWithRetry, PAGE_RETRY_DELAYS } from "#lib/components/media/manga/lib/pageRetry.ts";
@@ -178,7 +179,7 @@
     await tick();
     if (!containerEl) return;
     const slot = slotAt(idx);
-    if (slot) slot.scrollIntoView({ block: "start", behavior: "instant" });
+    if (slot) alignElementToReadLine(containerEl, slot, 0.5);
   }
 
   let anchorEl: HTMLElement | null = null;
