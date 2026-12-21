@@ -55,7 +55,9 @@
       );
       if (requestGeneration !== generation || controller.signal.aborted) return;
 
-      const total = inventory.details.chapterCount;
+      const total = Array.isArray(inventory.details.chapters)
+        ? inventory.details.chapters.length
+        : inventory.details.chapterCount;
       chapterCount = typeof total === "number" && Number.isFinite(total)
         ? Math.max(0, Math.trunc(total))
         : chapterCount;

@@ -15,6 +15,7 @@
   import type { Manga, Source } from "#lib/types/index.ts";
   import type { PreviewChapter } from "#lib/server-adapters/types.ts";
   import { canonicalLang, langBadge, LANG_ALL } from "#lib/core/lang.ts";
+  import { filterSourcesByGlobalLanguages, normalizeGlobalSourceLanguageSettings, orderSourcesByGlobalLanguage } from "#lib/components/browse/lib/sourceParticipation.ts";
   import { toBrowseManga, toSource } from "#lib/components/browse/lib/searchFilter.ts";
   import type { LibraryManga }          from "#lib/components/extensions/lib/extensionLibrary.ts";
   import { canCloseSourceMigration, createSourceMigrationCarryoverTracker, isSourceMigrationJobForGroup, sourceMigrationJobMatchesResume, isSourceMigrationDraftFor, isSourceMigrationJobResumeFor, revalidateSourceMigrationDraft, sourceMigrationTaskKey, type SourceMigrationDraft, type SourceMigrationChapterSnapshot, type SourceMigrationJobResume, type SourceMigrationReviewedItem } from "#lib/components/extensions/lib/sourceMigrationDraft.ts";
@@ -192,11 +193,19 @@
   $effect(() => {
     tsunagu.installedExtensions()
       .then(exts => {
-        allSources = exts
-          .filter(e => e.installed && e.id !== sourceId && (!contentType || e.contentType === contentType))
-          .map(toSource);
-
-        const prefLang = canonicalLang(settingsState.settings.preferredExtensionLang ?? LANG_ALL);
+        const globalLanguages = normalizeGlobalSourceLanguageSettings(
+          settingsState.settings.enabledExtensionLangs,
+          settingsState.settings.extensionLanguageOrder,
+        );
+        allSources = orderSourcesByGlobalLanguage(
+          filterSourcesByGlobalLanguages(
+            exts
+              .filter(e => e.installed && e.id !== sourceId && (!contentType || e.contentType === contentType))
+              .map(toSource),
+            globalLanguages.enabledExtensionLangs,
+          ),
+          globalLanguages.extensionLanguageOrder,
+        );
         const langs = new Set(allSources.map(s => s.lang));
         if (isSourceMigrationJobResumeFor(initialJobResume, sourceId, manga.map(item => item.id))) {
           restoreReviewDraft(initialJobResume.reviewDraft);
@@ -216,8 +225,9 @@
             targetSources = targets;
             void startSearch(targets, restored);
           }
-        } else if (prefLang !== LANG_ALL && langs.has(prefLang) && langs.size > 1) {
-          selectedLang = prefLang;
+        } else {
+          // "All" means all variants enabled in Global Search settings, never every installed locale.
+          selectedLang = LANG_ALL;
         }
       })
       .catch(console.error)

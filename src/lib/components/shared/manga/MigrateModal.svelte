@@ -9,7 +9,9 @@
   import { loadChapterInventory } from "#lib/core/chapterInventory.ts";
   import ExtensionIcon      from "#lib/components/extensions/ExtensionIcon.svelte";
   import { resolvedCover }  from "#lib/core/cover/coverResolver.ts";
-  import { libraryState }   from "#lib/state/library.svelte.ts";
+  import { settingsState } from "#lib/state/settings.svelte.ts";
+  import { canonicalLang, LANG_ALL } from "#lib/core/lang.ts";
+  import { normalizeGlobalSourceLanguageSettings } from "#lib/components/browse/lib/sourceParticipation.ts";
   import type { Manga, Chapter } from "#lib/types/index.ts";
   import type { Extension, PreviewChapter, MangaInfo } from "#lib/server-adapters/types.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
@@ -26,9 +28,9 @@
     mode?:           "switch" | "add";
     sourceRouteExtensionId?: string;
     sourceRouteEntryId?: string;
-    initialGlobalSearch?: boolean;
+    onReturnToSearch?: () => void;
   }
-  let { manga, currentChapters, onClose, onMigrated, onShowEntry, mode = "switch", sourceRouteExtensionId, sourceRouteEntryId, initialGlobalSearch = false }: Props = $props();
+  let { manga, currentChapters, onClose, onMigrated, onShowEntry, onReturnToSearch, mode = "switch", sourceRouteExtensionId, sourceRouteEntryId }: Props = $props();
 
   // Servers with title sources keep the old source attached when switching.
   const keepsOldSource = $derived(!!manga.sources);
@@ -71,7 +73,7 @@
       ? savedMigrationSession.results.find((hit) => hit.extension.id === savedMigrationSession.selectedExtensionId)?.extension ?? null
       : null,
   );
-  let selectedLang                    = $state(savedMigrationSession?.selectedLang ?? "all");
+  let selectedLang                    = $state(savedMigrationSession?.selectedLang ?? LANG_ALL);
   let langStripEl: HTMLDivElement | undefined = $state();
   let resultsEl: HTMLDivElement | undefined = $state();
   let restoreResultsScrollTop = $state(savedMigrationSession?.resultsScrollTop ?? 0);
@@ -132,16 +134,8 @@
   let forceAdd = $state(false);
 
   const readCount = $derived(currentChapters.filter(c => c.read).length);
-  const totalCount = $derived.by(() => {
-    const numbered = new Set<number>();
-    let unnumbered = 0;
-    for (const chapter of currentChapters) {
-      const number = chapter.chapterNumber;
-      if (Number.isFinite(number) && number > 0) numbered.add(Math.round(number * 100) / 100);
-      else unnumbered++;
-    }
-    return numbered.size + unnumbered;
-  });
+  // Migration compares source inventories: every chapter record counts, even repeated numbers.
+  const totalCount = $derived(currentChapters.length);
   const chapterDiff = $derived(selectedMatch ? selectedMatch.chapterCount - totalCount : 0);
   const chapterDiffAbs = $derived(Math.abs(chapterDiff));
 
@@ -171,7 +165,9 @@
       selectedExtensionId: selectedExtension?.id ?? null,
       selectedLang,
       resultsScrollTop: resultsEl?.scrollTop ?? 0,
-      target: { mediaId: hit.id, extensionId, sourceEntryId: hit.sourceEntryId, title: hit.title },
+      contentType: manga.contentType ?? "MANGA",
+      stage: "candidate",
+      target: { mediaId: hit.id, extensionId, sourceEntryId: hit.sourceEntryId, title: hit.title, coverUrl: hit.coverUrl },
     };
     onShowEntry({
       id: hit.id,
@@ -203,30 +199,50 @@
   $effect(() => {
     tsunagu.installedExtensions()
       .then((all) => {
+        const enabledLanguages = normalizeGlobalSourceLanguageSettings(
+          settingsState.settings.enabledExtensionLangs,
+          settingsState.settings.extensionLanguageOrder,
+        ).enabledExtensionLangs;
         const filtered = all.filter(e =>
           e.id !== manga.sourceId &&
           (mode !== "add" || !attachedExtensions.has(e.id)) &&
-          (!manga.contentType || e.contentType === manga.contentType)
+          (!manga.contentType || e.contentType === manga.contentType) &&
+          enabledLanguages.includes(canonicalLang(e.lang))
         );
         extensions = filtered;
         const langs = new Set(filtered.map(e => e.lang));
         if (savedMigrationSession) {
-          // Returning from Show entry restores the exact search/review state instead of restarting globally.
-          selectedLang = savedMigrationSession.selectedLang;
+          // Restore Add Source state, or resolve the selected Global Search candidate for confirmation.
+          selectedLang = savedMigrationSession.selectedLang || LANG_ALL;
           selectedExtension = savedMigrationSession.selectedExtensionId
             ? filtered.find((extension) => extension.id === savedMigrationSession.selectedExtensionId)
               ?? savedMigrationSession.results.find((hit) => hit.extension.id === savedMigrationSession.selectedExtensionId)?.extension
               ?? null
             : null;
-        } else if (initialGlobalSearch && mode === "switch" && filtered.length > 0) {
-          // Start with the current title across every compatible installed source.
-          selectedLang = "all";
-          selectedExtension = null;
-          step = "search";
-          void searchSources(filtered, manga.title);
+
+          if (savedMigrationSession.mode === "switch" &&
+              savedMigrationSession.stage === "confirm" &&
+              savedMigrationSession.target) {
+            const target = savedMigrationSession.target;
+            const targetExtension = filtered.find((extension) =>
+              extension.id === target.extensionId || extension.packageName === target.extensionId
+            );
+            if (targetExtension) {
+              void selectMatch({
+                id: target.mediaId,
+                sourceEntryId: target.sourceEntryId,
+                title: target.title,
+                coverUrl: target.coverUrl ?? null,
+                similarity: titleSimilarity(manga.title, target.title),
+                extension: targetExtension,
+              });
+            } else {
+              error = t("shared.migrate.targetUnavailable");
+              step = "search";
+            }
+          }
         } else {
-          const prefLang = (libraryState as any).preferredExtensionLang ?? "";
-          if (prefLang && langs.has(prefLang) && langs.size > 1) selectedLang = prefLang;
+          selectedLang = LANG_ALL;
         }
       })
       .catch(console.error)
@@ -335,9 +351,8 @@
         );
         return old?.read;
       }).length;
-      const chapterCount = Number.isFinite(details.chapterCount)
-        ? Math.max(0, Math.trunc(details.chapterCount))
-        : chapters.length;
+      // The full inventory list is authoritative, including numbered duplicates and extras.
+      const chapterCount = chapters.length;
       selectedMatch = { hit, details, chapters, chapterCount, readCount: matchReadCount, similarity: hit.similarity };
       step = "confirm";
     } catch (cause: any) {
@@ -695,7 +710,15 @@
           {#if error}<p class="error"><Warning size={13} weight="light" /> {error}</p>{/if}
 
           <div class="confirm-actions">
-            <button class="back-btn" onclick={() => { step = "search"; forceAdd = false; error = null; }} disabled={migrating}>{t("common.back")}</button>
+            <button class="back-btn" onclick={() => {
+              if (mode === "switch" && savedMigrationSession?.stage === "confirm" && onReturnToSearch) {
+                onReturnToSearch();
+                return;
+              }
+              step = "search";
+              forceAdd = false;
+              error = null;
+            }} disabled={migrating}>{t("common.back")}</button>
             <button class="migrate-btn" onclick={migrate} disabled={migrating}>
               {#if migrating}
                 <CircleNotch size={13} weight="light" class="anim-spin" /> {mode === "add" ? t("shared.migrate.adding") : t("shared.migrate.migrating")}

@@ -45,12 +45,14 @@ export interface MigrationSearchSession {
   sourceEntryId: string;
   mode: "switch" | "add";
   query: string;
+  contentType?: Manga["contentType"];
+  stage: "search" | "candidate" | "confirm";
   results: MigrationSearchHit[];
   searchErrors: { source: Extension; message: string }[];
   selectedExtensionId: string | null;
   selectedLang: string;
   resultsScrollTop: number;
-  target: { mediaId: string; extensionId: string; sourceEntryId: string; title: string };
+  target: { mediaId: string; extensionId: string; sourceEntryId: string; title: string; coverUrl?: string | null } | null;
 }
 
 // Old links and bookmarks name a title as "extension:sourceId"; the server knows its media id.

@@ -39,6 +39,9 @@
     onPopularLoadMore: () => void;
     sourceCache:       Map<string, unknown>;
     query:             string;
+    migrationMode:     boolean;
+    migrationSourceTitle: string;
+    onCancelMigration: () => void;
     onQueryChange:     (q: string) => void;
     onPrefillConsumed: () => void;
     onSearchActivity:  (active: boolean) => void;
@@ -50,7 +53,7 @@
     allSources, availableLangs, hasMultipleLangs, loadingSources,
     pendingPrefill, popularResults, popularLoading, popularExhausted, onPopularLoadMore,
     sourceCache,
-    query, onQueryChange,
+    query, migrationMode, migrationSourceTitle, onCancelMigration, onQueryChange,
     onPrefillConsumed, onSearchActivity, onPreview, onOpenDetail, onOpenSource,
   }: Props = $props();
 
@@ -717,6 +720,16 @@
     {/if}
   </div>
 
+  {#if migrationMode}
+    <div class="migration-search-banner" role="status">
+      <div class="migration-search-copy">
+        <strong>{t("shared.migrate.searchingForMigration", { title: migrationSourceTitle })}</strong>
+        <span>{t("shared.migrate.globalSearchLanguages", { languages: availableLangs.map(langBadge).join(" · ") })}</span>
+      </div>
+      <button type="button" onclick={onCancelMigration}>{t("shared.migrate.cancelMigration")}</button>
+    </div>
+  {/if}
+
   {#if !kw_localQuery.trim() && kw_recentSearches.length > 0}
     <div class="recentSearches">
       <div class="recentSearchesHeader">
@@ -927,7 +940,7 @@
                     {#if isInLibrary(m)}<span class="inLibBadge">{t("browse.common.saved")}</span>{/if}
                     <div class="srchFooter">
                       <p class="srchTitle">{m.title}</p>
-                      {#if m.extensionId && m.sourceEntryId && !kw_anyLoading}
+                      {#if m.extensionId && m.sourceEntryId}
                         <ChapterCompleteness
                           extensionId={m.extensionId}
                           sourceEntryId={m.sourceEntryId}
@@ -993,6 +1006,12 @@
 <style>
   .kw-sentinel   { grid-column: 1 / -1; height: 1px; }
   .keywordBar    { padding: var(--sp-3) var(--sp-4) var(--sp-2); flex-shrink: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+  .migration-search-banner { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: 8px 10px; border: 1px solid var(--accent-dim); border-radius: var(--radius-md); background: var(--accent-muted); }
+  .migration-search-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .migration-search-copy strong { color: var(--accent-fg); font-size: var(--text-xs); font-weight: var(--weight-semibold); }
+  .migration-search-copy span { color: var(--text-muted); font-size: var(--text-2xs); }
+  .migration-search-banner button { flex-shrink: 0; padding: 5px 8px; border: 1px solid var(--accent-dim); border-radius: var(--radius-sm); background: transparent; color: var(--accent-fg); font: inherit; font-size: var(--text-2xs); cursor: pointer; }
+  .migration-search-banner button:hover { background: var(--accent-dim); }
   .searchBar     { display: flex; align-items: center; gap: var(--sp-2); background: var(--bg-raised); border: 1px solid var(--border-dim); border-radius: var(--radius-lg); padding: var(--sp-2) var(--sp-3); transition: border-color var(--t-base); }
   .searchBar:focus-within { border-color: var(--border-strong); }
   .recentSearches { display: flex; flex-direction: column; gap: var(--sp-1); padding: 2px 1px var(--sp-1); }

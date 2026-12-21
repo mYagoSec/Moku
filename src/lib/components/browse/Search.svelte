@@ -33,6 +33,10 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   const urlTab   = $derived((page.url.searchParams.get("tab") as SearchTab | null) ?? initialTab ?? "keyword");
   const urlQuery = $derived(page.url.searchParams.get("q") ?? "");
   const urlSourceId = $derived(page.url.searchParams.get("source") ?? preselectedSourceId ?? "");
+  const migrationSession = $derived(
+    seriesState.migrationSession?.mode === "switch" ? seriesState.migrationSession : null
+  );
+  const migrationMode = $derived(!!migrationSession && migrationSession.stage !== "confirm");
 
   function setTab(next: SearchTab) {
     const u = new URL(page.url.href);
@@ -54,7 +58,41 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
     const u = new URL(page.url.href);
     if (next) u.searchParams.set("q", next);
     else u.searchParams.delete("q");
+    if (migrationMode && seriesState.migrationSession) {
+      seriesState.migrationSession = { ...seriesState.migrationSession, query: next };
+    }
     goto(u.toString(), { replace: true, reset: false });
+  }
+
+  function openKeywordResult(manga: Manga) {
+    if (migrationMode && migrationSession && manga.sourceEntryId) {
+      const extensionId = manga.extensionId ?? manga.sourceId;
+      if (extensionId) {
+        seriesState.migrationSession = {
+          ...migrationSession,
+          stage: "candidate",
+          target: {
+            mediaId: manga.id,
+            extensionId,
+            sourceEntryId: manga.sourceEntryId,
+            title: manga.title,
+            coverUrl: manga.thumbnailUrl || null,
+          },
+        };
+      }
+    }
+    void goto(seriesHref(manga), { reset: false });
+  }
+
+  function cancelMigrationSearch() {
+    const session = migrationSession;
+    if (!session) return;
+    seriesState.migrationSession = null;
+    void goto(seriesHref({
+      id: session.sourceMediaId,
+      extensionId: session.sourceExtensionId,
+      sourceEntryId: session.sourceEntryId,
+    }), { replaceState: true, reset: false });
   }
 
   let pendingPrefill = $state("");
@@ -86,7 +124,9 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   ));
   const allSources = $derived(orderSourcesByGlobalLanguage(
     filterSourcesByGlobalLanguages(
-      allSourcesRaw.filter((s) => s.contentType !== "ANIME" && (contentTypeFilter === "all" || s.contentType === contentTypeFilter)),
+      allSourcesRaw.filter((s) => migrationSession?.contentType
+        ? s.contentType === migrationSession.contentType
+        : s.contentType !== "ANIME" && (contentTypeFilter === "all" || s.contentType === contentTypeFilter)),
       globalSourceLanguages.enabledExtensionLangs,
     ),
     globalSourceLanguages.extensionLanguageOrder,
@@ -658,7 +698,10 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
       onPrefillConsumed={() => { pendingPrefill = ""; }}
       onSearchActivity={onInteractiveSearchActivity}
       onPreview={(m) => { seriesState.previewManga = m }}
-      onOpenDetail={(m) => goto(seriesHref(m), { reset: false })}
+      migrationMode={migrationMode}
+      migrationSourceTitle={migrationSession?.query ?? ""}
+      onCancelMigration={cancelMigrationSearch}
+      onOpenDetail={openKeywordResult}
       onOpenSource={openSourceSearch}
     />
   {:else if urlTab === "tag"}

@@ -41,6 +41,7 @@ import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourc
   import TrackerPanel     from '#lib/components/series/panels/TrackerPanel.svelte'
   import MetadataMatchPanel from '#lib/components/series/panels/MetadataMatchPanel.svelte'
   import MigrateModal     from '#lib/components/shared/manga/MigrateModal.svelte'
+  import { clearKeywordSearchSnapshot } from '#lib/components/browse/lib/keywordSearchSession.ts'
   import LibraryFolderPicker from '#lib/components/shared/manga/LibraryFolderPicker.svelte'
   import SeriesLinkPanel  from '#lib/components/shared/manga/SeriesLinkPanel.svelte'
   import SourcesPanel     from '#lib/components/series/panels/SourcesPanel.svelte'
@@ -50,7 +51,8 @@ import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourc
 
   const hasSource = $derived(extensionId !== '_' && sourceEntryId !== '_')
   const isMigrationCandidate = $derived(
-    !!seriesState.migrationSession &&
+    !!seriesState.migrationSession?.target &&
+    seriesState.migrationSession.stage === 'candidate' &&
     seriesState.migrationSession.target.extensionId === extensionId &&
     seriesState.migrationSession.target.sourceEntryId === sourceEntryId
   )
@@ -91,11 +93,51 @@ import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourc
     const session = seriesState.migrationSession
     if (!session || !shouldResumeMigration || isMigrationCandidate || manga?.id !== session.sourceMediaId) return
     if (session.mode === 'add') addSourceOpen = true
-    else migrateOpen = true
+    else if (session.stage === 'confirm' && session.target) migrateOpen = true
   })
 
   function clearMigrationSession() {
     if (seriesState.migrationSession?.sourceMediaId === manga?.id) seriesState.migrationSession = null
+  }
+
+  function beginMigrationSearch() {
+    if (!manga) return
+    clearKeywordSearchSnapshot()
+    seriesState.migrationSession = {
+      sourceMediaId: manga.id,
+      sourceExtensionId: extensionId,
+      sourceEntryId,
+      mode: 'switch',
+      query: manga.title,
+      contentType: manga.contentType ?? 'MANGA',
+      stage: 'search',
+      results: [],
+      searchErrors: [],
+      selectedExtensionId: null,
+      selectedLang: 'all',
+      resultsScrollTop: 0,
+      target: null,
+    }
+    void goto(`/browse?tab=keyword&q=${encodeURIComponent(manga.title)}`, { reset: false })
+  }
+
+  function useMigrationCandidate() {
+    const session = seriesState.migrationSession
+    if (!session?.target || session.mode !== 'switch') return
+    seriesState.migrationSession = { ...session, stage: 'confirm' }
+    void goto(seriesHref({
+      id: session.sourceMediaId,
+      extensionId: session.sourceExtensionId,
+      sourceEntryId: session.sourceEntryId,
+    }), { replaceState: true, reset: false })
+  }
+
+  function returnToMigrationSearch() {
+    const session = seriesState.migrationSession
+    if (!session || session.mode !== 'switch') return
+    seriesState.migrationSession = { ...session, stage: 'search', target: null }
+    migrateOpen = false
+    history.back()
   }
 
   let openAbort:   AbortController | null = null
@@ -450,10 +492,13 @@ import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourc
 
 <div class="root" role="presentation">
 
-  {#if isMigrationCandidate && seriesState.migrationSession}
+  {#if isMigrationCandidate && seriesState.migrationSession?.target}
     <div class="migration-return-banner">
       <span>{t('shared.migrate.viewingCandidate')}: <strong>{seriesState.migrationSession.target.title}</strong></span>
-      <button type="button" onclick={() => history.back()}>{t('shared.migrate.returnToSearch')}</button>
+      <div class="migration-return-actions">
+        <button type="button" onclick={useMigrationCandidate}>{t('shared.migrate.useAsTarget')}</button>
+        <button type="button" onclick={() => history.back()}>{t('shared.migrate.returnToSearch')}</button>
+      </div>
     </div>
   {/if}
 
@@ -477,7 +522,7 @@ import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourc
     onRead={(cc) => { if (manga) seriesState.openReaderForChapter(cc.chapter, manga) }}
     onToggleLibrary={toggleLibrary}
     onDeleteAll={deleteAllDownloads}
-    onMigrateOpen={() => { seriesState.migrationSession = null; migrateOpen = true }}
+    onMigrateOpen={beginMigrationSearch}
     onSourcesOpen={() => sourcesOpen = true}
     onAutoOpen={() => autoOpen = true}
     onTrackerOpen={() => trackerOpen = true}
@@ -641,8 +686,8 @@ import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourc
     currentChapters={seriesState.chaptersFor(manga.id)}
     sourceRouteExtensionId={extensionId}
     sourceRouteEntryId={sourceEntryId}
-    initialGlobalSearch
     onShowEntry={(destination) => { migrateOpen = false; goto(seriesHref(destination)) }}
+    onReturnToSearch={returnToMigrationSearch}
     onClose={() => { migrateOpen = false; clearMigrationSession() }}
     onMigrated={(newManga) => { migrateOpen = false; seriesState.migrationSession = null; goto(seriesHref(newManga), { replaceState: true, invalidateAll: true }) }}
   />
@@ -678,8 +723,10 @@ import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourc
   .detail-content { display: flex; flex: 1; min-height: 0; min-width: 0; overflow: hidden; }
   .migration-return-banner { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: 8px var(--sp-4); border-bottom: 1px solid var(--accent-dim); background: var(--accent-muted); color: var(--accent-fg); font-size: var(--text-xs); flex-shrink: 0; }
   .migration-return-banner strong { font-weight: var(--weight-semibold); }
+  .migration-return-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
   .migration-return-banner button { flex-shrink: 0; padding: 5px 9px; border: 1px solid var(--accent-dim); border-radius: var(--radius-md); background: transparent; color: var(--accent-fg); font-family: var(--font-ui); font-size: var(--text-2xs); cursor: pointer; }
   .migration-return-banner button:hover { background: var(--accent-dim); }
+  .migration-return-actions button:first-child { border-color: var(--accent); background: var(--accent-muted); color: var(--accent-fg); }
   .list-wrap { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
   .chapter-sync-error { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); flex-shrink: 0; padding: 7px var(--sp-4); border-bottom: 1px solid var(--color-error); color: var(--color-error); font-family: var(--font-ui); font-size: var(--text-xs); line-height: 1.45; }
   .chapter-sync-error span { min-width: 0; overflow-wrap: anywhere; }
