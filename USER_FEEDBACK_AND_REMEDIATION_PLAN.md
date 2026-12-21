@@ -1,7 +1,7 @@
 # Moku Test #18 — plano ativo de correção de desempenho e regressões
 
 **Atualizado:** 20/12/2026  
-**Status:** correções de frontend do Test #18 implementadas e validadas no CI do Moku; correções/diagnósticos de backend implementados no Tsunagu. No último estado observado, backend build/vet/test e sandbox Gradle passaram, mas o cross-compile ainda estava em execução. Validação integrada no Windows e benchmarks equivalentes continuam pendentes; nenhum Setup #19 foi gerado.  
+**Status:** correções de frontend do Test #18 implementadas e validadas no CI do Moku; correções/diagnósticos de backend implementados no Tsunagu. O CI completo do Tsunagu passou nos runs push `50702927928` e PR `50702934617` (backend build/vet/test, cross-compile e sandbox). Validação integrada no Windows e benchmarks equivalentes continuam pendentes; nenhum Setup #19 foi gerado.  
 **Build testada:** Moku Test 0.16.0, Moku `b948c977f148bce04a0f2dc08c7d0ddd7d712595`, Tsunagu `4b38a4907a0f15e7301f18a18dd349b326761e9a`.
 
 > O histórico do plano anterior, incluindo feedbacks, implementações, commits e validações dos testes anteriores, foi preservado integralmente em [USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md](USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md). Este arquivo contém somente o problema ativo do teste #18. O estado geral, as regras permanentes e o baseline completo estão no [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
@@ -109,7 +109,7 @@ Não confundir evidência temporal com causalidade. Inspecionar e testar cada hi
 - FlareSolverr Managed pode verificar/reutilizar serviço local já válido sem assumir ownership ou encerrar processo que não iniciou.
 - Busca/Popular tem fast path somente-leitura quando a listagem não mudou; mudanças continuam usando transação e preservam atualizações de mídia.
 - Profiler GraphQL mede campos para `Library` e `OrphanedDownloads`; o rótulo da operação agora é dinâmico e tem teste.
-- Último Actions run `50702927928`: backend build/vet/test **success**, sandbox Gradle test **success**, cross-compile **em andamento** no último estado observado.
+- Actions push run `50702927928` e PR run `50702934617`: **success** nos jobs backend (build/vet/test e cross-compile) e sandbox (Gradle test).
 
 ### Ainda aberto
 

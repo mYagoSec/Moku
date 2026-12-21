@@ -70,11 +70,13 @@ Não reimplementar recursos já existentes sem primeiro auditar o código atual.
 ## 6. Estado verificado dos forks em 20/12/2026
 
 - Branches ativas: `work/windows-desktop` nos dois forks.
-- Últimos commits de código antes desta sincronização documental:
-  - Moku: `20ebd70343f0a637410b49f1d5651ffd66c1473f`; validação Desktop completa passou no Actions run `50702632236`.
-  - Tsunagu: `f99da2cbf9659ff0299af1b095b884e4b0285dce`; no último estado observado, build/vet/test do backend e Gradle test do sandbox passaram, e o cross-compile ainda estava em execução no run `50702927928`. A CI do commit documental também deverá validar o estado final da branch.
+- Últimos commits de código antes da sincronização documental:
+  - Moku: `20ebd70343f0a637410b49f1d5651ffd66c1473f`; Actions Desktop Validation run `50702632236` **success**.
+  - Tsunagu: `f99da2cbf9659ff0299af1b095b884e4b0285dce`; Actions push run `50702927928` e PR run `50702934617` **success**, incluindo backend build/vet/test, cross-compile e sandbox.
+- Commits documentais atuais (antes desta atualização): Moku `0beffb4aa6dbdd87f6b9fe9e62f1d6147e27a5a8`; Tsunagu `e4eabe4294c30dbd51cf6d358de163302c2679cb`. Os dois `PROJECT_CONTEXT.md` usam o mesmo blob Git.
+- Moku documentação passou no Actions run `50703458243`. A validação de PR para o commit documental do Tsunagu `50703469072` ainda estava em execução na última consulta.
 - A PR #1 do Tsunagu permanece aberta, draft, base `main`, sem merge.
-- Não foi gerado Setup #19. A validação integrada/manual no Windows e os benchmarks equivalentes continuam pendentes; não tratar CI de código como aceite funcional do Test #18.
+- Não foi gerado Setup #19. A validação integrada/manual no Windows e os benchmarks equivalentes continuam pendentes; CI de código não equivale a aceite funcional do Test #18.
 - Detalhes das alterações recentes e próximos passos estão na seção 13.
 
 ## 7. Regressões do Moku Test #18 — feedback do usuário
@@ -180,7 +182,7 @@ Apenas depois de os critérios de aceite e a validação integrada passarem cons
 - `716c481a34d12fed554c322c1672ff8263924253`: Managed FlareSolverr verifica e reutiliza um serviço local válido já ativo, sem assumir propriedade nem terminar processo externo.
 - `1c3e7836b17f7f900f69a6d2df4d292d06860f59`: caminho read-only para listagens Search/Popular inalteradas; evita transação de escrita quando fonte e mídia não mudaram, mantendo update transacional quando há mudanças. Testes cobrem ambos os caminhos.
 - `f99da2cbf9659ff0299af1b095b884e4b0285dce`: correção do rótulo do profiler para registrar o nome real da operação GraphQL, sem rotular `OrphanedDownloads` como `Library`; teste adicionado.
-- No Actions run `50702927928`, o último estado observado foi: backend build/vet/test concluído com sucesso, sandbox Gradle test concluído com sucesso e cross-compile ainda em execução. Não declarar a execução completa como aprovada até o status final.
+- Actions push run `50702927928` e PR run `50702934617` concluíram com **success**; backend build/vet/test, cross-compile e sandbox Gradle passaram.
 
 ### Diagnóstico e limites atuais
 
