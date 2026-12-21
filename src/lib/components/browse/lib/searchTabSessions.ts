@@ -138,3 +138,13 @@ export function clearPopularViewSnapshot(): void {
   popularViewSnapshot = null;
 }
 
+
+
+/** Restore a saved viewport as soon as current results can represent it. */
+export function canRestorePopularScrollTop(
+  targetScrollTop: number,
+  maxScrollTop: number,
+  loading: boolean,
+): boolean {
+  return maxScrollTop >= targetScrollTop || !loading;
+}

@@ -12,7 +12,7 @@
   import { toBrowseManga } from "#lib/components/browse/lib/searchFilter.ts";
   import { orderKeywordResultGroups, orderKeywordSources, rankSearchResultsByTitle } from "#lib/components/browse/lib/keywordRanking.ts";
   import { recordSearchHistory } from "#lib/core/searchHistory.ts";
-  import { readPopularViewSnapshot, savePopularViewSnapshot, clearPopularViewSnapshot } from "#lib/components/browse/lib/searchTabSessions.ts";
+  import { readPopularViewSnapshot, savePopularViewSnapshot, clearPopularViewSnapshot, canRestorePopularScrollTop } from "#lib/components/browse/lib/searchTabSessions.ts";
   import {
     readKeywordSearchSnapshot,
     saveKeywordSearchSnapshot,
@@ -587,10 +587,14 @@
     const element = pop_resultsEl;
     const target = pop_restoreScrollTop;
     void popularResults.length;
-    if (target === null || !element || popularLoading) return;
+    if (target === null || !element) return;
     const frame = requestAnimationFrame(() => {
       if (pop_resultsEl !== element || pop_restoreScrollTop !== target) return;
-      element.scrollTop = Math.min(target, Math.max(0, element.scrollHeight - element.clientHeight));
+      const maxScrollTop = Math.max(0, element.scrollHeight - element.clientHeight);
+      // Restore as soon as the already-cached results can honor the saved
+      // position; do not wait for slow background sources to finish their batch.
+      if (!canRestorePopularScrollTop(target, maxScrollTop, popularLoading)) return;
+      element.scrollTop = Math.min(target, maxScrollTop);
       pop_restoreScrollTop = null;
     });
     return () => cancelAnimationFrame(frame);
