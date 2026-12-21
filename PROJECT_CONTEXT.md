@@ -1069,3 +1069,26 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 - A branch `work/windows-desktop` do Moku estava 701 commits ahead / 0 behind de `main`; Tsunagu estava 557 ahead / 0 behind. Não tocar em `main` ou upstream.
 - Tsunagu PR #1 continua open/draft, base `main`, head `work/windows-desktop`; não mesclar.
 - Esta mesma versão do arquivo deve ser gravada nos dois forks para manter o byte-for-byte parity.
+
+## 44. Popular — reduzir bloqueio entre lotes de fontes (21/12/2026)
+
+- Auditoria do `Search.svelte`: `SEARCH_BATCH=20`; `popular_fanOut` processava até três páginas sequenciais para esse grupo antes de iniciar o próximo lote. A publicação de cada resposta era progressiva, mas o avanço para as fontes seguintes aguardava a barreira de três páginas do lote atual.
+- Moku commit `1c2af268abf5b344663d56d855ed66623fa9c861`: adiciona `POPULAR_SOURCE_BATCH_SIZE=8`; commit `ab1e6960319c1f7588859d9c38dea54965cb28c6`: Search usa a constante; commit `ee720c7a56e9d57be8aaab90cf191cafb019daeb`: teste da política. O pool permanece limitado a quatro workers; paginação independente, interleaving, deduplicação, checkpoint/resume, snapshot e cancelamento preservados. Reduz a espera de cada bloco e não descarta/aborta fontes lentas.
+- A correção de lote é hipótese de melhoria de fairness/responsividade baseada na estrutura do código; o impacto precisa de validação empírica, comparando o mesmo pool de fontes em condições frias/quentes.
+
+### CI e candidatos
+- Moku Validation run `50831463763` no HEAD `ee720c7a`: in_progress na última consulta (início de dependências antes de Svelte/TS, traduções, testes e build). Runs dos commits intermediários `1c2af268` e `ab1e6960` foram cancelados pelo `cancel-in-progress` do workflow quando chegaram commits seguintes; isso não é falha de teste.
+- Windows Test Installer run `50829998901` no commit Moku `dff04b62` usou Tsunagu `57f6e05`; na última consulta estava na etapa `Build isolated Windows desktop app`, sem artifact. Ele não inclui o novo comportamento de lote 8.
+- Tsunagu CI run `50830349838` no HEAD documental `c706e505`: sandbox Gradle concluído success; backend build/vet/test concluídos e cross-compile em andamento.
+
+### Continuação
+1. Verificar CI Moku `50831463763` e Tsunagu `50830349838` até conclusão.
+2. Verificar se Windows Test Installer `50829998901` termina e inspecionar o artifact; não afirmar que contém a alteração posterior `ee720c7a`.
+3. Após CI verde, preparar build isolada nova para o HEAD atual apenas quando o conjunto de mudanças estiver validado.
+4. No teste Windows, medir primeira resposta, primeiro card, primeiras oito capas, fileiras 1–3, fim da primeira rodada, frio/quente e fontes lentas. Necessário Session Performance JSON e Backend Log da mesma sessão.
+5. Preservar leitor/capas em monitoramento; nunca limpar ou reescrever overrides, IDs, cache persistido ou dados originais para mascarar regressão.
+
+### Estado das branches e limites
+- Moku `work/windows-desktop` HEAD no início desta atualização: `ee720c7a56e9d57be8aaab90cf191cafb019daeb`; o plano e os diagnósticos foram atualizados depois desse código.
+- Tsunagu `work/windows-desktop` HEAD: `c706e5058a77c72e4c296d0cabbb25a9beb16768`.
+- Moku e Tsunagu `PROJECT_CONTEXT.md` devem ser gravados com o mesmo texto completo byte a byte; `main`, upstream e dados Suwayomi permanecem intocados.
