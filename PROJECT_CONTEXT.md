@@ -1156,3 +1156,27 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 ### Estado documental
 - O plano ativo `USER_FEEDBACK_AND_REMEDIATION_PLAN.md` e `MOKU_TEST_DIAGNOSTICS_2026-12-21.md` foram atualizados com a conclusão do run #614 e estado do #27.
 - Revalidar que os dois `PROJECT_CONTEXT.md` continuam byte a byte idênticos depois do espelhamento.
+
+## 48. Build isolada #27 concluída e pronta para teste manual (21/12/2026)
+
+- Moku Windows Test Installer run `50832681517` (#27): **completed/success**. Todos os passos do job foram concluídos, incluindo checkout dos forks, compilação Go do Tsunagu, geração do sandbox JAR do fork, verificação do runtime Java, build Tauri/NSIS e upload do artefato.
+- Os logs do checkout confirmam que o Moku compilado é exatamente `38909d13b0d89e1dce07686ec43cfdfc52394358`; o backend/sandbox foi compilado a partir do Tsunagu pin `57f6e05042b8346fa93722be6f236acc7b9caf80`. Não assumir a revisão posterior do branch como código do instalador.
+- Artifact ID `17452766627`, nome `Moku-Test-Windows-x64-38909d13b0d89e1dce07686ec43cfdfc52394358`, tamanho `124679127` bytes; SHA-256 do ZIP `5d111fa437642a900ec5d931e0be2fa86f9b9dea416989b8ae0edcea2a2eaedf`. O checksum local coincide com o digest publicado pelo GitHub.
+- O ZIP foi inspecionado e contém exatamente um arquivo, `Moku Test_0.16.0_x64-setup.exe`, com `124943220` bytes. SHA-256 do Setup extraído: `21507cb9b3157b1c6164293059039b49ef1f326de57cf249ce6cfb67fc4e1cf0`. O arquivo foi reconhecido como instalador Windows GUI/NSIS. A arquitetura alvo Tauri da workflow é `x86_64-pc-windows-msvc`. A verificação Authenticode da assinatura do executável não foi feita neste ambiente.
+- Artefato expira em `2027-01-04T15:31:24Z`; obter novamente do Actions antes da expiração caso seja necessário.
+- Moku Validation #614 (`50832681540`) terminou **success**, 13/13 steps. Inclui Svelte/TypeScript diagnostics, traduções, testes unitários e build frontend de produção.
+- Tsunagu CI #648 (`50830349838`) terminou **success** em backend build/vet/test/cross-compile e sandbox Gradle. A PR #1 permanece aberta/draft, base `main`, sem merge.
+- Os atuais heads Moku `3ec204b97dff57270f208d9861952a159d2e0c8a` e Tsunagu `037e21b464de5866e8cebdcf988e5511a60b2406` estão seis commits à frente das revisões de código usadas no instalador, mas os diffs contêm somente documentação/contexto/diagnóstico/plano; nenhum código funcional diverge do candidato #27. Os dois `PROJECT_CONTEXT.md` foram conferidos byte a byte: SHA/blob `15144858f723c80e23c13ab91bd299daf1cff0b5`, 153360 caracteres.
+- Há um aviso não bloqueante no runner sobre ações que ainda declaram Node.js 20, executadas sob Node.js 24. A build terminou normalmente; revisar versões das actions em manutenção futura, sem misturar essa limpeza com o teste funcional atual.
+
+### Próxima etapa obrigatória: validação no Windows
+1. Baixar e executar o Setup como instalação **Moku Test isolada**; não apontar para nem substituir o perfil/banco principal. Se a instalação oferecer seleção de diretório, escolher um diretório de teste dedicado.
+2. Testar Popular: tempo até primeira resposta/card/capa, preenchimento das três primeiras fileiras, fontes lentas, comportamento com cache frio e quente. Não concluir ganho sem evidência.
+3. Testar migração: inventários apenas para cards visíveis/próximos; foco/hover promovem a tarefa em fila sem duplicar fetch; confirmar identidade da mídia original, fonte, capítulos, progresso, histórico e biblioteca preservados.
+4. Fazer uma passada de regressão em Biblioteca, capas, leitor e abertura de capítulos; anotar qualquer título isolado lento.
+5. Exportar Session Performance JSON e Backend Log da **mesma sessão** e anexar ambos para correlacionar a primeira resposta, primeira capa, fileiras e fontes.
+6. Não marcar velocidade, migração ou regressões como resolvidas com base somente na CI/build. Este artefato é candidato isolado de teste, não release de produção.
+
+### Entrega
+- O ZIP do Actions é apenas o invólucro de transporte que contém um único Setup. Para uso, fornecer o executável extraído diretamente, não confundir o arquivo ZIP com pacote portátil.
+- Não alterar `main`, upstream, nem dados originais do Suwayomi.
