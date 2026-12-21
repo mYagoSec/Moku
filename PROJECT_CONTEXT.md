@@ -669,3 +669,63 @@ O usuário forneceu um relatório JSON válido de Session Performance Measuremen
 3. Priorizar compartilhamento/reuso da coleção Library e redução da query duplicada que abastece as contagens de extensões e ExtensionLibrary. Considerar consulta agregada se for mais segura/leve.
 4. Priorizar retorno progressivo de Popular sem esperar fontes extremamente lentas, mantendo resultados tardios opcionais e respeitando cancelamento.
 5. Não gerar Setup #19 nem afirmar que desempenho está corrigido antes de implementar, testar e comparar medições equivalentes.
+
+
+## HANDOFF EXPLÍCITO PARA A PRÓXIMA CONVERSA — estado em 21/12/2026
+
+Esta seção é um protocolo de continuidade para o próximo chat. Leia-a antes de responder ao usuário e atualize-a conforme as instruções abaixo; não transforme a pendência em uma pergunta repetida indefinidamente.
+
+### PENDÊNCIA ATIVA — pedir ao usuário o Backend Log integral
+
+**Na primeira resposta do próximo chat, pedir somente o Backend Log completo (Copy all) da mesma execução que gerou o Measurement JSON de 21/12/2026 às 03:54 BRT.**
+
+Contexto exato:
+- O usuário já enviou o Measurement JSON dessa sessão: schemaVersion 1, gerado em 2026-12-21T06:54:03.028Z, 551 requests, 76 falhas.
+- O usuário também enviou um trecho do Backend Log, iniciado às 03:43:40 BRT, que termina às 03:46:39 BRT. É apenas uma parte do log e não contém o restante da execução.
+- O Measurement JSON contém medições até aproximadamente 03:53:35 BRT.
+- Precisamos do Backend Log integral da mesma sessão para cruzar as operações lentas Library, Popular/Search, métricas GraphQL de operação/campo/DataLoader, pool SQLite, consultas SQL, covers e erros de fontes.
+- Não pedir novamente o Measurement JSON: já foi fornecido e está disponível no contexto/histórico desta documentação.
+- Não pedir history.json: não é necessário e pode conter histórico pessoal.
+- O próximo chat deve solicitar o arquivo como TXT/anexo ou texto, exportado pelo botão Copy all do painel Backend Log. O botão de exportação filtrada de eventos de performance não substitui Copy all.
+
+**Quando o usuário enviar o Backend Log integral:**
+1. Analisar e correlacionar com o Measurement JSON já recebido; não pedir mais uma cópia dos mesmos dados.
+2. Registrar os resultados neste PROJECT_CONTEXT.md e no plano de remediação do Moku.
+3. Remover esta pendência ativa e substituí-la por um registro de que o Backend Log integral foi recebido, com data da captura, intervalo coberto e conclusões objetivas.
+4. Atualizar os dois PROJECT_CONTEXT.md byte a byte, preservando igualdade.
+5. Continuar diretamente com a implementação/investigação das correções, sem recomeçar o projeto.
+
+### Entrada adicional aguardada — resultado do Extension Health
+
+O usuário está fazendo uma verificação manual de aproximadamente **494 entradas** em Extensions → Extension Health → Check all. Ele perguntou se pode enviar o resultado depois: **sim**. Não interromper nem pedir o resultado antes que ele termine; ele pode enviá-lo na próxima conversa ou mais adiante.
+
+Quando terminar, pedir/aceitar:
+- números do resumo All / Operational / Issues / Unchecked / Disabled;
+- capturas da lista filtrada em Issues, incluindo nome/idioma/código/mensagem de cada falha que aparecer;
+- se for possível, também a quantidade de variantes/idiomas representados.
+
+Não é necessário capturar centenas de linhas Operational uma a uma. Atualmente o painel não oferece botão próprio para exportar o relatório de saúde; avaliar adicionar uma exportação/copiar relatório em uma melhoria futura para evitar screenshots extensas. Cada resultado é gravado em settings.extensionHealth após cada verificação individual, por isso os resultados concluídos ficam persistidos nas configurações.
+
+### O que significam as 494 entradas — análise de código já feita
+
+- O botão Check all dispara explicitamente scanInstalledExtensionHealth(); não é executado automaticamente em cada pesquisa.
+- A lista de destino é installedExts filtrada por installed=true e enabled=true. O backend expõe variantes de fontes/extensões por idioma; portanto 494 entradas provavelmente representam variantes/identidades de fonte instaladas e habilitadas, não 494 pacotes APK/JAR independentes. O log de startup da sessão menciona 74 extensões instaladas carregadas; a diferença para 494 deve ser tratada como variantes por fonte/idioma, até a captura confirmar a composição.
+- Cada entrada recebe um teste individual: latestUpdates(id, 1) se supportsLatest for true; caso contrário popularManga(id, 1). O painel armazena horário, status, quantidade de resultados e, em erro, código/mensagem sanitizados.
+- A varredura usa no máximo **dois workers simultâneos**, portanto pode gerar até uma requisição por entrada e demorar bastante; é um teste manual amplo, não uma tarefa gratuita. Pode ser cancelada com Stop. Não recomendar remover fontes apenas por resultado empty; empty significa resposta sem itens e deve ser diferenciado de erro.
+- Isso **não significa que cada pesquisa normal consulta automaticamente todos os 494 idiomas**. A pesquisa usa o pool de fontes instaladas, mas filtra as fontes pelos idiomas globalmente habilitados e por exclusões próprias de Popular/Search. Os defaults no código são enabledExtensionLangs = [all, en, pt-br]. O código trata “all” como uma variante multilíngue independente, não como curinga que habilita todos os idiomas. Somente os idiomas que aparecem na configuração global entram no pool da busca; a configuração real do usuário deve ser conferida antes de concluir quantas fontes uma pesquisa consulta.
+- Portanto, a varredura de Health Check e o fan-out de uma pesquisa normal são fluxos diferentes. Investigar o tamanho do pool ativo em Search/Popular e sua relação com as 494 variantes, mas não afirmar que o app chama 494 fontes em toda pesquisa.
+- O usuário está preocupado com a possibilidade de todas as fontes/idiomas serem consultados em cada busca. Responder com essa distinção e, quando receber o resultado, analisar se a quantidade de variantes instaladas é excessiva para a configuração de idiomas que ele realmente quer usar.
+
+### Prioridades técnicas abertas após receber o log completo
+
+1. Library: query primária leva em média ~36,4 s; operação Library 6 chamadas, média ~37,4 s, max ~60,3 s.
+2. Extensions: extensions.library_counts leva ~60,3 s porque Extensions.svelte busca a biblioteca inteira para calcular contagens; ExtensionLibrary.svelte também refaz library() e installedExtensions(). Reutilizar dados/estado e/ou criar agregação leve.
+3. Popular: primeira página levou ~85,6 s e terminou partial; três fontes PT-BR individuais consumiram 71,0 s / 34,4 s / 30,2 s com status empty. Entregar resultados progressivamente e não deixar outliers bloquearem conteúdo já disponível.
+4. Search: 194 requests, 56 falhas; diferenciar ABORTED por cancelamento/obsolescência de falhas reais de fonte/rede.
+5. Preservar estado/cache/scroll ao retornar de detalhes, evitando refetch completo de listas já carregadas.
+6. Continuar todos os itens visuais/funcionais anteriores documentados nas seções de feedback e no plano, sem perder nenhum requisito.
+7. Não gerar Setup #19 antes de implementar um conjunto coerente de correções, validar CI e comparar medições equivalentes.
+
+### Instrução operacional para o próximo chat
+
+Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku, a próxima resposta deve ser direta: solicitar o Backend Log integral pendente, lembrar que o Measurement JSON já está recebido e informar que o usuário pode mandar depois o resumo/Issues do Health Check das 494 entradas. Não fazer várias perguntas nem pedir para repetir a bateria de testes.
