@@ -1139,3 +1139,20 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 - Moku e Tsunagu continuam apenas em `work/windows-desktop`; `main`, upstream e banco/dados originais do Suwayomi não foram alterados.
 - Tsunagu PR #1 continua aberta/draft com base `main`, sem merge.
 - As duas cópias deste arquivo devem permanecer byte a byte idênticas.
+
+## 47. CI de código verde; instalador #27 em compilação (21/12/2026)
+
+- Moku Desktop Validation run `50832681540` (#614), HEAD de código `38909d13b0d89e1dce07686ec43cfdfc52394358`: **completed/success**, 13/13 steps no job. Passaram Svelte/TypeScript diagnostics, tradução, testes unitários e production frontend build. Esta execução cobre `POPULAR_SOURCE_BATCH_SIZE=8`, prioridade alta das oito primeiras capas, inventário de capítulos em candidatos visíveis de migração, promoção por foco/hover e assinatura correta da Svelte Action.
+- Windows Test Installer run `50832681517` (#27), mesmo commit Moku `38909d13`: **in_progress** na última consulta, etapa `Install Rust`, 4/18 steps concluídos; ainda sem artifact. Usa Tsunagu pin `57f6e05042b8346fa93722be6f236acc7b9caf80`.
+- Tsunagu CI run `50830349838` (#648): **completed/success** nos jobs backend (build/vet/test e cross-compile) e sandbox Gradle.
+- O run #26 continua sem artifact conhecido e aponta para o Moku antigo `dff04b62`; o candidato atual para testar as mudanças recentes é #27.
+
+### Próximo passo exato
+1. Verificar a conclusão do Windows Test Installer #27 e todos os steps.
+2. Listar e inspecionar o artifact: deve conter exatamente um Setup `.exe` isolado `Moku Test`; verificar tamanho, SHA-256 e integridade do ZIP de transporte, sem entregar o ZIP ao usuário como instalador.
+3. Quando o usuário testar, usar diretório de dados isolado; validar Popular, primeira/segunda/terceira fileira, prioridade das capas, contagem de capítulos na migração, foco/hover e promoção sem fetch duplicado.
+4. Solicitar Session Performance JSON e Backend Log da mesma sessão integrada para medir tempos frios/quentes e identificar fontes lentas. Não declarar melhora percebida só pelo CI.
+
+### Estado documental
+- O plano ativo `USER_FEEDBACK_AND_REMEDIATION_PLAN.md` e `MOKU_TEST_DIAGNOSTICS_2026-12-21.md` foram atualizados com a conclusão do run #614 e estado do #27.
+- Revalidar que os dois `PROJECT_CONTEXT.md` continuam byte a byte idênticos depois do espelhamento.
