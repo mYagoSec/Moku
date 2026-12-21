@@ -210,7 +210,7 @@
           enabledLanguages.includes(canonicalLang(e.lang))
         );
         extensions = filtered;
-        const langs = new Set(filtered.map(e => e.lang));
+
         if (savedMigrationSession) {
           // Restore Add Source state, or resolve the selected Global Search candidate for confirmation.
           selectedLang = savedMigrationSession.selectedLang || LANG_ALL;

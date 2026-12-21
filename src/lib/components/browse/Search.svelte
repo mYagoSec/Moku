@@ -124,9 +124,12 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   ));
   const allSources = $derived(orderSourcesByGlobalLanguage(
     filterSourcesByGlobalLanguages(
-      allSourcesRaw.filter((s) => migrationSession?.contentType
-        ? s.contentType === migrationSession.contentType
-        : s.contentType !== "ANIME" && (contentTypeFilter === "all" || s.contentType === contentTypeFilter)),
+      allSourcesRaw.filter((s) =>
+        (!migrationSession || s.id !== migrationSession.sourceExtensionId) &&
+        (migrationSession?.contentType
+          ? s.contentType === migrationSession.contentType
+          : s.contentType !== "ANIME" && (contentTypeFilter === "all" || s.contentType === contentTypeFilter))
+      ),
       globalSourceLanguages.enabledExtensionLangs,
     ),
     globalSourceLanguages.extensionLanguageOrder,

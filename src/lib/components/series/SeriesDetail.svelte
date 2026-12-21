@@ -496,7 +496,9 @@ import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourc
     <div class="migration-return-banner">
       <span>{t('shared.migrate.viewingCandidate')}: <strong>{seriesState.migrationSession.target.title}</strong></span>
       <div class="migration-return-actions">
-        <button type="button" onclick={useMigrationCandidate}>{t('shared.migrate.useAsTarget')}</button>
+        {#if seriesState.migrationSession.mode === 'switch'}
+          <button type="button" onclick={useMigrationCandidate}>{t('shared.migrate.useAsTarget')}</button>
+        {/if}
         <button type="button" onclick={() => history.back()}>{t('shared.migrate.returnToSearch')}</button>
       </div>
     </div>
