@@ -146,3 +146,12 @@
 - Windows Test Installer run `50829998901` (Moku `dff04b62`, Tsunagu pin `57f6e05`) avançou para `Build isolated Windows desktop app`, mas continuava in_progress e sem artifact na consulta. Este candidato não incorpora o novo lote de oito fontes.
 - Tsunagu CI run `50830349838`: sandbox success; backend build/vet/test concluídos e cross-compile em execução. A PR #1 segue aberta como draft.
 - Próximo teste: comparar o Popular com pool equivalente em cache frio/quente, registrar primeira resposta/cartão/capa e as primeiras três fileiras, além de identificar fontes lentas. Não declarar melhoria sem o JSON de desempenho e Backend Log da mesma sessão.
+
+## Migração — inventário de capítulos limitado aos candidatos visíveis (21/12/2026)
+
+- `99126966`: adiciona `eager` a `ChapterCompleteness`; no modo migração, `IntersectionObserver` agenda inventário de capítulos apenas nos cards próximos ao viewport, com prioridade background. O serviço `loadChapterInventory` já limita background a uma tarefa concorrente, mantém limite total de três e compartilha cache de 15 min.
+- `2101ee8d`: foco em card com inventário background em fila inscreve um consumidor interativo da mesma chave para promover a tarefa, sem duplicar a consulta.
+- CI Moku `50831750258` falhou com `Expected 2 arguments, but got 1` porque o markup não passava `eager` à action. Corrigido em `4039d33c` com `use:observeUserInterest={eager}`; Validation `50831934597` passou integralmente.
+- `d50aa8ea` adiciona atualização da IntersectionObserver quando o argumento `eager` muda sem remontar o componente e permite promoção após hover sustentado. `03aa538f` adiciona teste de compartilhamento/promoção da mesma chave, garantindo um único fetch.
+- Moku Validation `50832319201` no HEAD `03aa538f` estava queued/in_progress na última consulta. Não classificar como verde até todos os steps.
+- Ainda precisa de teste manual no fluxo de migração: contar capítulos dos cards à medida que entram no viewport, promover por foco/hover, verificar que cards fora da tela não geram fan-out e que a migração mantém obra/fonte/capítulos originais.
