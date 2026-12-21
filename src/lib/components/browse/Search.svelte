@@ -221,10 +221,10 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
           sourceId: source.id,
           items: coverFirst(resultsBySource.get(source.id) ?? []).slice(0, 4),
         }))));
-        // Commit source cursors only after their results are visible in the snapshot.
-        // If the user leaves mid-batch, completed groups resume at their next page
-        // instead of downloading the same first page again.
-        popular_batchStartPages = new Map(popular_nextPageBySource);
+        // Keep the resumable cursor at the start of this source batch until
+        // every source's full page has been merged. The first slice above is
+        // progressive UI only; advancing here would skip the remaining items
+        // from a source if the user leaves before the batch completes.
       }
 
       popular_push(interleavePopularResults(batch.map((source) => ({
