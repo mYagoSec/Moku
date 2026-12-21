@@ -1,0 +1,16 @@
+BACKEND LOG INBOX — MOKU TEST
+
+INSTRUCOES
+1. Abra este arquivo no GitHub.
+2. Clique no icone de lapis (Edit this file).
+3. Apague este texto e cole o Backend Log completo, usando Copy all no app.
+4. Clique em Commit changes e mantenha a branch work/windows-desktop.
+5. Depois mande aqui o link deste arquivo.
+
+IMPORTANTE — PRIVACIDADE
+Este repositorio e publico. Antes de salvar, remova tokens, senhas, cookies,
+cabecalhos Authorization e quaisquer credenciais ou dados privados.
+Nao remova timestamps, nomes de operacoes, mensagens de erro, stack traces
+ou duracoes tecnicas: essas informacoes sao importantes para o diagnostico.
+
+--- COLE O BACKEND LOG COMPLETO AQUI ---
