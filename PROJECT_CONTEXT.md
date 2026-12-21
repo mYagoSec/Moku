@@ -341,3 +341,32 @@ Apenas depois de os critérios de aceite e a validação integrada passarem cons
 - Commit `e323df20f7c71f9944c3ffcb1fb214fb1f547fc9` — `test(flaresolverr): preserve unverified local services`: teste cria uma instância local não verificável, confirma que `EnsureRunning` não a adota e que `Shutdown` não encerra o servidor externo.
 - CI do novo HEAD `e323df2`: push `50723428863` e PR `50723432876` estavam queued no último checkpoint. A PR #1 deve permanecer aberta como draft, base `main`, validation-only e sem merge.
 - Ainda não há evidência nova que justifique relaxar os critérios de verificação ou reutilizar um serviço cuja identidade/versão não foi confirmada. Não matar processos externos, não trocar configuração do usuário silenciosamente e não alegar que o conflito funcional foi resolvido sem teste integrado.
+
+## 19. Comparação periódica com os projetos de referência (21/12/2026)
+
+Esta é uma rotina de manutenção leve, não uma tarefa para executar a cada commit ou build. O objetivo é aproveitar correções, melhorias de desempenho, segurança e ideias úteis sem transformar o desenvolvimento em sincronização constante.
+
+### Repositórios de referência
+
+- **Moku original:** [moku-project/Moku](https://github.com/moku-project/Moku).
+- **Tsunagu original:** [moku-project/Tsunagu](https://github.com/moku-project/Tsunagu).
+- **Projeto de inspiração e referência funcional/arquitetural:** [Suwayomi/Suwayomi-Server](https://github.com/Suwayomi/Suwayomi-Server).
+- **Nossos forks de trabalho:** [mYagoSec/Moku](https://github.com/mYagoSec/Moku) e [mYagoSec/Tsunagu](https://github.com/mYagoSec/Tsunagu), na branch `work/windows-desktop`.
+
+### Quando fazer
+
+- Fazer uma revisão breve aproximadamente **a cada 4–8 semanas**, enquanto os projetos estiverem em desenvolvimento ativo.
+- Antecipar a revisão quando houver um marco importante, uma mudança arquitetural/refatoração maior, uma nova versão relevante dos projetos originais ou uma correção grande de desempenho/estabilidade que possa ter equivalente no upstream.
+- **Não** comparar a cada commit, build, sessão ou pequena correção. A revisão não deve interromper o diagnóstico de regressões nem atrasar trabalho prioritário.
+
+### Escopo e método
+
+1. Verificar novidades desde a última revisão: releases, changelogs e commits recentes dos dois projetos originais; no Suwayomi, olhar principalmente os módulos/fluxos relacionados ao trabalho em andamento.
+2. Comparar Moku com o Moku original e Tsunagu com o Tsunagu original. Consultar o Suwayomi como referência adicional para comportamento, arquitetura e soluções que continuem relevantes à nossa base.
+3. Procurar somente diferenças com valor potencial: correções de bugs, desempenho, segurança, estabilidade, compatibilidade, melhorias de UX/fluxos e mudanças de dependências que possam nos afetar.
+4. Classificar cada achado como **adaptar/aplicar**, **acompanhar**, **não relevante/incompatível** ou **adiar**. Considerar nossas mudanças próprias, a experiência Windows, a arquitetura atual e os requisitos de velocidade e preservação de dados.
+5. Não fazer merge geral, cherry-pick em massa nem reescrita para ficar igual ao upstream. Adaptar apenas mudanças justificadas, em commits próprios e com testes. Nunca modificar os repositórios originais nem a biblioteca/banco original do Suwayomi.
+
+### Registro e critério para encerrar
+
+Registrar a data, os repositórios/intervalo de commits ou releases examinados e apenas os achados acionáveis. Se não houver nada útil, registrar **“nenhuma diferença relevante encontrada”** e encerrar a revisão; não inventar trabalho para justificar a comparação. Essa rotina é complementar e não substitui testes, benchmarks nem validação integrada no Windows.
