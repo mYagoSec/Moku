@@ -223,7 +223,7 @@
 
     onSearchActivity(true);
     try {
-    await runKeywordTasks(pending, async (savedRow) => {
+      await runKeywordTasks(pending, async (savedRow) => {
         const source = currentSources.get(savedRow.source.id);
         const index = kw_results.findIndex((row) => row.source.id === savedRow.source.id);
         if (index < 0 || ctrl.signal.aborted) return;
@@ -262,7 +262,7 @@
             error: info?.label ?? error?.message ?? t("common.error"),
           };
         }
-    }, ctrl.signal);
+      }, ctrl.signal);
     } finally {
       onSearchActivity(false);
     }
