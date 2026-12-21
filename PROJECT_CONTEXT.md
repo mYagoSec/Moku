@@ -1229,3 +1229,22 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 - Quando o candidato estiver pronto, fazer uma única rodada de validação no Windows: Popular, migração, leitor single/double/long-strip, PDF, arraste/seek, capas de fonte/metadata/importadas/override, Biblioteca e navegação. Não pedir teste manual de cada commit.
 - Ainda não houve runtime test no Windows neste marco. CI e build não comprovam ganho de velocidade ou ausência universal de regressões antigas.
 - Não tocar em main, upstream nem dados originais do Suwayomi. Manter este arquivo byte a byte idêntico no Moku e Tsunagu.
+
+## 51. Windows Test Installer #28 — build e artefato verificados (21/12/2026)
+
+### Resultado do build
+- Windows Test Installer #28, run `50870716123`, terminou **completed/success**. O job `Build isolated Moku Test installer` concluiu os 15 passos, incluindo compilação do backend Tsunagu, sandbox Java/Gradle, Tauri/NSIS e upload do artefato.
+- Checkout confirmado nos logs: Moku `810df29f0a189afd58abb07eafbc1870f164a641` (workflow/build); código funcional do Moku antes dos commits documentais: `cf6d60f6fa3a2587f6b617ecace6433f65138837`. Tsunagu checkout fixado e confirmado: `2b49df858754d14a38e9929ca5cd04e9eaa09d40`.
+- Alvo passado ao Tauri: `x86_64-pc-windows-msvc`; versão produzida: `Moku Test_0.16.0_x64-setup.exe`.
+- Artifact Actions ID `17469306566`, nome `Moku-Test-Windows-x64-810df29f0a189afd58abb07eafbc1870f164a641`, tamanho do ZIP `124679991` bytes, SHA-256 `7a7947c0d24f53d33cc763cdbfb7050f3970f77d73980f4060970b5e214cb54f`. Retenção indicada até 04/01/2027 18:50 UTC.
+- O ZIP foi baixado e inspecionado: contém exatamente um arquivo, `Moku Test_0.16.0_x64-setup.exe` (124944086 bytes), sem ZIP interno nem arquivos adicionais. SHA-256 do executável: `9c2572d57476598d488528533b874025986b1a64ff12faf1c02e652ff60f9837`.
+- O workflow usa explicitamente o target x86_64. O executável do instalador é um stub NSIS PE32/i386; esse cabeçalho do instalador não deve ser usado para inferir a arquitetura dos binários do aplicativo. Authenticode não foi verificado.
+- Warning não bloqueante do NSIS: `LangString "choowHowToInstall"` não está definida na tabela de idioma English (warning 6040). Também apareceram avisos de depreciação das actions/Node.js 20 e de setup-java v4. O job terminou success; registrar a string de idioma como pequena pendência de empacotamento.
+- Moku Validation #619 (run `50870716073`) terminou success em diagnósticos Svelte/TypeScript, traduções, unit tests e production frontend build.
+
+### Estado de validação
+- O Setup foi criado e o artefato foi verificado estruturalmente e por SHA-256. Isso não equivale a instalar/executar o Moku Test nem comprova desempenho, fluidez ou resolução universal das regressões.
+- A próxima validação de usuário deve continuar agregada: Popular/capas e fontes lentas; migração/inventário e preservação; Biblioteca/navegação; leitor single/double/long-strip/PDF, seek/arraste e troca de capítulo; capas de fonte/metadata/importadas/override. Coletar Session Performance JSON + Backend Log da mesma sessão apenas se necessário para avaliar gargalos.
+- Precauções de Moku Test permanecem: perfil/diretórios de dados separados, mas IPC TCP `47823`, handshake `MOKU:1` e portas locais do backend ainda não isolados para coexistência. Não executar Moku normal e Moku Test simultaneamente. Antes de instalar/atualizar/desinstalar, fechar graciosamente Moku normal e confirmar que `Moku.exe` e `tsunagu.exe` terminaram; o hook NSIS usa `taskkill /F` nesses nomes.
+- Tsunagu PR #1 permanece **open/draft**, base `main`, head `work/windows-desktop`; não fazer merge. Nenhum upstream ou branch `main` foi alterado.
+- Os arquivos `PROJECT_CONTEXT.md` de Moku e Tsunagu devem continuar byte a byte idênticos; este checkpoint foi espelhado com o mesmo conteúdo.
