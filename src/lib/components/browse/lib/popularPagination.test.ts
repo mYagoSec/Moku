@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  POPULAR_SOURCE_BATCH_SIZE,
   createPopularPageStates,
   interleavePopularResults,
   interleavePopularPreviewResults,
@@ -129,4 +130,11 @@ test("stale popular completions cannot advance cursors or mutate pending snapsho
   assert.equal(getPopularNextPage(checkpoint.nextPageBySource, "source"), 1);
   assert.equal(checkpoint.pageCountBySource.size, 0);
   assert.equal(checkpoint.pendingItemsBySource.size, 0);
+});
+
+
+test("Popular source batches stay small relative to the installed source pool", () => {
+  assert.equal(POPULAR_SOURCE_BATCH_SIZE, 8);
+  assert.ok(POPULAR_SOURCE_BATCH_SIZE > 4);
+  assert.ok(POPULAR_SOURCE_BATCH_SIZE <= 12);
 });
