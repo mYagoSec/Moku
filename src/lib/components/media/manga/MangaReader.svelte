@@ -14,7 +14,7 @@
   import { goForward, goBack, jumpToPage }                   from "#lib/components/media/manga/lib/navigation.ts";
   import { clampZoom, captureZoomAnchor, restoreZoomAnchor } from "#lib/components/media/manga/lib/zoomHelpers.ts";
   import { clampInspectPan, queryInspectImage } from "#lib/components/media/manga/lib/inspectGestures.ts";
-  import { loadChapter, teardownReader, getNextPrefetchUrls } from "#lib/components/media/manga/lib/chapterLoader.ts";
+  import { loadChapter, teardownReader, getNextPrefetchUrls, getPagesForChapter } from "#lib/components/media/manga/lib/chapterLoader.ts";
   import { historyState }                                    from "#lib/state/history.svelte.ts";
   import { seriesState } from "#lib/state/series.svelte.ts";
   import { tsunagu }                                         from "#lib/server-adapters/tsunagu/index.ts";
@@ -30,6 +30,7 @@
   import { addToast }                                        from "#lib/state/notifications.svelte.ts";
   import { errorMessage }                                    from "#lib/core/runBulk.ts";
   import { t }                                               from "#lib/i18n/index.svelte.ts";
+  import { isStripAppendCurrent, type StripAppendIdentity } from "#lib/components/media/manga/lib/stripAppendGuard.ts";
   import TapZonePreview                                      from "#lib/components/media/manga/TapZonePreview.svelte";
   import ReaderProgressBar                                   from "#lib/components/media/manga/ReaderProgressBar.svelte";
   import ReaderOverlay                                       from "#lib/components/media/manga/ReaderOverlay.svelte";
@@ -194,7 +195,16 @@
   let hideTimer: ReturnType<typeof setTimeout> | null = null;
   let markedRead         = new Set<string>();
   let appending          = false;
+  let appendAbortCtrl: AbortController | null = null;
+  let stripAppendGeneration = 0;
   let abortCtrl          = { current: null as AbortController | null };
+
+  function cancelStripAppend() {
+    stripAppendGeneration++;
+    appendAbortCtrl?.abort();
+    appendAbortCtrl = null;
+    appending = false;
+  }
   let hasNavigated       = false;
   let startPosRef        = { current: "first" as "first" | "last" | "boundaryForward" | "boundaryBack" | "exact", exactPage: 1 };
   let tickTimer:     ReturnType<typeof setTimeout> | null = null;
@@ -495,6 +505,7 @@
     const ch = readerState.activeChapter;
     if (ch) {
       untrack(() => {
+        cancelStripAppend();
         hasNavigated = false;
         const manga = readerState.activeManga;
         if (!manga) return;
@@ -539,16 +550,23 @@
   });
 
   $effect(() => {
-    if (style === "longstrip" && readerState.pageUrls.length && readerState.activeChapter) {
-      const ch       = readerState.activeChapter;
-      const urls     = readerState.pageUrls;
-      const resumeTo = untrack(() => readerState.resumePage);
-      const offset   = untrack(() => readerState.resumeOffset);
+    const currentStyle = style;
+    const ch = readerState.activeChapter;
+    const urls = readerState.pageUrls;
+    if (currentStyle !== "longstrip") {
+      untrack(cancelStripAppend);
+      return;
+    }
+    if (!urls.length || !ch) return;
+
+    untrack(() => {
+      cancelStripAppend();
+      const resumeTo = readerState.resumePage;
+      const offset = readerState.resumeOffset;
       readerState.resumeOffset = 0;
       visibleChapterId = ch.id;
-      appending        = false;
       pageViewRef.loadStrip(ch.id, ch.name, urls, resumeTo, offset);
-    }
+    });
   });
 
   $effect(() => {
@@ -721,6 +739,7 @@
 
     return () => {
       historyState.closeSession();
+      cancelStripAppend();
       abortCtrl.current?.abort();
       if (hideTimer) clearTimeout(hideTimer);
       if (roTimer) clearTimeout(roTimer);
@@ -843,33 +862,57 @@
     onCrossBoundary={crossBoundary}
     onAppend={() => {
       if (appending) return;
-      const chunks    = pageViewRef?.getStripChunks() ?? [];
+      const chunks = pageViewRef?.getStripChunks() ?? [];
       if (!chunks.length) return;
       const lastChunk = chunks[chunks.length - 1];
-      const list      = readerState.activeChapterList;
-      const lastIdx   = list.findIndex(c => c.id === lastChunk.chapterId);
+      const list = readerState.activeChapterList;
+      const lastIdx = list.findIndex(c => c.id === lastChunk.chapterId);
       if (lastIdx < 0 || lastIdx >= list.length - 1) return;
       const next = list[lastIdx + 1];
-      if (!next || chunks.some(c => c.chapterId === next.id)) return;
+      const mediaId = readerState.activeManga?.id;
+      const activeChapterId = readerState.activeChapter?.id;
+      if (!next || !mediaId || !activeChapterId || chunks.some(c => c.chapterId === next.id)) return;
+
+      const requestIdentity: StripAppendIdentity = {
+        generation: stripAppendGeneration,
+        mediaId,
+        activeChapterId,
+        lastChunkId: lastChunk.chapterId,
+        nextChapterId: next.id,
+      };
+      const controller = new AbortController();
+      appendAbortCtrl?.abort();
+      appendAbortCtrl = controller;
       appending = true;
-      const nextMediaId = readerState.activeManga?.id ?? next.mangaId;
-      const nextContentUrls = (count: number) =>
-        Array.from({ length: count }, (_, i) =>
-          `${baseUrl()}/content/${nextMediaId}/${next.id}/pages/${i + 1}`);
-      const nextUrls =
-        next.downloaded && next.pageCount && next.pageCount > 0
-          ? Promise.resolve(nextContentUrls(next.pageCount))
-          : next.pages && next.pages.length > 0
-            ? Promise.resolve(next.pages)
-            : next.pageCount && next.pageCount > 0
-              ? Promise.resolve(nextContentUrls(next.pageCount))
-              : fetchPages(nextMediaId, next.id, useBlob);
-      nextUrls
-        .then(urls => {
+
+      void getPagesForChapter(mediaId, next.id, useBlob, controller.signal)
+        .then(async urls => {
+          const liveChunks = pageViewRef?.getStripChunks() ?? [];
+          const liveLastChunk = liveChunks[liveChunks.length - 1];
+          const liveList = readerState.activeChapterList;
+          const liveLastIndex = liveList.findIndex(c => c.id === lastChunk.chapterId);
+          const liveNext = liveLastIndex >= 0 ? liveList[liveLastIndex + 1] : null;
+          const currentIdentity: StripAppendIdentity = {
+            generation: stripAppendGeneration,
+            mediaId: readerState.activeManga?.id ?? null,
+            activeChapterId: readerState.activeChapter?.id ?? null,
+            lastChunkId: liveLastChunk?.chapterId ?? null,
+            nextChapterId: liveNext?.id ?? null,
+          };
+
+          if (controller.signal.aborted || !isStripAppendCurrent(requestIdentity, currentIdentity)) return;
+          if (liveChunks.some(chunk => chunk.chapterId === next.id)) return;
+
           urls.slice(0, 6).forEach(url => preloadImage(url, useBlob));
-          return pageViewRef.appendStripChunk(next.id, next.name, urls);
+          await pageViewRef.appendStripChunk(next.id, next.name, urls);
         })
-        .finally(() => { appending = false; });
+        .catch(error => {
+          if (!controller.signal.aborted) console.error("Could not append the next long-strip chapter:", error);
+        })
+        .finally(() => {
+          if (appendAbortCtrl === controller) appendAbortCtrl = null;
+          if (requestIdentity.generation === stripAppendGeneration) appending = false;
+        });
     }}
   />
 
