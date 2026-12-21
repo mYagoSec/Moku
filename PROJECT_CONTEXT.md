@@ -1033,3 +1033,39 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 - Registrar fonte, título/obra, tipo de conteúdo (MANGA/NOVEL), capítulo selecionado e sequência observada. Se possível, anexar um vídeo curto da reprodução do salto e capturas das capas incorretas; não alterar o estado da biblioteca antes da coleta.
 - Não limpar caches, sobrescrever preferências de capa, refazer associações automaticamente, reinstalar ou apagar dados para tentar contornar o problema.
 - Não gerar/distribuir outro Setup até localizar e corrigir o problema de identidade/ordem do leitor e a origem das capas trocadas, validar Popular/ficha com métricas e adicionar testes de regressão para navegação entre capítulos e associação de imagens.
+
+## 43. Continuidade após o teste Moku Test c36e365 e melhorias de 21/12/2026
+
+### Estado de runtime informado pelo usuário
+- O candidato isolado `c36e3653981a843b0faabdbb3055d770efaa897c` foi testado manualmente: Biblioteca abriu normalmente; capas estavam associadas corretamente; o usuário conseguiu abrir e ler capítulos nas obras testadas. Uma obra isolada apresentou lentidão, não reproduzida nas demais.
+- As regressões anteriores de leitor e capas **não foram reproduzidas nessa sessão**; manter em monitoramento, sem marcar como universalmente resolvidas.
+- Popular Now permaneceu irregular: primeira fileira e parte da segunda carregaram, enquanto a terceira continuou ausente após espera. Não foi fornecido JSON de desempenho nem Backend Log da mesma sessão; sem nova medição comparável.
+
+### Mudanças Moku depois do candidato c36e365
+- `87f93c6f`: migração usa pesquisa global e idiomas selecionados; `a57c9809`: não oferece a própria fonte como destino da migração.
+- `8e0986f9`: unifica o gerenciador de membership/pastas; `dac57967`: Cover Picker pesquisa fontes globais habilitadas e aplica somente a URL selecionada como override visual.
+- `c8cee365`: heatmap anual compacto e opção de feed; `ed892d6`: exportação de relatório de saúde e feedback de pesquisa refinado.
+- Moku Desktop Validation `50824810097`, `50825409709`, `50826225227`, `50826934143`, `50827658265` e `50828646634`: completed/success.
+
+### Otimização atual do Popular
+- Causa técnica do excesso de prioridade identificada no código: `Search.svelte` atribuía prioridade positiva aos primeiros 50 cards, e `Thumbnail.svelte` transforma qualquer prioridade positiva em `fetchpriority="high"`.
+- Moku `d63c4868`: helper `popularCoverPriority` limita prioridade alta às primeiras oito capas; `ffa95cf8`: testes unitários cobrem o limite e índices inválidos; `7b61ea51`: grade Popular usa o helper. A quantidade de imagens e o cache permanecem inalterados. Ainda requer medição no Windows para comprovar benefício.
+
+### Tsunagu e CI
+- Tsunagu HEAD funcional `57f6e05042b8346fa93722be6f236acc7b9caf80`: totais agora contam cada registro de capítulo, inclusive scanlators com número repetido e extras sem número; unread continua agrupando leituras por número. Teste `TestChapterTotalsCountEveryRecordButUnreadStillGroupsByNumber` adicionado/atualizado.
+- Tsunagu push CI `50825052126` e PR CI `50825065639`: completed/success; backend build/vet/test, cross-compile e sandbox Gradle verdes.
+- Moku workflow Windows foi atualizado em `dff04b62fc9b24d299f962f73cbda327878d313a` para fixar Tsunagu em `57f6e050`, em vez de `3278274`.
+- Moku Windows Test Installer run `50829998901` no commit `dff04b62`: estava **in_progress** na última consulta. Verificar run, todos os steps e artifact; não afirmar conclusão até confirmação.
+
+### Próxima ordem de trabalho
+1. Confirmar Actions do Moku no HEAD atual e confirmar o artifact do Windows Test Installer; não entregar o ZIP de transporte, apenas o `.exe` se o artifact tiver exatamente um instalador.
+2. Obter do usuário nova medição integrada do Popular (cache frio/quente, primeira resposta, primeiro card/capa e preenchimento das fileiras), junto do Backend Log da mesma sessão.
+3. Validar em runtime migração global, membership/pastas e escolha de capa, confirmando que esta última muda só o override.
+4. Continuar observando leitor e capas sem limpar cache nem reescrever dados; nenhuma causa de corrupção deve ser presumida sem evidência.
+5. Não gerar novas builds por ajustes pequenos isolados; qualquer futuro Setup deve corresponder a um conjunto relevante, com CI validado e diretório de dados de teste isolado.
+
+### Registros de segurança
+- Moku code HEAD observado antes desta atualização documental: `dff04b62fc9b24d299f962f73cbda327878d313a`. Tsunagu branch `work/windows-desktop` HEAD: `57f6e05042b8346fa93722be6f236acc7b9caf80`.
+- A branch `work/windows-desktop` do Moku estava 701 commits ahead / 0 behind de `main`; Tsunagu estava 557 ahead / 0 behind. Não tocar em `main` ou upstream.
+- Tsunagu PR #1 continua open/draft, base `main`, head `work/windows-desktop`; não mesclar.
+- Esta mesma versão do arquivo deve ser gravada nos dois forks para manter o byte-for-byte parity.
