@@ -288,5 +288,5 @@ O JSON baseline registrou 48 requests `About`, dos quais 46 falharam. A duraçã
 
 - Commit Tsunagu `a429f4a0be296700cb73f6e290f59d8a4552b347` adiciona `About` à allowlist `graphql_operation_perf`; commit `812aa8a7469843d655762c928d4d5c60d0835512` adiciona teste de allowlist.
 - A próxima captura registrará duração, sucesso/erro, contagem de erros GraphQL e métricas de pool. Os deltas de `DB.Stats()` são globais ao processo e incluem requests simultâneos; não atribuir uma espera exclusivamente a About.
-- CI push `50732740318`: backend build/vet/test e sandbox/Gradle passaram; cross-compile ainda executava. CI PR `50732742094`: sandbox/Gradle passou e backend build/vet/test ainda executava. Aguardar ambos completarem.
+- CI push `50732740318` e PR `50732742094`: backend build/vet/test e sandbox/Gradle passaram em ambos; cross-compile ainda executava. Aguardar conclusão dos dois.
 - Sem mudança de comportamento do resolver ou dos dados; nenhuma melhora medida. O objetivo é identificar a classe da falha no próximo Backend Log/Session Performance.
