@@ -731,12 +731,12 @@ Não é necessário capturar centenas de linhas Operational uma a uma. Atualment
 ### Instrução operacional para o próximo chat
 
 Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
-1. Verificar o estado atualizado do Action Moku `50750673890` e confirmar se o build está concluído.
-2. Continuar em `work/windows-desktop`; não reverter a consulta leve/cache por causa dos dois erros já diagnosticados e corrigidos.
+1. Confirmar o Action Moku `50750673890` (já success) e manter os commits da consulta leve/cache.
+2. Continuar em `work/windows-desktop`; nunca tocar em `main`/upstreams.
 3. Não pedir novamente o Measurement JSON; ele já foi recebido.
-4. Solicitar o Backend Log integral via Copy all da sessão 03:54 BRT apenas se o usuário ainda não o tiver enviado. O trecho atual é parcial.
-5. Aceitar depois o resumo All / Operational / Issues / Unchecked / Disabled e screenshots de Issues do Health Check de 494 variantes; não exigir screenshots de todas as fontes operational.
-6. Não gerar Setup #19 até medir e validar o conjunto integrado de correções.
+4. O relatório Extension Health de 494 variantes foi recebido em 21/12/2026: 41 linhas INTERNAL em quatro pacotes; consultar a seção 34 e o plano, sem pedir o relatório outra vez.
+5. A única evidência ainda pendente é o Backend Log integral/continuação da mesma sessão, cobrindo pelo menos 03:46:39–04:13:10 BRT e as chamadas do Health Check. O trecho atual termina antes delas. Usar Copy all; não pedir history.json.
+6. Não gerar Setup #19 até medir e validar um conjunto integrado de correções.
 
 ## 33. Consulta leve e snapshot compartilhado para as telas de Extensões (21/12/2026)
 
@@ -768,4 +768,51 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 1. Concluir o Action Moku `50750673890` e atualizar este registro com o resultado final.
 2. Fazer teste integrado no Windows quando houver um próximo build de teste relevante; conferir contagens, abrir várias extensões, import/rename/delete local e alternar servidor sem dados cruzados.
 3. Analisar o Backend Log integral (Copy all) da sessão Moku Test #18, correlacionando `graphql_operation_perf`, `graphql_field_perf`, `graphql_loader_perf`, `library_sql_perf` e waits SQLite. Não pedir novamente o Measurement JSON.
-4. Receber o resumo/Issues da verificação manual Extension Health de 494 variantes quando o usuário terminar.
+4. O relatório Extension Health das 494 variantes foi recebido em 21/12/2026 e analisado na seção 34; não solicitar novamente. A pendência de evidência é somente o Backend Log integral/continuação que cubra as chamadas do Health Check.
+
+## 34. Backend Log parcial e resultado do Source Health (21/12/2026)
+
+### Estado das evidências recebidas
+
+- O Backend Log recebido nesta conversa continua parcial: começa em 21/12/2026 03:43:40.312 BRT e termina em 03:46:39.337 BRT. O relatório Extension Health foi executado depois, com verificações apresentadas entre 03:58:41 e 04:13:01 BRT; portanto o trecho não inclui as chamadas de Health nem os erros Kotlin que as originaram.
+- O Measurement JSON de 21/12/2026 03:54 BRT já foi recebido anteriormente (schemaVersion 1; 551 requests; 76 falhas). Não solicitar novamente. Não pedir `history.json`.
+- A próxima evidência necessária é o Copy all integral do Backend Log da mesma sessão, principalmente o intervalo após 03:46:39 até o fim do Health Check, incluindo `extension call failed`, `graphql_operation_perf`, `graphql_field_perf`, `graphql_loader_perf`, métricas SQL/SQLite e erros de timeout. Não concluir causa de falha `INTERNAL` sem esses detalhes.
+
+### Inicialização e repositório
+
+- Tsunagu iniciou com 74 extensões instaladas. A fase total de startup foi 15.363 ms; `sandbox_ensure` 6.927 ms; `load_extensions` 6.298 ms, com 74/74 bem-sucedidas; persistência de variantes 2.135 ms. O JVM levou 2.346 ms do início do processo sandbox até o gRPC escutar; `sandbox_ready` ocorreu em ~6,9 s desde o início. Os 494 itens do Health Check são variantes expostas, não 494 JARs inicializados independentemente.
+- O repositório Keiyoushi falhou ao buscar o URL configurado `https://raw.githubusercontent.com/keiyoushi/extensions/repo/index.json`: 352 ms, `fetch_indexes` parcial, com `mismatching end group marker` ao tentar interpretar o corpo como protobuf. O catálogo atualmente publica `repo.json` com `index_v2` apontando para `index.pb` (https://github.com/keiyoushi/extensions/blob/repo/repo.json).
+- `FetchIndexContext` tenta descobrir `index_v2` a partir de `repo.json`, mas a descoberta pode retornar vazio sem registrar o motivo (fetch/HTTP/decode do `repo.json`); se o fetch de `index.pb` falhar, há log de fallback antes de tentar o índice configurado. O trecho enviado não contém uma linha `index_v2 unusable`, mas como é parcial não permite concluir se o ponteiro não foi descoberto ou se houve fallback omitido. Investigar instrumentação da descoberta/fallback e compatibilidade atual; não trocar o URL configurado do usuário automaticamente.
+
+### Consultas GraphQL e capas
+
+- O access log contém POSTs GraphQL HTTP 200, incluindo ~24,184 s às 03:44:05 e ~23,135 s às 03:44:54, além de ~3,919 s às 03:44:02. O access log não informa a operação GraphQL, e o trecho não traz métricas campo/loader/SQL suficientes para atribuir essas durações à Library ou a outra operação.
+- O Measurement JSON anterior continua mostrando Library primária ~36,4 s em média e operação Library ~37,4 s em média / ~60,3 s máximo; Popular primeira página ~85,6 s e parcial. Correlacionar com o Copy all integral. Não declarar que as duas respostas de ~24 s são Library sem evidência.
+- O `cover_candidate_perf` de `media_id=87`, `media.cover_path`, levou 270 ms e falhou; depois o sandbox registrou desafio Cloudflare no host `cdn1.love4awalk.xyz` e tentativa via FlareSolverr. Isso pode afetar aquela capa, mas isoladamente não explica as demoras gerais.
+
+### Source Health — relatório recebido
+
+- Foram identificadas 41 linhas `INTERNAL` no relatório colado: Comic Fury 14 variantes; Kagane 18; OniSaga 8; ToonLivre 1. As demais entradas mostradas responderam, incluindo várias com `Responding · 0 results`.
+- `Responding · 0 results` é resposta bem-sucedida vazia, não falha e não é motivo para desinstalar.
+- Health Check usa todas as variantes instaladas e habilitadas (`installed && enabled`) e no máximo dois workers. Para cada variante chama `latestUpdates(id, 1)` se `supportsLatest` for true; caso contrário chama `popularManga(id, 1)`. Não testa todos os métodos da extensão (busca, detalhes, capítulos, imagens etc.).
+- As variantes expandidas por `InstalledExtensions` compartilham o packageName/artefato base; IDs GraphQL individuais identificam combinações de extensão e sourceId. Não interpretar os 494 itens como 494 pacotes/JARs independentes.
+- O pool normal de Search/Popular é outro fluxo: usa `enabledExtensionLangs`, `disabledSearchSourceIds` e `disabledPopularSourceIds`. `all` é uma variante multilíngue independente, não wildcard. Defaults de código são `[all, en, pt-br]`, mas a configuração efetiva do usuário não foi lida; portanto não afirmar quantas variantes participam de uma pesquisa concreta.
+- A marca `INTERNAL` é um erro genérico não classificado, não prova que o site esteja morto. O sandbox Kotlin grava causa compacta e frames em `extension call failed: ... @ ...`; como o trecho acaba antes do Health Check, falta justamente o log que distingue exceção da extensão, bug do sandbox, DNS/rede ou endpoint/parsing.
+
+### Recomendação de remoção — não desinstalar em massa
+
+- Não remover nenhum pacote apenas porque alguma variante retornou zero resultados. O estado `Responding` significa que o método de listagem respondeu.
+- Comic Fury: 14 variantes com erro, mas o relatório não fornece causa. Manter se for usado; testar uma variante individual e verificar o log antes de decidir.
+- Kagane: 18 variantes com erro, maior grupo. Há histórico upstream de troca de domínio e falhas/alterações de backend (https://github.com/keiyoushi/extensions-source/issues/19936); é o primeiro candidato a desinstalar **somente se não for utilizado** e continuar falhando depois de conferir o log. Não confundir histórico de instabilidade com prova de que a versão local esteja permanentemente morta.
+- OniSaga: 8 variantes com erro, sem causa fornecida no Health. Manter se for utilizado; não há evidência suficiente para removê-lo agora.
+- ToonLivre: 1 variante PT-BR com erro. A fonte teve instabilidade relacionada a redirecionamento/CAPTCHA em 2026 e foi restaurada upstream em novembro (https://github.com/keiyoushi/extensions-source/issues/20333). Manter se for usada; se não tiver utilidade, pode ser removida como limpeza opcional.
+- Nenhuma das quatro linhas com erro mostrou o badge `linked works` no trecho colado. Como o painel só exibe o badge quando a contagem por pacote é maior que zero, isso sugere que não há obras vinculadas conhecidas a esses pacotes na contagem exibida; confirmar com a tela da Biblioteca antes de remover, pois a contagem pode ainda não ter carregado.
+- Uninstall no Tsunagu marca a extensão como `installed=false`, limpa `jar_path`/versão instalada e remove os artefatos JAR/APK/JS em cache. A consulta de uninstall não apaga linhas da Biblioteca nem `media_sources`; mesmo assim, títulos vinculados ficarão sem aquela fonte disponível até reinstalação. Não executar uninstall sem escolha explícita do usuário.
+
+### Próxima sequência
+
+1. Obter Copy all integral/continuação do Backend Log; não pedir novamente Measurement JSON nem Health Check.
+2. Correlacionar falhas `INTERNAL` pelos logs Kotlin do intervalo 03:58–04:13, identificando packageName + source variant ID + operação + causa compacta.
+3. Investigar a falha de descoberta `repo.json/index_v2` no Tsunagu e acrescentar logs específicos para fetch/status/parse/fallback, sem alterar os dados/URL do usuário automaticamente.
+4. Correlacionar as operações lentas Library/Popular com métricas GraphQL/SQL; a query leve de Extensões já foi implementada e o CI Moku está verde, mas ainda falta medição posterior no Windows.
+5. Não gerar Setup #19 até existir conjunto relevante de correções, CI verde e medição comparável.

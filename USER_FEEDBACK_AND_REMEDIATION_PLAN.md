@@ -434,22 +434,22 @@ Pedir somente o Backend Log integral (Copy all) da execução correspondente ao 
 
 Ao receber o log integral: analisar, cruzar com JSON existente, documentar as conclusões, e substituir/remover a pendência ativa deste handoff por um registo de concluído. Não continuar pedindo o mesmo arquivo.
 
-### Health Check com 494 entradas — resultado pendente do usuário
+### Health Check com 494 entradas — resultado recebido em 21/12/2026
 
-O usuário iniciou Extensions → Extension Health → Check all e viu 494 entradas a testar, aparentemente variantes por idioma. Ele pode enviar os resultados após terminar. Pedir apenas o resumo All / Operational / Issues / Unchecked / Disabled e screenshots da lista filtrada Issues; não exigir centenas de resultados operacionais. O painel ainda não tem função de exportação de relatório; considerar adicionar Copy/Export report para facilitar auditoria numa próxima melhoria.
+O usuário enviou o relatório de Extension Health em 21/12/2026. Foram identificadas 41 linhas INTERNAL em quatro pacotes: Comic Fury (14 variantes), Kagane (18), OniSaga (8) e ToonLivre (1). As demais entradas coladas responderam, inclusive algumas com 0 results. Não pedir novamente o relatório nem screenshots do que já foi fornecido. O painel ainda não tem função de exportação de relatório; considerar adicionar Copy/Export report para facilitar auditoria numa próxima melhoria.
 
 Code review:
 - scanInstalledExtensionHealth() é chamado pelo botão Check all; a varredura não é autoexecutada em cada pesquisa.
 - A lista é installedExts.filter(installed && enabled), que pode conter centenas de variantes de fonte/idioma por pacote. Cada entrada faz latestUpdates(id,1) ou popularManga(id,1), e o resultado persiste em settings.extensionHealth.
 - A concorrência da varredura é no máximo 2 workers. É uma execução manual, com até uma chamada de teste por variante; pode demorar e pode ser parada pelo botão Stop. status empty não comprova fonte quebrada.
 - Fluxo normal de Search usa allSources filtrado por enabledExtensionLangs e disabledSearchSourceIds. Popular também usa disabledPopularSourceIds. Defaults atuais de enabledExtensionLangs são [all, en, pt-br]; o literal all é variante multilíngue independente, não wildcard de todos os idiomas. Portanto, 494 testes no Health Check não significam 494 fontes chamadas a cada pesquisa. Ainda é necessário verificar a configuração efetiva e quantos sources ficam no pool ativo.
-- 74 no log de startup e 494 no Health Health provavelmente representam pacotes/artefatos instalados versus variantes/identidades por idioma, não necessariamente contagens equivalentes. Confirmar ao analisar o relatório recebido.
+- O log de startup informa 74 extensões instaladas; o Health Check expande essas bases em variantes/IDs por sourceId/idioma. Portanto 494 entradas não são 494 JARs independentes.
 - Investigar preocupação do usuário com uso de todos os idiomas em pesquisas normais; não sugerir desinstalar fontes ou alterar idioma sem entender sua preferência.
 
 ### Sequência de continuação
-1. Primeiro receber o Backend Log integral indicado acima.
-2. Depois, quando o Health Check terminar, analisar resumo e Issues (se ainda não enviado).
-3. Correlacionar o pool ativo Search/Popular com enabledExtensionLangs e as variantes realmente instaladas.
+1. Receber somente o Backend Log integral indicado acima; o Health Check já foi enviado e analisado.
+2. Correlacionar o pool ativo Search/Popular com enabledExtensionLangs e as variantes realmente instaladas, sem assumir que a busca consulta todas as 494.
+3. Correlacionar os 41 INTERNAL com o log Kotlin do intervalo 03:58–04:13; não recomendar uninstall em massa.
 4. Prosseguir com correções confirmadas. Não criar Setup #19 até correções relevantes, CI e validação comparável.
 
 ## 30. Consulta leve e snapshot compartilhado para as telas de Extensões (21/12/2026)
@@ -483,3 +483,28 @@ Code review:
 - Solicitar apenas o Backend Log integral (Copy all) da sessão 03:54 BRT quando o usuário puder enviar; o Measurement JSON já foi recebido e não deve ser solicitado de novo.
 - Aguardar também o resumo/Issues do Health Check de 494 variantes; não interpretar status `empty` como fonte quebrada.
 - Não gerar Setup #19 até implementar um conjunto coerente, validar CI e comparar medições equivalentes.
+
+## 31. Análise do Backend Log parcial e Source Health — 21/12/2026
+
+### Backend Log — o que foi confirmado
+
+- O usuário colou a parte do Backend Log entre 03:43:40.312 e 03:46:39.337 BRT. O Source Health foi verificado depois, entre 03:58:41 e 04:13:01; as chamadas e falhas do health check não estão neste trecho.
+- Startup: 74 bases de extensão instaladas, todas 74 carregadas com sucesso; sandbox ensure 6.927 ms; load batch 6.298 ms; persistência de variantes 2.135 ms; startup total 15.363 ms. Portanto 494 itens de Health são variantes, não 494 JARs independentes.
+- Keiyoushi fetch_indexes durou 352 ms e ficou partial com `mismatching end group marker` ao tentar interpretar `index.json` como protobuf. `repo.json` do upstream aponta `index_v2` para `index.pb` (https://github.com/keiyoushi/extensions/blob/repo/repo.json). `FetchIndexContext` tenta descoberta automática, mas o log não prova se o `repo.json` não foi obtido/decodificado ou se o `index.pb` falhou e houve fallback; a mensagem de fallback pode não aparecer por o trecho ser parcial. Próximo passo: instrumentar separadamente fetch/status/parse do `repo.json`, URL de `index_v2`, resultado do `index.pb` e motivo do fallback; não alterar a URL guardada do usuário sem decisão explícita.
+- Duas respostas HTTP POST /api/graphql duraram ~24.184 s e ~23.135 s; houve outra de ~3.919 s. O access log não identifica a operação. Measurement JSON já recebido aponta Library primária ~36.4 s média, operação Library ~37.4 s média / ~60.3 s máximo e Popular inicial ~85.6 s parcial. Correlacionar com `graphql_operation_perf`, `graphql_loader_perf` e `library_sql_perf`; não atribuir esses POSTs isolados à Library.
+- `cover_candidate_perf` para media_id 87 falhou em 270 ms e o sandbox encontrou desafio Cloudflare em cdn1.love4awalk.xyz, tentando FlareSolverr. Sintoma localizado; não explica, por si só, os POSTs de mais de 20 segundos.
+
+### Source Health — 41 falhas INTERNAL em quatro pacotes
+
+- Relatório recebido; não solicitar de novo. Linhas INTERNAL contadas: Comic Fury 14; Kagane 18; OniSaga 8; ToonLivre 1. Os outros registros colados responderam, vários com zero itens.
+- `Responding · 0 results` significa que a chamada respondeu sem resultados. Isso não é uma falha e não é motivo de remoção.
+- O health check percorre todas as variantes instaladas e habilitadas, com até dois workers, chamando `latestUpdates(id,1)` ou `popularManga(id,1)` conforme `supportsLatest`. Search e Popular normais usam um pool diferente, filtrado por idiomas habilitados e listas de exclusão; `all` não é wildcard. Não assumir que as 494 variantes são consultadas em cada pesquisa.
+- `INTERNAL` é erro não classificado; a causa real deve estar nos logs `extension call failed` do sandbox. O trecho fornecido termina cerca de 12 minutos antes do primeiro health check e não contém os detalhes Kotlin necessários.
+- Recomendações: não remover em massa. Kagane é o primeiro candidato apenas se não for usado, por ter 18 variantes falhando e histórico upstream de mudança de domínio/backend (https://github.com/keiyoushi/extensions-source/issues/19936). ToonLivre também é fonte historicamente frágil, mas foi restaurada upstream em novembro após regressão do site/CAPTCHA (https://github.com/keiyoushi/extensions-source/issues/20333); manter se for usada. Comic Fury e OniSaga: sem causa suficiente, manter se forem úteis até correlacionar logs.
+- O badge linked works não aparece nas quatro entradas com erro; o painel só o mostra quando libraryCounts > 0, o que sugere zero vínculos contabilizados, mas confirmar na Biblioteca antes de qualquer uninstall.
+- O uninstall do Tsunagu altera `installed`, `jar_path` e dados da versão instalada e remove o JAR/APK/JS em cache, mas não remove linhas da Biblioteca nem `media_sources`. Não executar sem escolha explícita; obras ainda podem ficar sem aquela fonte disponível.
+
+### Próximo passo
+
+- Solicitar apenas Copy all integral/continuação do Backend Log de 03:43 até depois de 04:13 BRT. Measurement JSON e Source Health já recebidos. Correlacionar os erros INTERNAL por pacote/variante/causa; instrumentar `repo.json/index_v2`; correlacionar as operações lentas antes de mudar lógica.
+- Não gerar Setup #19 antes de correções relevantes, CI verde e medição comparável.
