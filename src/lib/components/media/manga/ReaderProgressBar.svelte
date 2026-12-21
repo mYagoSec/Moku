@@ -2,7 +2,7 @@
   import { ArrowLeft, ArrowRight } from "phosphor-svelte";
   import { onDestroy }             from "svelte";
   import type { Chapter }          from "#lib/types/index.ts";
-  import { SeekActivationGuard } from "#lib/components/media/manga/lib/seekActivation.ts";
+  import { resolveSeekReleaseSlot, SeekActivationGuard } from "#lib/components/media/manga/lib/seekActivation.ts";
 
   interface Props {
     style:        string;
@@ -80,9 +80,9 @@
     onJumpToPage(slot);
   }
 
-  function finishPointer(e: PointerEvent, commit: boolean) {
+  function finishPointer(e: PointerEvent, commit: boolean, releasedSlot: number | null) {
     if (!dragging || !seekActivation.finishPointer(e.pointerId)) return;
-    const target = hoverSlot;
+    const target = resolveSeekReleaseSlot(releasedSlot, hoverSlot);
     dragging = false;
     if (pointerClickTimer) clearTimeout(pointerClickTimer);
     // A drag released outside a button has no click event. Expire the guard
@@ -94,8 +94,15 @@
     if (commit && target != null && target !== sliderPage) onJumpToPage(target);
   }
 
-  function onWinUp(e: PointerEvent) { finishPointer(e, true); }
-  function onWinCancel(e: PointerEvent) { finishPointer(e, false); }
+  function releasedSlotAtPointer(e: PointerEvent): number | null {
+    const element = document.elementFromPoint(e.clientX, e.clientY);
+    const segment = element?.closest<HTMLElement>("[data-seek-slot]");
+    const slot = Number(segment?.dataset.seekSlot);
+    return Number.isInteger(slot) && slot > 0 ? slot : null;
+  }
+
+  function onWinUp(e: PointerEvent) { finishPointer(e, true, releasedSlotAtPointer(e)); }
+  function onWinCancel(e: PointerEvent) { finishPointer(e, false, null); }
 
   $effect(() => {
     if (!dragging) return;
@@ -121,6 +128,7 @@
     class="seg"
     class:done={slot < shownPage}
     class:current={slot === shownPage}
+    data-seek-slot={slot}
     disabled={loading}
     onpointerdown={(e) => onSegDown(e, slot)}
     onpointerenter={() => onSegEnter(slot)}
