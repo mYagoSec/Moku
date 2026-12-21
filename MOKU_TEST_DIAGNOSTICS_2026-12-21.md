@@ -193,3 +193,12 @@
 - O build usa identificador Tauri separado `io.github.MokuProject.Moku.Test`; `MOKU_TEST_BUILD` direciona os dados/backend Tsunagu para a pasta de configuração própria do app. O armazenamento Moku também utiliza o app data dir do identificador. Isso não compartilha a raiz de perfil da instalação normal.
 - Ainda não há coexistência simultânea: `src-tauri/src/lib.rs` compartilha IPC `127.0.0.1:47823` e handshake `MOKU:1` entre os builds; o backend também possui portas locais padrão. Não iniciar Moku e Moku Test ao mesmo tempo.
 - O hook NSIS atual usa `taskkill /F` para `Moku.exe` e `tsunagu.exe` por nome. Antes de instalar/atualizar/desinstalar Moku Test, fechar graciosamente o Moku normal pela bandeja e confirmar que os dois processos terminaram; não manter operações de escrita ativas. Fechar Moku Test antes de retornar à instalação normal.
+
+## Política de continuidade — blocos maiores e validação manual agregada (21/12/2026)
+
+- Preferência do usuário: não fazer pequenas rodadas de teste manual nem criar Setup por correções isoladas. Agrupar correções funcionais relacionadas em marcos maiores; CI de código continua normalmente, mas Windows Test Installer só após avanço substancial, conjunto de regressões e CI integral verde.
+- O candidato #27 está concluído e inspecionado, mas não deve ser enviado como tarefa de teste imediato. É uma referência de build; não gerar novo Setup neste estágio.
+- Próximo marco recomendado: auditoria/correção em conjunto das regressões P0 de leitor e identidade/proveniência de capas, com proteção de ID/ordem/overrides e testes de regressão. Depois reunir Popular/ficha e migração em bloco coerente antes de nova instalação de teste.
+- Coletar Session Performance JSON e Backend Log juntos na rodada final integrada, se necessários para explicar Popular/ficha; não pedir arquivos para cada commit.
+- Último teste real permanece c36e365: biblioteca/capas/leitura funcionaram nos títulos testados; um título lento isolado; Popular ainda incompleto. Não generalizar nem declarar regressões antigas universalmente resolvidas.
+- Manter PROJECT_CONTEXT.md e este diagnóstico byte a byte idênticos entre Moku e Tsunagu. Preservar perfil original, cover_override, cover_path, cover_local_path, URLs, identidade e progresso.
