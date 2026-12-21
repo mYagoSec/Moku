@@ -301,3 +301,12 @@ O baseline registrou 46 falhas em 48 requests `About`, porém o profiling por ca
 - Estado CI verificado nesta revisão: push Tsunagu `50734326441` e PR `50735429054` concluíram **success completos** (backend build/vet/test, cross-compile e sandbox/Gradle). A correção está aprovada em CI; falta a validação integrada no Windows e medir o comportamento real.
 - Nenhuma alteração foi feita em `instance_id`, no schema GraphQL ou no comportamento de persistência. Nenhuma melhora de desempenho foi medida.
 - Próxima evidência: nova captura integrada Windows para verificar o resolver que falha e correlacionar o campo com os contadores do pool SQLite. Não pedir novamente os relatórios antigos já fornecidos.
+
+## 26. Build de diagnóstico disponível — preparar cópia isolada para o Test #18 (21/12/2026)
+
+- Moku commit `3c46006d031fc1db333a665b718772c8c5d433d3` atualiza o workflow de Windows Test Installer para compilar Tsunagu `7ba149025b1f9eea03b339a5a12d8847a3e4a44f`, que contém o profiler de resolvers GraphQL com falhas rápidas.
+- Frontend CI `50737451184` e Windows Test Installer `50737451182` concluíram **success**. O artefato `Moku-Test-Windows-x64-3c46006d031fc1db333a665b718772c8c5d433d3` contém `Moku Test_0.16.0_x64-setup.exe`; SHA-256 `63863c9f65debeeb2e458cd7a0998983256800266bd653c81689c1a7d9528981`.
+- O instalador possui identidade Tauri própria (`io.github.MokuProject.Moku.Test`) e diretório backend separado. `TSUNAGU_DATA_DIR` permite direcionar o backend somente a um diretório escolhido.
+- Para uma medição representativa, não testar somente o banco vazio: com Moku/Tsunagu normal totalmente encerrados, criar uma cópia offline de todo `%APPDATA%\\Tsunagu` e lançar Moku Test com `TSUNAGU_DATA_DIR` apontando para a cópia. Nunca apontar para o banco original.
+- Captura necessária: Backend Log + Session performance measurements pós-`7ba1490`, cobrindo Library, Search, Popular, ficha/Media, capítulos/seeking e About. Correlacionar `Query.about` falho, waits do pool, SQL/DataLoaders e transações SQLite.
+- Esta build é de diagnóstico; não representa Setup #19 nem comprova melhora de latência. Não gerar nova build até implementar correções confirmadas e validar a bateria integrada.
