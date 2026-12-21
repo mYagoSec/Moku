@@ -137,3 +137,12 @@
 - Tsunagu `57f6e050` corrige contagem total para contar todos os registros de capítulo e mantém a lógica de unread agrupada por número; teste de DB adicionado/atualizado. Push e PR CI `50825052126`/`50825065639` terminaram success.
 - Moku workflow de teste isolado agora fixa Tsunagu em `57f6e050` (`dff04b62`). Windows Test Installer run `50829998901` estava in_progress na última checagem; confirmar a conclusão, os steps e o conteúdo do artifact antes de qualquer entrega.
 - Sem novo Setup entregue nesta atualização. Não apagar nem alterar `cover_override`, `cover_path`, `cover_local_path`, URLs persistidas, biblioteca ou dados de progresso. Continuar pedindo um JSON de Performance e Backend Log da mesma sessão somente quando o usuário fizer novo teste integrado.
+
+## Popular — ajuste adicional de justiça entre lotes (21/12/2026)
+
+- `Search.svelte` organizava fontes em lotes de 20 e terminava até três páginas de cada lote antes de avançar. Isso criava uma barreira: respostas lentas dentro das primeiras 20 podiam atrasar a entrada de fontes subsequentes, apesar da publicação progressiva dos resultados.
+- Moku `1c2af268` define `POPULAR_SOURCE_BATCH_SIZE=8`; `ab1e6960` consome a política em `Search.svelte`; `ee720c7a` acrescenta teste. Mantém quatro workers e todos os checkpoints/páginas por fonte. Não aborta fontes lentas nem altera dados/cache.
+- Moku Desktop Validation run `50831463763` no HEAD `ee720c7a` estava in_progress; validar resultados completos antes de declarar verde.
+- Windows Test Installer run `50829998901` (Moku `dff04b62`, Tsunagu pin `57f6e05`) avançou para `Build isolated Windows desktop app`, mas continuava in_progress e sem artifact na consulta. Este candidato não incorpora o novo lote de oito fontes.
+- Tsunagu CI run `50830349838`: sandbox success; backend build/vet/test concluídos e cross-compile em execução. A PR #1 segue aberta como draft.
+- Próximo teste: comparar o Popular com pool equivalente em cache frio/quente, registrar primeira resposta/cartão/capa e as primeiras três fileiras, além de identificar fontes lentas. Não declarar melhoria sem o JSON de desempenho e Backend Log da mesma sessão.
