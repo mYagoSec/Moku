@@ -9,7 +9,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   import { toCachedManga, toBrowseManga, toSource, runConcurrent, takeFairSourceTasks, type CachedManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
   import type { Manga, Source } from "#lib/types/index.ts";
   import { normalizeTitle }     from "#lib/core/titles.ts";
-  import { createPopularPageStates, getPopularNextPage, setPopularPageResult, hasPopularPagesRemaining, interleavePopularResults } from "#lib/components/browse/lib/popularPagination.ts";
+  import { createPopularPageStates, getPopularNextPage, setPopularPageResult, hasPopularPagesRemaining, interleavePopularResults, recordPopularPageCheckpoint } from "#lib/components/browse/lib/popularPagination.ts";
   import { readPopularResultsSnapshot, savePopularResultsSnapshot, clearPopularResultsSnapshot } from "#lib/components/browse/lib/searchTabSessions.ts";
   import { filterEnabledSources, filterSourcesByGlobalLanguages, normalizeGlobalSourceLanguageSettings, orderSourcesByGlobalLanguage } from "#lib/components/browse/lib/sourceParticipation.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
@@ -202,12 +202,16 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
           try {
             const result = await tsunagu.popularManga(src.id, page, signal);
             if (signal.aborted) { sourceStatus = "cancelled"; return; }
-            setPopularPageResult(popular_nextPageBySource, src.id, page, result.hasNextPage);
-            popular_pageCountBySource.set(src.id, (popular_pageCountBySource.get(src.id) ?? 0) + 1);
-            resultsBySource.set(
-              src.id,
-              result.results.map((r) => toBrowseManga(r, src.id, undefined, src.contentType)),
-            );
+            const items = result.results.map((r) => toBrowseManga(r, src.id, undefined, src.contentType));
+            resultsBySource.set(src.id, items);
+            // Commit each completed source page immediately so navigation only resumes
+            // unfinished pages, even when another source in this four-source group is slow.
+            recordPopularPageCheckpoint({
+              nextPageBySource: popular_nextPageBySource,
+              pageCountBySource: popular_pageCountBySource,
+              pendingItemsBySource: popular_pendingItemsBySource,
+            }, src.id, page, result.hasNextPage, coverFirst(items));
+            popular_batchStartPages = new Map(popular_nextPageBySource);
             sourceStatus = result.results.length > 0 ? "success" : "empty";
           } catch {
             sourceStatus = signal.aborted ? "cancelled" : "error";
@@ -225,16 +229,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
           sourceId: source.id,
           items: coverFirst(resultsBySource.get(source.id) ?? []).slice(0, 4),
         }))));
-        // Keep the complete page results and advance only sources whose page
-        // has fully completed. If the user leaves now, restore can merge these
-        // rows and resume each source at its next page without repeating work.
-        for (const source of sourceBatch) {
-          const items = resultsBySource.get(source.id);
-          if (!items) continue;
-          const pending = popular_pendingItemsBySource.get(source.id) ?? [];
-          popular_pendingItemsBySource.set(source.id, [...pending, ...coverFirst(items)]);
-        }
-        popular_batchStartPages = new Map(popular_nextPageBySource);
+        // Per-source checkpoints were committed as each request completed above.
       }
 
       popular_push(interleavePopularResults(batch.map((source) => ({

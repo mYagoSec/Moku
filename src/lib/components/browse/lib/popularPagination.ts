@@ -49,3 +49,34 @@ export function interleavePopularResults<T>(queues: readonly PopularResultQueue<
   }
   return merged;
 }
+
+export interface PopularPageCheckpoint<T> {
+  nextPageBySource: PopularPageMap;
+  pageCountBySource: Map<string, number>;
+  pendingItemsBySource: Map<string, T[]>;
+}
+
+/**
+ * Atomically records one completed source page for navigation-safe resume.
+ * A stale completion cannot advance the cursor or append duplicate checkpoint data.
+ */
+export function recordPopularPageCheckpoint<T>(
+  checkpoint: PopularPageCheckpoint<T>,
+  sourceId: string,
+  requestedPage: number,
+  hasNextPage: boolean,
+  items: readonly T[],
+): boolean {
+  if (getPopularNextPage(checkpoint.nextPageBySource, sourceId) !== requestedPage) return false;
+
+  setPopularPageResult(checkpoint.nextPageBySource, sourceId, requestedPage, hasNextPage);
+  checkpoint.pageCountBySource.set(
+    sourceId,
+    (checkpoint.pageCountBySource.get(sourceId) ?? 0) + 1,
+  );
+  if (items.length > 0) {
+    const pending = checkpoint.pendingItemsBySource.get(sourceId) ?? [];
+    checkpoint.pendingItemsBySource.set(sourceId, [...pending, ...items]);
+  }
+  return true;
+}

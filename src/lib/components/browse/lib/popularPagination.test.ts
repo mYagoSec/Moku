@@ -6,6 +6,7 @@ import {
   getPopularNextPage,
   hasPopularPagesRemaining,
   setPopularPageResult,
+  recordPopularPageCheckpoint,
 } from "#lib/components/browse/lib/popularPagination.ts";
 
 test("popular source pages advance independently", () => {
@@ -78,4 +79,39 @@ test("popular interleaving handles empty sources and empty batches", () => {
     { sourceId: "empty", items: [] },
     { sourceId: "only", items: ["x"] },
   ]), ["x"]);
+});
+
+test("popular checkpoints commit each completed source page and retain full pending rows", () => {
+  const checkpoint = {
+    nextPageBySource: createPopularPageStates(["fast", "slow"]),
+    pageCountBySource: new Map<string, number>(),
+    pendingItemsBySource: new Map<string, string[]>(),
+  };
+
+  assert.equal(recordPopularPageCheckpoint(checkpoint, "fast", 1, true, ["f1", "f2"]), true);
+  assert.equal(getPopularNextPage(checkpoint.nextPageBySource, "fast"), 2);
+  assert.equal(checkpoint.pageCountBySource.get("fast"), 1);
+  assert.deepEqual(checkpoint.pendingItemsBySource.get("fast"), ["f1", "f2"]);
+
+  // A source can be saved while another source in the same fan-out is still pending.
+  assert.equal(getPopularNextPage(checkpoint.nextPageBySource, "slow"), 1);
+  assert.equal(checkpoint.pageCountBySource.has("slow"), false);
+
+  assert.equal(recordPopularPageCheckpoint(checkpoint, "fast", 2, false, ["f3"]), true);
+  assert.equal(getPopularNextPage(checkpoint.nextPageBySource, "fast"), 0);
+  assert.equal(checkpoint.pageCountBySource.get("fast"), 2);
+  assert.deepEqual(checkpoint.pendingItemsBySource.get("fast"), ["f1", "f2", "f3"]);
+});
+
+test("stale popular completions cannot advance cursors or mutate pending snapshots", () => {
+  const checkpoint = {
+    nextPageBySource: createPopularPageStates(["source"]),
+    pageCountBySource: new Map<string, number>(),
+    pendingItemsBySource: new Map<string, string[]>(),
+  };
+
+  assert.equal(recordPopularPageCheckpoint(checkpoint, "source", 2, true, ["stale"]), false);
+  assert.equal(getPopularNextPage(checkpoint.nextPageBySource, "source"), 1);
+  assert.equal(checkpoint.pageCountBySource.size, 0);
+  assert.equal(checkpoint.pendingItemsBySource.size, 0);
 });
