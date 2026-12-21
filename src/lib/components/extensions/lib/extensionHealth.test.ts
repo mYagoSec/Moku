@@ -68,7 +68,7 @@ test("exports a portable health report with source identity, language, status an
   });
   assert.deepEqual(report.extensions.map(item => item.state), ["operational", "issue", "unchecked", "disabled"]);
   assert.equal(report.extensions[0].linkedWorks, 3);
-  assert.equal(report.extensions[1].errorCode, undefined === report.extensions[1].errorCode ? null : report.extensions[1].errorCode);
+  assert.equal(report.extensions[1].errorCode, "SOURCE_CLOUDFLARE");
   assert.equal(report.extensions[1].message, "Behind Cloudflare");
   assert.equal(report.extensions[1].checkedAt, 200);
   assert.equal(report.extensions[2].checkedAt, null);

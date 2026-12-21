@@ -51,7 +51,7 @@
         extensionId,
         sourceEntryId,
         () => tsunagu.mangaInfo(extensionId, sourceEntryId, true),
-        { signal: controller.signal, priority: "background" },
+        { signal: controller.signal, priority: "interactive" },
       );
       if (requestGeneration !== generation || controller.signal.aborted) return;
 
