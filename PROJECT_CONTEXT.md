@@ -1479,3 +1479,29 @@ Este marco fecha uma parte do fluxo de migração de uma obra individual. Não r
 - SourceMigrateModal.svelte é a migração em lote de várias obras para uma ou mais extensões-alvo; ela continua com seu próprio seletor/pesquisa/revisão e não foi alterada por estes commits.
 - Portanto, este marco fecha/fortalece apenas a migração individual iniciada na ficha. Antes de mexer no fluxo em lote, auditar se o pedido de reaproveitar a Busca Global também se aplica a ele e como manter a seleção/resultado por título sem lançar buscas redundantes.
 - Nenhum dado do Suwayomi foi tocado; nenhum Setup foi gerado.
+
+
+## 58. Seek do Long Strip alinhado à linha de leitura (21/12/2026)
+
+### Problema identificado
+- No modo Long Strip, o salto programático usava `scrollIntoView({ block: "start" })`, colocando o início da página escolhida no topo da viewport.
+- A página ativa, entretanto, é calculada por `PageView.measureScroll()` a partir da página que cruza a linha de leitura central (`READ_LINE_PCT = 0.50`). Em páginas mais baixas que a área visível, o topo da página escolhida e a página detectada na linha central podiam divergir logo após o salto.
+- Isso explica uma inconsistência real de alinhamento/estado no Long Strip. Não é uma causa comprovada para todos os saltos incorretos relatados nos modos Single/Double.
+
+### Implementação
+- Moku commit `77c411862568c22f2c88b7272abef46078ab14bb` — `fix(reader): align long-strip seeks with the read line`.
+- Moku commit `911951bc6ab56dde86ca8f5a8868baec16f2eeb1` — `fix(reader): narrow long-strip seek target element` (correção de tipagem após o primeiro CI).
+- Novo helper `readLineAlignmentDelta` e `alignElementToReadLine` em `scrollHandler.ts`: calcula o ajuste necessário para colocar um ponto fracionário da página (0,5 para seek; qualquer fração para restauração) sob a linha de leitura existente.
+- `LongstripViewer.scrollToFlatIndex` agora alinha o centro da página destino à linha de leitura, em vez de alinhar o topo.
+- `PageView.scrollToFlatIndex` mantém o alinhamento durante o carregamento tardio de imagens com o mecanismo `holdPosition` que já existia. A proteção termina quando o usuário volta a interagir/rolar ou após o timeout; restaurações com offset próprio substituem o hold central.
+- O alinhamento de restauração (`alignStrip`) usa o mesmo helper, para que seek e restauração compartilhem exatamente a mesma linha de referência.
+- Novo `scrollHandler.test.ts` testa alinhamento do centro, restauração de fração, limites da fração e geometria inválida.
+
+### CI e limites
+- Moku Actions #631 / run `50929395445`: falhou em Svelte/TypeScript por passagem de `Element` onde o helper exige `HTMLElement`. Corrigido explicitamente em `911951b`.
+- Moku Actions #632 / run `50929550031` no commit `911951b`: **completed/success**. Svelte/TypeScript, checagem i18n, testes unitários (incluindo os quatro novos) e build de produção passaram.
+- Ainda precisa de validação agregada no Windows com páginas de formatos/aspectos diferentes, páginas que carregam lentamente, zoom de UI e navegação manual após o seek. Nenhum Setup foi gerado.
+- **Não declarar o seek geral resolvido:** a mudança cobre o alinhamento no Long Strip. O relato de saltos nos modos Single/Double permanece em aberto até ser reproduzido/validado com os alvos anteriormente relatados. O guard de pointer/click existente permanece ativo; não houve alteração de mapeamento dos segmentos ou spreads.
+
+### Próxima ação
+- Na próxima rodada manual agregada: testar seeks Long Strip (incluindo páginas curtas e altas), confirmar estabilidade após imagens carregarem, e testar os mesmos alvos no modo Single/Double. Se Single/Double ainda saltar, coletar uma reprodução precisa do estilo, RTL, número mostrado/resultado e tipo de gesto antes de mudar a geometria.

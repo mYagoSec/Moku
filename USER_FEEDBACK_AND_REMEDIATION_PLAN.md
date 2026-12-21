@@ -1142,3 +1142,16 @@ Implementado e validado por CI; validação manual agregada no Windows pendente.
 - Moku Actions #630 (50928262127) success: Svelte/TypeScript, i18n, unit tests e production build passaram.
 - Pendências manuais: conferir contagem da obra atual e candidatos, retorno do candidato, voltar na confirmação, cancelar e verificar que a busca comum mantém seus resultados/scroll. Nenhum Setup criado.
 - Escopo não incluído: SourceMigrateModal.svelte é migração em lote de várias obras; não foi modificado. Fazer auditoria separada para decidir se esse fluxo também deve virar uma busca global, evitando misturar buscas por título ou fan-out de consultas.
+
+
+## 22. Seek no Long Strip — alinhamento à linha de leitura (21/12/2026)
+
+**Implementado e aprovado pelo CI; validação manual agregada no Windows pendente.**
+
+- Moku commits `77c411862568c22f2c88b7272abef46078ab14bb` e `911951bc6ab56dde86ca8f5a8868baec16f2eeb1`.
+- Causa concreta: `LongstripViewer.scrollToFlatIndex` alinhava o topo da página à viewport, enquanto `PageView.measureScroll` determina a página ativa pela linha central. Isso podia fazer o estado/página ativa divergir da página escolhida após o seek.
+- Novo helper `readLineAlignmentDelta` / `alignElementToReadLine` alinha o centro do destino à linha usada para rastrear o leitor. PageView mantém o ponto alinhado enquanto imagens carregam com `holdPosition`; o usuário retoma o controle ao interagir/rolar.
+- Quatro testes novos cobrem alinhamento central, fração restaurada, clamp da fração e geometria inválida.
+- Action #631 (run `50929395445`) falhou por tipo DOM `Element` vs `HTMLElement`; corrigido em `911951b`.
+- Action #632 (run `50929550031`) **success**: Svelte/TypeScript, i18n, unit tests e production build.
+- Escopo preciso: corrige a referência de alinhamento do Long Strip. Não comprova nem resolve automaticamente os saltos Single/Double descritos pelo usuário. O teste desses modos permanece P0 e requer validação agregada no Windows. Nenhum Setup foi gerado.
