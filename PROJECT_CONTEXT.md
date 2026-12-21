@@ -72,12 +72,12 @@ Não reimplementar recursos já existentes sem primeiro auditar o código atual.
 - Branches ativas: `work/windows-desktop` nos dois forks.
 - Moku:
   - Último commit de código desta rodada: `20ebd70343f0a637410b49f1d5651ffd66c1473f`; Actions Desktop Validation run `50702632236` **success**.
-  - HEAD documental atual: `bbd8fb234f22f14336f9e232ccc9b58cec2db3ba`; validação documental push run `50708044135` **success**.
+  - HEAD documental atual: `f78200eb7fda38e2cbfa5ddf7277b0230d1c190e`. A validação documental do commit anterior, run `50708044135`, passou; a validação do HEAD atual, run `50708327714`, estava em execução.
 - Tsunagu:
-  - Último commit de código: `4c1eb0265188b09e261f4979eda845d16354e15d` (diagnóstico de origem de capas + teste).
-  - Último commit de código com CI completo já concluído: `5289ba0a3c5b86e9597f6d879d538d1176dc7a1b`; Actions push `50706245161` e PR `50706251810` **success** (backend build/vet/test, cross-compile e sandbox).
-  - Actions para o código mais recente: push `50707603029` e PR `50707607047`; backend build/vet/test e sandbox passaram, cross-compile ainda estava em execução na última verificação.
-  - HEAD documental atual: `97de9c902e8b5f7d78d644c5a39247610c717445`; validação documental PR run `50708053922` estava em execução.
+  - Último commit de código: `4c1eb0265188b09e261f4979eda845d16354e15d` (diagnóstico de origem de capas + teste de privacidade).
+  - Actions push `50707603029` e PR `50707607047` para esse commit passaram completamente: backend build/vet/test, cross-compile e sandbox.
+  - O bloco de profiling SQLite/Library no commit `5289ba0a3c5b86e9597f6d879d538d1176dc7a1b` também passou nos Actions push `50706245161` e PR `50706251810`.
+  - HEAD documental atual: `88bbff2d67a0686586679d66f106314ef4f1cc66`; a validação documental PR run `50708337321` estava em execução.
 - Os dois `PROJECT_CONTEXT.md` ativos foram conferidos e usam o mesmo blob Git. O plano ativo do Moku está em [USER_FEEDBACK_AND_REMEDIATION_PLAN.md](USER_FEEDBACK_AND_REMEDIATION_PLAN.md).
 - A PR #1 do Tsunagu permanece aberta, draft, base `main`, sem merge.
 - Não foi gerado Setup #19. A validação integrada/manual no Windows e os benchmarks equivalentes continuam pendentes; CI de código não equivale a aceite funcional do Test #18.
@@ -212,7 +212,7 @@ Apenas depois de os critérios de aceite e a validação integrada passarem cons
 ### Tsunagu — identificação da origem das capas
 
 - `a495bffebbedeb333dcffae19ba3235bdd12faa1` — `cover_candidate_perf` mede tentativas lentas/falhas do proxy, diferenciando `cover_override`, `media.cover_path` e `metadata.cover_url`. Registra esquema e host, não a URL completa.
-- `4c1eb0265188b09e261f4979eda845d16354e15d` — adiciona teste de que o log não expõe caminho, credenciais ou parâmetros e de que sucesso rápido não gera log. Actions push `50707603029` e PR `50707607047` ainda estavam em execução na última verificação.
+- `4c1eb0265188b09e261f4979eda845d16354e15d` — adiciona teste de que o log não expõe caminho, credenciais ou parâmetros e de que sucesso rápido não gera log. Actions push `50707603029` e PR `50707607047` concluíram com **success** (backend build/vet/test, cross-compile e sandbox).
 - O servidor Tsunagu registra rotas de capa em `/proxy/cover/`, `/proxy/cover/remote/` e `/proxy/img/`; não há rota `/media/`.
 - O importador Mihon/Tachiyomi copia o `ThumbnailUrl` do backup para `media.cover_path` e `media_sources.cover_url` em certos caminhos, inclusive quando a extensão está indisponível. Portanto, um backup com URL local antiga como `https://127.0.0.1/media/...` pode preservar uma referência não portátil.
 - No Moku, uma preferência persistida `mangaPrefs[mediaId].coverUrl` também pode substituir a miniatura atual. Ainda não está provado que qualquer uma dessas origens foi a origem da URL do Test #18. Não apagar nem reescrever preferências/URLs antigas sem rastrear o campo no log novo.

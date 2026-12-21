@@ -1,7 +1,7 @@
 # Moku Test #18 — plano ativo de correção de desempenho e regressões
 
 **Atualizado:** 20/12/2026  
-**Status:** correções de frontend do Test #18 aprovadas no CI do Moku; instrumentação de backend do Tsunagu até o commit `5289ba0` aprovada integralmente (backend, cross-compile e sandbox). A extensão de diagnóstico de capas/testes do HEAD `4c1eb02` ainda estava em CI. Validação integrada no Windows e benchmarks equivalentes continuam pendentes; nenhum Setup #19 foi gerado.  
+**Status:** correções de frontend do Test #18 aprovadas no CI do Moku; instrumentação de backend do Tsunagu até o commit `5289ba0` aprovada integralmente (backend, cross-compile e sandbox). A extensão de diagnóstico de capas/testes do HEAD `4c1eb02` passou no CI push/PR (backend, cross-compile e sandbox). Validação integrada no Windows e benchmarks equivalentes continuam pendentes; nenhum Setup #19 foi gerado.  
 **Build testada:** Moku Test 0.16.0, Moku `b948c977f148bce04a0f2dc08c7d0ddd7d712595`, Tsunagu `4b38a4907a0f15e7301f18a18dd349b326761e9a`.
 
 > O histórico do plano anterior, incluindo feedbacks, implementações, commits e validações dos testes anteriores, foi preservado integralmente em [USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md](USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md). Este arquivo contém somente o problema ativo do teste #18. O estado geral, as regras permanentes e o baseline completo estão no [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
@@ -112,7 +112,7 @@ Não confundir evidência temporal com causalidade. Inspecionar e testar cada hi
 - Actions push run `50702927928` e PR run `50702934617`: **success** nos jobs backend (build/vet/test e cross-compile) e sandbox (Gradle test).
 - Instrumentação posterior: `library_sql_perf` separa count/ID-page/hydration; `graphql_loader_perf` mede SELECTs dos DataLoaders; `sqlite_tx_perf` separa espera de BeginTx, corpo e commit em títulos, Moku Sync e sync de capítulos; `sqlite_write_perf` mede claim de downloads; `repository_apply_perf` decompõe os upserts de índices por repositório.
 - A assinatura nova de `Engine.write` exigiu atualizar os chamadores em `exchange.go` e `resolve.go`; commit `59c2a9f` corrigiu e passou em CI completo. Commit `5289ba0` também passou em push/PR, inclusive cross-compile.
-- O HEAD posterior `4c1eb02` acrescenta diagnóstico do campo que fornece a capa e teste de privacidade do log; Actions push `50707603029` e PR `50707607047` ainda estavam em execução.
+- O HEAD posterior `4c1eb02` acrescenta diagnóstico do campo que fornece a capa e teste de privacidade do log; Actions push `50707603029` e PR `50707607047` passaram completamente (backend, cross-compile e sandbox).
 
 ### Ainda aberto
 
