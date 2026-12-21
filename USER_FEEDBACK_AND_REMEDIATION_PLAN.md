@@ -204,3 +204,12 @@ A captura antiga mostrou cerca de 162 s entre o spawn da JVM e o servidor gRPC a
 As três alterações são instrumentação somente: mantêm o limite de concorrência e a semântica de carga atuais; não mudam banco, arquivos de extensões, cache ou dados do usuário. Não declarar ganho de desempenho ainda. O próximo log do Windows deverá indicar onde está o tempo de inicialização e se extensões individuais atrasam a carga posterior.
 
 CI push do HEAD `e4ed6b9`, run `50726357001`, estava **queued** no último checkpoint; confirmar conclusão antes de considerar validado. PR #1 continua draft, aberta e sem merge. Sem Setup #19 e sem alteração dos dados originais do Suwayomi.
+
+## 15. Busca global — abrir o resultado diretamente na ficha (21/12/2026)
+
+Auditoria de `KeywordTab.svelte` mostrou que o clique da rail global usava `onPreview`, portanto abria apenas o modal `MediaPreview` e não a rota completa. Como o `SearchResult` já traz o ID canônico, `extensionId` e `sourceEntryId`, a navegação pode usar `seriesHref(m)` sem uma resolução extra por fonte.
+
+- Commits Moku `ef312c1b74885a310a4984fa38e9177a068f4731` e `4f6dfda58e2ea278f864008b1befddfc2f9f3bf7`: introduzem `onOpenDetail` somente nos cards de Keyword search e conectam com `goto(seriesHref(m))`.
+- A grade Popular continua usando a prévia, assim como as abas Tag e Source; não alteramos esses contratos.
+- CI Moku push `50726610200` estava **queued** no último checkpoint; validar antes de aprovar.
+- Aceite manual: clicar resultado global abre a ficha correspondente; voltar retorna à busca preservada e sem recarregar desnecessariamente. Sem Setup #19 até todos os critérios do Test #18 passarem.
