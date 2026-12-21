@@ -58,6 +58,8 @@ export const KNOWN_LANGS: string[] = Object.keys(DISPLAY_NAMES)
 
 export function canonicalLang(raw: string | null | undefined): string {
 	const s = (raw ?? '').trim().toLowerCase().replace(/_/g, '-')
+	// LNReader catalogs label Brazilian novel sources as the generic "Português".
+	if (s === 'português' || s === 'portugues') return 'pt-br'
 	return ALL_ALIASES.has(s) ? LANG_ALL : s
 }
 

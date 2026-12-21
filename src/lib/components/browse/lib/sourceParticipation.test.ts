@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { canonicalLang } from "#lib/core/lang.ts";
 import assert from "node:assert/strict";
 import {
   filterEnabledSources,
@@ -159,4 +160,9 @@ test("All does not act as a wildcard for individually enabled variants", () => {
     filterSourcesByGlobalLanguages(sources, ["all", "pt-br"]).map((source) => source.id),
     ["all", "pt"],
   );
+});
+
+test("LNReader Portuguese language labels are treated as PT-BR", () => {
+  assert.equal(canonicalLang("Português"), "pt-br");
+  assert.equal(canonicalLang("portugues"), "pt-br");
 });
