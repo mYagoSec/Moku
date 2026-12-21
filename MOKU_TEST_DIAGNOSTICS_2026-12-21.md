@@ -236,3 +236,47 @@
 - Manter rodada manual agregada, sem testes por commit: Popular/fontes lentas; migração/inventário e preservação; Biblioteca/navegação; leitor single/double/long-strip/PDF e seek; proveniência de capas/overrides.
 - Moku Test usa diretório de dados separado, mas não pode coexistir com Moku normal devido IPC `47823`, handshake `MOKU:1` e portas locais partilhadas. Fechar graciosamente Moku/tsunagu antes de acionar o Setup; o hook NSIS termina processos genéricos por nome.
 - PR Tsunagu #1 permanece aberta/draft e não deve ser mergeada.
+
+
+## Feedback manual integrado — Moku Test #28 (21/12/2026)
+
+### Resultados positivos relatados
+- Capas agora carregam significativamente mais rápido; manter essa melhoria e continuar otimizando sem enfraquecer proveniência/cache.
+- Primeiros resultados/capas do Popular Right Now e capítulos da busca global também aparentam carregar mais rápido.
+- UI de migração foi elogiada (Pro badge, scrollbar, capítulos, In Library/remover), mas nenhuma migração real foi executada.
+- Não houve confirmação de execução funcional de login Blackout/Discord ou de solver para cada fonte.
+
+### Regressões observadas em runtime
+- ActivityHeatmap/Home continua minúsculo e desalinhado. Código da regressão: commit `c8cee365`, altura fixa de 152 px no painel, 52 colunas com células 6–10 px e legenda Less–More suscetível a compressão. Corrigir sem repor espaços verticais desnecessários.
+- Recent Activity mantém miniatura antiga mesmo quando a capa já atualizou corretamente na ficha e Biblioteca. Possível URL de thumbnail congelada no histórico; ainda sem causa confirmada.
+- Seek não está resolvido: em obra com 36 capítulos, alvo 13 levou a 30/21 antes de chegar ao 13 após várias tentativas; clicar perto de 28 chegou a avançar ao capítulo seguinte. `cf6d60f6` não fecha o bug.
+- Long-strip apresenta áreas pretas temporárias no fim/inferior da rolagem contínua. Avaliar prefetch/decode ahead e placeholder estável.
+- Popular ao voltar da ficha refaz carregamentos, altera a ordem e troca cards. Manter snapshot, scroll e ordem durante a navegação; atualização/rotação somente em nova visita/refresh intencional. Remover Shuffle manual se presente.
+- Detalhe vindo do Popular demora em metadata/capítulos e estado “Checking for missing chapters”. Scan deve ser background e não bloquear o conteúdo inicial. Page count solicitado não aparece.
+- Busca Global rola com pequeno lag; usuário observou ~1 GB+ RAM e CPU crescendo/picando conforme desce a lista e depois reduzindo. Não há evidência suficiente para chamar de leak; medir retenção de cards, imagens decodificadas, fetch e render.
+- Migração volta ao topo ao retornar de uma ficha; restaurar scroll/seleção.
+- Installed Extensions só revela contagem de obras depois de abrir uma extensão; preencher via consulta local agregada na primeira renderização.
+- Usuário viu extensões que acreditava ter removido reaparecerem após uso do backup; auditar a diferença entre catálogo/repositório/backup/instalado e impedir reinstalação silenciosa.
+- Menu New Folder mostra dois sinais “+”; menu contextual limita as pastas com “More folders N”. Mostrar todas, mantendo Remove da pasta atual no topo e ordem configurada; um só sinal +.
+
+### Fontes — mensagens reportadas (revalidar, não desinstalar por uma única falha)
+- Behind Cloudflare: Kagane, Saga, Oni Saga, Rage Comics.
+- Source unreachable: Argus Scan, BR Scans, Kurumagas, Lee Kang Toons, Niadd, Yomu Comics.
+- Yomu Mangás: HTTP 502 / temporarily unavailable.
+- Something went wrong: Comic Fury, Not on Level, Comic Car, Unoriginal e Shoujo Comics. Associação exata fonte/status pode estar ambígua na transcrição.
+- “No results from source” significa busca vazia, não falha.
+- Verificar configuração e readiness do solver. Captura anterior: FlareSolverr Managed não ficou pronto em 45 s para uma fonte; depois houve request ao solver de 66,7 s. Não concluir que está desativado; avaliar enablement, porta, readiness, timeout e integração por fonte. Preferir solver on-demand e classificação de erro; não remover automaticamente extensões.
+- Blackout Comics (quatro títulos na biblioteca) pede “login and link Discord in WebView”, mas não há fluxo visível de configuração/login. Investigar autenticação interativa numa janela Tauri/WebView2 secundária isolada, sob demanda, com allowlist de domínio e cookies por extensão; nunca manter WebView pesada aberta durante a leitura. Capas borradas: distinguir NSFW filter de comportamento da fonte.
+
+### Ideias futuras e limites
+- ActivityHeatmap: só “Chapters”, não “Episodes”; cada data pode abrir histórico filtrado daquele dia (lista de obras/capítulos e contagem).
+- Missing chapters: gap explícito entre capítulos numerados ausentes + resumo total no topo; só se a inferência for confiável.
+- Page count: obter de metadata/endpoint leve/cache; não abrir todas as páginas em background para contar e não atrasar ficha.
+- Preparação prévia de capítulos: action na ficha e no leitor para selecionar faixa (ex. 5–15), escolher tradução e/ou upscale e criar jobs na aba Downloads com tipo, progresso real, pause/cancel/retry, ETA apenas quando fundamentado e notificação clicável.
+- Tradução bem diagramada exige OCR, segmentação, tradução contextual, inpainting e lettering; OCR em tempo real no leitor não é recomendável. Processar em background e preservar original.
+- Upscale opcional 2x exige teste de qualidade e custo GPU/CPU/memória/disco; começar com página atual/poucas seguintes, cache derivado e limites.
+- WebView não deve ser um navegador genérico sempre ativo; provar fluxo Blackout e contrato de cookies da extensão antes de implementar.
+- Consultar seção 16 de `USER_FEEDBACK_AND_REMEDIATION_PLAN.md` para a matriz P0/P1/P2, critérios de aceite e fluxo recomendado.
+
+**Estado:** feedback documentado; nenhum código funcional foi alterado, nenhuma fonte/extensão foi removida, nenhuma migração foi executada e nenhum novo instalador foi criado.
+
