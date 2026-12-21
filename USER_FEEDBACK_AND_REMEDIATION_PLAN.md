@@ -544,5 +544,16 @@ Code review:
 - Tsunagu commit 0fc7d97c242dc506a9a4eaba99171f8cf4ff9fe1: novo SQLC query AnyDownloadedPathByMediaIDs resolve manga/novel/anime numa só consulta em vez de três queries seriais no DataLoader.
 - Preservada a precedência manga > novel > anime, ordenação chapter/page dentro de cada tipo e conversão do caminho para pasta (ZIP manga incluído). O campo GraphQL e o menu Abrir no gerenciador de arquivos continuam disponíveis.
 - Teste de integração novo em backend/internal/api/graph/download_folder_path_test.go cobre prioridade e ausência de caminho. Nenhuma alteração de schema/migration nem dados foi feita.
-- CI push 50756440879 e PR 50756448464 estavam in_progress no momento da atualização; backend build/vet/test e Gradle ainda executavam, cross-compile pendente. Confirmar o resultado final antes de declarar sucesso.
+- CI push 50756440879 e PR 50756448464 concluíram com success no commit 0fc7d97c242dc506a9a4eaba99171f8cf4ff9fe1; backend build/vet/test, cross-compile e sandbox gradle test passaram.
 - Não há medição integrada Windows após a mudança. Não dizer que o gargalo de Library foi resolvido; medir o loader novo e as três fases library_sql_perf na próxima validação.
+
+
+## 34. Novel PT-BR opcional e retirada de anime do fork (21/12/2026)
+
+- O usuário usa Moku principalmente para manga, manhwa, HQ e comics. A preferência é preservar esse fluxo como prioridade.
+- O usuário não usa e não pretende usar anime; autorizou retirar anime do fork. A retirada deve cobrir experiência de produto (UI, descoberta/instalação e player), mas primeiro mapear dependências. Não apagar/migrar dados de anime já existentes sem necessidade; manter compatibilidade de backend/sync quando for a alternativa segura.
+- Novels não devem ser removidas. O catálogo oficial LNReader tem seis plugins com idioma Português identificados no manifesto de 21/12/2026: Blog do Amon Novels, Illusia, Tsundoku Traduções, Novel Mania, Central Novel e BL Novels. O usuário quer testar fontes PT-BR; o catálogo marca `Português` de forma genérica.
+- Priorizar testes de integração reais com Blog do Amon, Illusia e Tsundoku. Central Novel e Novel Mania precisam confirmar conectividade; BL Novels pede leitura direta no site e não deve ser primeira recomendação via terceiros.
+- O repo Keiyoushi que o usuário já usa é suficiente para manga e demais quadrinhos; 165 pacotes no índice analisado incluíam pelo menos uma fonte PT-BR. Não procurar nele extensões de novel.
+- Manter adição do manifesto LNReader oficial como opção separada; não adicionar repositórios terceiros sem validação.
+- Essa decisão ainda é de escopo, não a remoção de anime em código. Abrir alteração separada com auditoria de todas as referências e testes; não gerar Setup isolado.

@@ -878,7 +878,7 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 ### Validação
 
 - Push CI run 50756440879 e PR CI run 50756448464 estão associados ao HEAD 0fc7d97c242dc506a9a4eaba99171f8cf4ff9fe1.
-- No momento do registro, ambos ainda apareciam in_progress: backend build / vet / test e sandbox gradle test em execução; cross-compile pendente. Não considerar validado até consultar os estados finais.
+- Push CI run `50756440879` e PR CI run `50756448464`, ambos concluídos com `success` no commit `0fc7d97c242dc506a9a4eaba99171f8cf4ff9fe1`: backend build/vet/test, cross-compile e sandbox `gradle test` passaram.
 - Não há medição antes/depois no Windows. O benefício mensurável neste commit é a redução de três consultas sequenciais a uma única consulta para esse campo; não extrapolar isso como aceleração de 3x nem afirmar que a Biblioteca inteira já está rápida.
 
 ### Próximos passos
@@ -887,3 +887,36 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 2. Não gerar Setup #19 por causa desta alteração isolada.
 3. Na próxima sessão Windows relevante, comparar graphql_loader_perf loader=DownloadFolderPath, library_sql_perf (count/id_page/hydrate), demais loaders e library.load.primary em condições frias e quentes.
 4. Continuar a causa da latência total da Biblioteca a partir desses perfis; não alterar count, paginação, ordenação ou campos usados pela UI sem evidência específica.
+
+
+## 37. Fontes PT-BR de novel e remoção de anime do escopo (21/12/2026)
+
+### Preferência de uso do usuário
+- O uso principal do Moku é leitura de mangá, manhwa, HQ e comics.
+- O usuário não usa e não pretende usar o player de anime; pediu para retirar anime do fork pessoal.
+- Novels devem permanecer: o usuário encontrou opções em português e quer testá-las. Não remover o leitor de novels.
+- Qualquer retirada de anime deve ser feita como mudança separada, auditando interface, leitor, descoberta/instalação de extensões e backend. Preservar compatibilidade com dados antigos/sincronização quando isso evitar quebra ou perda de dados; não fazer migração destrutiva.
+
+### Pesquisa de repositórios e idiomas
+- Repositório de mangá usado pelo usuário: `https://raw.githubusercontent.com/keiyoushi/extensions/repo/index.json`.
+- Inspeção do índice em 21/12/2026: 1.737 pacotes, todos classificados pelo formato/prefixo como extensões do ecossistema Mihon/Tachiyomi; 165 pacotes incluem 166 fontes com idioma `pt-BR`. Não é um repositório de plugins LNReader nem inclui pacotes de novel.
+- O README do Moku documenta compatibilidade com repositórios Mihon/Tachiyomi, Aniyomi e LNReader.
+- Catálogo oficial LNReader publicado em `https://raw.githubusercontent.com/LNReader/lnreader-plugins/plugins/v3.0.0/.dist/plugins.min.json`; página pública informa 389 plugins/17 idiomas e que LNReader mantém um único repositório oficial. O parser Tsunagu já reconhece o manifesto de novels no formato id/url e classifica estas entradas como `novel`.
+- Manifesto analisado em 21/12/2026: 7 plugins com rótulo de idioma `Português`; um é o plugin de anime `Anime Center BR` e seis são fontes de novel:
+  - BL Novels — `https://blnovels.com`
+  - Blog do Amon Novels — `https://www.blogdoamonnovels.com`
+  - Central Novel — `https://centralnovel.com/`
+  - Illusia — `https://illusia.com.br`
+  - Novel Mania — `https://novelmania.com.br`
+  - Tsundoku Traduções — `https://tsundoku.com.br`
+- Sinais de atividade recente encontrados: Blog do Amon publicou capítulos em 20/12/2026; Illusia exibia lançamentos do dia e da semana; Tsundoku listava uma atualização de novel de cerca de três semanas antes.
+- BL Novels exibe aviso pedindo leitura no próprio site e evitando aplicativos/agregadores de terceiros; não recomendar como primeira opção para uso pelo Moku sem respeitar esse aviso.
+- Central Novel e Novel Mania estão no manifesto, mas não foi possível confirmar o funcionamento de seus sites durante a pesquisa; exigir teste real antes de considerá-los fontes funcionais.
+- Pedido de plugin para Novels BR (#1570, criado em 15/03/2025) ainda estava aberto e a fonte não aparece no manifesto oficial; não listar como extensão já disponível.
+- Nenhum repositório LNReader não oficial foi validado como confiável/necessário; preferir o oficial.
+
+### Como testar
+1. Manter Keiyoushi para as extensões de quadrinhos; adicionar separadamente o manifesto oficial LNReader em Extensões → Gerenciar repositórios.
+2. Filtrar o tipo de conteúdo em `Novels`, atualizar o catálogo e testar primeiro Blog do Amon, Illusia e Tsundoku Traduções, uma fonte por vez.
+3. Registrar incompatibilidades concretas do bridge LNReader/Tsunagu; nem todo plugin LNReader é garantido por apenas estar no catálogo.
+4. A remoção de anime do fork ainda não foi implementada. Fazer levantamento de referências antes de alterações, sem apagar suporte de dados legado prematuramente.
