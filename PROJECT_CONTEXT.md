@@ -900,7 +900,7 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 ### Pesquisa de repositórios e idiomas
 - Repositório de mangá usado pelo usuário: `https://raw.githubusercontent.com/keiyoushi/extensions/repo/index.json`.
 - Inspeção do índice em 21/12/2026: 1.737 pacotes, todos classificados pelo formato/prefixo como extensões do ecossistema Mihon/Tachiyomi; 165 pacotes incluem 166 fontes com idioma `pt-BR`. Não é um repositório de plugins LNReader nem inclui pacotes de novel.
-- O README do Moku documenta compatibilidade com repositórios Mihon/Tachiyomi, Aniyomi e LNReader.
+- O README anterior documentava compatibilidade Mihon/Tachiyomi, Aniyomi e LNReader; o commit de desativação descrito na seção 38 remove Aniyomi da experiência suportada do fork.
 - Catálogo oficial LNReader publicado em `https://raw.githubusercontent.com/LNReader/lnreader-plugins/plugins/v3.0.0/.dist/plugins.min.json`; página pública informa 389 plugins/17 idiomas e que LNReader mantém um único repositório oficial. O parser Tsunagu já reconhece o manifesto de novels no formato id/url e classifica estas entradas como `novel`.
 - Manifesto analisado em 21/12/2026: 7 plugins com rótulo de idioma `Português`; um é o plugin de anime `Anime Center BR` e seis são fontes de novel:
   - BL Novels — `https://blnovels.com`
@@ -919,4 +919,26 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 1. Manter Keiyoushi para as extensões de quadrinhos; adicionar separadamente o manifesto oficial LNReader em Extensões → Gerenciar repositórios.
 2. Filtrar o tipo de conteúdo em `Novels`, atualizar o catálogo e testar primeiro Blog do Amon, Illusia e Tsundoku Traduções, uma fonte por vez.
 3. Registrar incompatibilidades concretas do bridge LNReader/Tsunagu; nem todo plugin LNReader é garantido por apenas estar no catálogo.
-4. A remoção de anime do fork ainda não foi implementada. Fazer levantamento de referências antes de alterações, sem apagar suporte de dados legado prematuramente.
+4. A decisão de remover anime da experiência de usuário foi implementada parcialmente na seção 38; manter compatibilidade de dados/backend como descrito ali e não apagar suporte legado.
+
+
+## 38. Anime fora da experiência do Moku; novel mantida para teste (21/12/2026)
+
+### Alterações de código no fork Moku
+- Commit `a3e00df5145cc22eb70d38e79727471a561fdfe0`: remove anime da lista de tipos de conteúdo visível nas Extensões, oculta extensões/variantes anime no gerenciador, exclui seus registros do resumo de Source Health e remove a divulgação de suporte a Aniyomi no README.
+- Commit `5e2557a59890355a77537e0d1ebfc3ae07ca4ecf`: remove AnimePlayer do MediaViewer, retira a aba Player das configurações e esconde fontes anime da navegação de busca. Para títulos legados ANIME, MediaViewer mostra mensagem explicando que reprodução anime não está incluída nesta build; não encaminhar esse conteúdo indevidamente para MangaReader.
+- Commit `2f68e017c6172f2c4712adb2facbdeb8fbdf134c`: correção de compatibilidade; mantém `ANIME` em ContentTypeFilter como valor de dados legado para Sidebar/types, mas remove a opção da sidebar. O filtro antigo `ANIME` é normalizado para `all` ao carregar as configurações.
+- O README agora descreve Moku como leitor de manga e novel e documenta Mihon/Tachiyomi + LNReader, sem player/Anniyomi de anime.
+- Os arquivos AnimePlayer, helpers/state de anime e PlayerSettings ainda permanecem no repositório sem serem expostos/importados no fluxo da aplicação. Esta é uma desativação da experiência do usuário, não remoção total de código morto.
+- Tsunagu backend, enum GraphQL, tabelas, migrations, conteúdo legado, sincronização e dados não foram alterados ou excluídos. Preservar compatibilidade antiga e evitar migração destrutiva.
+
+### CI / validação
+- Primeira execução do HEAD `5e2557a59890355a77537e0d1ebfc3ae07ca4ecf`, run `50759648296`, falhou em Svelte/TypeScript porque ContentTypeFilter havia sido estreitado e `Sidebar.svelte` ainda tinha o literal ANIME. Não foi falha de runtime do leitor.
+- Correção aplicada no commit `2f68e017c6172f2c4712adb2facbdeb8fbdf134c`: manter literal no tipo de compatibilidade e retirar controle/icon Anime da Sidebar.
+- CI push run `50760025121` para o HEAD corrigido estava em execução; confirmar conclusão de diagnostics, translation checks, unit tests e production build antes de declarar verde.
+- Nenhum Setup foi gerado. Fazer limpeza de arquivos mortos só após confirmar que nada é referenciado e manter isso separado; não apagar preferências ou dados.
+
+### Decisão de escopo
+- Prioridade: manga, manhwa, HQ e comics.
+- Manter novels; usuário vai testar o manifesto oficial LNReader e as fontes portuguesas listadas acima.
+- Anime não será uma funcionalidade da experiência do fork.

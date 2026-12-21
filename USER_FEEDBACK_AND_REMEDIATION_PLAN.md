@@ -557,3 +557,12 @@ Code review:
 - O repo Keiyoushi que o usuário já usa é suficiente para manga e demais quadrinhos; 165 pacotes no índice analisado incluíam pelo menos uma fonte PT-BR. Não procurar nele extensões de novel.
 - Manter adição do manifesto LNReader oficial como opção separada; não adicionar repositórios terceiros sem validação.
 - Essa decisão ainda é de escopo, não a remoção de anime em código. Abrir alteração separada com auditoria de todas as referências e testes; não gerar Setup isolado.
+
+
+## 35. Desativar anime da experiência do fork preservando legado (21/12/2026)
+
+- Moku commits `a3e00df5145cc22eb70d38e79727471a561fdfe0`, `5e2557a59890355a77537e0d1ebfc3ae07ca4ecf` e `2f68e017c6172f2c4712adb2facbdeb8fbdf134c` ocultam fontes anime do gerenciador e da busca, removem player e aba Player das configurações, retiram conteúdo Aniyomi do README e tiram ANIME dos filtros visíveis. Títulos legados ANIME mostram aviso no visualizador.
+- ContentTypeFilter continua incluindo literal ANIME apenas para compatibilidade tipada com dados antigos; preferências com filtro ANIME são migradas para `all`. ANIME não retorna à sidebar.
+- Não houve remoção de dados, migrations, backend/sync, tipos GraphQL nem conteúdos legados. Arquivos do player e helpers permanecem no repositório desativados/não importados; não chamar isso de exclusão completa de código.
+- CI run 50759648296 para HEAD 5e2557a falhou nos diagnostics com um erro de literal ANIME no tipo da Sidebar; corrigido no commit 2f68e01. Run 50760025121 para o HEAD corrigido ainda precisava resultado final na hora do registro. Não gerar Setup até todos os checks ficarem verdes.
+- Novels permanecem como recurso opcional: o usuário vai testar LNReader em português. A prioridade de produto continua manga/manhwa/HQ/comics.
