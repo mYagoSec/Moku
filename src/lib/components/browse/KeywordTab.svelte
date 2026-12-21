@@ -43,6 +43,7 @@
     onPrefillConsumed: () => void;
     onSearchActivity:  (active: boolean) => void;
     onPreview:         (m: Manga) => void;
+    onOpenDetail:      (m: Manga) => void;
     onOpenSource:      (source: Source, query: string) => void;
   }
   let {
@@ -50,7 +51,7 @@
     pendingPrefill, popularResults, popularLoading, popularExhausted, onPopularLoadMore,
     sourceCache,
     query, onQueryChange,
-    onPrefillConsumed, onSearchActivity, onPreview, onOpenSource,
+    onPrefillConsumed, onSearchActivity, onPreview, onOpenDetail, onOpenSource,
   }: Props = $props();
 
   const restoredPopularView = query.trim() ? null : readPopularViewSnapshot();
@@ -130,7 +131,7 @@
       event.stopPropagation();
       return;
     }
-    onPreview(manga);
+    onOpenDetail(manga);
   }
   let kw_restoreScrollTop = $state<number | null>(restoredKeywordSearch?.scrollTop ?? null);
   let kwFirstCoverFinish: ((status?: PerformanceSampleStatus) => void) | null = null;
