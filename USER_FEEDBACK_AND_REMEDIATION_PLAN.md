@@ -1,7 +1,7 @@
 # Moku Test #18 — plano ativo de correção de desempenho e regressões
 
 **Atualizado:** 21/12/2026  
-**Status:** correções de frontend do Test #18 aprovadas no CI do Moku. Instrumentação Tsunagu `04dad54`, `8e0102a`, `bf21655` e `363f5bf` aprovada em push/PR (backend build/vet/test, cross-compile e sandbox). Os runs `50718791576` (push) e `50718796851` (PR) do `363f5bf` concluíram success. O baseline `Pasted text.txt` já foi recebido em 20/12/2026 20:29 BRT, e o Backend Log da sessão de 20/12 20:14–20:18 foi fornecido nesta conversa em 21/12; nenhum dos dois deve ser solicitado novamente. Falta a nova sessão integrada pós-instrumentação com medições comparáveis. Nenhum Setup #19 foi gerado.  
+**Status:** correções de frontend do Test #18 aprovadas no CI do Moku. Instrumentação Tsunagu `04dad54`, `8e0102a`, `bf21655` e `363f5bf` aprovada em push/PR (backend build/vet/test, cross-compile e sandbox). Os novos commits `0fe4573` (resumo de duração total GraphQL) e `574128c` (testes) formam o HEAD funcional atual; Actions push `50723070307` e PR `50723072790` estavam em andamento no último checkpoint. O baseline `Pasted text.txt` já foi recebido em 20/12/2026 20:29 BRT, e o Backend Log da sessão de 20/12 20:14–20:18 foi fornecido nesta conversa em 21/12; nenhum dos dois deve ser solicitado novamente. Falta a nova sessão integrada pós-instrumentação com medições comparáveis. Nenhum Setup #19 foi gerado.  
 **Build testada:** Moku Test 0.16.0, Moku `b948c977f148bce04a0f2dc08c7d0ddd7d712595`, Tsunagu `4b38a4907a0f15e7301f18a18dd349b326761e9a`.
 
 > O histórico do plano anterior, incluindo feedbacks, implementações, commits e validações dos testes anteriores, foi preservado integralmente em [USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md](USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md). Este arquivo contém somente o problema ativo do teste #18. O estado geral, as regras permanentes e o baseline completo estão no [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
@@ -128,7 +128,7 @@ Não confundir evidência temporal com causalidade. Inspecionar e testar cada hi
 - Startup/reload das 76 extensões/sandbox já tem uma captura com timeout de 180 s, mas ainda precisa de nova medição pós-instrumentação para separar etapas e confirmar a correção.
 - O caminho `/media/` não existe no servidor Tsunagu atual. O backup Mihon pode persistir `ThumbnailUrl` como `cover_path`; a preferência `mangaPrefs.coverUrl` do Moku também pode substituir a capa. A origem exata no Test #18 ainda não foi confirmada; novo log identifica o campo.
 - O Backend Log de 20/12 foi recebido e analisado; a validação dos comportamentos no Windows, benchmarks frio/quente e aceite do usuário continuam pendentes.
-- Extensão do profiler: `04dad54` mede `ProgressByMedia`; `8e0102a` permite perfil de DataLoaders também na operação `Media`. Os Actions correspondentes estavam pendentes no handoff; consultar o GitHub antes de atualizar o status.
+- CI de `04dad54` e `8e0102a` foi confirmado como success em push/PR (backend build/vet/test, cross-compile e sandbox). `363f5bf` também passou integralmente; somente o novo profiler `graphql_operation_perf` (`0fe4573` + testes `574128c`) ainda aguarda CI.
 
 ## 8. Critérios de aceite antes de novo Setup
 
