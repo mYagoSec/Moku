@@ -1,7 +1,7 @@
 # Moku Test #18 — plano ativo de correção de desempenho e regressões
 
 **Atualizado:** 21/12/2026  
-**Status:** Moku global-search navigation passed CI `50726676227`; reader seek-release correction passed CI `50727339356`; bounded concurrency for resumed search and the new Library scheduling change are included in Moku HEAD `4522cfa`. Current Library change passed CI run `50728400081` (Svelte/TypeScript, translations, unit tests and production build). It defers the heavy `OrphanedDownloads` query until after the main library list is published; impact still needs a comparative Windows measurement. Tsunagu sandbox profiling HEAD `e4ed6b9` passed push CI `50726357001` (backend build/vet/test, cross-compile and Gradle). PR #1 run `50727805757`: backend build/vet/test and sandbox Gradle passed; cross-compile remained in progress at last check. `graphql_operation_perf` plus FlareSolverr ownership-protection code remain part of the diagnostic backend. The baseline `Pasted text.txt` (20/12/2026 20:29 BRT) and Backend Log (20/12/2026 20:14–20:18 BRT) have already been supplied; do not request them again. Next measurement must be a new integrated Windows session using all profiler layers. No Setup #19 yet.  
+**Status:** Moku global-search navigation passed CI 50726676227; reader seek-release correction passed CI 50727339356; resumed-search concurrency and Library primary/auxiliary scheduling are in Moku HEAD ca1ee8f. The stale-request guard for auxiliary Library work passed CI 50729396250 (Svelte/TypeScript, localization, unit tests and production build). Tsunagu sandbox startup profiling HEAD e4ed6b9 passed push CI 50726357001; PR run 50727805757 passed backend, cross-compile and sandbox. The new SQLite pool-wait profiler is in Tsunagu HEAD 83e0946; push CI 50729548634 was queued and PR CI 50729556715 was in progress at the last check. An earlier PR run failed because tests still used the profiler's old function signature; the existing test calls were updated in the latest SHA. The baseline Pasted text.txt (20/12/2026 20:29 BRT) and Backend Log (20/12/2026 20:14–20:18 BRT) were already supplied; do not request them again. New integrated Windows measurements remain required. No Setup #19 yet.
 **Build testada:** Moku Test 0.16.0, Moku `b948c977f148bce04a0f2dc08c7d0ddd7d712595`, Tsunagu `4b38a4907a0f15e7301f18a18dd349b326761e9a`.
 
 > O histórico do plano anterior, incluindo feedbacks, implementações, commits e validações dos testes anteriores, foi preservado integralmente em [USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md](USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md). Este arquivo contém somente o problema ativo do teste #18. O estado geral, as regras permanentes e o baseline completo estão no [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
@@ -240,3 +240,21 @@ A tela já renderizava a resposta principal sem esperar por órfãos/pastas, mas
 - CI Moku run `50728400081` concluiu **success** em Svelte/TypeScript, traduções, testes unitários e build de produção.
 - Preserva a lista de downloads órfãos e todos os campos atuais. É uma alteração de agendamento, não uma medição de aceleração. Confirmar o efeito em Windows comparando o tempo da operação `Library`, o primeiro render e a fase `OrphanedDownloads`.
 - Sem Setup #19 até validar os demais critérios do Test #18.
+
+## 19. Biblioteca — cancelar consultas auxiliares após troca de servidor/reset (21/12/2026)
+
+O helper publishPrimaryBeforeAuxiliary agora interrompe a etapa secundária quando o callback de publicação primária retorna false. Isso evita iniciar OrphanedDownloads e folders quando o resultado principal pertence a uma carga antiga invalidada por resetLibrary ou troca de servidor.
+
+- Commits Moku 00e5dd1af7602b56c7cb63e989fba0d14d27efd7, e29b153a74df3e618ac7a5030382610e7a78f237, 8536f936f5cc94a286ab37af80fbfe13fba23f0a.
+- CI inicial revelou somente callbacks de teste com retorno number de Array.push; corrigidos no commit ca1ee8f974e984e0f18209ad8504e8bb3ce8bfb7.
+- CI Moku 50729396250 concluiu success em diagnostics, translations, unit tests e production build.
+- Preserva dados válidos e apenas evita trabalho auxiliar após o request se tornar obsoleto.
+
+## 20. Diagnóstico de espera pelo pool SQLite nas operações GraphQL (21/12/2026)
+
+O profiler graphql_operation_perf agora inclui conexões abertas/em uso/ociosas no final do request e os deltas de WaitCount/WaitDuration do pool de database/sql durante a janela:
+- Commit dfdfde9ac528b73d76c3f131156d162fa3c130a6 implementa db_open, db_in_use, db_idle, db_wait_count_window e db_wait_ms_window.
+- Commits cdbaaf20e6343dce163ff7883e38a42a4f986353 e 83e094686e89fdf2ab2fd8f289d8bba1a1eb9a1f cobrem deltas e atualizam testes existentes para snapshots explícitos.
+- O primeiro PR CI encontrou chamadas de teste com assinatura antiga; o HEAD corrigido está sendo validado em push 50729548634 (queued) e PR 50729556715 (in_progress).
+- Atenção: DB.Stats() é global ao processo; os deltas da janela são um sinal de contenção e podem incluir outras requisições simultâneas. Não atribuir a espera exclusivamente à operação logada.
+- Comparar esses campos com os timings SQL, GraphQL field/DataLoader e duração total na nova captura integrada Windows.
