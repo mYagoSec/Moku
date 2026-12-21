@@ -72,13 +72,13 @@ Não reimplementar recursos já existentes sem primeiro auditar o código atual.
 - Branches ativas: `work/windows-desktop` nos dois forks.
 - Moku:
   - Último commit de código desta rodada: `20ebd70343f0a637410b49f1d5651ffd66c1473f`; Actions Desktop Validation run `50702632236` **success**.
-  - HEAD documental atual: `f78200eb7fda38e2cbfa5ddf7277b0230d1c190e`. A validação documental do commit anterior, run `50708044135`, passou; a validação do HEAD atual, run `50708327714`, estava em execução.
+  - A validação documental Moku run `50708044135` passou; a validação da sincronização documental mais recente estava em execução no run `50708480571`.
 - Tsunagu:
   - Último commit de código: `4c1eb0265188b09e261f4979eda845d16354e15d` (diagnóstico de origem de capas + teste de privacidade).
   - Actions push `50707603029` e PR `50707607047` para esse commit passaram completamente: backend build/vet/test, cross-compile e sandbox.
   - O bloco de profiling SQLite/Library no commit `5289ba0a3c5b86e9597f6d879d538d1176dc7a1b` também passou nos Actions push `50706245161` e PR `50706251810`.
-  - HEAD documental atual: `88bbff2d67a0686586679d66f106314ef4f1cc66`; a validação documental PR run `50708337321` estava em execução.
-- Os dois `PROJECT_CONTEXT.md` ativos foram conferidos e usam o mesmo blob Git. O plano ativo do Moku está em [USER_FEEDBACK_AND_REMEDIATION_PLAN.md](USER_FEEDBACK_AND_REMEDIATION_PLAN.md).
+  - A validação documental PR run `50708491534` estava em execução.
+- Os commits documentais que serviram de base a esta sincronização eram Moku `f78200eb7fda38e2cbfa5ddf7277b0230d1c190e` e Tsunagu `88bbff2d67a0686586679d66f106314ef4f1cc66`. Esta revisão atualiza os dois contextos com conteúdo byte a byte idêntico. Antes de editar, confira os HEADs reais diretamente no GitHub.
 - A PR #1 do Tsunagu permanece aberta, draft, base `main`, sem merge.
 - Não foi gerado Setup #19. A validação integrada/manual no Windows e os benchmarks equivalentes continuam pendentes; CI de código não equivale a aceite funcional do Test #18.
 - Detalhes das alterações e próximos passos estão na seção 14.
