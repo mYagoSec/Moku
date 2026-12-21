@@ -71,13 +71,13 @@ Não reimplementar recursos já existentes sem primeiro auditar o código atual.
 
 - Branches de desenvolvimento: `work/windows-desktop` nos dois forks.
 - Moku:
-  - HEAD documental atual: `8c994844d5028a27f936cb82ac687fbecf5ed46b`; o último HEAD de código é `5a5b9c7c05537a0718a9a1244e072fa00a17f5d2`.
-  - GitHub Actions Moku Desktop Validation, run `50735065146` no HEAD `8c99484`: **success**. Diagnósticos Svelte/TypeScript, checagem de traduções, unit tests e build frontend passaram.
+  - HEAD documental atual: `a169e5f420b861e4c5d18dd3acaee5fecb235453`; o último HEAD de código é `5a5b9c7c05537a0718a9a1244e072fa00a17f5d2`.
+  - GitHub Actions Moku Desktop Validation, run `50735415041` no HEAD `a169e5f4`: **success**. Diagnósticos Svelte/TypeScript, checagem de traduções, unit tests e build frontend passaram.
 - Tsunagu:
-  - HEAD documental atual: `419a2f43e8cde1b2e9a2b223f714794992a855a5`; commit funcional: `7ba149025b1f9eea03b339a5a12d8847a3e4a44f` — `fix(perf): log fast GraphQL resolver failures`.
-  - Push run `50734326441` no commit funcional `7ba1490`: **success completo** nos jobs backend (`go build`, `go vet`, `go test`, cross-compile Windows/macOS/Linux amd64/arm64) e sandbox/Gradle.
-  - Último PR run verificado `50735076936`, no HEAD documental `419a2f4`: ainda **in_progress** no backend `build / vet / test` e no sandbox `gradle test`, sem falhas reportadas no último checkpoint.
-  - Run PR intermediário `50733035638` falhou no teste Gradle `ExtensionRegistryLifecycleTest.failedLazyLoadReleasesItsLockForAlreadyQueuedCallers`; o job backend passou. O run PR seguinte `50733355035` concluiu **success** em outro SHA, e o push do commit funcional atual passou em Gradle. Tratar como falha intermitente não reproduzida; não alterar o teste sem nova falha.
+  - HEAD documental atual: `fe43677edd4c9c8d9945e547a51a8d2147af22f2`; commit funcional: `7ba149025b1f9eea03b339a5a12d8847a3e4a44f` — `fix(perf): log fast GraphQL resolver failures`.
+  - Push run `50734326441` no commit funcional `7ba1490`: **success completo** em backend build/vet/test, cross-compile Windows/macOS/Linux amd64/arm64 e sandbox/Gradle.
+  - PR run `50735429054` no HEAD documental `fe43677`: **success completo** em backend build/vet/test, cross-compile e sandbox/Gradle. O PR run anterior `50735076936` também concluiu success.
+  - Run PR intermediário `50733035638` falhou no teste Gradle `ExtensionRegistryLifecycleTest.failedLazyLoadReleasesItsLockForAlreadyQueuedCallers`; o job backend passou. Os runs posteriores, incluindo o push do commit funcional e a PR final, concluíram success. Tratar como falha intermitente não reproduzida; não alterar o teste sem nova falha.
 - Os dois `PROJECT_CONTEXT.md` continuam byte a byte idênticos.
 - Tsunagu PR #1 permanece aberta, draft, base `main`, head `work/windows-desktop`; é validation-only e **não deve ser mesclada**.
 - Nenhum Setup #19 foi gerado. A validação integrada/manual no Windows e benchmarks equivalentes seguem pendentes. CI de código não equivale ao aceite funcional do Test #18.
@@ -169,24 +169,17 @@ A próxima rodada deve seguir a evidência e pode agrupar correções relacionad
 
 Critérios gerais: nenhuma falha silenciosa, nenhum resultado inventado, nenhuma recarga integral desnecessária, nenhum trabalho pesado de fundo dominando a interação, progressos/estados corretos e navegação precisa. Não prometer desempenho instantâneo sem medir, mas tratar qualquer espera de dezenas de segundos/minutos para UI local como bloqueio prio## 11. Próxima tarefa exata
 
-1. Confirmar o resultado final do último PR CI do Tsunagu, run `50735076936`, para o HEAD documental `419a2f4`. O push de código `50734326441` já concluiu **success** em backend build/vet/test, cross-compile e sandbox/Gradle.
-2. Fazer a próxima validação integrada no Windows após incorporar a instrumentação do profiler, sem tocar nos dados originais do Suwayomi. O Backend Log e Session performance antigos já foram recebidos; não pedir que o usuário os reenvie. Uma nova captura é necessária para observar `graphql_field_perf` de falhas rápidas.
-3. Analisar os logs:
-   - `graphql_field_perf operation=About field=Query.about` junto a `graphql_operation_perf` e às métricas do pool SQLite;
-   - `library_sql_perf`: count, seleção da página de IDs e hidratação;
-   - `graphql_field_perf` + `graphql_loader_perf`: tempo por resolver e por SELECT em lote nas operações `Library`, `OrphanedDownloads` e `Media`;
-   - `sqlite_tx_perf`, `sqlite_write_perf` e `repository_apply_perf`: quem espera pelo lock e quem mantém transações/escritas longas;
-   - `cover_candidate_perf`: campo e host que originaram uma capa lenta/falha.
+1. Confirmar o resultado final ## 11. Próxima tarefa exata
+
+1. Fazer a próxima validação integrada no Windows, sem tocar nos dados originais do Suwayomi. Os Backend Logs e Session performance antigos já foram recebidos; não pedir reenvio. É necessária uma captura nova, após o commit Tsunagu `7ba1490`, para revelar também os campos GraphQL com falha rápida.
+2. No novo Backend Log, procurar `graphql_field_perf operation=About field=Query.about` e correlacionar com `graphql_operation_perf`, `db_wait_count_window` e `db_wait_ms_window`. O campo informa qual resolver falhou; não prova sozinho que o SQLite é a causa.
+3. Analisar `library_sql_perf` (count, página de IDs e hidratação), `graphql_field_perf` + `graphql_loader_perf` nas operações `Library`, `OrphanedDownloads` e `Media`, `sqlite_tx_perf`, `sqlite_write_perf`, `repository_apply_perf` e `cover_candidate_perf`.
 4. Comparar cache frio/quente com o baseline do Test #18. Corrigir somente gargalos confirmados, preservando campos, dados e comportamentos.
-5. Validar Popular/snapshots, busca, ficha, capítulos e seeking com os casos originais. Não gerar Setup #19 por esta correção isolada de observabilidade; aguardar um conjunto funcional relevante e validado.
+5. Validar Popular/snapshots, busca, ficha, capítulos e seeking com os casos originais. A correção de profiling foi aprovada em CI, mas não representa por si só uma melhoria de latência.
 
-Apenas depois de os critérios de aceite e a validação integrada passarem considerar novo Setup, sempre somente como Setup `.exe` isolado. Nenhum instalador #19 foi criado nesta rodada.
+Apenas depois de um conjunto funcional relevante estar implementado, validado em CI e aprovado na validação integrada considerar novo Setup, sempre somente como Setup `.exe` isolado. Nenhum instalador #19 foi criado nesta rodada.
 
-r #19 foi criado nesta rodada.
-
-## 12. Histórico e documentos de apoio
-
-- Histórico completo e preservado, sem exclusão: [PROJECT_CONTEXT_ARCHIVE_2026-12-20.md](PROJECT_CONTEXT_ARCHIVE_2026-12-20.md).
+ e preservado, sem exclusão: [PROJECT_CONTEXT_ARCHIVE_2026-12-20.md](PROJECT_CONTEXT_ARCHIVE_2026-12-20.md).
 - Plano ativo e conciso para feedback/regressões do Moku: [USER_FEEDBACK_AND_REMEDIATION_PLAN.md](USER_FEEDBACK_AND_REMEDIATION_PLAN.md).
 - Histórico anterior desse plano, preservado: [USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md](USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md).
 - `README.md` de cada repositório continua sendo a referência de instalação/desenvolvimento daquele projeto; ele não precisa duplicar o histórico nem a telemetria.
@@ -508,6 +501,6 @@ Diferenciar tempo gasto no SQL e nos resolvers de tempo de espera para obter uma
 - Tsunagu commit `7ba149025b1f9eea03b339a5a12d8847a3e4a44f` — `fix(perf): log fast GraphQL resolver failures`.
 - `graphFieldProfile.logSlowOrFailed` agora mantém a supressão de campos rápidos bem-sucedidos, mas sempre registra uma linha agregada para cada campo com falha. A linha contém operação, campo, chamadas, tempos agregados/máximos e quantidade de falhas. Não registra texto de erro, query, variáveis, IDs de mídia ou dados do usuário.
 - O teste `TestGraphFieldProfileLogsFastFailures` simula `Query.about` falhando em 15 ms e confirma que a falha é registrada sem expor a mensagem do erro. Os testes de sucesso rápido continuam protegidos contra ruído.
-- Estado CI verificado nesta revisão: Moku run `50735065146` **success**; Tsunagu push `50734326441` **success completo** (backend build/vet/test, cross-compile e sandbox/Gradle); último PR run `50735076936` permanecia `in_progress` nos testes backend e Gradle, sem falhas reportadas.
+- Estado CI verificado nesta revisão: Moku run `50735415041` **success**; Tsunagu push `50734326441` e PR final `50735429054` **success completos** (backend build/vet/test, cross-compile e sandbox/Gradle).
 - A mudança é de observabilidade, não uma otimização de latência: não altera schema, resolver, geração/persistência de `instance_id`, SQLite ou comportamento da API. Não declarar que a causa das falhas About foi corrigida.
 - Próxima captura integrada: verificar se `graphql_field_perf operation=About field=Query.about` aparece e correlacionar com `graphql_operation_perf` e os deltas do pool SQLite. Só então decidir se a causa é leitura/gravação da configuração ou outra camada.
