@@ -1,7 +1,7 @@
 # Moku Test #18 — plano ativo de correção de desempenho e regressões
 
 **Atualizado:** 21/12/2026  
-**Status:** correções de frontend do Test #18 aprovadas no CI do Moku. Instrumentação Tsunagu `04dad54`, `8e0102a`, `bf21655` e `363f5bf` aprovada em push/PR (backend build/vet/test, cross-compile e sandbox). Os novos commits `0fe4573` (resumo de duração total GraphQL) e `574128c` (testes) formam o HEAD funcional atual; Actions push `50723070307` e PR `50723072790` estavam em andamento no último checkpoint. O baseline `Pasted text.txt` já foi recebido em 20/12/2026 20:29 BRT, e o Backend Log da sessão de 20/12 20:14–20:18 foi fornecido nesta conversa em 21/12; nenhum dos dois deve ser solicitado novamente. Falta a nova sessão integrada pós-instrumentação com medições comparáveis. Nenhum Setup #19 foi gerado.  
+**Status:** correções de frontend do Test #18 aprovadas no CI do Moku. Instrumentação Tsunagu `04dad54`, `8e0102a`, `bf21655` e `363f5bf` aprovada em push/PR (backend build/vet/test, cross-compile e sandbox). Os commits `0fe4573`/`574128c` adicionam o resumo de duração total GraphQL e os testes; `bc18fb4`/`e323df2` corrigem a mensagem do conflito de porta não verificado e testam a preservação do serviço externo. HEAD funcional atual `e323df2`; Actions push `50723428863` e PR `50723432876` estavam queued. O baseline `Pasted text.txt` já foi recebido em 20/12/2026 20:29 BRT, e o Backend Log da sessão de 20/12 20:14–20:18 foi fornecido nesta conversa em 21/12; nenhum dos dois deve ser solicitado novamente. Falta a nova sessão integrada pós-instrumentação com medições comparáveis. Nenhum Setup #19 foi gerado.  
 **Build testada:** Moku Test 0.16.0, Moku `b948c977f148bce04a0f2dc08c7d0ddd7d712595`, Tsunagu `4b38a4907a0f15e7301f18a18dd349b326761e9a`.
 
 > O histórico do plano anterior, incluindo feedbacks, implementações, commits e validações dos testes anteriores, foi preservado integralmente em [USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md](USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md). Este arquivo contém somente o problema ativo do teste #18. O estado geral, as regras permanentes e o baseline completo estão no [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
@@ -128,7 +128,7 @@ Não confundir evidência temporal com causalidade. Inspecionar e testar cada hi
 - Startup/reload das 76 extensões/sandbox já tem uma captura com timeout de 180 s, mas ainda precisa de nova medição pós-instrumentação para separar etapas e confirmar a correção.
 - O caminho `/media/` não existe no servidor Tsunagu atual. O backup Mihon pode persistir `ThumbnailUrl` como `cover_path`; a preferência `mangaPrefs.coverUrl` do Moku também pode substituir a capa. A origem exata no Test #18 ainda não foi confirmada; novo log identifica o campo.
 - O Backend Log de 20/12 foi recebido e analisado; a validação dos comportamentos no Windows, benchmarks frio/quente e aceite do usuário continuam pendentes.
-- CI de `04dad54` e `8e0102a` foi confirmado como success em push/PR (backend build/vet/test, cross-compile e sandbox). `363f5bf` também passou integralmente; somente o novo profiler `graphql_operation_perf` (`0fe4573` + testes `574128c`) ainda aguarda CI.
+- CI de `04dad54`, `8e0102a` e `363f5bf` foi confirmado como success em push/PR (backend build/vet/test, cross-compile e sandbox). O profiler `graphql_operation_perf` (`0fe4573` + `574128c`) e a correção de diagnóstico do FlareSolverr (`bc18fb4` + `e323df2`) são os commits atuais aguardando CI.
 
 ## 8. Critérios de aceite antes de novo Setup
 
@@ -175,3 +175,12 @@ Não confundir evidência temporal com causalidade. Inspecionar e testar cada hi
 - CI push `50723070307` e PR `50723072790` ainda estavam queued/in progress no último checkpoint. Consultar os resultados antes de marcar como aprovado.
 - A documentação do Backend Log e do Measurement JSON já está nas seções 4 e 3, respectivamente; não criar cópias nem solicitar reenvio. A próxima sessão deve produzir novos arquivos comparáveis após esta instrumentação.
 - Moku não recebeu alteração de código neste bloco; não gerar Setup #19; manter Tsunagu PR #1 aberta como draft sem merge.
+
+
+## 12. Conflito FlareSolverr — mensagem precisa e preservação de serviço externo (21/12/2026)
+
+- O código detecta serviço respondendo em `/health` antes de iniciar um filho Managed, mas essa verificação isolada não confirma a identidade/versão. O texto anterior dizia incorretamente que FlareSolverr já estava servindo na porta.
+- Commit `bc18fb48291a49a1836bfaaf9a3fc52026464e9e`: muda apenas o texto para indicar que há outro serviço na porta gerenciada cuja identidade não pôde ser confirmada; não relaxa a verificação nem assume ownership.
+- Commit `e323df20f7c71f9944c3ffcb1fb214fb1f547fc9`: teste usa um servidor externo de teste, confirma que não é adotado como processo filho e permanece ativo após `Shutdown`.
+- CI do HEAD `e323df2`: push `50723428863` e PR `50723432876` queued no último checkpoint. Não declarar o conflito resolvido funcionalmente sem nova validação no Windows com o serviço real.
+- Não alterar o modo Managed/External do usuário em silêncio, não encerrar serviço que Tsunagu não iniciou, não gerar Setup #19.
