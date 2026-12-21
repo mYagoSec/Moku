@@ -462,3 +462,11 @@ Diferenciar tempo gasto no SQL e nos resolvers de tempo de espera para obter uma
 - `LIST_ITEM_FIELDS` inclui `downloadFolderPath` nas consultas `Library` e `OrphanedDownloads`. Na tela `Library.svelte`, o uso observado do caminho é a ação do menu de contexto `openMangaFolder(m)`, não a renderização dos cards.
 - O DataLoader `downloadFolderPathByMediaFn` executa três SELECTs separados por lote: manga, novel e anime. A ficha também seleciona esse campo em `queryLibraryEntry`; portanto, não remover sua seleção globalmente nem quebrar a ficha/menu.
 - É candidato a busca sob demanda com query dedicada, mas a implementação fica condicionada aos novos logs `graphql_loader_perf` / `graphql_field_perf` da sessão integrada. Nenhuma alteração de código ou ganho de desempenho foi feito nesta auditoria.
+
+## 28. Revisão pontual dos upstreams — Biblioteca e downloadFolderPath (21/12/2026)
+
+- Revisão limitada aos componentes de Biblioteca nos HEADs `moku-project/Moku` `98fb0ae326e4e9701051e8d992bebe7a0c8272b5` e `moku-project/Tsunagu` `9e5b0d74de2e95e0bf10e6ab097799e6d19e2467`.
+- O upstream Moku ainda inclui `downloadFolderPath` em `LIST_ITEM_FIELDS`; não há carregamento sob demanda a copiar. Ele também acrescenta `bookmarkedCount` e os campos `lastReadAt/latestChapterSeenAt` com fallback de compatibilidade, mas isso não resolve o gargalo medido e não foi transplantado.
+- O upstream Tsunagu usa o mesmo DataLoader `DownloadFolderPathByMedia` com três consultas separadas para manga, novel e anime. Não há otimização equivalente que elimine a seleção eager.
+- A implementação upstream de `QueryLibrary` também preserva as etapas de contagem, seleção da página de IDs e hidratação por `ListMediaByIDs`. O resolver `Media` também executa `EnsureChapters` em background e `EnsureHydrated`, portanto não é uma alternativa leve para buscar somente o caminho de downloads.
+- **Decisão:** nenhuma alteração upstream foi considerada diretamente aplicável à lentidão da Biblioteca nesta etapa. Manter a instrumentação local e decidir a possível query lazy somente após a próxima captura integrada. Nenhum upstream/main foi alterado.
