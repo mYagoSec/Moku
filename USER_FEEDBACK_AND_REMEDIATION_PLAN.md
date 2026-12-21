@@ -1,7 +1,7 @@
 # Moku Test #18 — plano ativo de correção de desempenho e regressões
 
 **Atualizado:** 20/12/2026  
-**Status:** correções de frontend do Test #18 aprovadas no CI do Moku; instrumentação de backend do Tsunagu até o commit `5289ba0` aprovada integralmente (backend, cross-compile e sandbox). A extensão de diagnóstico de capas/testes do HEAD `4c1eb02` passou no CI push/PR (backend, cross-compile e sandbox). Validação integrada no Windows e benchmarks equivalentes continuam pendentes; nenhum Setup #19 foi gerado.  
+**Status:** correções de frontend do Test #18 aprovadas no CI do Moku. Instrumentação Tsunagu `04dad54` e `8e0102a` aprovada em push/PR (backend, cross-compile e sandbox); profiling de campos da operação `Media` foi ampliado no commit `de7e127` e o teste corrigido no HEAD `bf216554`, cujo CI push/PR `50717383749` / `50717388095` ainda estava em execução neste checkpoint. Validação integrada no Windows e benchmarks equivalentes continuam pendentes; nenhum Setup #19 foi gerado.  
 **Build testada:** Moku Test 0.16.0, Moku `b948c977f148bce04a0f2dc08c7d0ddd7d712595`, Tsunagu `4b38a4907a0f15e7301f18a18dd349b326761e9a`.
 
 > O histórico do plano anterior, incluindo feedbacks, implementações, commits e validações dos testes anteriores, foi preservado integralmente em [USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md](USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md). Este arquivo contém somente o problema ativo do teste #18. O estado geral, as regras permanentes e o baseline completo estão no [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
@@ -137,3 +137,13 @@ Não confundir evidência temporal com causalidade. Inspecionar e testar cada hi
 - Benchmark equivalente documenta cache frio/quente e a diferença em relação ao baseline.
 
 **Não gerar novo Setup enquanto esses critérios e o CI não estiverem concluídos.** Quando a build integrada for liberada, distribuir somente Setup `.exe`, isolado do Moku normal e sem tocar nos dados originais do Suwayomi.
+
+
+## 9. Ampliação do profiling da ficha — operação GraphQL Media (20/12/2026)
+
+- Auditoria do frontend confirmou que `queryLibraryEntry` envia a operação GraphQL `Media` para carregar a ficha. O profiler de DataLoaders já cobria essa operação após `8e0102a`, mas o profiler de campos em `backend/internal/server/http.go` ainda aceitava somente `Library` e `OrphanedDownloads`.
+- `de7e127556b3f0681367f80bd4fb707f195c8d6b` acrescenta `Media` à allowlist de `graphql_field_perf`, permitindo decompor o custo de `Query.media` e dos campos filhos. Não muda o comportamento funcional.
+- `bf216554bdc72d0843a5d8edf5090acb36f7bb2f` corrige o teste para manter um perfil por request/operação e testa explicitamente a allowlist. Esse é o HEAD de código do Tsunagu neste checkpoint.
+- CI do HEAD atual: push `50717383749` e PR `50717388095`, **in_progress** quando consultado. Os runs anteriores `50717337586` e `50717342175` são do commit pré-correção `de7e127`, portanto não substituem a validação do HEAD atual.
+- Próxima captura integrada deve observar `graphql_field_perf operation=Media` junto de `graphql_loader_perf operation=Media`, `library_sql_perf`, `sqlite_tx_perf`, `sqlite_write_perf`, `repository_apply_perf` e `cover_candidate_perf`. Ainda não afirmar que a ficha ficou mais rápida: falta medir no Windows.
+- Sem Setup #19; sem tocar nos dados originais do Suwayomi.

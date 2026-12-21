@@ -228,3 +228,36 @@ Apenas depois de os critérios de aceite e a validação integrada passarem cons
 - `8e0102a4ee0e06da0c578f1d63973ef3326babbe`: renomeia o helper para `logProfiledLoaderQuery` e habilita profiling nas operações `Library`, `OrphanedDownloads` e `Media`. Assim, a lista e a ficha podem ser comparadas sem misturar seus campos ou tempos.
 - Último estado de CI no momento deste handoff: para `04dad54`, push/PR `50708849210` / `50708854176` — backend build/vet/test e sandbox passaram, cross-compile estava em andamento; para `8e0102a`, push/PR `50708978027` / `50708983390` — sandbox passou, backend build/vet/test estava em execução. Confirmar status final antes de considerar esta extensão validada.
 
+
+
+## 15. Auditoria e instrumentação adicional da operação GraphQL Media (20/12/2026)
+
+### Contexto e evidência de código
+
+- README e PROJECT_CONTEXT dos dois forks foram relidos nesta retomada; o plano ativo de regressões do Moku também foi consultado.
+- A branch do Moku continua em `work/windows-desktop`. O HEAD de documentação observado antes desta atualização era `3c42a8cac6ffc6c6f2bd1d2b98a3517aaf88f324`; o último commit de código do Moku continua `20ebd70343f0a637410b49f1d5651ffd66c1473f`. O Actions Moku run `50709478720` (Desktop Validation) concluiu com **success**.
+- O HEAD de código do Tsunagu nesta rodada avançou de `0509dc8ce69d6561b9dda0df1c184717f5fb45a0` para `de7e127556b3f0681367f80bd4fb707f195c8d6b` e depois para `bf216554bdc72d0843a5d8edf5090acb36f7bb2f`. O segundo commit ajusta o teste para exercitar cada operação em um perfil de request separado, como ocorre na execução real do GraphQL.
+- A query do frontend Moku em `src/lib/server-adapters/tsunagu/library.ts` usa o nome de operação GraphQL `Media` em `queryLibraryEntry`; isso confirma que a extensão do profiler mira a chamada de detalhe realmente utilizada pela ficha. O README de cada fork foi conferido; ambos continuam descrevendo o fluxo de desenvolvimento/arquitetura esperados.
+
+### Alteração implementada no Tsunagu
+
+- Commit `de7e127556b3f0681367f80bd4fb707f195c8d6b` — `perf(graphql): profile media detail fields`.
+- `backend/internal/server/http.go`: extraída a allowlist `shouldProfileGraphQLOperation` e incluída a operação `Media` junto de `Library` e `OrphanedDownloads` no profiler `graphql_field_perf`.
+- Agora a operação `Media` também pode registrar o resolver raiz (`Query.media`) e campos filhos lentos, por exemplo contagens, progresso, fonte, metadados e capítulos, sem emitir uma linha por item. A medição continua limitada às operações selecionadas e só registra agregados acima dos limites já existentes.
+- Commit `bf216554bdc72d0843a5d8edf5090acb36f7bb2f` — `test(graphql): isolate field profiler operation cases`; deixa os cenários `Media` e `OrphanedDownloads` em perfis separados e testa a allowlist, incluindo operações comuns que não devem ser perfiladas.
+- Essa mudança é instrumentação diagnóstica: não altera consultas, semântica GraphQL, sincronização nem dados do Suwayomi. O objetivo é permitir identificar se a demora de abertura da ficha está no resolver raiz ou em algum campo filho, complementando os logs `graphql_loader_perf` de `8e0102a`.
+
+### Resultado do CI no checkpoint desta atualização
+
+- Confirmação histórica: Tsunagu `04dad54c9d434911055aef6a7401bf41cc191d1a` — push `50708849210` e PR `50708854176`: **success**, jobs backend e sandbox.
+- Confirmação histórica: Tsunagu `8e0102a4ee0e06da0c578f1d63973ef3326babbe` — push `50708978027` e PR `50708983390`: **success**, jobs backend e sandbox.
+- Moku `3c42a8c`: Actions `50709478720`: **success**, job Frontend check, tests and static build.
+- Para o HEAD corrigido atual do Tsunagu `bf216554bdc72d0843a5d8edf5090acb36f7bb2f`, os Actions push `50717383749` e PR `50717388095` estavam **in_progress** no último checkpoint; backend (build/vet/test) e sandbox (Gradle test) ainda executavam. Não marcar como aprovados até consultar a conclusão.
+- Runs `50717337586` e `50717342175` pertencem ao commit anterior `de7e127`, anterior ao ajuste do teste; o par autoritativo para a árvore atual é `50717383749` / `50717388095`.
+
+### Limites e próxima tarefa
+
+- A evidência estática confirma a cobertura do nome da operação e a existência de campos/DataLoaders perfiláveis; ainda não há nova amostra integrada do usuário para atribuir a latência a um resolver específico.
+- A validação integrada/manual no Windows, o Backend Log novo e o relatório Session performance measurements continuam pendentes. Reproduzir Library, Search, Popular, abertura de ficha, capítulos e seeking com o Tsunagu instrumentado; comparar cache frio/quente com o baseline do Test #18.
+- Continuar sem gerar Setup #19 até CI aprovado e critérios de aceite integrados. Não abrir, migrar, sobrescrever ou reparar o banco original do Suwayomi.
+- A PR #1 de Tsunagu permanece aberta, draft, base `main`, sem merge. Nunca alterar `main` ou upstream.
