@@ -957,3 +957,52 @@ Fluxo sugerido:
 6. Atualizar este plano e manter `PROJECT_CONTEXT.md` byte a byte idêntico no Moku e Tsunagu. Trabalhar somente em forks/branch `work/windows-desktop`; nunca tocar em upstream ou `main`.
 
 **Estado após o feedback:** documentado; nenhuma correção de código, remoção de extensão, migração real, login Discord ou novo instalador foi executado nesta etapa.
+
+
+## 17. Esclarecimentos de arquitetura — FlareSolverr always-ready e Upscayl local (21/12/2026)
+
+### 17.1. FlareSolverr: resposta à dúvida do usuário e requisito revisado
+
+O usuário costuma abrir o FlareSolverr antes do Suwayomi/Moku, pois não conhece antecipadamente as fontes que terão desafio Cloudflare. Ele quer que o serviço esteja pronto antes de navegar e permaneça pronto durante toda a sessão Moku.
+
+**O que o código do #28 realmente faz:**
+- Moku Desktop inicia Tsunagu com MOKU_AUTO_FLARESOLVERR=1; Tsunagu troca o default disabled para managed se a preferência não estiver explicitamente External. Portanto, não é correto dizer que o solver foi esquecido/desligado durante todo o teste.
+- A política Managed atual não é always-on: não instala/inicia FlareSolverr quando o Moku abre. Aguarda o primeiro desafio, inicia/instala sob demanda, dá até 45 s à request para esperar readiness, embora o health-check do start permita 120 s, e para o processo filho após 2 min sem uso. Isso cria uma janela real para a primeira tentativa falhar antes do supervisor terminar de instalar/iniciar.
+- Backend Log histórico registra conflito na porta 8191 com outra instância FlareSolverr já aberta. O usuário faz exatamente isso manualmente. A hipótese mais concreta para parte dos erros é conflito/ownership/readiness, não ausência total de integração.
+- O pin #28 inclui 716c481..., que tenta reutilizar FlareSolverr local externo no port 8191 se /health for válido e o endpoint raiz anunciar versão. Ele não deve adotar nem matar o processo externo. Se a instância do usuário não responder como esperado a esses checks, o Manager poderá continuar reportando conflito/unavailable.
+- Logo, a resposta à pergunta “as mensagens Behind Cloudflare foram porque não ligamos FlareSolverr?” é: não simplesmente. O desktop ativa Managed automaticamente e há evidência de tentativa de uso; há, porém, evidência histórica de conflito de porta e o modo atual é iniciado tarde (primeiro challenge), com 45 s de espera. Não atribuir todas as fontes/erros ao solver sem logs da sessão #28.
+
+**Requisito de produto aprovado pelo usuário:** o solver deve estar pronto sempre que Moku estiver aberto. “Sempre ligado” significa manter o servidor FlareSolverr local em idle, não deixar um navegador Chrome aberto o tempo todo. O README oficial do FlareSolverr diz que o server idle usa poucos recursos; quando chega request, cria browser Selenium; há alerta para limitar requests paralelos porque cada browser consome memória; também suporta sessões permanentes que precisam ser destruídas ao final. A implementação deverá:
+1. Fazer instalação/preflight de forma assíncrona no startup Moku; não bloquear a prontidão da interface nem deixar a primeira consulta descobrir o setup.
+2. Iniciar o serviço gerenciado uma única vez, validar /health e versão, exibir status verdadeiro (Installing/Starting/Ready/Error) e mantê-lo durante a sessão Moku.
+3. Reutilizar com segurança uma instância External que o usuário já mantém no localhost, sem adotar propriedade ou encerrar o processo. Se o usuário já inicia o FlareSolverr na porta 8191, a opção External ou Managed+reuse deve funcionar sem conflito.
+4. Parar somente o processo que o Moku criou quando Moku for fechado. Não desligar uma instância pertencente ao usuário.
+5. Limitar concorrência de browsers e reutilizar clearance/user-agent/cookies sem armazenar ou imprimir tokens em logs. Sessões permanentes só com estratégia de expiração/fechamento.
+6. Manter modo opcional Stop after idle, mas não forçar idle stop como padrão desktop do usuário.
+7. Diferenciar desafio Cloudflare 403/503 de 502, timeout, no-results e source error. FlareSolverr não promete resolver todo captcha/anti-bot; não remover fontes por um erro isolado.
+
+**Aceitação:** ao abrir Moku, o estado informa Ready antes do usuário começar a navegar, ou explica progressivamente instalação/erro; uma fonte desafiante resolve na primeira chamada quando compatível; uma instância externa preexistente não provoca conflito nem é encerrada ao fechar Moku; servidor não usa browser continuamente em idle; várias fontes não abrem browsers ilimitados.
+
+### 17.2. Upscayl: integração com a instalação existente
+
+O usuário já possui Upscayl no Windows e quer automatizar seu motor no Moku para que páginas processadas sejam usadas pelo leitor sem executar manualmente a GUI.
+
+- O caminho viável é invocar o CLI/engine do Upscayl como processo externo. O FAQ oficial chama a CLI de upscayl-ncnn; o app desktop utiliza binário upscayl-bin e monta argumentos de input/output, escala/modelo, GPU, formato e tile. Não automatizar cliques da interface nem presumir que o CLI já está no PATH.
+- Fazer descoberta da instalação e teste explícito do executável/modelos. Permitir selecionar caminho caso necessário. Não empacotar nem baixar engine/modelos antes de verificar versão, licença e compatibilidade.
+- Upscayl usa NCNN/Vulkan e precisa de GPU compatível. A RTX 2060 é o dispositivo esperado para aceleração deste PC, sujeito à detecção Vulkan/driver no momento da prova. Modelos AI estimam/inferem detalhes; não recuperarão informação verdadeiramente ausente nem são garantia de maior fidelidade.
+- Pipeline de imagem recomendado:
+  1. Baixar página original e guardar seu hash; jamais sobrescrever o original.
+  2. Criar derivado upscale com o Upscayl.
+  3. Detectar regiões de texto/balloons e executar OCR no original e, se ajudar, no derivado aumentado, escolhendo resultado por confiança.
+  4. Traduzir com contexto/glossário da obra e consistência de nomes.
+  5. Fazer inpainting para remover o texto original sobre o derivado em alta resolução.
+  6. Compor o português com lettering adequado diretamente na resolução final.
+- Assim, upscale precede a composição final da tradução; o OCR pode ser executado em paralelo ou comparar original/upscale. Não aplicar upscale sobre texto PT-BR já composto, porque ampliaria/deformaria o lettering.
+- Resultados ficam em cache derivado separado, indexados por hash da origem, versão do modelo, escala, versão de OCR/tradução e parâmetros. O leitor usa automaticamente o derivado se estiver completo e corresponder à origem; caso contrário lê a página original imediatamente.
+- A fila de Downloads deve ter tipos separados para arquivo offline original, upscale, tradução e processo combinado, mostrando etapa por capítulo, progresso, pause/cancel/retry, prioridade e ETA apenas depois de métricas reais.
+- Preparação manual do intervalo (ex. capítulo 5 a 15) deve ser possível. O prefetch automático durante leitura começa conservadoramente em 2–3 capítulos configuráveis/adaptativos, não 10–15 por padrão. O trabalho de background deve recuar quando leitor estiver ativo/CPU/GPU/memória ocupadas, mas continuar avançando sem o usuário esperar.
+- Prova técnica antes de integrar ao leitor: poucas páginas e um único capítulo; comparar qualidade, custo GPU/RAM/tempo e saída OCR/inpainting/lettering. Preservar a versão original em todo cenário.
+
+### 17.3. Estado
+- Somente requisito/arquitetura documentados; nenhum código, configuração local, instalação Upscayl, modo FlareSolverr ou dados do usuário foi alterado nesta etapa.
+- Continuar apenas nos forks mYagoSec/Moku e mYagoSec/Tsunagu, branch work/windows-desktop; contexto compartilhado byte a byte idêntico; não tocar em main/upstream.
