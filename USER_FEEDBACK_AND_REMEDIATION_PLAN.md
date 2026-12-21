@@ -192,17 +192,3 @@ Esta checagem é complementar e deve caber no ciclo curto de desenvolvimento; n�
 Referências: [moku-project/Moku](https://github.com/moku-project/Moku), [moku-project/Tsunagu](https://github.com/moku-project/Tsunagu) e [Suwayomi/Suwayomi-Server](https://github.com/Suwayomi/Suwayomi-Server). Comparar cada fork com seu upstream correspondente e consultar o Suwayomi nos subsistemas que serviram de inspiração. Procurar apenas correções e melhorias relevantes de desempenho, segurança, estabilidade, compatibilidade e comportamento. Classificar achados como adaptar/aplicar, acompanhar, não relevante/incompatível ou adiar. Não fazer merge geral/cherry-pick em massa, nem alterar upstreams ou dados originais do Suwayomi. Registrar escopo e itens acionáveis; se nada for relevante, encerrar a revisão.
 
 Detalhes do procedimento na seção 19 dos dois `PROJECT_CONTEXT.md`, que devem continuar byte a byte idênticos.
-## 13. Manutenção periódica — comparação com os projetos de referência (21/12/2026)
-
-Esta atividade é **complementar** ao plano de correção do Test #18; não muda a prioridade atual de diagnóstico, correção e validação de desempenho/regressões, nem deve atrasá-la.
-
-Referências oficiais identificadas:
-- Moku original: [moku-project/Moku](https://github.com/moku-project/Moku).
-- Tsunagu original: [moku-project/Tsunagu](https://github.com/moku-project/Tsunagu).
-- Referência funcional/arquitetural: [Suwayomi/Suwayomi-Server](https://github.com/Suwayomi/Suwayomi-Server).
-
-Fazer uma triagem curta **a cada 4–8 semanas** durante o desenvolvimento ativo, ou antes/depois de marcos importantes, mudanças arquiteturais e releases/correções relevantes. Não fazer isso a cada commit ou build. Olhar releases, changelogs e commits recentes; comparar nossos forks com os projetos originais correspondentes e consultar o Suwayomi nos subsistemas pertinentes. Buscar apenas correções, melhorias de desempenho/segurança/estabilidade, compatibilidade e comportamentos úteis.
-
-Classificar cada achado como adaptar/aplicar, acompanhar, não relevante/incompatível ou adiar. Não sincronizar tudo, não fazer merge/cherry-pick em massa e nunca modificar os upstreams ou os dados originais do Suwayomi. Registrar data, intervalo examinado e apenas itens acionáveis. Se nada relevante aparecer, anotar isso e encerrar, sem abrir trabalho artificial.
-
-O procedimento completo e seus limites estão na seção 19 dos dois `PROJECT_CONTEXT.md`, que devem continuar byte a byte idênticos.
