@@ -98,7 +98,7 @@ import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourc
 
   function clearMigrationSession() {
     const session = seriesState.migrationSession
-    if (session?.sourceMediaId === manga?.id) {
+    if (session && session.sourceMediaId === manga?.id) {
       clearKeywordSearchSnapshot(migrationSearchScope(session))
       seriesState.migrationSession = null
     }

@@ -166,6 +166,7 @@
       selectedLang,
       resultsScrollTop: resultsEl?.scrollTop ?? 0,
       contentType: manga.contentType ?? "MANGA",
+      sourceChapterCount: mode === "switch" ? currentChapters.length : undefined,
       stage: "candidate",
       target: { mediaId: hit.id, extensionId, sourceEntryId: hit.sourceEntryId, title: hit.title, coverUrl: hit.coverUrl },
     };

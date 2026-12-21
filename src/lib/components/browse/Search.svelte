@@ -95,13 +95,14 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   function cancelMigrationSearch() {
     const session = migrationSession;
     if (!session) return;
-    clearKeywordSearchSnapshot(migrationSearchScope(session));
     seriesState.migrationSession = null;
     void goto(seriesHref({
       id: session.sourceMediaId,
       extensionId: session.sourceExtensionId,
       sourceEntryId: session.sourceEntryId,
-    }), { replaceState: true, reset: false });
+    }), { replaceState: true, reset: false }).then(() => {
+      clearKeywordSearchSnapshot(migrationSearchScope(session));
+    });
   }
 
   let pendingPrefill = $state("");

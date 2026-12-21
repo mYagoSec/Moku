@@ -58,8 +58,9 @@
     onPrefillConsumed, onSearchActivity, onPreview, onOpenDetail, onOpenSource,
   }: Props = $props();
 
-  const restoredPopularView = query.trim() ? null : readPopularViewSnapshot();
-  const restoredKeywordSearch = readKeywordSearchSnapshot(query, searchScope);
+  const snapshotScope = untrack(() => searchScope);
+  const restoredPopularView = untrack(() => query.trim() ? null : readPopularViewSnapshot());
+  const restoredKeywordSearch = untrack(() => readKeywordSearchSnapshot(query, snapshotScope));
   let restoringKeywordSearch = restoredKeywordSearch !== null;
 
   let kw_results:       SourceResult[] = $state(restoredKeywordSearch?.results ?? []);
@@ -634,9 +635,9 @@
         selectedLangs: [...kw_selectedLangs],
         renderCount: kw_renderCount,
         scrollTop: kw_resultsEl?.scrollTop ?? 0,
-      }, searchScope);
+      }, snapshotScope);
     } else {
-      clearKeywordSearchSnapshot(searchScope);
+      clearKeywordSearchSnapshot(snapshotScope);
     }
     if (!kw_localQuery.trim() && !query.trim()) {
       savePopularViewSnapshot({
