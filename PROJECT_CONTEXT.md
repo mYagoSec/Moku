@@ -504,3 +504,24 @@ Diferenciar tempo gasto no SQL e nos resolvers de tempo de espera para obter uma
 - Estado CI verificado nesta revisão: Moku run `50735415041` **success**; Tsunagu push `50734326441` e PR final `50735429054` **success completos** (backend build/vet/test, cross-compile e sandbox/Gradle).
 - A mudança é de observabilidade, não uma otimização de latência: não altera schema, resolver, geração/persistência de `instance_id`, SQLite ou comportamento da API. Não declarar que a causa das falhas About foi corrigida.
 - Próxima captura integrada: verificar se `graphql_field_perf operation=About field=Query.about` aparece e correlacionar com `graphql_operation_perf` e os deltas do pool SQLite. Só então decidir se a causa é leitura/gravação da configuração ou outra camada.
+
+## 32. Build de diagnóstico Windows com o profiler de falhas rápidas (21/12/2026)
+
+### Correção do pipeline e build
+- O workflow `.github/workflows/windows-test-build.yml` ainda fixava o checkout de Tsunagu em `a8d7406eaa0aa3fe61ca2de2515eb07aa8114f02`, anterior ao profiler de falhas rápidas. Moku commit `3c46006d031fc1db333a665b718772c8c5d433d3` corrige somente essa referência para Tsunagu `7ba149025b1f9eea03b339a5a12d8847a3e4a44f`.
+- Moku frontend CI run `50737451184` concluiu **success** (Svelte/TypeScript, traduções, testes unitários e build de produção).
+- Moku Windows Test Installer run `50737451182` concluiu **success**. Checkout Moku/Tsunagu, Go build do backend, build do sandbox JAR, runtime Java verificado, build Tauri/NSIS e upload concluíram.
+- Tsunagu PR CI run `50736402545` concluiu **success** (backend build/vet/test, cross-compile e sandbox/Gradle). PR #1 continua aberta/draft e não deve ser mesclada.
+- Artefato Windows: `Moku-Test-Windows-x64-3c46006d031fc1db333a665b718772c8c5d433d3`, artifact ID `17411284387`, expira em 04/01/2027. O ZIP de transporte contém somente `Moku Test_0.16.0_x64-setup.exe` (127.124.115 bytes). SHA-256 do EXE: `63863c9f65debeeb2e458cd7a0998983256800266bd653c81689c1a7d9528981`.
+- Esta é uma build de diagnóstico, não uma release funcional/Setup #19 aprovada. Ela incorpora o profiler necessário para a próxima captura; não corrige por si só os gargalos identificados no Test #18.
+
+### Isolamento dos dados
+- O build define `MOKU_TEST_BUILD=1` e usa o identificador Tauri distinto `io.github.MokuProject.Moku.Test` em `tauri.windows.conf.json`.
+- `backend.rs` respeita `TSUNAGU_DATA_DIR` quando definido; sem override, o build de teste usa `app_config_dir()/Tsunagu`, separado do diretório normal comentado no código como `%APPDATA%\\Tsunagu`.
+- Portanto, a instalação não deve apontar para nem modificar o banco original. Por padrão, o perfil de teste começa separado; para reproduzir a latência com a mesma biblioteca, preparar uma cópia offline de todo o diretório `%APPDATA%\\Tsunagu` e iniciar Moku Test com `TSUNAGU_DATA_DIR` apontando exclusivamente para essa cópia. Nunca apontar o teste para o diretório original.
+
+### Próxima tarefa
+- Após fechar totalmente Moku/Tsunagu normais, copiar o diretório de dados original para um diretório de teste separado; nunca copiar enquanto SQLite estiver em uso.
+- Instalar Moku Test e iniciá-lo com `TSUNAGU_DATA_DIR` apontando para a cópia. Reproduzir a sessão integrada: Biblioteca (cache frio/quente), Search, Popular, abertura da ficha, capítulos, seeking e About.
+- Entregar apenas os novos Backend Logs e Session performance measurements da execução pós-`7ba1490`. Correlacionar `graphql_field_perf operation=About field=Query.about`, `graphql_operation_perf`, métricas de pool, `library_sql_perf`, GraphQL field/loaders e os eventos SQLite/repository/capas.
+- Corrigir somente gargalos confirmados pela captura. Preservar a cópia como ambiente descartável e manter o banco original intocado.
