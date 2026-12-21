@@ -364,3 +364,24 @@ Esta é uma checagem de apoio ao desenvolvimento de curto prazo, não uma rotina
 5. Registrar data, escopo e somente os achados acionáveis. Se nada for útil, registrar isso e encerrar.
 
 Nunca modificar os repositórios originais nem os dados/banco originais do Suwayomi. Essa checagem não substitui benchmarks, testes nem validação integrada no Windows.
+
+## 20. Diagnóstico interno do startup do sandbox e carregamento das extensões (21/12/2026)
+
+Objetivo: dividir a demora entre o processo JVM, o bootstrap do runtime, a indexação dos arquivos e a carga efetiva das extensões, sem mudar o comportamento enquanto não houver evidência suficiente.
+
+### O que foi instrumentado no Tsunagu
+
+- Commit `fb2e3b9ca4504cacaee1af2cee1051dbd7131ce0` — `perf(sandbox): profile extension registry bootstrap`, refinado em `bd28725f3d56df9381932dc64096f7a5d1df7815`.
+- `sandbox/src/main/kotlin/tsunagu/registry/ExtensionRegistry.kt`: `sandbox_registry_perf` agora separa listagem de arquivos, limpeza do cache APK/dex2jar, indexação/leitura do package metadata, indexação de plugins JS quando habilitada e duração total. Registra quantidades, falhas e maior tempo por arquivo; não altera a forma de indexar ou carregar extensões.
+- Commit `852aad68fce5d9ec7cbd2b878454a68a9df38c62` — `perf(sandbox): profile JVM startup stages`.
+- `sandbox/src/main/kotlin/tsunagu/Main.kt`: `sandbox_startup_perf` registra Conscrypt, bootstrap, construção e start do servidor gRPC e tempo total desde o início de `main` até o servidor começar a escutar.
+- Commit `e4ed6b94b67073a3dd1afdaf0e61aa8fa4bbc345` — `perf(sandbox): profile installed extension load batch`.
+- `sandbox/src/main/kotlin/tsunagu/grpc/ExtensionServiceImpl.kt`: `load_extensions_perf` resume duração total do lote de extensões instaladas, quantidade de sucessos/falhas e as cinco cargas individuais mais demoradas; mantém o limite de concorrência atual (8) e a mesma lógica de carregamento.
+
+### Interpretação e limites
+
+- A captura anterior mostrou aproximadamente 162 s entre o spawn da JVM e o log de sandbox listening, com API Tsunagu já pronta. O código do bootstrap executa `registry.loadAll()` antes de iniciar gRPC, tornando essa fase uma hipótese relevante; ainda não havia decomposição de tempo.
+- A carga das 76 extensões instaladas ocorre depois do sandbox começar a escutar, em uma chamada separada. Os novos logs separam essa fase da preparação inicial da JVM.
+- São medições diagnósticas: **não afirmam que o startup ficou mais rápido** e não alteram consultas, banco, extensões, concorrência ou dados. A próxima captura integrada no Windows deve permitir decidir se existe uma fase realmente cara e qual correção é segura.
+- CI do HEAD `e4ed6b94b67073a3dd1afdaf0e61aa8fa4bbc345`: push run `50726357001` estava **queued** no último checkpoint; aguardar conclusão antes de marcar como aprovado. O run anterior `50726125920` também estava executando em um SHA intermediário e não valida sozinho o HEAD final.
+- Tsunagu PR #1 continua aberta, draft, base `main`, head `work/windows-desktop`; não mesclar. Nenhum Setup #19 foi gerado. Moku não recebeu alteração de código neste bloco. Os dados/banco originais do Suwayomi não foram acessados ou alterados.
