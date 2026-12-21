@@ -165,3 +165,13 @@ Não confundir evidência temporal com causalidade. Inspecionar e testar cada hi
 - Actions do commit atual: push `50718791576` e PR `50718796851`. No último checkpoint, PR sandbox/Gradle passou, backend build/vet/test ainda executava e cross-compile estava pendente; push backend e sandbox ainda executavam. Verificar conclusão no GitHub antes de aprovar.
 - O objetivo é separar o tempo da leitura local do tempo de sync remoto e das consultas por capítulo. A captura integrada no Windows e a comparação com o baseline ainda são necessárias; não afirmar ganho de desempenho.
 - Sem Setup #19, sem alterações nos dados originais do Suwayomi.
+
+
+## 11. Duração total por operação GraphQL (21/12/2026)
+
+- Tsunagu commit `0fe45737c78c5918036d355ed3ed6727b154f464`: adiciona `graphql_operation_perf` em `srv.AroundOperations` para `Library`, `OrphanedDownloads`, `Media`, `Chapters` e `SyncChapters`. Loga nome, duração, status e contagem de erros GraphQL; sucesso só a partir de 250 ms, falha sempre.
+- Não registra query, variáveis, IDs, URLs ou conteúdo pessoal. A nova medição total complementa os perfis de campos, DataLoaders, SQL e transações SQLite.
+- Commit `574128cab761174305881ab044e7df8a8e9673fb` adiciona testes para chamada lenta, erro rápido e sucesso rápido sem ruído.
+- CI push `50723070307` e PR `50723072790` ainda estavam queued/in progress no último checkpoint. Consultar os resultados antes de marcar como aprovado.
+- A documentação do Backend Log e do Measurement JSON já está nas seções 4 e 3, respectivamente; não criar cópias nem solicitar reenvio. A próxima sessão deve produzir novos arquivos comparáveis após esta instrumentação.
+- Moku não recebeu alteração de código neste bloco; não gerar Setup #19; manter Tsunagu PR #1 aberta como draft sem merge.
