@@ -461,7 +461,6 @@ export async function loadLibrary(force = false) {
   const seq = ++loadSeq;
   const finishLibraryLoad = startPerformanceSpan("library.load");
   const finishPrimary = startPerformanceSpan("library.load.primary");
-  const finishAuxiliary = startPerformanceSpan("library.load.auxiliary");
   let loadStatus: "success" | "error" | "cancelled" | "partial" = "success";
 
   const run = (async () => {
@@ -477,35 +476,39 @@ export async function loadLibrary(force = false) {
         },
       );
 
-      const orphanedRequest = measurePerformanceAsync(
-        "library.load.orphaned_downloads",
-        () => tsunagu.orphanedDownloads(),
-      ).then(
-        (orphans) => ({ orphans, failed: false as const }),
-        () => ({
-          orphans: [] as Awaited<ReturnType<typeof tsunagu.orphanedDownloads>>,
-          failed: true as const,
-        }),
-      );
-      const foldersRequest = measurePerformanceAsync(
-        "library.load.folders",
-        () => loadLibraryFolders(true),
-      ).then(
-        (folders) => ({ folders, error: null as unknown | null }),
-        (error: unknown) => ({ folders: null, error }),
-      );
-      const auxiliaryRequest = Promise.all([orphanedRequest, foldersRequest] as const).then((result) => {
-        const [orphans, folders] = result;
-        finishAuxiliary(orphans.failed || folders.error ? "partial" : "success");
-        return result;
-      });
-
       let loadedEntries: Awaited<ReturnType<typeof tsunagu.library>> = [];
       let primaryItems: Manga[] = [];
 
       await publishPrimaryBeforeAuxiliary(
         entriesRequest,
-        auxiliaryRequest,
+        async () => {
+          // Orphaned downloads use several additional aggregate queries. Start
+          // them only after the primary library has been published, so they do
+          // not compete with the user's first library render in SQLite.
+          const finishAuxiliary = startPerformanceSpan("library.load.auxiliary");
+          const orphanedRequest = measurePerformanceAsync(
+            "library.load.orphaned_downloads",
+            () => tsunagu.orphanedDownloads(),
+          ).then(
+            (orphans) => ({ orphans, failed: false as const }),
+            () => ({
+              orphans: [] as Awaited<ReturnType<typeof tsunagu.orphanedDownloads>>,
+              failed: true as const,
+            }),
+          );
+          const foldersRequest = measurePerformanceAsync(
+            "library.load.folders",
+            () => loadLibraryFolders(true),
+          ).then(
+            (folders) => ({ folders, error: null as unknown | null }),
+            (error: unknown) => ({ folders: null, error }),
+          );
+          return Promise.all([orphanedRequest, foldersRequest] as const).then((result) => {
+            const [orphans, folders] = result;
+            finishAuxiliary(orphans.failed || folders.error ? "partial" : "success");
+            return result;
+          });
+        },
         (entries) => {
           if (seq !== loadSeq) {
             loadStatus = "cancelled";
