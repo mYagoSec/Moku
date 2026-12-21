@@ -454,7 +454,7 @@ Diferenciar tempo gasto no SQL e nos resolvers de tempo de espera para obter uma
 - Campos novos: db_open, db_in_use, db_idle, db_wait_count_window, db_wait_ms_window.
 - Limite de interpretação: DB.Stats() é agregado ao processo; requisições simultâneas também contribuem para o delta. O dado sinaliza contenção na janela da operação, mas não atribui cada espera exclusivamente ao request identificado.
 - No primeiro PR CI, Go vet/test encontrou chamadas dos testes existentes com a assinatura antiga; corrigidas no HEAD atual. Nenhuma falha funcional no código de FlareSolverr/sandbox foi reportada.
-- CI push `50729548634` do HEAD `83e0946` concluiu **success** em backend build/vet/test, cross-compile e sandbox/Gradle. No CI da PR `50729556715`, backend build/vet/test e sandbox/Gradle passaram; cross-compile ainda estava **in_progress** neste checkpoint.
+- CI push `50729548634` e PR `50729556715` do HEAD `83e0946` concluíram **success** nos três blocos: backend build/vet/test, cross-compile e sandbox/Gradle. O profiler do pool SQLite está validado em CI.
 - A próxima sessão integrada deve comparar db_wait_count_window/db_wait_ms_window com library_sql_perf, graphql_field_perf, graphql_loader_perf e graphql_operation_perf.
 
 ## 27. Auditoria do campo `downloadFolderPath` na Biblioteca (21/12/2026)
