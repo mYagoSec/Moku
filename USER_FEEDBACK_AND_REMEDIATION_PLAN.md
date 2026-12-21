@@ -1,7 +1,7 @@
 # Moku Test #18 — plano ativo de correção de desempenho e regressões
 
-**Atualizado:** 20/12/2026  
-**Status:** correções de frontend do Test #18 aprovadas no CI do Moku. Instrumentação Tsunagu `04dad54` e `8e0102a` aprovada em push/PR (backend, cross-compile e sandbox); profiling de campos da operação `Media` foi ampliado no commit `de7e127` e o teste corrigido no HEAD `bf216554`, cujo CI push/PR `50717383749` / `50717388095` ainda estava em execução neste checkpoint. Validação integrada no Windows e benchmarks equivalentes continuam pendentes; nenhum Setup #19 foi gerado.  
+**Atualizado:** 21/12/2026  
+**Status:** correções de frontend do Test #18 aprovadas no CI do Moku. Instrumentação Tsunagu `04dad54`, `8e0102a` e `bf21655` aprovada em push/PR (backend, cross-compile e sandbox). O commit `363f5bf` amplia o profiling para o inventário de capítulos; Actions push/PR `50718791576` / `50718796851` ainda em execução neste checkpoint. Validação integrada no Windows e benchmarks equivalentes continuam pendentes; nenhum Setup #19 foi gerado.  
 **Build testada:** Moku Test 0.16.0, Moku `b948c977f148bce04a0f2dc08c7d0ddd7d712595`, Tsunagu `4b38a4907a0f15e7301f18a18dd349b326761e9a`.
 
 > O histórico do plano anterior, incluindo feedbacks, implementações, commits e validações dos testes anteriores, foi preservado integralmente em [USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md](USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md). Este arquivo contém somente o problema ativo do teste #18. O estado geral, as regras permanentes e o baseline completo estão no [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
@@ -147,3 +147,14 @@ Não confundir evidência temporal com causalidade. Inspecionar e testar cada hi
 - CI do HEAD atual: push `50717383749` e PR `50717388095`, **in_progress** quando consultado. Os runs anteriores `50717337586` e `50717342175` são do commit pré-correção `de7e127`, portanto não substituem a validação do HEAD atual.
 - Próxima captura integrada deve observar `graphql_field_perf operation=Media` junto de `graphql_loader_perf operation=Media`, `library_sql_perf`, `sqlite_tx_perf`, `sqlite_write_perf`, `repository_apply_perf` e `cover_candidate_perf`. Ainda não afirmar que a ficha ficou mais rápida: falta medir no Windows.
 - Sem Setup #19; sem tocar nos dados originais do Suwayomi.
+
+
+## 10. Profiling separado do inventário de capítulos (21/12/2026)
+
+- Auditoria do frontend confirmou que a ficha usa requests separados: `query Chapters` (`Query.chapters`) para ler capítulos locais e `mutation SyncChapters` (`Mutation.syncChapters`) para sincronização remota.
+- Commit Tsunagu `363f5bfeb068f8ea12eaec50b652a2fd83ce15e3`: inclui `Chapters` e `SyncChapters` no profiler agregado de campos; mede `ProgressByChapter`, `DownloadedPagesByChapter` e os três SELECTs internos de `DownloadedByChapter`.
+- A verificação de contexto GraphQL evita panic quando o loader for usado sem um operation context. Logs seguem limitados a erros e consultas >=100 ms; o profiler de campos não loga requests rápidos.
+- A sincronização por mídia já era coalescida por singleflight entre o ensure em background de `Media` e a mutation `SyncChapters`; a proteção foi preservada.
+- Actions do commit atual: push `50718791576` e PR `50718796851`. No último checkpoint, PR sandbox/Gradle passou, backend build/vet/test ainda executava e cross-compile estava pendente; push backend e sandbox ainda executavam. Verificar conclusão no GitHub antes de aprovar.
+- O objetivo é separar o tempo da leitura local do tempo de sync remoto e das consultas por capítulo. A captura integrada no Windows e a comparação com o baseline ainda são necessárias; não afirmar ganho de desempenho.
+- Sem Setup #19, sem alterações nos dados originais do Suwayomi.

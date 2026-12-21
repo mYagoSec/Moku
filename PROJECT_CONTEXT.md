@@ -71,10 +71,10 @@ Não reimplementar recursos já existentes sem primeiro auditar o código atual.
 
 - Branches ativas: `work/windows-desktop` nos dois forks.
 - Moku:
-  - Último commit de código desta rodada: `20ebd70343f0a637410b49f1d5651ffd66c1473f`; Actions Desktop Validation run `50702632236` **success**.
+  - Último commit de código do Moku permanece `20ebd70343f0a637410b49f1d5651ffd66c1473f`; documentação atualizada no commit `639d5bced1d04f9e11bc0e2e96c47b7da35c5e7d`, Actions `50717853326` **success**.
   - Documentação: os workflows de handoff Moku previamente verificados passaram; confira os HEADs reais antes de editar.
 - Tsunagu:
-  - Último commit com CI de código completo: `4c1eb0265188b09e261f4979eda845d16354e15d`; Actions push `50707603029` e PR `50707607047` **success** (backend build/vet/test, cross-compile e sandbox).
+  - Último commit de código no checkpoint atual: `363f5bfeb068f8ea12eaec50b652a2fd83ce15e3` (profiling de capítulos); CI push `50718791576` e PR `50718796851` ainda em execução. O commit anterior `bf216554bdc72d0843a5d8edf5090acb36f7bb2f` concluiu com **success** em push/PR `50717383749` / `50717388095` (backend build/vet/test, cross-compile e sandbox). Documentação posterior está no commit `2005c034e7d71ccc4f79043085984dae0e9b4fc0`.
   - Profiling adicional do DataLoader `ProgressByMedia`: commit `04dad54c9d434911055aef6a7401bf41cc191d1a`; push `50708849210` e PR `50708854176` concluíram com **success** (backend build/vet/test, cross-compile e sandbox).
   - Extensão do profiling dos DataLoaders para a operação GraphQL `Media`: commit `8e0102a4ee0e06da0c578f1d63973ef3326babbe`; push `50708978027` e PR `50708983390` concluíram com **success** (backend build/vet/test, cross-compile e sandbox).
 - Os dois `PROJECT_CONTEXT.md` ativos devem permanecer byte a byte idênticos. Antes de editar, confira os HEADs reais diretamente no GitHub.
@@ -252,8 +252,8 @@ Apenas depois de os critérios de aceite e a validação integrada passarem cons
 - Confirmação histórica: Tsunagu `04dad54c9d434911055aef6a7401bf41cc191d1a` — push `50708849210` e PR `50708854176`: **success**, jobs backend e sandbox.
 - Confirmação histórica: Tsunagu `8e0102a4ee0e06da0c578f1d63973ef3326babbe` — push `50708978027` e PR `50708983390`: **success**, jobs backend e sandbox.
 - Moku `3c42a8c`: Actions `50709478720`: **success**, job Frontend check, tests and static build.
-- Para o HEAD corrigido atual do Tsunagu `bf216554bdc72d0843a5d8edf5090acb36f7bb2f`, os Actions push `50717383749` e PR `50717388095` estavam **in_progress** no último checkpoint; backend (build/vet/test) e sandbox (Gradle test) ainda executavam. Não marcar como aprovados até consultar a conclusão.
-- Runs `50717337586` e `50717342175` pertencem ao commit anterior `de7e127`, anterior ao ajuste do teste; o par autoritativo para a árvore atual é `50717383749` / `50717388095`.
+- Para o HEAD corrigido `bf216554bdc72d0843a5d8edf5090acb36f7bb2f`, os Actions push `50717383749` e PR `50717388095` concluíram com **success** integral (backend build/vet/test, cross-compile e sandbox).
+- Runs `50717337586` e `50717342175` pertencem ao commit anterior `de7e127` e falharam no teste `TestGraphFieldProfileLogsActualOperationName`: ele misturava duas operações no mesmo agregador, que preserva o nome da primeira. `bf21655` separou os cenários por request e passou integralmente.
 
 ### Limites e próxima tarefa
 
@@ -261,3 +261,32 @@ Apenas depois de os critérios de aceite e a validação integrada passarem cons
 - A validação integrada/manual no Windows, o Backend Log novo e o relatório Session performance measurements continuam pendentes. Reproduzir Library, Search, Popular, abertura de ficha, capítulos e seeking com o Tsunagu instrumentado; comparar cache frio/quente com o baseline do Test #18.
 - Continuar sem gerar Setup #19 até CI aprovado e critérios de aceite integrados. Não abrir, migrar, sobrescrever ou reparar o banco original do Suwayomi.
 - A PR #1 de Tsunagu permanece aberta, draft, base `main`, sem merge. Nunca alterar `main` ou upstream.
+
+
+## 16. Instrumentação da operação de inventário de capítulos (21/12/2026)
+
+### Evidência do fluxo frontend/backend
+
+- O frontend do Moku em `src/lib/server-adapters/tsunagu/library.ts` usa dois requests nomeados:
+  - `query Chapters($mediaId: ID!)` chama `Query.chapters` e lê o inventário que já está no banco, incluindo `completed`, `downloaded`, `pageCount`, `pdfSource` e `readingProgress`.
+  - `mutation SyncChapters($mediaId: ID!)` chama `Mutation.syncChapters` para buscar/atualizar o inventário da fonte.
+- O profiler de campos já cobria `Media`, mas não esses dois requests separados. Os DataLoaders `ProgressByChapter`, `DownloadedPagesByChapter` e `DownloadedByChapter` também não tinham tempos individuais.
+- A implementação de `Syncer` já usa `singleflight` por mídia para coalescer a sincronização em background iniciada por `Query.media` e a chamada explícita `SyncChapters`. Essa proteção foi preservada; não introduzir uma segunda sincronização concorrente.
+
+### Implementação no Tsunagu
+
+- Commit `363f5bfeb068f8ea12eaec50b652a2fd83ce15e3` — `perf(graphql): profile chapter inventory operations`.
+- `backend/internal/server/http.go`: `graphql_field_perf` agora inclui as operações nomeadas `Chapters` e `SyncChapters`, permitindo medir `Query.chapters` e `Mutation.syncChapters` separadamente.
+- `backend/internal/api/graph/loaders.go`: os DataLoaders `ProgressByChapter` e `DownloadedPagesByChapter` agora registram duração/status; `DownloadedByChapter` separa os tempos de seus três SELECTs (`Pages`, `Novels`, `Streams`).
+- `logProfiledLoaderQuery` verifica `graphql.HasOperationContext` antes de ler o contexto para evitar panic em usos sem operação GraphQL.
+- Os logs mantêm os limites existentes: erro sempre é registrado; consultas bem-sucedidas só são registradas a partir de 100 ms; o profiler de campos mantém os limites agregados anteriores. Não registra conteúdo do capítulo, IDs individuais nem URLs.
+- Testes novos/verificados cobrem a allowlist de operações tanto no profiler de campos quanto nos DataLoaders.
+
+### CI e handoff
+
+- HEAD de código atual: `363f5bfeb068f8ea12eaec50b652a2fd83ce15e3`.
+- Push `50718791576` e PR `50718796851`: no checkpoint, ainda **in_progress**. No PR, o sandbox/Gradle já passou; o backend build/vet/test continua em execução e cross-compile ainda não iniciou. No push, backend e sandbox continuam em execução. Confirmar a conclusão antes de marcar o commit como validado.
+- Moku não teve alteração de código nesta rodada; seu contexto/documentação está no commit `639d5bced1d04f9e11bc0e2e96c47b7da35c5e7d`, Actions `50717853326` **success**.
+- A documentação Tsunagu anterior `2005c034e7d71ccc4f79043085984dae0e9b4fc0` passou no Actions PR `50717861800`.
+- Ainda falta a validação integrada no Windows com Backend Log e Session performance measurements. Comparar `graphql_field_perf operation=Media`, `graphql_field_perf operation=Chapters/SyncChapters`, `graphql_loader_perf operation=Media/Chapters/SyncChapters`, `library_sql_perf`, `sqlite_tx_perf` e `cover_candidate_perf`.
+- Não afirmar melhoria de velocidade até medir a mesma bateria; sem Setup #19 e sem tocar nos dados originais do Suwayomi.
