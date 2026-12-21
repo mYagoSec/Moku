@@ -5,7 +5,7 @@
   import { tsunagu }            from "#lib/server-adapters/tsunagu/index.ts";
 import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.ts";
   import { settingsState }      from "#lib/state/settings.svelte.ts";
-  import { seriesState }    from "#lib/state/series.svelte.ts";
+  import { seriesHref, seriesState } from "#lib/state/series.svelte.ts";
   import { toCachedManga, toBrowseManga, toSource, runConcurrent, takeFairSourceTasks, type CachedManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
   import type { Manga, Source } from "#lib/types/index.ts";
   import { normalizeTitle }     from "#lib/core/titles.ts";
@@ -661,6 +661,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
       onPrefillConsumed={() => { pendingPrefill = ""; }}
       onSearchActivity={onInteractiveSearchActivity}
       onPreview={(m) => { seriesState.previewManga = m }}
+      onOpenDetail={(m) => goto(seriesHref(m), { reset: false })}
       onOpenSource={openSourceSearch}
     />
   {:else if urlTab === "tag"}
