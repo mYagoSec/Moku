@@ -36,8 +36,9 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: mYagoSec/Tsunagu
-          # Pin backend and sandbox to the revision with cold-start migration diagnostics.
-          ref: 4c4631665083db1eb806db9b0fa34c9443a9fe49
+          # Pin backend and sandbox to the Tsunagu revision with chapter-order normalization,
+          # batched SQLite compaction, and cover-source diagnostics.
+          ref: 18dba8513966de7a3231cc82ef9e08e14fb134a0
           path: tsunagu-src
 
       - name: Install Go
