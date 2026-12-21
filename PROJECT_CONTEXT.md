@@ -70,12 +70,18 @@ Não reimplementar recursos já existentes sem primeiro auditar o código atual.
 ## 6. Estado verificado dos forks em 20/12/2026
 
 - Branches ativas: `work/windows-desktop` nos dois forks.
-- Moku: HEAD `51bf9895a4df4b95e335dafbd3333db45f865e0a`. A validação Desktop do commit de código `20ebd70343f0a637410b49f1d5651ffd66c1473f` passou no Actions run `50702632236`; a validação documental mais recente, run `50703943979`, também passou.
-- Tsunagu: HEAD atual `4c1eb0265188b09e261f4979eda845d16354e15d`. O commit `5289ba0a3c5b86e9597f6d879d538d1176dc7a1b` passou integralmente nos Actions push `50706245161` e PR `50706251810` (backend build/vet/test, cross-compile e sandbox). A camada posterior de diagnóstico de origem de capas e o teste de privacidade estão no HEAD `4c1eb02`; seus Actions push `50707603029` e PR `50707607047` ainda estavam em execução na última verificação.
-- A validação documental anterior do Tsunagu, run `50703951665`, passou. As cópias ativas do `PROJECT_CONTEXT.md` tinham o mesmo blob Git antes desta nova sincronização.
+- Moku:
+  - Último commit de código desta rodada: `20ebd70343f0a637410b49f1d5651ffd66c1473f`; Actions Desktop Validation run `50702632236` **success**.
+  - HEAD documental atual: `bbd8fb234f22f14336f9e232ccc9b58cec2db3ba`; validação documental push run `50708044135` **success**.
+- Tsunagu:
+  - Último commit de código: `4c1eb0265188b09e261f4979eda845d16354e15d` (diagnóstico de origem de capas + teste).
+  - Último commit de código com CI completo já concluído: `5289ba0a3c5b86e9597f6d879d538d1176dc7a1b`; Actions push `50706245161` e PR `50706251810` **success** (backend build/vet/test, cross-compile e sandbox).
+  - Actions para o código mais recente: push `50707603029` e PR `50707607047`; backend build/vet/test e sandbox passaram, cross-compile ainda estava em execução na última verificação.
+  - HEAD documental atual: `97de9c902e8b5f7d78d644c5a39247610c717445`; validação documental PR run `50708053922` estava em execução.
+- Os dois `PROJECT_CONTEXT.md` ativos foram conferidos e usam o mesmo blob Git. O plano ativo do Moku está em [USER_FEEDBACK_AND_REMEDIATION_PLAN.md](USER_FEEDBACK_AND_REMEDIATION_PLAN.md).
 - A PR #1 do Tsunagu permanece aberta, draft, base `main`, sem merge.
 - Não foi gerado Setup #19. A validação integrada/manual no Windows e os benchmarks equivalentes continuam pendentes; CI de código não equivale a aceite funcional do Test #18.
-- Detalhes das alterações e da instrumentação recente estão na seção 14.
+- Detalhes das alterações e próximos passos estão na seção 14.
 
 ## 7. Regressões do Moku Test #18 — feedback do usuário
 
