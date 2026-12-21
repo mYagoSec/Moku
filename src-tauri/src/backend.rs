@@ -41,7 +41,8 @@ enum BackendEvent {
     Crashed { code: Option<i32>, log: String },
 }
 
-const READY_TIMEOUT_SECS: u64 = 20;
+// First-run Windows startup may apply the full SQLite schema on a slow HDD; do not kill the server after a short cold-boot delay.
+const READY_TIMEOUT_SECS: u64 = 120;
 const STDIN_EXIT_GRACE: Duration = Duration::from_secs(5);
 #[cfg(unix)]
 const SIGTERM_GRACE: Duration = Duration::from_secs(10);
