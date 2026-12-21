@@ -525,3 +525,36 @@ Diferenciar tempo gasto no SQL e nos resolvers de tempo de espera para obter uma
 - Instalar Moku Test e iniciá-lo com `TSUNAGU_DATA_DIR` apontando para a cópia. Reproduzir a sessão integrada: Biblioteca (cache frio/quente), Search, Popular, abertura da ficha, capítulos, seeking e About.
 - Entregar apenas os novos Backend Logs e Session performance measurements da execução pós-`7ba1490`. Correlacionar `graphql_field_perf operation=About field=Query.about`, `graphql_operation_perf`, métricas de pool, `library_sql_perf`, GraphQL field/loaders e os eventos SQLite/repository/capas.
 - Corrigir somente gargalos confirmados pela captura. Preservar a cópia como ambiente descartável e manter o banco original intocado.
+
+
+## Feedback da validação integrada do Moku Test — 21/12/2026
+
+Esta seção registra observações qualitativas feitas pelo usuário com a build diagnóstica Moku Test 3c46006, integrada ao Tsunagu 7ba1490. Elas ainda **não são medições nem prova da causa**: o novo measurement.json e o Backend Log completo desta sessão ainda precisam ser coletados e analisados.
+
+### Desempenho observado
+
+- **Popular Right Now:** a lista aparece, mas a primeira leva de capas/cartões e as obras carregadas em seguida demoram. Em ultrawide com zoom de 125%, o usuário vê aproximadamente 13 cards por linha e três linhas no viewport; a carga inicial preenche apenas parte dessas linhas antes de completar o restante. A preferência é que a área visível esteja preenchida rapidamente, sem esperar scroll para descobrir/carregar o restante.
+- **Popular → Series Details → Back:** abrir Series Details ficou razoavelmente rápido em parte das tentativas, mas voltar descarta o estado da lista, retorna ao topo e começa a carregar de novo os primeiros itens; depois carrega os demais de forma tardia. A navegação de retorno deve preservar lista, posição de scroll e resultados já obtidos, evitando refetch desnecessário.
+- **Capítulos:** abertura e listagem de capítulos são inconsistentes. Algumas obras carregam quase imediatamente; outras levam cerca de 10–20 segundos. O usuário relata que as fontes em si costumam ser rápidas, mas isso ainda precisa ser cruzado com métricas de Media, Chapters e SyncChapters, sem presumir que seja culpa da fonte.
+- **Busca global:** pesquisa, resultados e capas ainda demoram; resultados adicionais dependem de rolar a página para serem carregados. O usuário quer resultados e imagens disponíveis rapidamente logo após pesquisar, sem a experiência parecer incompleta. Medir paginação, concorrência, hidratação, cache e carregamento de capas antes de escolher estratégia; não transformar o pedido em fan-out ilimitado sem medir impacto.
+- **Sources:** lista de fontes e capas demora. Durante o carregamento, alguns cards aparecem temporariamente muito pequenos e só assumem o tamanho esperado depois que a imagem termina. Usar dimensões/ratio reservados e skeleton estável para evitar layout shift.
+- **Library:** capas e conteúdo também demoram ao entrar na biblioteca e ao alternar entre pastas. O usuário nota melhora em algumas operações conforme o app permanece aberto, mas a velocidade ainda é insuficiente. Comparar primeira carga/cache frio com navegações posteriores/cache quente.
+- **Percepção geral:** melhor que a experiência muito ruim anterior, mas ainda não rápida o bastante; a variação entre a primeira execução e as seguintes sugere possível efeito de cache, ainda não confirmado.
+
+### Ajustes funcionais e de interface solicitados
+
+- **Pastas da Library:** respeitar exatamente a ordem configurada em Manage Folders em todos os seletores/diálogos e ações de exclusão. A ordem informada pelo usuário é: Mangá, Manhwa, HQ, Aquelas Crocâncias. A ordem atual aparece diferente/invertida em Add Folder e Delete from Library.
+- **Add Folder:** o diálogo deve fechar tanto pelo X quanto ao clicar fora dele; o fechamento por backdrop atualmente não funciona como esperado.
+- **New Folder:** corrigir o + duplicado no controle (ícone de mais separado e outro mais dentro do rótulo).
+- **Associação de uma obra à biblioteca:** ao abrir uma obra já salva, indicar a(s) pasta(s) onde ela está. A ação In Library não deve remover imediatamente a obra de toda a biblioteca. Deve abrir um seletor mostrando pastas marcadas/desmarcadas e permitir adicionar em outras pastas. Desmarcar uma pasta já associada exige confirmação em diálogo estilizado do próprio Moku, não uma janela nativa/alerta com aparência de erro. Confirmar remoção apenas daquela associação/pasta, sem remover inesperadamente todas as associações.
+- **Total de capítulos:** mostrar o total na área superior dos detalhes e também junto aos resultados da busca global. Contar cada registro de capítulo disponível, incluindo extras e versões/alternativas do mesmo número; não deduplicar por número de capítulo. Exemplo dado: Naruto, capítulo/episódio 700, com 12 versões deve contribuir com 12 registros para o total.
+- **Gaps internos:** ocultar a mensagem/indicador de lacunas quando nenhuma lacuna existir; exibir apenas quando houver capítulos faltando.
+- **Resultados incompletos:** o aviso results may be incomplete pode continuar informativo quando aplicável, mas não deve ter tratamento vermelho de erro crítico quando não representa uma falha grave.
+
+### Próxima validação e cautelas
+
+- Coletar desta execução o Session Performance Measurements usando Settings → Performance → Measurements → Copy measurements, e salvar o JSON exportado.
+- Coletar o Backend Log completo usando Copy all. O botão filtrado de performance do painel não substitui o log inteiro, pois os eventos GraphQL de operação/campo são necessários.
+- Não solicitar history.json nesta etapa. Não apagar nem limpar as medições antes da exportação.
+- Correlacionar as latências percebidas com graphql_operation_perf, graphql_field_perf, graphql_loader_perf, library_sql_perf, métricas de pool/SQLite, cover_candidate_perf e eventos de rede/capas disponíveis.
+- Separar melhorias de desempenho confirmadas de mudanças de UX. Não gerar Setup #19 nem afirmar que os gargalos foram resolvidos antes da análise e de validação equivalente.
