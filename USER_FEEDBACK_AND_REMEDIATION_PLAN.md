@@ -803,3 +803,157 @@ O usuário confirmou que as fontes/obras de novels passaram a aparecer/carregar 
 - Coletar Session Performance JSON e Backend Log da mesma sessão somente se forem necessários para diagnosticar gargalos concretos. Não exigir teste manual de cada commit.
 - Warning de empacotamento a corrigir depois: NSIS 6040 para `choowHowToInstall` ausente na tabela English. Warnings de depreciação setup-java v4/Node.js 20 também merecem manutenção separada; não bloquearam #28.
 - O SHA do Setup foi registrado no diagnóstico compartilhado dos dois forks. Authenticode não foi verificado; não atribuir assinatura digital.
+
+
+## 16. Feedback integrado do usuário — Moku Test #28 (21/12/2026)
+
+**Origem:** primeira rodada manual do instalador #28, relatada pelo usuário na conversa. Este registro separa observações confirmadas pelo teste, hipóteses técnicas e ideias futuras. Não houve migração efetiva de obras nesta rodada; o usuário apenas avaliou a interface de migração. Nenhuma alteração funcional foi feita em consequência deste relato ainda.
+
+### 16.1. Resultados positivos a preservar
+
+- As capas passaram a carregar perceptivelmente mais rápido. O usuário elogiou o resultado e quer continuar otimizando a velocidade. Não regredir a priorização, o cache nem as proteções de proveniência que produziram essa melhoria.
+- Popular Right Now apresenta os primeiros resultados e capas mais rapidamente do que antes.
+- A busca global mostra os capítulos/resultados com mais rapidez do que em testes anteriores, embora ainda exista engasgo durante rolagem.
+- A interface de migração foi bem recebida: badge **Pro**, barra de rolagem entre as obras, contagem de capítulos e indicação **In Library** com ação para remover foram elogiadas. O usuário ainda não executou uma migração real; preservação de dados não foi validada por este teste.
+- A ordem das ações de pasta no menu contextual foi considerada intuitiva quando a pasta atual aparece primeiro com “Remove from …”.
+
+### 16.2. Problemas e requisitos observados
+
+#### A. Capas — Recent Activity não acompanha a capa atual
+- Quando o usuário altera a capa de uma obra, a nova imagem aparece corretamente na página da obra e na Biblioteca, mas a miniatura da mesma obra em **Recent Activity** continua mostrando a capa antiga.
+- Isso é um sintoma de atualização/proveniência/cache inconsistente entre as telas. A hipótese de que a sessão de leitura conserva um `thumbnailUrl` antigo é plausível, mas ainda não está confirmada como causa.
+- Corrigir a resolução da miniatura de Recent Activity para acompanhar a capa atualmente escolhida, invalidando/atualizando somente o cache necessário. Não reescrever histórico, identidade da obra, URL de origem, capa importada ou override.
+- Resultado positivo associado: capas em geral estão muito mais rápidas. Prosseguir com otimização sem perder correção e velocidade.
+
+#### B. Home — ActivityHeatmap estilo GitHub
+- O bug de layout relatado anteriormente persiste no #28: o calendário de contribuições fica comprimido no canto esquerdo e ilegível; a legenda “Less–More” fica minúscula no canto direito.
+- A causa de código já identificada está no commit `c8cee36521bc91d1e22bdbcbc0609c3d48d8c6a0`: Home fixa o painel em 152 px (antes tinha crescimento flexível e mínimo de 220 px); `homeZoom.ts` força 52 colunas e células de 6–10 px; a legenda não tem proteção suficiente contra compressão.
+- Requisito: manter a redução de espaço vertical que já foi suficiente, mas restaurar uma composição legível e equilibrada. Não voltar a introduzir espaçamento desperdiçado nem reduzir mais a Home.
+- A atividade deve falar somente em **chapters** (ou capítulos, conforme idioma); remover menção a **episodes**, já que anime não faz parte do escopo do fork.
+- Ideia aprovada: clicar num quadradinho/data deve abrir uma pequena janela/painel de histórico filtrado para aquele dia, com os títulos e capítulos lidos naquela data e o total correspondente. A ação precisa ser acessível por teclado e não deve confundir zero atividade com dado ainda não carregado.
+
+#### C. Popular Right Now — cache, navegação e ordem
+- Ao abrir uma obra a partir do Popular e voltar, o Popular refaz as requisições, exibe novamente o carregamento e pode trocar as obras e a ordem. O usuário quer retornar exatamente ao mesmo snapshot, posição da rolagem e ordem que estavam visíveis antes de abrir a ficha.
+- Não repetir fetches, composição, imagens nem ordenação se o snapshot continua válido. Restaurar scroll e estado ao voltar da ficha.
+- O conteúdo pode mudar/rotacionar quando o usuário inicia uma nova visita/sessão ou quando ocorre refresh/invalidação intencional; não deve mudar como efeito colateral de abrir e fechar uma ficha.
+- O usuário entende que a lista pode variar naturalmente e não vê utilidade num botão manual **Shuffle**. Auditar a UI atual e remover esse botão caso exista; a rotação deve ser controlada automaticamente por uma política clara, sem destruir o snapshot de navegação atual.
+- Positivo: os primeiros resultados e capas já aparecem rapidamente. O objetivo é carregar mais obras e continuar melhorando o tempo sem fazer trabalho duplicado.
+
+#### D. Ficha da obra e carregamento dos capítulos
+- Abrir uma obra pelo Popular ainda demora para apresentar a ficha, informações, metadados e lista de capítulos.
+- A operação/estado “Load chapters” demora; “Checking for missing chapters” também demora. A checagem de lacunas não deve bloquear a apresentação de dados da obra nem esconder a lista já obtida. Renderizar imediatamente os dados disponíveis, apresentar progresso/estado secundário verdadeiro e completar a auditoria em background, cancelável e deduplicada.
+- A contagem total de páginas solicitada anteriormente ainda não aparece. Auditar de onde obter esse dado. Exibir contagem real quando conhecida; não iniciar dezenas de downloads de páginas nem atrasar a abertura da ficha para contar tudo.
+- A volta da ficha para Popular/Search/Migrate deve restaurar a lista e o scroll anteriores em vez de reiniciar no topo.
+
+#### E. Lacunas de capítulos
+- O usuário quer o comportamento visual semelhante ao Suwayomi: se a lista tem, por exemplo, capítulos 1–4 e 7–10, exibir uma linha/separador explícito entre 4 e 7, como **Missing 2 chapters**, e manter também um resumo no topo com o total de capítulos ausentes.
+- Não criar registros falsos nem inventar capítulos. Só mostrar a lacuna quando numeração/identidade da fonte permitir inferir o intervalo com confiança. Capítulos especiais, sem número, duplicados ou de convenções mistas exigem tratamento conservador.
+- A checagem de missing chapters pode atualizar os marcadores depois da renderização inicial; não deve bloquear a ficha.
+
+#### F. Busca global — rolagem, uso de recursos e composição
+- A busca global está mais rápida na obtenção dos capítulos/resultados, mas o usuário percebe pequenos engasgos enquanto percorre a lista.
+- Durante a sessão, observou o processo Moku chegando a aproximadamente 1 GB ou um pouco mais de RAM e picos de CPU conforme descia a lista; a CPU diminuía depois. Ele não classificou isso como falha grave, mas quer mais fluidez e mais resultados.
+- Tratar os números como observação pontual, não benchmark ou prova de vazamento. Medir crescimento de memória em rolagem longa, imagens decodificadas, retenção de cards, requests concorrentes e renders. Avaliar virtualização/lista incremental, limite/cache de imagens e deduplicação sem reduzir arbitrariamente os resultados.
+- A linha com o total de resultados e o número de fontes que responderam deve ficar lado a lado, na mesma linha, quando houver espaço, em vez de ocupar duas linhas e roubar altura da lista.
+- O comentário sobre um acento/cor vermelha “parecida com wiki” ficou ambíguo na transcrição; não alterar esse estilo até localizar o elemento exato.
+
+#### G. Migração — preservar posição e comportamento
+- O usuário gostou da apresentação atual (badge Pro, scrollbar entre candidatos, contagem de capítulos, status “In Library” e ação de remover).
+- Ao abrir uma obra e retornar, não deve voltar ao topo; restaurar a posição exata da rolagem e o estado anterior da lista.
+- O usuário apenas explorou a interface. Nenhuma obra foi migrada. Não afirmar que a migração real ou a preservação dos campos foi validada.
+- Em futura validação, usar perfil/cópia isolados e conferir IDs, fonte, capítulos, progresso, histórico, datas, categorias/pastas e capas antes de qualquer operação sobre a biblioteca real.
+
+#### H. Extensões — contagem local da biblioteca e backup
+- Na aba **Installed Extensions**, o número de obras salvas por extensão não aparece ao abrir a aba. Só surge depois que o usuário entra em alguma extensão/fonte. O número deve estar disponível desde a primeira renderização da lista, obtido de um índice/consulta local agregada e barata; não deve exigir abrir extensão por extensão nem fazer requests de rede.
+- O usuário percebeu extensões que acreditava ter removido reaparecendo após o uso/restauração do backup. Auditar separadamente repositórios de extensões, catálogo/metadata e binários realmente instalados. A presença no backup ou no repositório não deve reinstalar automaticamente extensões que o usuário removeu, a menos que o formato/ação tenha sido explicitamente configurado para isso.
+- Estados “No results from the source” são resultados vazios, não falha nem prova de fonte quebrada.
+
+#### I. Cloudflare e saúde das fontes
+O usuário relatou as mensagens **Behind Cloudflare**, **Source unreachable**, **HTTP 502 / temporarily unavailable** e **Something went wrong** em diferentes extensões. A associação exata de algumas mensagens a nomes de fonte pode conter imprecisão de transcrição; preservar a lista como observação para rechecagem, não como veredito de que as fontes morreram.
+
+- **Behind Cloudflare**, conforme relatado: Kagane, Saga, Oni Saga e Rage Comics.
+- **Source unreachable**, conforme relatado: Argus Scan, BR Scans, Kurumagas, Lee Kang Toons, Niadd e Yomu Comics.
+- **HTTP 502 / temporarily unavailable:** Yomu Mangás (mensagem explicitamente apresentada como temporária).
+- **Something went wrong**, conforme relatado: Comic Fury, Not on Level, Comic Car, Unoriginal e Shoujo Comics; confirmar associação exata no relatório real de cada extensão.
+- Kagane também foi citado perto de mensagens de erro genéricas/source unreachable; confirmar em nova captura antes de classificar.
+- Não declarar fonte permanentemente morta por um HTTP 502 isolado, timeout, desafio Cloudflare ou erro genérico. Diferenciar: sem resultados (sucesso vazio), proteção Cloudflare (solver), temporariamente indisponível (5xx), indisponível/rede, incompatibilidade/bug da extensão e erro interno.
+- Verificar Settings, configuração e ciclo de vida do FlareSolverr/solver. Um diagnóstico anterior registrou que o FlareSolverr Managed não ficou pronto dentro de 45 s para uma fonte, embora tenha havido depois uma requisição ao solver de 66,7 s. Portanto, não afirmar que está simplesmente “desativado”: confirmar enablement, readiness, porta, timeout, health-check e se a extensão realmente encaminha o request pelo solver.
+- Recomendação: solver sob demanda para fontes que precisam, com estado de prontidão claro; não manter browser/solver pesado trabalhando permanentemente sem demanda. Mostrar a causa específica por fonte e retry/backoff controlado.
+- Só recomendar desinstalar/remover uma extensão após falhas repetidas e classificadas ao longo do tempo, verificando se endpoint ou extensão está de fato abandonada. Não remover fontes porque retornaram zero resultados ou por um único 502.
+
+#### J. Blackout Comics — login Discord e WebView
+- O usuário tem quatro obras da Blackout Comics na biblioteca e relata que já conseguiu usá-la anteriormente. Ao abrir as obras, a extensão agora pede “login and link Discord in WebView”, mas a tela de configurações da extensão informa que não há configurable settings e o Moku não oferece caminho de WebView/login visível.
+- As capas de algumas obras também aparecem borradas; verificar se isso decorre do filtro NSFW do Moku, do comportamento da própria extensão ou de imagem fornecida pela fonte. Não remover o filtro nem revelar imagens automaticamente por suposição.
+- Requisito futuro: mecanismo de autenticação interativa sob demanda, preferencialmente uma janela WebView2/Tauri isolada para o domínio/fluxo autorizado, permitindo concluir Discord login/link e devolver somente a sessão/cookies necessários à extensão. Não manter WebView ativa durante leitura, busca ou cada request; o leitor/backend deve continuar usando requests HTTP normais após autenticação.
+- Segurança obrigatória: origem/domínio permitido, consentimento explícito, cookies isolados por extensão, sem registrar tokens/senhas nos logs, sem compartilhar sessão entre fontes, botão para limpar/desconectar. Investigar se a API/contrato de extensões Mihon suporta o fluxo necessário antes de desenhar uma solução genérica. Não fazer login em nome do usuário.
+
+#### K. Leitor — seek continua com erro grave
+- A proteção de pointer-down/pointer-up do commit `cf6d60f6` não resolveu todos os casos reais. No teste #28 com uma obra de 36 capítulos, selecionar o capítulo 13 saltou primeiro para o 30, depois para o 21; só após vários cliques acabou chegando ao 13. Em outra interação, clicar perto do capítulo 28 pulou para o capítulo seguinte.
+- Marcar como regressão **não resolvida**, prioridade máxima. A correção anterior evita certos gestos obsoletos, mas a seleção de destino ainda pode estar errada. Auditar a geometria/cálculo de posição, escala/zoom, largura real do track, thumb, pointer capture, eventos pointer/mouse/click, arredondamento e sincronização com a lista/estado de capítulos. Adicionar testes determinísticos de mapeamento para primeiro/médio/último capítulo e interações em diferentes larguras/zoom; uma única ação deve chegar ao alvo correto. Não mascarar repetindo cliques.
+- O usuário também observa páginas pretas/áreas vazias por instantes na parte inferior do long-strip durante a rolagem contínua. Ele quer mais páginas pré-carregadas e que não haja flash preto. Investigar buffer à frente, decodificação antes de inserir/mostrar, placeholders estáveis e cancelamento. Aumentar prefetch com limite adaptativo de memória/rede; não carregar capítulos inteiros indiscriminadamente.
+
+#### L. Pastas — pequenas correções de interface
+- **New Folder** mostra dois sinais de mais (ícone “+” e texto “+ New Folder”). Remover a duplicação e manter apenas um sinal visual.
+- No menu de contexto de uma obra, o item da pasta atual (“Remove from [pasta]”) deve continuar no topo. Abaixo, mostrar todas as demais pastas, na ordem salva, sem agrupar como **More folders N**.
+- Se a quantidade de pastas superar a altura útil, preferir menu com scroll interno a esconder opções atrás de “More folders”. Manter nomes completos e alvos clicáveis.
+
+### 16.3. Priorização proposta
+
+| Prioridade | Área | Trabalho | Critério de aceite |
+|---|---|---|---|
+| **P0 — correção imediata** | Leitor / seek | Corrigir mapeamento e interação de seleção de capítulo; a proteção anterior não encerrou o bug. | Um clique seleciona sempre o alvo correto (ex.: 13/36 e 28/36), em zoom/larguras diferentes, sem pular para outro capítulo. |
+| **P0 — correção imediata** | Home / ActivityHeatmap | Restaurar tamanho/alinhamento legível do gráfico e da legenda sem devolver espaço vertical excessivo. | Calendário, nomes dos meses/dias e Less–More legíveis e alinhados; nenhuma compressão nos cantos. |
+| **P0 — correção imediata** | Capas / Recent Activity | Fazer Recent Activity refletir a capa atual da obra. | Alterar capa atualiza detalhe, Biblioteca e Recent Activity sem reiniciar e sem trocar IDs/histórico. |
+| **P0 — correção imediata** | Popular / navegação | Reter snapshot, ordem e scroll ao abrir ficha e voltar; não refazer fetch. Remover Shuffle manual se presente, preservando atualização automática em nova visita. | Voltar restaura os mesmos cards, mesma ordem e posição sem carregamento/fetch duplicado. |
+| **P1 — alta** | Ficha / capítulos | Mostrar metadata e lista útil progressivamente; separar Load chapters e missing scan; cache/reuso sem duplicar trabalho. | Ficha abre com dados locais/disponíveis; verificação longa continua em background e não bloqueia. |
+| **P1 — alta** | Missing chapters | Inserir gaps visuais entre números ausentes e resumo total no topo. | Lacunas confiáveis são exibidas (ex.: 4 → “Missing 2 chapters” → 7), sem fabricar capítulos especiais. |
+| **P1 — alta** | Contagem de páginas | Descobrir e apresentar contagem real de páginas na área apropriada da ficha/lista. | Mostrar número quando conhecido/cacheado; não baixar todas as imagens nem atrasar a abertura para descobri-lo. |
+| **P1 — alta** | Leitor / long-strip | Eliminar flashes pretos e ampliar prefetch à frente com limite adaptativo. | Rolagem contínua não revela áreas pretas por falta de páginas já próximas; CPU/RAM/rede permanecem limitados. |
+| **P1 — alta** | Extensões / contagem | Mostrar de imediato o número de obras locais por extensão. | Contagem correta na primeira abertura de Installed Extensions, obtida localmente sem abrir cada extensão. |
+| **P1 — alta** | Extensões / backup | Verificar por que extensões removidas parecem reaparecer; distinguir catálogo, repositório, backup e instalação efetiva. | Extensões removidas não são reinstaladas/restauradas silenciosamente. |
+| **P1 — alta** | Cloudflare / saúde das fontes | Auditar solver, readiness, erros e saúde por extensão; retry/backoff e status discriminados. | Fontes Cloudflare tentam solver configurado e pronto; 502 temporário, zero resultados e erro permanente não são confundidos. |
+| **P1 — alta** | Global Search | Reduzir jank de rolagem e controlar crescimento de memória/CPU sem cortar resultados. | Scroll longo com renderização suave, sem aumento ilimitado de memória nem fetch repetido; medir sessão equivalente. |
+| **P1 — alta** | Search / layout | Alinhar total de resultados e total de fontes respondentes na mesma linha. | Contadores lado a lado em largura suficiente, sem deslocar a lista verticalmente. |
+| **P1 — alta** | Migrate / navegação | Restaurar scroll/estado ao voltar da ficha. | Retorna à mesma obra/posição, sem refazer inventário válido. |
+| **P1 — alta** | Pastas | Remover sinal “+” duplicado e exibir todas as pastas no menu contextual, mantendo Remove da pasta atual primeiro. | Um único +; nenhuma pasta escondida por “More folders N”; menu rola se necessário. |
+| **P1/P2 — avaliar** | Blackout Comics / autenticação | Projetar login Discord por janela WebView isolada e sob demanda. | Login explícito funciona e persiste sessão por extensão; nenhuma WebView pesada fica ativa durante leitura. |
+| **P2 — futuro** | ActivityHeatmap / histórico diário | Tornar cada data clicável e abrir histórico daquele dia; usar apenas Chapters, não Episodes. | Clique mostra os títulos/capítulos daquele dia e total, com estado vazio claro. |
+| **P2 — futuro** | Upscale local de imagens | Protótipo opt-in de upscale 2x para página atual/próximas páginas, com GPU, cache e controle de recursos. | Ganho visual verificável e fluidez aceitável; recurso desligado por padrão e com cache/limite de disco. |
+| **P2 — futuro** | Tradução/redesenho de capítulos | Pipeline prévio OCR → segmentação → tradução → limpeza/inpainting → lettering, com intervalo escolhido e fila de preparação. | Capítulos pré-processados antes da leitura, português revisável, original preservado, fila cancelável e sem OCR ao vivo no caminho crítico. |
+
+### 16.4. Ideias complementares e avaliação de viabilidade
+
+#### Preparação de capítulos: tradução e upscale
+Recomendação de produto: criar uma ação **Prepare chapters / Preparar capítulos** na ficha da obra, próxima de Download, e uma ação equivalente para o capítulo atual no leitor. Não criar dois ícones novos permanentes na barra lateral. A página de Downloads pode abrigar uma fila de tarefas, mas com filtros/tipos distintos (**Download**, **Translation**, **Upscale**, possivelmente **Preload**) para não confundir capítulos baixados originais com derivados processados.
+
+Fluxo sugerido:
+1. Escolher capítulo inicial e quantidade (ex.: do capítulo 5 ao 15 = 11 capítulos, se o usuário escolher inclusivamente ambos), ou selecionar um intervalo explícito.
+2. Escolher tradução PT-BR, upscale 2x ou ambos; mostrar idioma detectado quando conhecido e permitir corrigir.
+3. Mostrar aviso claro de espaço em disco, rede/serviço e uso potencial de GPU/CPU; não iniciar sem consentimento.
+4. Criar uma tarefa por capítulo, com fila, progresso real por etapa, pause/cancel/retry, prioridade e limite de concorrência.
+5. Só exibir ETA quando existirem amostras suficientes; antes disso, indicar etapa/progresso sem inventar tempo restante.
+6. Ao ler, consumir derivados já prontos. Em paralelo, opcionalmente preparar uma pequena janela à frente (inicialmente 2 capítulos configuráveis, não 10 por padrão). Quando um capítulo estiver pronto, emitir notificação do Moku; clique abre a obra/capítulo.
+7. Guardar resultados num cache derivado vinculado à identidade e versão da imagem original, modelo, idioma e parâmetros. Ao trocar capa/conteúdo ou limpar cache, não sobrescrever nem modificar as imagens originais.
+
+**Viabilidade da tradução:** tecnicamente possível, mas é uma das funcionalidades mais caras e complexas. OCR sozinho não basta para um resultado “bonito”: precisa detectar e segmentar balões/texto, reconhecer texto vertical/efeitos sonoros, traduzir considerando contexto, remover o texto original (inpainting) e redesenhar o texto em português com lettering/encaixe. Revisão manual pode ser necessária. Tradução ao vivo no scroll não é recomendada; pré-processar em background é a direção correta. Decidir futuramente se processamento é local (mais privacidade, mais uso de GPU/disco) ou serviço remoto (dependência de rede/custos/privacidade).
+
+**Viabilidade do upscale:** possível como recurso opcional, sobretudo para imagens de baixa resolução; não deve ser ativado por padrão. Começar com upscale 2x na página atual e poucas páginas seguintes, cache de derivados, concorrência limitada e opção de desligar. Testar qualidade/latência e o custo real no hardware do usuário antes de permitir lotes grandes. Upscale não recupera detalhes verdadeiros que não existiam no original e pode inventar texturas/linhas.
+
+**WebView de autenticação:** viável em princípio com janela Tauri/WebView2 secundária, porém não deve se tornar um browser embutido sempre ativo nem ser usado para cada request da extensão. Antes de implementar, provar o caminho de autenticação da Blackout Comics e como o contrato da extensão consome cookies/sessão. Restringir domínios, isolar cookies, não registrar credenciais e encerrar a janela após login.
+
+**Cloudflare:** não manter solver pesado executando continuamente só para “deixar ativado”. Preferir solver on-demand com configuração persistente, health-check e feedback explícito de readiness. Um solver não garante acesso a toda proteção, e 502 não é automaticamente Cloudflare.
+
+**Missing chapters e page count:** lacunas só podem ser mostradas quando os dados sustentarem a inferência. Número de páginas não deve depender de baixar a obra inteira; priorizar metadata/endpoints leves e cache por capítulo.
+
+**Recursos e desempenho:** virtualização e decode limitado são candidatos para o Global Search, mas devem ser confirmados por profile. O número observado (~1 GB RAM e picos de CPU ao rolar) não prova vazamento sozinho. Não resolver reduzindo quantidade de resultados, removendo informação ou fazendo polling excessivo.
+
+### 16.5. Plano de execução recomendado
+
+1. Primeiro bloco de correção: ActivityHeatmap/Home, capa do Recent Activity, Popular snapshot/scroll e investigação/correção definitiva do seek. São regressões diretas vistas na sessão.
+2. Segundo bloco: ficha/chapters/missing scan/page count/missing gaps e prefetch do leitor; preservar renderização progressiva.
+3. Terceiro bloco: extensão counts/backup, Cloudflare/saúde, Blackout auth discovery e otimizações de Global Search/Migrate/pastas.
+4. Depois dos blocos, CI integral e uma única nova build Windows de teste. Uma rodada manual agregada valida tudo; não gerar instalador por cada ajuste.
+5. Upscale e tradução permanecem roadmap exploratório; antes de desenvolver, fazer prova técnica isolada, medir recursos e definir cache/privacidade/qualidade.
+6. Atualizar este plano e manter `PROJECT_CONTEXT.md` byte a byte idêntico no Moku e Tsunagu. Trabalhar somente em forks/branch `work/windows-desktop`; nunca tocar em upstream ou `main`.
+
+**Estado após o feedback:** documentado; nenhuma correção de código, remoção de extensão, migração real, login Discord ou novo instalador foi executado nesta etapa.
