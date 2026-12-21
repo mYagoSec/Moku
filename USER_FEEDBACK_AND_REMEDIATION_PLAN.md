@@ -566,3 +566,16 @@ Code review:
 - Não houve remoção de dados, migrations, backend/sync, tipos GraphQL nem conteúdos legados. Arquivos do player e helpers permanecem no repositório desativados/não importados; não chamar isso de exclusão completa de código.
 - CI run 50759648296 para HEAD 5e2557a falhou nos diagnostics com um erro de literal ANIME no tipo da Sidebar; corrigido no commit 2f68e01. Run 50760025121 para o HEAD corrigido ainda precisava resultado final na hora do registro. Não gerar Setup até todos os checks ficarem verdes.
 - Novels permanecem como recurso opcional: o usuário vai testar LNReader em português. A prioridade de produto continua manga/manhwa/HQ/comics.
+
+## 36. Diagnóstico e correção de fontes LNReader em Português (21/12/2026)
+
+- Sintoma: fontes Blog do Amon, Illusia, Tsundoku e BL Novels instaladas, mas `0 sources for this language`, Popular Now vazio e busca global sem resultados.
+- Causa de descoberta confirmada: o catálogo LNReader marca o idioma como `Português`; Moku `canonicalLang` não reconhecia o rótulo, convertia para `português`, e o filtro global só permite `all`, `en`, `pt-br`. As fontes eram filtradas antes de chegar às tabs de Search/Source.
+- Moku commit `886205a9a90125042196b8919ce47d4db1cdcfaa`: mapeia `Português` e `portugues` para `pt-br` em `src/lib/core/lang.ts`; teste de regressão incluído em `sourceParticipation.test.ts`.
+- Tsunagu commit `d95ad7bc38709a35bc4dfc95daae0df67e543e4e`: `novelToParsedExtensions` usa `normalizeLang`, mapeando `Português` para `pt-br`; teste em `backend/internal/repository/client_test.go`.
+- `responding 0 results` de Source Health não testa busca por termo: ele chama Popular ou Latest; em Novel o bridge direciona Popular para `popularNovels`. Zero itens na listagem não é, sozinho, sinal de erro de rede nem de `searchNovels` quebrado.
+- Quatro scripts instalados pelo usuário exportam os métodos necessários (`popularNovels`, `searchNovels`, `parseNovel`, `parseChapter`); isso só comprova conformidade de métodos, não o funcionamento remoto/end-to-end.
+- Foi considerada e removida tentativa de definir `SANDBOX_ENABLE_NOVEL` em `src-tauri/src/backend.rs`: o Go configura a JVM por `SupervisedConfig.NovelEnabled`, com valor padrão `true`, e sobrescreve a variável herdada. Não reaplicar sem alterar o caminho correto de configuração.
+- CI Moku `50762496204` e Tsunagu `50762075631` em andamento no momento do registro. Confirmar antes do Setup.
+- Próximo teste depois da build: reiniciar Moku; confirmar que as fontes surgem como PT-BR; executar Popular, busca global e busca na fonte individual; abrir um título e capítulo. Se ainda não carregar, verificar `novel_enabled` efetivo e logs do sandbox; não apagar dados/desinstalar extensões.
+- Prioridade segue manga, manhwa, HQ e comics; novels ficam para teste opcional em português; anime continua desativado na experiência.

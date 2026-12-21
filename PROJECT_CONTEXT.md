@@ -942,3 +942,23 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 - Prioridade: manga, manhwa, HQ e comics.
 - Manter novels; usuário vai testar o manifesto oficial LNReader e as fontes portuguesas listadas acima.
 - Anime não será uma funcionalidade da experiência do fork.
+
+## 39. Falha de descoberta das fontes LNReader em Português (21/12/2026)
+
+### Sintoma relatado
+- O usuário adicionou o manifesto oficial LNReader e instalou BL Novels, Blog do Amon Novels, Illusia e Tsundoku Traduções. Na navegação Novel apareciam zero fontes para o idioma, Popular Now vazio e a busca global não encontrava obras.
+- O texto `responding 0 results` do painel Source Health não significava que uma busca por título havia sido executada: a verificação chama `latestUpdates` ou `popularManga` (que o bridge roteia para `popularNovels` em plugins LNReader), e apenas registra a contagem da listagem Popular/Latest. Isso não valida `searchNovels`.
+
+### Causa confirmada e correções
+- Os manifestos LNReader anunciam as fontes portuguesas com `lang: "Português"`. O Moku antes apenas normalizava formato (`pt_BR`/`pt-BR`) e não reconhecia o nome do idioma; `canonicalLang("Português")` virava `português`.
+- O filtro global de fontes no Moku aceita apenas `all`, `en` e `pt-br`. Portanto as fontes LNReader eram removidas antes de aparecerem em Search/Source, mesmo que instaladas.
+- Moku commit `886205a9a90125042196b8919ce47d4db1cdcfaa`: `canonicalLang` reconhece `Português` e `portugues` como `pt-br`; teste de regressão em `sourceParticipation.test.ts` confirma os dois aliases.
+- Tsunagu commit `d95ad7bc38709a35bc4dfc95daae0df67e543e4e`: parser de entradas LNReader passa `lang` por `normalizeLang`, e o mapa do idioma `português` retorna `pt-br`. Teste Go garante Português → pt-br e preserva English → en e o tipo Novel.
+- Foi avaliada uma tentativa de definir `SANDBOX_ENABLE_NOVEL` no launcher Rust do Moku, mas removida no commit Moku 886205a: o Tsunagu Go controla o processo JVM por `SupervisedConfig.NovelEnabled` (configuração `novel_enabled`); a variável de ambiente do launcher é substituída antes de iniciar o Java. O valor padrão do config Go é `true`. Não registrar essa variável como correção.
+- Os quatro plugins instalados no teste do usuário implementam `popularNovels`, `searchNovels`, `parseNovel` e `parseChapter` no script JS. Isso confirma que possuem as entradas de API esperadas pelo bridge, mas ainda não prova conectividade real nem resultados de pesquisa dentro do aplicativo.
+
+### Validação e próximos passos
+- CI Moku run `50762496204` e CI Tsunagu run `50762075631` estavam `in_progress` na hora desta atualização; conferir os dois resultados antes de distribuir Setup.
+- Ainda falta teste integrado no Windows do usuário após a build com os commits. Não afirmar que busca de novels está funcionando end-to-end até testar Popular, busca por título, abertura de detalhes e leitura de capítulo em pelo menos uma fonte.
+- Após build aprovada, reiniciar Moku, abrir a navegação Novel e confirmar se as fontes aparecem em PT-BR. Testar Blog do Amon, Illusia ou Tsundoku individualmente. Se continuar zero fontes, conferir o valor efetivo de `novel_enabled` no servidor (o padrão do código é `true`) e logs do sandbox; não remover novels antes desse teste.
+- Não mudar dados ou desinstalar plugins existentes. Keiyoushi continua sendo o catálogo de quadrinhos; LNReader fica separado para novels. Anime permanece fora da experiência do fork.
