@@ -36,8 +36,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: mYagoSec/Tsunagu
-          # Pin backend and sandbox to the reviewed profiler revision.
-          ref: 7ba149025b1f9eea03b339a5a12d8847a3e4a44f
+          # Pin backend and sandbox to the Tsunagu revision whose CI and cross-compile passed with the Portuguese LNReader language fix.
+          ref: d95ad7bc38709a35bc4dfc95daae0df67e543e4e
           path: tsunagu-src
 
       - name: Install Go
