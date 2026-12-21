@@ -171,3 +171,19 @@
 - Moku Windows Test Installer `50832681517` (#27) ainda estava in_progress, na etapa Install Rust, sem artifact na última consulta. Build usa Moku commit `38909d13` e Tsunagu pin `57f6e050`.
 - Tsunagu CI #648 `50830349838` terminou success em backend e sandbox.
 - Próximo passo: concluir build #27, verificar artifact e testar o instalador no diretório Moku Test isolado. Não inferir resultado de runtime a partir do CI.
+
+## Build isolada Moku Test #27 concluída — artefato verificado (21/12/2026)
+
+- Run `50832681517` (#27): **success**. Logs confirmam checkout exato do Moku `38909d13b0d89e1dce07686ec43cfdfc52394358` e Tsunagu `57f6e05042b8346fa93722be6f236acc7b9caf80`; a workflow compilou backend, sandbox e aplicativo desktop Windows, e publicou o artifact.
+- Artifact `17452766627`: `Moku-Test-Windows-x64-38909d13b0d89e1dce07686ec43cfdfc52394358`; ZIP 124679127 bytes; SHA-256 `5d111fa437642a900ec5d931e0be2fa86f9b9dea416989b8ae0edcea2a2eaedf`.
+- ZIP íntegro: exatamente um Setup `Moku Test_0.16.0_x64-setup.exe`, 124943220 bytes; SHA-256 do executável `21507cb9b3157b1c6164293059039b49ef1f326de57cf249ce6cfb67fc4e1cf0`. A workflow define target `x86_64-pc-windows-msvc`; o arquivo foi reconhecido como Windows GUI/NSIS. Authenticode não verificado. Retenção do artifact: até 04/01/2027.
+- Moku Validation #614: success; diagnostics Svelte/TypeScript, traduções, unit tests e frontend production build. Tsunagu CI #648: success em backend e sandbox.
+- Os seis commits posteriores nos dois branches são apenas documentação; Moku head `3ec204b` e Tsunagu head `037e21b` mantêm a mesma linha de código funcional do candidato. Os `PROJECT_CONTEXT.md` seguem idênticos byte a byte.
+- Aviso não bloqueante do runner: actions que declaram Node.js 20 foram executadas sob Node.js 24. Não bloqueou a build.
+
+### Teste de runtime pendente
+- Instalar como Moku Test, em diretório/perfil dedicado, sem tocar na base principal.
+- Popular: primeira resposta/card/capa, três fileiras, cache frio/quente e fontes lentas.
+- Migração: só inventariar candidatos visíveis/próximos; hover/foco promovem a tarefa sem fetch duplicado; confirmar mídia, fonte, capítulos, progresso, histórico e biblioteca preservados.
+- Regressão: Biblioteca, capas, leitor e abertura de capítulos.
+- Anexar Session Performance JSON e Backend Log da mesma sessão. Não declarar ganho/resolução apenas por CI.
