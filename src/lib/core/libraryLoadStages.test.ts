@@ -87,3 +87,24 @@ test("publishes primary data before surfacing an auxiliary failure", async () =>
   );
   assert.deepEqual(events, ["primary"]);
 });
+test("does not start auxiliary work when the primary result became stale", async () => {
+  let auxiliaryStarted = false;
+  const events: string[] = [];
+
+  await publishPrimaryBeforeAuxiliary(
+    Promise.resolve("old-server-entries"),
+    async () => {
+      auxiliaryStarted = true;
+      events.push("auxiliary-started");
+      return "old-server-folders";
+    },
+    () => {
+      events.push("primary-discarded");
+      return false;
+    },
+    () => events.push("auxiliary-published"),
+  );
+
+  assert.equal(auxiliaryStarted, false);
+  assert.deepEqual(events, ["primary-discarded"]);
+});
