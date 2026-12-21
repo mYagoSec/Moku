@@ -1,7 +1,7 @@
 # Moku Test #18 — plano ativo de correção de desempenho e regressões
 
 **Atualizado:** 21/12/2026  
-**Status:** Moku global-search navigation passed CI 50726676227; reader seek-release correction passed CI 50727339356; resumed-search concurrency and Library primary/auxiliary scheduling are in Moku HEAD ca1ee8f. The stale-request guard for auxiliary Library work passed CI 50729396250 (Svelte/TypeScript, localization, unit tests and production build). Tsunagu sandbox startup profiling HEAD e4ed6b9 passed push CI 50726357001; PR run 50727805757 passed backend, cross-compile and sandbox. The new SQLite pool-wait profiler is in Tsunagu HEAD 83e0946; push CI 50729548634 and PR CI 50729556715 both passed fully (backend build/vet/test, cross-compile and sandbox/Gradle). An earlier PR run failed because tests still used the profiler's old function signature; the existing test calls were updated in the latest SHA. The cover proxy guard is in Tsunagu HEAD 6707b30; push CI 50731877827 and PR CI 50731884401 both passed fully (backend build/vet/test, cross-compile and sandbox/Gradle), as did implementation push CI 50731874052. About operation profiling is in Tsunagu HEAD 812aa8a; push CI 50732740318 and PR CI 50732742094 are in progress. The baseline Pasted text.txt (20/12/2026 20:29 BRT) and Backend Log (20/12/2026 20:14–20:18 BRT) were already supplied; do not request them again. New integrated Windows measurements remain required. No Setup #19 yet.
+**Status:** Moku regressions already implemented remain in HEAD. Tsunagu now records fast failed GraphQL resolver fields (`Query.about` included) through commit `7ba1490`; push CI `50734326441` and PR CI `50734334298` were still running at this checkpoint. This is diagnostic coverage, not a measured performance gain. The new integrated Windows capture is still required; no Setup #19 yet.
 **Build testada:** Moku Test 0.16.0, Moku `b948c977f148bce04a0f2dc08c7d0ddd7d712595`, Tsunagu `4b38a4907a0f15e7301f18a18dd349b326761e9a`.
 
 > O histórico do plano anterior, incluindo feedbacks, implementações, commits e validações dos testes anteriores, foi preservado integralmente em [USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md](USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md). Este arquivo contém somente o problema ativo do teste #18. O estado geral, as regras permanentes e o baseline completo estão no [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
@@ -290,3 +290,14 @@ O JSON baseline registrou 48 requests `About`, dos quais 46 falharam. A duraçã
 - A próxima captura registrará duração, sucesso/erro, contagem de erros GraphQL e métricas de pool. Os deltas de `DB.Stats()` são globais ao processo e incluem requests simultâneos; não atribuir uma espera exclusivamente a About.
 - CI push `50732740318` e PR `50732742094`: backend build/vet/test e sandbox/Gradle passaram em ambos; cross-compile ainda executava. Aguardar conclusão dos dois.
 - Sem mudança de comportamento do resolver ou dos dados; nenhuma melhora medida. O objetivo é identificar a classe da falha no próximo Backend Log/Session Performance.
+
+## 25. Profiler GraphQL — registrar também falhas rápidas de resolvers (21/12/2026)
+
+O baseline registrou 46 falhas em 48 requests `About`, porém o profiling por campo suprimia qualquer campo rápido (máximo abaixo de 250 ms e total abaixo de 1 s), inclusive quando havia erro. O resumo da operação mostrava o total de erros, mas não identificava o resolver.
+
+- Tsunagu commit `7ba149025b1f9eea03b339a5a12d8847a3e4a44f` altera o filtro para registrar campos com `failures > 0` independentemente da duração. Campos rápidos bem-sucedidos continuam suprimidos.
+- O registro permanece agregado e não inclui mensagem de erro, query, variáveis ou IDs/dados da biblioteca.
+- O teste `TestGraphFieldProfileLogsFastFailures` simula `Query.about` com falha em 15 ms e verifica tanto a presença de `operation=About field=Query.about` e `failures=1` quanto a ausência do texto interno da exceção.
+- Push CI `50734326441` e PR CI `50734334298` estavam em execução na atualização. Não considerar o commit validado até ambos terminarem.
+- Nenhuma alteração foi feita em `instance_id`, no schema GraphQL ou no comportamento de persistência. Nenhuma melhora de desempenho foi medida.
+- Próxima evidência: nova captura integrada Windows para verificar o resolver que falha e correlacionar o campo com os contadores do pool SQLite. Não pedir novamente os relatórios antigos já fornecidos.
