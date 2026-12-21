@@ -8,6 +8,7 @@
     sourceEntryId: string;
     chapterCount?: number;
     variant?: "default" | "overlay";
+    eager?: boolean;
   }
 
   let {
@@ -15,6 +16,7 @@
     sourceEntryId,
     chapterCount: initialChapterCount,
     variant = "default",
+    eager = false,
   }: Props = $props();
 
   type LoadState = "idle" | "loading" | "ready" | "unavailable";
@@ -34,7 +36,7 @@
       : null;
   });
 
-  async function loadInventory() {
+  async function loadInventory(priority: "background" | "interactive" = "interactive") {
     if (loadState !== "idle") return;
     if (!extensionId.trim() || !sourceEntryId.trim()) {
       loadState = "unavailable";
@@ -51,7 +53,7 @@
         extensionId,
         sourceEntryId,
         () => tsunagu.mangaInfo(extensionId, sourceEntryId, true),
-        { signal: controller.signal, priority: "interactive" },
+        { signal: controller.signal, priority },
       );
       if (requestGeneration !== generation || controller.signal.aborted) return;
 
@@ -75,9 +77,21 @@
     }
   }
 
-  function observeUserInterest(node: HTMLElement) {
+  function observeUserInterest(node: HTMLElement, loadVisibleCard: boolean) {
     const card = node.closest<HTMLElement>(".srchCard") ?? node.parentElement ?? node;
     let hoverTimer: ReturnType<typeof setTimeout> | null = null;
+    let visibilityObserver: IntersectionObserver | null = null;
+
+    // In migration mode, enrich cards entering the viewport without querying every off-screen result.
+    if (loadVisibleCard && typeof IntersectionObserver !== "undefined") {
+      visibilityObserver = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          visibilityObserver?.disconnect();
+          void loadInventory("background");
+        }
+      }, { rootMargin: "120px 0px" });
+      visibilityObserver.observe(card);
+    }
 
     const cancelHoverTimer = () => {
       if (hoverTimer === null) return;
@@ -107,6 +121,7 @@
     return {
       destroy() {
         cancelHoverTimer();
+        visibilityObserver?.disconnect();
         generation++;
         activeController?.abort();
         activeController = null;

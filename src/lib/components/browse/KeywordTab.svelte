@@ -946,6 +946,7 @@
                           sourceEntryId={m.sourceEntryId}
                           chapterCount={m.chapters?.totalCount}
                           variant="overlay"
+                          eager={migrationMode}
                         />
                       {/if}
                     </div>
