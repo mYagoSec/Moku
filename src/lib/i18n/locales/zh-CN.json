@@ -504,17 +504,26 @@
       "title": "最近动态"
     },
     "heatmap": {
-      "cellLabel_one": "{{count}} 阅读了 {{date}} 章或集",
-      "cellLabel_other": "{{count}} 阅读了 {{date}} 章或集",
+      "cellLabel_one": "{{date}} 阅读了 {{count}} 章",
+      "cellLabel_other": "{{date}} 阅读了 {{count}} 章",
       "daySat": "六",
       "daySun": "日",
       "dayThu": "四",
       "dayTue": "二",
       "less": "少",
       "more": "多",
-      "tipCount_one": "{{count}} 章/集 — {{date}}",
-      "tipCount_other": "{{count}} 章/集 — {{date}}",
-      "tipNothing": "无——{{date}}"
+      "tipCount_one": "{{count}} 章 — {{date}}",
+      "tipCount_other": "{{count}} 章 — {{date}}",
+      "tipNothing": "无——{{date}}",
+      "dayDetailsTitle": "{{date}} 的阅读记录",
+      "dayDetailsEmpty": "这一天没有保存阅读会话。",
+      "dayDetailsLegacy": "有 {{count}} 章仅保存了每日总数，没有作品详情。",
+      "dayDetailsPartial": "另有 {{count}} 章没有对应的作品详情。",
+      "dayDetailsLoadError": "无法加载阅读详情。",
+      "dayDetailsSeries_one": "{{count}} 部作品",
+      "dayDetailsSeries_other": "{{count}} 部作品",
+      "seriesChapters_one": "{{count}} 章",
+      "seriesChapters_other": "{{count}} 章"
     },
     "hero": {
       "allChapters": "全部章节",

@@ -11,12 +11,14 @@
   import HeroSlotPicker  from '#lib/components/home/HeroSlotPicker.svelte'
   import ActivityFeed    from '#lib/components/home/ActivityFeed.svelte'
   import ActivityHeatmap from '#lib/components/home/ActivityHeatmap.svelte'
+  import ActivityDayDetail from '#lib/components/home/ActivityDayDetail.svelte'
   import StatsGrid       from '#lib/components/home/StatsGrid.svelte'
   import { Clock } from 'phosphor-svelte'
   import type { Manga, Chapter } from '#lib/types/index.ts'
   import { t } from '#lib/i18n/index.svelte.ts'
 
   const TOTAL_SLOTS = 4
+  let selectedActivityDate = $state<string | null>(null)
 
   interface HeroSlot {
     kind: 'continue' | 'pinned' | 'empty'
@@ -200,7 +202,7 @@
         <div class="col-divider"></div>
         <div class="activity-panel">
           <span class="panel-label"><Clock size={10} weight="bold" /> {t('home.activity')}</span>
-          <ActivityHeatmap dailyReadCounts={historyState.dailyReadCounts} />
+          <ActivityHeatmap dailyReadCounts={historyState.dailyReadCounts} onselectdate={(date) => selectedActivityDate = date} />
         </div>
       </div>
 
@@ -212,6 +214,18 @@
     </div>
   </div>
 </div>
+
+{#if selectedActivityDate}
+  <ActivityDayDetail
+    date={selectedActivityDate}
+    chapterCount={historyState.dailyReadCounts[selectedActivityDate] ?? 0}
+    onclose={() => selectedActivityDate = null}
+    onopenchapter={(mangaId, chapterId) => {
+      selectedActivityDate = null
+      goto(`/media/${encodeURIComponent(mangaId)}/${encodeURIComponent(chapterId)}`)
+    }}
+  />
+{/if}
 
 {#if pickerOpen && pickerSlotIndex !== null}
   <HeroSlotPicker

@@ -1,6 +1,7 @@
 import { gql, baseUrl } from './gql'
 import { authHeaders } from '#lib/state/auth.svelte.ts'
 import type { ReadSession, ReadingStats, MediaKind } from '#lib/types/history.ts'
+import { localDayRange } from '#lib/components/home/activityDay.ts'
 
 const SESSION_FIELDS = `id startPage endPage startedAt endedAt durationMs chapters
 	media { id title thumbnailUrl contentType }
@@ -73,13 +74,18 @@ export function historyUnsupported(e: unknown): boolean {
 }
 
 export const history = {
-	async readingSessions(limit = 1000, mediaId?: string): Promise<ReadSession[]> {
+	async readingSessions(limit = 1000, mediaId?: string, after?: string, before?: string, countedOnly = false): Promise<ReadSession[]> {
 		const data = await gql<{ readingSessions: SessionRow[] }>(
-			`query ReadingSessions($limit: Int, $mediaId: ID) { readingSessions(limit: $limit, mediaId: $mediaId) { ${SESSION_FIELDS} } }`,
-			{ limit, mediaId: mediaId ?? null },
+			`query ReadingSessions($limit: Int, $before: Time, $after: Time, $mediaId: ID, $countedOnly: Boolean) { readingSessions(limit: $limit, before: $before, after: $after, mediaId: $mediaId, countedOnly: $countedOnly) { ${SESSION_FIELDS} } }`,
+			{ limit, before: before ?? null, after: after ?? null, mediaId: mediaId ?? null, countedOnly: countedOnly || null },
 			baseUrl(),
 		)
 		return data.readingSessions.map(toSession)
+	},
+
+	async readingSessionsForDay(date: string): Promise<ReadSession[]> {
+		const { after, before } = localDayRange(date)
+		return this.readingSessions(1000, undefined, after, before, true)
 	},
 
 	async readingStats(timeZone: string): Promise<ReadingStatsResult> {

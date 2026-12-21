@@ -4,8 +4,10 @@
   import { calculateHomeHeatmapLayout, homeZoomCompensation } from '#lib/components/home/homeZoom.ts'
   let {
     dailyReadCounts,
+    onselectdate,
   }: {
     dailyReadCounts: Record<string, number>
+    onselectdate?: (date: string) => void
   } = $props()
 
   const cap = $derived.by(() => {
@@ -143,9 +145,12 @@
         <div class="week-col">
           {#each week as cell}
             <button
+              type="button"
               class="cell intensity-{intensity(cell.count)}"
               class:cell-today={cell.isToday}
               class:cell-future={cell.isFuture}
+              disabled={cell.isFuture}
+              onclick={() => onselectdate?.(cell.dateStr)}
               onmouseover={(e) => showTip(e, cell)}
               onmouseleave={hideTip}
               onfocus={(e) => showTip(e, cell)}
