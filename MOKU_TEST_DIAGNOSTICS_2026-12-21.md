@@ -164,3 +164,10 @@
 - Windows Test Installer #26 `50829998901` estava sem artifact e apontado a Moku `dff04b62`; não contém o Popular batch-size 8 nem inventário de capítulos para migração. O candidato atual é #27.
 - Tsunagu CI #648 `50830349838` está concluído success nos dois jobs: backend build/vet/test/cross-compile e sandbox Gradle.
 - O build #27 fixa o código Tsunagu em `57f6e050`; o Tsunagu HEAD posterior `c706e505` contém apenas atualização documental e a PR #1 continua aberta draft.
+
+## Fechamento CI de código — Moku #614 (21/12/2026)
+
+- Moku run `50832681540` (#614), commit `38909d13`: **completed/success**. Svelte/TypeScript diagnostics, interface translations, unit tests e production frontend build passaram (13/13 steps no job).
+- Moku Windows Test Installer `50832681517` (#27) ainda estava in_progress, na etapa Install Rust, sem artifact na última consulta. Build usa Moku commit `38909d13` e Tsunagu pin `57f6e050`.
+- Tsunagu CI #648 `50830349838` terminou success em backend e sandbox.
+- Próximo passo: concluir build #27, verificar artifact e testar o instalador no diretório Moku Test isolado. Não inferir resultado de runtime a partir do CI.
