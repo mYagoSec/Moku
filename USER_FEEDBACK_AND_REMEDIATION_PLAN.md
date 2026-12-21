@@ -264,3 +264,9 @@ O profiler graphql_operation_perf agora inclui conexões abertas/em uso/ociosas 
 A auditoria confirmou que `LIST_ITEM_FIELDS` solicita `downloadFolderPath` para `Library` e `OrphanedDownloads`. Na listagem, a tela usa o caminho na ação de abrir a pasta; o DataLoader executa três SELECTs separados por lote (manga/novel/anime). A ficha também pede o campo, então a correção — caso os tempos justifiquem — é uma consulta dedicada sob demanda, não remover o campo indiscriminadamente.
 
 **Decisão:** aguardar `graphql_loader_perf` e `graphql_field_perf` da próxima sessão integrada. Não implementar antes de medir; preservar a ação do menu e a ficha. Nenhuma aceleração foi medida nesta auditoria.
+
+## 22. Comparação upstream da Biblioteca — sem cherry-pick aplicável (21/12/2026)
+
+Comparados `moku-project/Moku` `98fb0ae` e `moku-project/Tsunagu` `9e5b0d7` nos caminhos `library.ts`, `loaders.go` e `QueryLibrary`. O Moku upstream continua solicitando `downloadFolderPath` na lista; o Tsunagu upstream continua resolvendo-o com três SELECTs por tipo. A query da Biblioteca mantém count + ID page + hydration. As novidades adicionais de tempo/bookmarks no frontend não tratam a causa do atraso e não foram importadas.
+
+**Decisão:** nenhuma mudança upstream acionável para este gargalo. Preservar os profilers e aguardar dados de `graphql_loader_perf` / `library_sql_perf` na próxima sessão. Não fazer cherry-pick ou merge geral; branches `main` e upstreams permanecem intocados.
