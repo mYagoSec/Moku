@@ -1116,6 +1116,7 @@
     "storageFullBody": "Browser storage is full. The import keeps going, but if you close it now it can't be resumed."
   },
   "media": {
+    "animeDisabled": "Anime playback isn't included in this Moku build.",
     "chapterPicker": {
       "empty": "No matching chapters",
       "filter": "Filter chapters",

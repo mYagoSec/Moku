@@ -691,6 +691,7 @@
     }
   },
   "media": {
+    "animeDisabled": "此版本的 Moku 不包含动画播放功能。",
     "chapterPicker": {
       "empty": "没有匹配的章节",
       "filter": "筛选章节",

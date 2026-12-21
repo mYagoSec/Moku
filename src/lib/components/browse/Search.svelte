@@ -86,9 +86,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   ));
   const allSources = $derived(orderSourcesByGlobalLanguage(
     filterSourcesByGlobalLanguages(
-      contentTypeFilter === "all"
-        ? allSourcesRaw
-        : allSourcesRaw.filter((s) => s.contentType === contentTypeFilter),
+      allSourcesRaw.filter((s) => s.contentType !== "ANIME" && (contentTypeFilter === "all" || s.contentType === contentTypeFilter)),
       globalSourceLanguages.enabledExtensionLangs,
     ),
     globalSourceLanguages.extensionLanguageOrder,

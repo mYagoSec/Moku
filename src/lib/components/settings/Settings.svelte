@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte'
-  import { X, Book, FilmSlate, Image, Sliders, Info, Keyboard, Gear, HardDrives, PaintBrush, Robot, Bug, Broadcast, Database, LockKey, ArrowsClockwise } from 'phosphor-svelte'
+  import { X, Book, Image, Sliders, Info, Keyboard, Gear, HardDrives, PaintBrush, Robot, Bug, Broadcast, Database, LockKey, ArrowsClockwise } from 'phosphor-svelte'
   import { settingsState, updateSettings } from '#lib/state/settings.svelte.ts'
   import { app } from '#lib/state/app.svelte.ts'
   import { eventToKeybind } from '#lib/core/keybinds/keybindEngine.ts'
@@ -13,7 +13,6 @@
   import GeneralSettings     from './sections/GeneralSettings.svelte'
   import AppearanceSettings  from './sections/AppearanceSettings.svelte'
   import ReaderSettings      from './sections/ReaderSettings.svelte'
-  import PlayerSettings      from './sections/PlayerSettings.svelte'
   import LibrarySettings     from './sections/LibrarySettings.svelte'
   import AutomationSettings  from './sections/AutomationSettings.svelte'
   import PerformanceSettings from './sections/PerformanceSettings.svelte'
@@ -33,12 +32,11 @@
   interface Props { onclose?: () => void; onOpenThemeEditor?: (id?: string | null) => void }
   let { onclose, onOpenThemeEditor }: Props = $props()
 
-  type Tab = 'general'|'appearance'|'reader'|'player'|'library'|'automation'|'tracking'|'performance'|'keybinds'|'storage'|'sync'|'server'|'auth'|'about'
+  type Tab = 'general'|'appearance'|'reader'|'library'|'automation'|'tracking'|'performance'|'keybinds'|'storage'|'sync'|'server'|'auth'|'about'
   const TABS: { id: Tab; label: MessageKey; icon: any }[] = [
     { id: 'general',     label: 'settings.shell.tabGeneral',     icon: Gear        },
     { id: 'appearance',  label: 'settings.shell.tabAppearance',  icon: PaintBrush  },
     { id: 'reader',      label: 'settings.shell.tabReader',      icon: Book        },
-    { id: 'player',      label: 'settings.shell.tabPlayer',      icon: FilmSlate   },
     { id: 'library',     label: 'settings.shell.tabLibrary',     icon: Image       },
     { id: 'automation',  label: 'settings.shell.tabAutomation',  icon: Robot       },
     { id: 'tracking',    label: 'settings.shell.tabTracking',    icon: Broadcast   },
@@ -195,8 +193,6 @@
           <AppearanceSettings {selectOpen} {closingSelect} {toggleSelect} {anims} {onOpenThemeEditor} />
         {:else if tab === 'reader'}
           <ReaderSettings {selectOpen} {closingSelect} {toggleSelect} {registerTrigger} {getTrigger} {selectPortal} {anims} />
-        {:else if tab === 'player'}
-          <PlayerSettings />
         {:else if tab === 'library'}
           <LibrarySettings {selectOpen} {closingSelect} {toggleSelect} {registerTrigger} {getTrigger} {selectPortal} {anims} />
           <FoldersSettings />
