@@ -202,3 +202,22 @@
 - Coletar Session Performance JSON e Backend Log juntos na rodada final integrada, se necessários para explicar Popular/ficha; não pedir arquivos para cada commit.
 - Último teste real permanece c36e365: biblioteca/capas/leitura funcionaram nos títulos testados; um título lento isolado; Popular ainda incompleto. Não generalizar nem declarar regressões antigas universalmente resolvidas.
 - Manter PROJECT_CONTEXT.md e este diagnóstico byte a byte idênticos entre Moku e Tsunagu. Preservar perfil original, cover_override, cover_path, cover_local_path, URLs, identidade e progresso.
+## Bloco funcional integrado — leitor, seek e cache/proveniência de capas (21/12/2026)
+
+### Moku
+- A auditoria confirmou que ReaderState.activeChapterList já é alias da lista de fonte; o sort visual da Biblioteca não foi confirmado como causa do salto de capítulo.
+- 485977b8: long-strip usa loader partilhado getPagesForChapter (inclui PDF), cancela append stale e revalida mídia/capítulo/último chunk/próximo capítulo antes de anexar.
+- cf6d60f6: pointer seek é descartado quando capítulo/layout/inventário muda durante o arraste. O click nativo permanece consumido. Testes de regressão adicionados.
+- Moku Validation #618 (50869344199) e #619 (50870716073) terminaram success.
+
+### Tsunagu
+- eaf044ce: lock por media ID e CAS do snapshot da capa antes de persistir cover_local_path; alteração do source cover invalida cache do proxy sem tocar override.
+- CI #650 (50867608310) encontrou placeholder mismatch em UpdateSourcelessMedia; corrigido em 4dea428f com query fonte e código gerado alinhados. CI push #652 terminou success.
+- 2b49df85: renova cover_path metadata somente quando o path anterior era vazio/metadata; invalida apenas arquivo descartável padrão do proxy. Preserva arquivo importado moku-*, capa explícita de fonte e override do usuário.
+- PR CI #655 (50869158269) e push CI #654 (50869148812) terminaram success no head 2b49df8, incluindo backend/cross-compile e sandbox.
+
+### Setup integrado #28
+- Workflow Moku commit 810df29f0a189afd58abb07eafbc1870f164a641 atualiza o pin Tsunagu para 2b49df858754d14a38e9929ca5cd04e9eaa09d40.
+- Windows Installer #28 (50870716123): checkouts Moku/Tsunagu, toolchains Go/Rust/Node/pnpm, dependências frontend, compilação Go Tsunagu, Java 21, Gradle, sandbox JAR e validação do runtime Java terminaram success. Build isolated Windows desktop app ainda estava in progress no checkpoint; nenhum artifact publicado.
+- Moku Validation #619 terminou success. O Moku funcional do candidato é cf6d60f; o pin Tsunagu é 2b49df8. Confirmar SHAs nos logs após o build terminar.
+- Ainda não houve teste manual/runtime do candidato. Não declarar ganho de velocidade só por CI.
