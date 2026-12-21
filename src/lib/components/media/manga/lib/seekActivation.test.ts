@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SeekActivationGuard } from "#lib/components/media/manga/lib/seekActivation.ts";
+import { resolveSeekReleaseSlot, SeekActivationGuard } from "#lib/components/media/manga/lib/seekActivation.ts";
 
 test("the native click after pointer-up is consumed instead of seeking twice", () => {
   const guard = new SeekActivationGuard();
@@ -33,4 +33,16 @@ test("a cancelled gesture can clear its pending click guard", () => {
   guard.clearClickPending();
 
   assert.equal(guard.consumeClick(), false);
+});
+
+test("the segment under the pointer at release wins over a stale hover segment", () => {
+  assert.equal(resolveSeekReleaseSlot(20, 15), 20);
+});
+
+test("drag release outside the bar keeps the last hovered segment", () => {
+  assert.equal(resolveSeekReleaseSlot(null, 15), 15);
+});
+
+test("release without a segment or hover target does not seek", () => {
+  assert.equal(resolveSeekReleaseSlot(null, null), null);
 });
