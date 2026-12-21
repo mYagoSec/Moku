@@ -70,14 +70,12 @@ Não reimplementar recursos já existentes sem primeiro auditar o código atual.
 ## 6. Estado verificado dos forks em 20/12/2026
 
 - Branches ativas: `work/windows-desktop` nos dois forks.
-- Últimos commits de código antes da sincronização documental:
-  - Moku: `20ebd70343f0a637410b49f1d5651ffd66c1473f`; Actions Desktop Validation run `50702632236` **success**.
-  - Tsunagu: `f99da2cbf9659ff0299af1b095b884e4b0285dce`; Actions push run `50702927928` e PR run `50702934617` **success**, incluindo backend build/vet/test, cross-compile e sandbox.
-- Commits documentais atuais (antes desta atualização): Moku `0beffb4aa6dbdd87f6b9fe9e62f1d6147e27a5a8`; Tsunagu `e4eabe4294c30dbd51cf6d358de163302c2679cb`. Os dois `PROJECT_CONTEXT.md` usam o mesmo blob Git.
-- Moku documentação passou no Actions run `50703458243`. A validação de PR para o commit documental do Tsunagu `50703469072` ainda estava em execução na última consulta.
+- Moku: HEAD `51bf9895a4df4b95e335dafbd3333db45f865e0a`. A validação Desktop do commit de código `20ebd70343f0a637410b49f1d5651ffd66c1473f` passou no Actions run `50702632236`; a validação documental mais recente, run `50703943979`, também passou.
+- Tsunagu: HEAD atual `4c1eb0265188b09e261f4979eda845d16354e15d`. O commit `5289ba0a3c5b86e9597f6d879d538d1176dc7a1b` passou integralmente nos Actions push `50706245161` e PR `50706251810` (backend build/vet/test, cross-compile e sandbox). A camada posterior de diagnóstico de origem de capas e o teste de privacidade estão no HEAD `4c1eb02`; seus Actions push `50707603029` e PR `50707607047` ainda estavam em execução na última verificação.
+- A validação documental anterior do Tsunagu, run `50703951665`, passou. As cópias ativas do `PROJECT_CONTEXT.md` tinham o mesmo blob Git antes desta nova sincronização.
 - A PR #1 do Tsunagu permanece aberta, draft, base `main`, sem merge.
 - Não foi gerado Setup #19. A validação integrada/manual no Windows e os benchmarks equivalentes continuam pendentes; CI de código não equivale a aceite funcional do Test #18.
-- Detalhes das alterações recentes e próximos passos estão na seção 13.
+- Detalhes das alterações e da instrumentação recente estão na seção 14.
 
 ## 7. Regressões do Moku Test #18 — feedback do usuário
 
@@ -147,14 +145,15 @@ Critérios gerais: nenhuma falha silenciosa, nenhum resultado inventado, nenhuma
 
 ## 11. Próxima tarefa exata
 
-Fazer a próxima validação integrada no Windows com a branch atual, sem tocar nos dados originais do Suwayomi. Capturar o Backend Log e os novos `Session performance measurements`; usar os registros `graphql_field_perf operation=Library` para identificar os resolvers/campos caros e separar o custo do resolver raiz de `Library` dos DataLoaders. Não remover campos da biblioteca sem evidência.
-
-Em paralelo:
-1. Identificar a origem dos `SQLITE_BUSY` e as transações/escritores que concorrem com Library e navegação.
-2. Medir o startup do sandbox e a recarga das 76 extensões por etapa, verificando se qualquer operação síncrona bloqueia a primeira UI útil.
-3. Rastrear a origem da URL de capa `https://127.0.0.1/media/...` até o produtor/persistência.
-4. Validar Popular/snapshots, busca, abertura da ficha, capítulos e seeking com os casos do Test #18.
-5. Comparar cache frio/quente com o baseline e manter cada resultado classificado como confirmado, hipótese ou ainda não medido.
+1. Confirmar CI final do HEAD Tsunagu `4c1eb02` nos workflows push/PR.
+2. Fazer a próxima validação integrada no Windows, sem tocar nos dados originais do Suwayomi. Capturar o Backend Log e novos `Session performance measurements`.
+3. Analisar os novos sinais:
+   - `library_sql_perf`: separar count, seleção de IDs e hidratação da query raiz;
+   - `graphql_field_perf` e `graphql_loader_perf`: localizar resolver/DataLoader e SELECT caro;
+   - `sqlite_tx_perf`, `sqlite_write_perf` e `repository_apply_perf`: identificar quem espera pelo lock e quem mantém transações longas;
+   - `cover_candidate_perf`: descobrir se a URL local antiga veio de `cover_override`, `media.cover_path` ou `metadata.cover_url`.
+4. Comparar cache frio/quente com o baseline de Test #18. Corrigir somente gargalos confirmados, preservando campos, dados e comportamentos.
+5. Validar Popular/snapshots, busca, abertura da ficha, capítulos e seeking com os casos relatados.
 
 Apenas depois de os critérios de aceite e a validação integrada passarem considerar novo Setup, sempre somente como Setup `.exe` isolado. Nenhum instalador #19 foi criado nesta rodada.
 
@@ -191,4 +190,30 @@ Apenas depois de os critérios de aceite e a validação integrada passarem cons
 - As mudanças passam pelos testes/CI indicados, mas ainda não foram validadas na sessão integrada do usuário no Windows. Nenhuma melhoria de desempenho real foi quantificada antes/depois ainda.
 - Continuam pendentes: causa dos requests de Library de até 181 s, origem dos locks SQLite, startup/reload do sandbox (~180 s/76 extensões), URL HTTPS de capa localhost e validação manual de busca, Popular, ficha, leitor e seeking.
 - Nenhuma instalação/Setup #19 foi gerada. Não alterar nem usar os dados reais do Suwayomi durante os testes.
+
+## 14. Instrumentação pós-Test #18 e investigação de capas (20/12/2026)
+
+### Tsunagu — medições SQL/SQLite adicionadas
+
+- `7354a101e6d35ea9d964f24843ba8db5a3ccb001` — `library_sql_perf` em `QueryLibrary`: mede separadamente contagem, página de IDs e hidratação, além do total/offset/limit/sort/filtros. Logs só aparecem quando a operação/etapa passa dos limites de lentidão.
+- `cb9bbac2f1af2e3c39ce450c13706d09d22abe47` — `sqlite_tx_perf subsystem=titles`: mede aquisição do `BeginTx`, corpo e commit para `ForSources`, `Attach`, `SetActive`, `Reorder`, `Detach`, `Split` e `Merge`.
+- `10a240d00aabc440a27d35e6cd1c3fc80b45fbef` — instrumenta transações de Moku Sync, compactação, sincronização de capítulos por fonte e claim da fila de downloads.
+- `032b76d08afe1faf49a98f8283957e248f4cfa46` — `graphql_loader_perf` para SELECTs em lote usados por Library/OrphanedDownloads: ChapterCount, UnreadCount, DownloadedCount, BookmarkedCount, Tags, Genres, Folders, NextUnread, LatestChapter, Extension, TrackLinks, MetadataLink e DownloadFolderPath (manga/novel/anime). Registra operação, loader, quantidade de IDs, duração e status; só para erros ou consultas >=100 ms.
+- Os dois commits anteriores de instrumentação herdaram chamadas de `Engine.write` com a assinatura antiga; os primeiros Actions falharam por compilação. `59c2a9fd7ff632403570e4870a4dd61b7cf3663b` atualizou os chamadores restantes (`serve_exchange`, `apply_peer_exchange`, `project_pending`). O Actions push `50705815261` passou integralmente, incluindo backend, cross-compile e sandbox.
+- `5289ba0a3c5b86e9597f6d879d538d1176dc7a1b` — `repository_apply_perf`: por repositório, mede soma/máximo dos `UpsertExtension`, quantidade de upserts >=100 ms, `TouchRepositorySync`, total e status. Isso detalha a antiga etapa agregada `apply_indexes`.
+- Actions push `50706245161` e PR `50706251810` para `5289ba0`: **success completo** (backend build/vet/test, cross-compile e sandbox).
+
+### Tsunagu — identificação da origem das capas
+
+- `a495bffebbedeb333dcffae19ba3235bdd12faa1` — `cover_candidate_perf` mede tentativas lentas/falhas do proxy, diferenciando `cover_override`, `media.cover_path` e `metadata.cover_url`. Registra esquema e host, não a URL completa.
+- `4c1eb0265188b09e261f4979eda845d16354e15d` — adiciona teste de que o log não expõe caminho, credenciais ou parâmetros e de que sucesso rápido não gera log. Actions push `50707603029` e PR `50707607047` ainda estavam em execução na última verificação.
+- O servidor Tsunagu registra rotas de capa em `/proxy/cover/`, `/proxy/cover/remote/` e `/proxy/img/`; não há rota `/media/`.
+- O importador Mihon/Tachiyomi copia o `ThumbnailUrl` do backup para `media.cover_path` e `media_sources.cover_url` em certos caminhos, inclusive quando a extensão está indisponível. Portanto, um backup com URL local antiga como `https://127.0.0.1/media/...` pode preservar uma referência não portátil.
+- No Moku, uma preferência persistida `mangaPrefs[mediaId].coverUrl` também pode substituir a miniatura atual. Ainda não está provado que qualquer uma dessas origens foi a origem da URL do Test #18. Não apagar nem reescrever preferências/URLs antigas sem rastrear o campo no log novo.
+
+### Limites e próxima evidência necessária
+
+- A query da Biblioteca do Moku não seleciona `Media.chapters`; não atribuir o atraso de Library a sync remoto de capítulos sem evidência.
+- Ainda não há medição equivalente antes/depois nem confirmação de que Library, SQLite, startup ou capas ficaram mais rápidos. Os novos logs são instrumentação para localizar a causa, não prova de melhoria.
+- A próxima sessão integrada no Windows deve preservar os dados originais, reproduzir os caminhos de Library/Search/Popular/leitor e entregar Backend Log + Session performance measurements para análise. Nenhum Setup #19 foi gerado.
 
