@@ -763,3 +763,9 @@ O usuário confirmou que as fontes/obras de novels passaram a aparecer/carregar 
 - Entrega disponível como executável extraído do ZIP do Actions; o ZIP original não é um pacote portátil e não deve ser apresentado como tal.
 - **Ainda não há validação de runtime**. Próximo passo é o usuário instalar Moku Test em diretório/perfil isolado e testar Popular, migração, biblioteca, capas e leitor. Coletar Session Performance JSON + Backend Log da mesma sessão. Nunca sobrescrever o perfil/banco principal e nunca afirmar melhora de performance sem comparação de runtime.
 - Aviso técnico não bloqueante: algumas actions GitHub ainda declaram Node.js 20 e foram executadas sob Node.js 24 no runner. Rever versions em tarefa separada.
+
+
+### Precauções de instalação e execução do Moku Test
+- Dados separados foram verificados no código: identificador Tauri `io.github.MokuProject.Moku.Test`, backend data dir em `app_config_dir()` no build MOKU_TEST_BUILD e armazenamento Moku em `app_data_dir()`.
+- Ainda não há isolamento do IPC/portas de execução: ambos usam IPC TCP `47823`/handshake `MOKU:1` e portas de backend locais padrão. Não executar os dois simultaneamente.
+- O hook NSIS usa `taskkill /F` nos nomes genéricos `Moku.exe` e `tsunagu.exe`. Antes de instalar, atualizar ou desinstalar Moku Test, encerrar o Moku normal graciosamente pela bandeja e aguardar que ambos os processos terminem. Não deixar gravações, migração ou downloads em andamento. Para regressar ao app normal, fechar Moku Test primeiro.
