@@ -662,3 +662,36 @@ O usuário confirmou que as fontes/obras de novels passaram a aparecer/carregar 
 - Artifact `17442606197` contains one standalone Setup `Moku Test_0.16.0_x64-setup.exe`; 124,938,917 bytes; SHA-256 `1b1b1bd8311269c1342c6644eb5eb57552e3ae1e2c0db99382e5a5cd8addf031`. ZIP artifact 124,674,816 bytes, SHA-256 `0aa1b667be473cc2b27e40e0fb7c95c5afdadd8addc292785e54950dc44715e3`. Integrity test passed, one exe only, MZ/PE header validated.
 - Build is a test candidate, not production release. The existing desktop shortcut for isolated Moku Test can continue using the same isolated copy because the test app identity/data-dir convention was not changed. Close normal Moku/Tsunagu before opening Test.
 - User validation still required: measure Popular first rows/covers and opening a saved Library quick preview vs an unsaved Popular preview. Also observe reader and cover mapping. Send Backend Log and Session Performance JSON from the same new test session if symptoms remain; CI does not confirm runtime performance.
+
+
+## 7. Atualização após o teste integrado e o bloco de melhorias (21/12/2026)
+
+### Retorno manual do Moku Test — candidato c36e365
+- Biblioteca abriu normalmente; as capas observadas estavam associadas às obras corretas.
+- O usuário conseguiu abrir capítulos e ler normalmente nas obras testadas. Uma obra isolada apresentou lentidão, sem repetição nas demais.
+- A regressão de capas e a regressão do leitor não foram reproduzidas nessa sessão. Classificação: **monitorar / runtime parcialmente validado**, não declarar correção universal.
+- Popular Now continuou lento e irregular: carregamento gradual, primeira fileira e parte da segunda preenchidas após espera, terceira fileira ainda ausente. O usuário não enviou novo Performance JSON nem Backend Log desta sessão; não há baseline comparável nem ganho medido.
+
+### Funcionalidades Moku incorporadas após o candidato c36e365
+- `87f93c6f`: migração usa a pesquisa global e idiomas habilitados; `a57c9809`: exclui a fonte ativa dos destinos globais de migração.
+- `8e0986f9`: unifica a gestão de membership/pastas da biblioteca, preservando a identidade da obra.
+- `dac57967`: pesquisa capas nas fontes globais habilitadas. O fluxo seleciona uma URL de imagem como override da obra atual; não deve trocar identidade, fonte ou capítulos.
+- `c8cee365`: heatmap anual de atividade compacto e opção de feed.
+- `ed892d6`: exportação de relatório de saúde e refinamento do feedback da pesquisa.
+- Os commits acima passaram pelos respectivos Moku Desktop Validation runs `50824810097`, `50825409709`, `50826225227`, `50826934143`, `50827658265` e `50828646634` (todos completed/success).
+
+### Ajuste de prioridade das capas no Popular
+- O código anterior atribuía `_priority > 0` aos primeiros 50 cards (`Math.max(0, 50 - i)`), enquanto `Thumbnail.svelte` converte qualquer valor positivo em `fetchpriority="high"`. Assim, até 50 imagens competiam pela prioridade alta, embora apenas as primeiras capas precisem ser priorizadas.
+- Moku commits `d63c4868` (helper `popularCoverPriority`, limite 8), `ffa95cf8` (testes de limite e índices inválidos) e `7b61ea51` (uso do helper na grade Popular). A mudança não reduz o número de imagens nem altera cache; limita somente a prioridade HTTP das primeiras oito capas. Ganho real ainda depende de medição no Windows.
+
+### Tsunagu e build Windows isolada
+- Tsunagu HEAD `57f6e050`: `CountChaptersByMediaIDs` passa a contar todos os registros de capítulo, incluindo números repetidos por scanlator e extras sem número; unread/progresso continua agrupando alternativas pelo número. Teste `TestChapterTotalsCountEveryRecordButUnreadStillGroupsByNumber` cobre o contrato.
+- Push CI `50825052126` e PR CI `50825065639` no Tsunagu HEAD `57f6e05`: completed/success em backend build/vet/test, cross-compile e sandbox Gradle.
+- Moku workflow `.github/workflows/windows-test-build.yml` atualizado em `dff04b62` para compilar backend e sandbox a partir do Tsunagu `57f6e050`, em vez do pin antigo `3278274`.
+- Windows Test Installer run `50829998901` no Moku commit `dff04b62`: **in_progress na última consulta**; consultar estado e artifact antes de distribuir. O último instalador concluído permanece o candidato isolado `c36e365` (artifact `17442606197`), já testado manualmente conforme acima.
+
+### Prioridades atuais
+1. Medir Popular no Windows, em cache frio e quente: primeira resposta da fonte, primeiro card, primeira capa, primeira/segunda/terceira fileira e tempo de preenchimento. A prioridade alta das capas foi limitada, mas ainda não há evidência de ganho.
+2. Validar em runtime as novas migração global, membership/pastas e busca global de capas, confirmando que escolher capa altera somente o override visual.
+3. Continuar monitorando ordem/identidade do leitor e mapeamento das capas; não limpar caches nem reescrever overrides/dados para contornar sintomas.
+4. Não usar CI verde como prova de velocidade ou validação funcional no Windows. Não distribuir build antes de confirmar o run atual e registrar o teste manual.
