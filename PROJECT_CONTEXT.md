@@ -413,3 +413,21 @@ Objetivo: dividir a demora entre o processo JVM, o bootstrap do runtime, a index
 - O teste existente de `keywordSearchPolicy` já verifica que `runKeywordTasks` nunca ultrapassa a concorrência configurada e deixa de agendar tarefas depois do cancelamento; o CI mais recente também valida o componente integrado.
 - HEAD atual de Moku após ajuste de formatação: `5276f236ad982b8ce929d070268183d14857c07e`; Actions push run `50727734209` estava **queued** no último checkpoint. O run `50727644692` foi iniciado no commit intermediário e não valida sozinho o HEAD mais novo.
 - Mudança de controle de carga; não afirmar redução medida no tempo de pesquisa até comparar uma nova sessão equivalente. Sem Setup #19 enquanto os outros critérios permanecem abertos.
+
+## 24. Priorizar a consulta principal da Biblioteca sobre os downloads órfãos (21/12/2026)
+
+### Diagnóstico
+- `loadLibrary()` iniciava `tsunagu.library()` e `tsunagu.orphanedDownloads()` em paralelo. A consulta auxiliar de órfãos usa a mesma seleção extensa da Biblioteca e aciona contagens/agregações de capítulos, downloads, fontes, metadados, tags, gêneros, pastas e localização dos arquivos.
+- A tela já publica a lista principal antes de aguardar o resultado auxiliar, mas o trabalho SQL secundário ainda competia com o request principal enquanto ele estava em execução. A primeira renderização era progressiva na UI, porém o consumo de SQLite não era priorizado da mesma forma.
+
+### Mudança no Moku
+- Commit `7748d3214396f2719516cbf609ad629312f381aa` — `perf(library): defer auxiliary work until primary publish`: altera `publishPrimaryBeforeAuxiliary` para receber uma factory de carregamento auxiliar, chamada somente após a resposta principal ser publicada.
+- Commit `c4a810cff28403e6f19a08347a73e9dd8672b5d4` — `test(library): cover deferred auxiliary scheduling`: testa que a factory auxiliar não inicia antes da publicação primária, não executa se a primária falha e que falhas auxiliares continuam sendo reportadas depois da publicação principal.
+- Commit `4522cfa44be3c515267afc2544e068efe012df80` — `perf(library): defer orphaned downloads after primary load`: move `orphanedDownloads` e a atualização de pastas para a fase auxiliar. Nenhum campo/dado foi removido; downloads órfãos continuam sendo adicionados à lista após a conclusão.
+- O carregamento auxiliar mantém seus próprios spans de performance; `library.load` continua medindo a operação completa.
+
+### Validação e limites
+- Moku CI push run `50728400081` concluiu **success**: diagnósticos Svelte/TypeScript, traduções, testes unitários e build de produção.
+- A alteração reduz a concorrência entre o request principal e o auxiliar, mas **ainda não há medição antes/depois no Windows** que quantifique o efeito no tempo de abertura da Biblioteca.
+- Próxima captura deverá comparar `graphql_operation_perf`/campos/Loaders e `library.load.primary` vs `library.load.auxiliary`; verificar que a lista aparece antes e que a aba Downloaded continua recebendo os órfãos.
+- Sem Setup #19 até o conjunto do Test #18 ser validado de ponta a ponta.
