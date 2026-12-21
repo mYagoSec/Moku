@@ -826,7 +826,7 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 - `indexV2URL` agora retorna erro contextual quando não consegue buscar `repo.json`, recebe HTTP diferente de 200, não consegue decodificar JSON ou não encontra `index_v2`. Cancelamento de contexto continua sendo propagado.
 - `FetchIndexContext` registra `index_v2 discovery failed (...); using the index as given` e preserva o fallback para o índice configurado. Se o próprio `index.pb` falhar, a mensagem de fallback já existente continua ativa. Nenhuma URL ou configuração persistida do usuário é modificada automaticamente.
 - Testes acrescentados: HTTP 503, JSON inválido, campo `index_v2` ausente e fallback bem-sucedido para o índice legado.
-- CI run `50753909234`: sandbox Gradle passou; backend build/vet/test passou; cross-compile ainda estava em andamento no momento desta atualização. Não marcar o run completo como success até o estado final do workflow.
+- CI run `50753909234`: completed/success; backend build/vet/test, cross-compile e sandbox Gradle terminaram com success.
 
 ### Moku — barras de rolagem visíveis
 
@@ -840,7 +840,7 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 - Commits: `8972f20a8142bff57bc88690ebaedaa3586fc34d` (fan-out compartilhado + helper/teste) e `30a6e323f70472e31d98e520c75af2bbb6b6d709` (import explícito do helper).
 - Antes, cada lote de até 20 fontes era dividido em grupos sequenciais de quatro; o próximo grupo só começava quando todas as fontes do grupo atual terminavam. Uma fonte lenta podia deixar trabalhadores ociosos e atrasar o início das demais.
 - Agora um único `runConcurrent(batch, ...)` mantém o limite existente de quatro workers e distribui o lote todo. Cada fonte concluída registra o checkpoint e pode revelar um primeiro resultado sem esperar a fonte mais lenta. Quando o lote termina, os resultados restantes são unidos em round-robin. Limite de concorrência, paginação por fonte, deduplicação e checkpoints de retomada foram preservados.
-- Helper puro `interleavePopularFirstResults` + teste de progressividade/fairness adicionados. O CI do commit final `30a6e32` estava aguardando fila; run `50754822930` é o workflow correto para validar esse HEAD. O run anterior `50754789828` no commit intermediário foi cancelado quando o novo commit foi enviado; não é falha funcional.
+- Helper puro `interleavePopularFirstResults` + teste de progressividade/fairness adicionados. CI run `50754822930` completou com success no HEAD funcional `30a6e32`. O run anterior `50754789828` no commit intermediário foi cancelado quando o novo commit foi enviado; não é falha funcional.
 
 ### Estado e limites
 
@@ -852,7 +852,7 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 
 ### Próxima sequência
 
-1. Concluir e inspecionar CI run `50753909234` (Tsunagu) e `50754822930` (Moku); corrigir qualquer falha real antes de considerar as mudanças validadas.
+1. CI runs `50753909234` (Tsunagu) e `50754822930` (Moku) completaram com success, incluindo backend build/vet/test, cross-compile, Gradle, Svelte/TypeScript, i18n, testes e build de produção.
 2. Fazer o próximo ciclo integrado de teste no Windows sem gerar Setup prematuramente; comparar Popular com a sessão de baseline, incluindo primeira resposta útil e conclusão do lote.
 3. Conferir visualmente as barras de rolagem em Search/Popular, busca por fonte, Tags, Extensões, Downloads e Recent; verificar que a Biblioteca mantém o aspecto atual.
 4. Continuar o gargalo Library primário com o profiling já presente (SQL, loaders, waits SQLite) quando houver nova captura disponível; não exigir outro arquivo da sessão anterior.
