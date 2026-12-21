@@ -43,7 +43,7 @@ Preservar recursos já implementados, filtros nativos e resultados entre fontes.
 1. Trabalhar somente nos dois forks e na branch correta; conferir HEAD/CI antes de escrever.
 2. Antes de qualquer nova sessão, ler este arquivo e o README de ambos os repositórios. Ler o plano ativo de feedback do Moku quando houver trabalho de regressão; não carregar o arquivo de histórico inteiro rotineiramente.
 3. Trabalhar em blocos coerentes e substanciais. Agrupar correções relacionadas, não fragmentar artificialmente em alterações minúsculas nem exigir que o usuário escreva “continue” repetidamente.
-4. Não pedir informações/logs já fornecidos. O relatório de métricas e o Backend Log do teste #18 já foram recebidos; não pedir reenvio.
+4. Não pedir informações já fornecidas. O Measurement JSON do Moku Test #18 já foi recebido; o Backend Log disponível é apenas um trecho parcial. Não pedir o JSON novamente; solicitar somente o Copy all integral do Backend Log se ainda estiver pendente.
 5. Distinguir causa confirmada, hipótese e sintoma. Inspecionar código e reproduzir/regredir antes de afirmar causalidade.
 6. Testar mudanças com os testes relevantes, typecheck/lint/build/CI aplicáveis. Relatar claramente o que passou e o que ainda depende de teste manual no Windows.
 7. Não sacrificar dados, recursos ou integridade para ganhar velocidade. Não fazer refatoração ampla sem evidência.
@@ -69,19 +69,21 @@ Não reimplementar recursos já existentes sem primeiro auditar o código atual.
 
 ## 6. Estado verificado dos forks em 21/12/2026
 
-- Branches de desenvolvimento: `work/windows-desktop` nos dois forks.
+- Branches de desenvolvimento: `work/windows-desktop` nos dois forks; `main` e upstreams não foram alterados.
 - Moku:
-  - HEAD documental atual: `a169e5f420b861e4c5d18dd3acaee5fecb235453`; o último HEAD de código é `5a5b9c7c05537a0718a9a1244e072fa00a17f5d2`.
-  - GitHub Actions Moku Desktop Validation, run `50735415041` no HEAD `a169e5f4`: **success**. Diagnósticos Svelte/TypeScript, checagem de traduções, unit tests e build frontend passaram.
+  - HEAD de código desta sessão: `5ff236b202443866dcc2443feb3508fc02860e51` (`fix(extensions): define snapshot cache default TTL`), precedido pelos commits `080fa137` (consulta leve/cache compartilhado) e `719c96e` (separação do cache puro para testes).
+  - Moku Action run 50750673890 no HEAD `5ff236b`: completed/success; Svelte/TS=success, i18n=success, testes=success, build=success.
+  - O run anterior `50750281932` falhou porque o teste importava o barrel Tsunagu e o Node não resolvia um import interno sem extensão; correção em `719c96e`.
+  - O run `50750527401` falhou porque `SNAPSHOT_TTL_MS` não havia sido movido ao novo módulo puro; correção em `5ff236b`.
+  - O último run anterior ao bloco, `50748722171`, concluiu success.
 - Tsunagu:
-  - HEAD documental atual: `fe43677edd4c9c8d9945e547a51a8d2147af22f2`; commit funcional: `7ba149025b1f9eea03b339a5a12d8847a3e4a44f` — `fix(perf): log fast GraphQL resolver failures`.
-  - Push run `50734326441` no commit funcional `7ba1490`: **success completo** em backend build/vet/test, cross-compile Windows/macOS/Linux amd64/arm64 e sandbox/Gradle.
-  - PR run `50735429054` no HEAD documental `fe43677`: **success completo** em backend build/vet/test, cross-compile e sandbox/Gradle. O PR run anterior `50735076936` também concluiu success.
-  - Run PR intermediário `50733035638` falhou no teste Gradle `ExtensionRegistryLifecycleTest.failedLazyLoadReleasesItsLockForAlreadyQueuedCallers`; o job backend passou. Os runs posteriores, incluindo o push do commit funcional e a PR final, concluíram success. Tratar como falha intermitente não reproduzida; não alterar o teste sem nova falha.
-- Os dois `PROJECT_CONTEXT.md` continuam byte a byte idênticos.
-- Tsunagu PR #1 permanece aberta, draft, base `main`, head `work/windows-desktop`; é validation-only e **não deve ser mesclada**.
-- Nenhum Setup #19 foi gerado. A validação integrada/manual no Windows e benchmarks equivalentes seguem pendentes. CI de código não equivale ao aceite funcional do Test #18.
-- Não houve mudança nos dados/banco originais do Suwayomi, upstreams ou branches `main`.
+  - HEAD atual: `d8c7b437cdf0cd5d29e318a00fdbad45dab35193`; último commit funcional citado no handoff: `7ba149025b1f9eea03b339a5a12d8847a3e4a44f`.
+  - PR run `50748722536` no HEAD `d8c7b437`: **success completo** em backend build/vet/test, cross-compile e sandbox/Gradle.
+  - Nenhum código do Tsunagu foi alterado nesta etapa; a PR #1 continua validação-only.
+- Comparação `main...work/windows-desktop` antes desta atualização documental: Moku **641 commits ahead / 0 behind**; Tsunagu **519 ahead / 0 behind**.
+- Os dois `PROJECT_CONTEXT.md` eram byte a byte idênticos antes desta atualização; a mesma versão será gravada em ambos.
+- Tsunagu PR #1 permanece aberta, draft, base `main`, head `work/windows-desktop`; **não mesclar**.
+- Nenhum Setup #19 foi gerado. Teste manual integrado no Windows e medições equivalentes continuam pendentes.
 
 ## 7. Regressões do Moku Test #18 — feedback do usuário
 
@@ -728,4 +730,42 @@ Não é necessário capturar centenas de linhas Operational uma a uma. Atualment
 
 ### Instrução operacional para o próximo chat
 
-Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku, a próxima resposta deve ser direta: solicitar o Backend Log integral pendente, lembrar que o Measurement JSON já está recebido e informar que o usuário pode mandar depois o resumo/Issues do Health Check das 494 entradas. Não fazer várias perguntas nem pedir para repetir a bateria de testes.
+Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
+1. Verificar o estado atualizado do Action Moku `50750673890` e confirmar se o build está concluído.
+2. Continuar em `work/windows-desktop`; não reverter a consulta leve/cache por causa dos dois erros já diagnosticados e corrigidos.
+3. Não pedir novamente o Measurement JSON; ele já foi recebido.
+4. Solicitar o Backend Log integral via Copy all da sessão 03:54 BRT apenas se o usuário ainda não o tiver enviado. O trecho atual é parcial.
+5. Aceitar depois o resumo All / Operational / Issues / Unchecked / Disabled e screenshots de Issues do Health Check de 494 variantes; não exigir screenshots de todas as fontes operational.
+6. Não gerar Setup #19 até medir e validar o conjunto integrado de correções.
+
+## 33. Consulta leve e snapshot compartilhado para as telas de Extensões (21/12/2026)
+
+### Problema e evidência
+
+- O Moku Test #18 mediu `extensions.library_counts` em aproximadamente 60,3 s. O código anterior executava `tsunagu.library()` em `Extensions.svelte` para calcular contagens e repetia a consulta completa ao abrir `ExtensionLibrary.svelte`.
+- `LIST_ITEM_FIELDS` usado pela Biblioteca principal inclui campos/resolvers que as telas de Extensões não exibem: descrição/status, contagem de capítulos, caminho de download, último capítulo, gêneros/tags, metadados, track links e pastas.
+- Não há evidência de corrupção ou perda de dados. O diagnóstico é de seleção GraphQL excessiva e duplicação de leitura na UI; a causa da latência restante na consulta primária da Biblioteca ainda exige o Backend Log integral.
+
+### Implementação no Moku
+
+- Commits: `080fa137962eb3a7d39b0aab61261f4c2461f334` (query leve e snapshot), `719c96eaa8c8761ec8c9760f2e21f3b9cc8ef91b` (isolamento do cache para testes Node) e `5ff236b202443866dcc2443feb3508fc02860e51` (constante default do TTL no módulo correto).
+- Novo método `tsunagu.extensionLibrary()` em `src/lib/server-adapters/tsunagu/library.ts`, com seleção limitada a `id`, `title`, `contentType`, `thumbnailUrl`, `unreadCount`, `downloadedCount` e `source { id displayName }`.
+- `tsunagu.library()` e `LIST_ITEM_FIELDS` permanecem intactos para a Biblioteca principal e outros fluxos que precisam dos campos completos.
+- `Extensions.svelte` e `ExtensionLibrary.svelte` usam `loadExtensionLibrarySnapshot()`, que compartilha requisição em andamento e mantém TTL de 5 s por URL base do servidor. Importação, renomeação e exclusão de mídia local invalidam o snapshot.
+- O mapeamento `sourceId -> packageName` passou a usar `Map` em vez de executar `find()` repetidamente em cada obra.
+- Testes unitários cobrem deduplicação simultânea, expiração/isolamento por servidor, retry após falha e invalidação de requisição antiga sem sobrescrever snapshot novo.
+- Durante a validação, o primeiro run falhou pelo import indireto do barrel Tsunagu no Node; o segundo apontou uma constante TTL não movida. Ambos foram corrigidos nos commits seguintes. Não manter esses dois erros como pendências.
+
+### Validação e limites
+
+- Moku Action run 50750673890 no HEAD `5ff236b`: completed/success; Svelte/TS=success, i18n=success, testes=success, build=success.
+- As métricas de Svelte/TypeScript, testes e build precisam estar todas verdes antes de chamar o bloco de validado. As warnings preexistentes do svelte-check não foram introduzidas pela mudança.
+- Esta otimização reduz campos selecionados e duplica menos leituras entre as telas, mas não prova que o gargalo SQL da consulta Library primária foi resolvido. Medir novamente em Windows, sessão fria/quente, e comparar com o baseline de 60,3 s.
+- Não gerar instalador nesta etapa. Nenhum dado original do Suwayomi foi alterado.
+
+### Próxima tarefa
+
+1. Concluir o Action Moku `50750673890` e atualizar este registro com o resultado final.
+2. Fazer teste integrado no Windows quando houver um próximo build de teste relevante; conferir contagens, abrir várias extensões, import/rename/delete local e alternar servidor sem dados cruzados.
+3. Analisar o Backend Log integral (Copy all) da sessão Moku Test #18, correlacionando `graphql_operation_perf`, `graphql_field_perf`, `graphql_loader_perf`, `library_sql_perf` e waits SQLite. Não pedir novamente o Measurement JSON.
+4. Receber o resumo/Issues da verificação manual Extension Health de 494 variantes quando o usuário terminar.

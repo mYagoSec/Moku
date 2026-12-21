@@ -451,3 +451,35 @@ Code review:
 2. Depois, quando o Health Check terminar, analisar resumo e Issues (se ainda não enviado).
 3. Correlacionar o pool ativo Search/Popular com enabledExtensionLangs e as variantes realmente instaladas.
 4. Prosseguir com correções confirmadas. Não criar Setup #19 até correções relevantes, CI e validação comparável.
+
+## 30. Consulta leve e snapshot compartilhado para as telas de Extensões (21/12/2026)
+
+### Diagnóstico confirmado por medição e revisão de código
+
+- `extensions.library_counts` ficou em aproximadamente 60,3 s no Moku Test #18.
+- `Extensions.svelte` obtinha a biblioteca inteira por `tsunagu.library()` para agrupar contagens por pacote; `ExtensionLibrary.svelte` fazia outra leitura completa ao abrir uma extensão.
+- A query completa `LIST_ITEM_FIELDS` seleciona muitos campos não utilizados nas telas de Extensões e ativa resolvers adicionais.
+- Ainda não existe evidência suficiente para atribuir toda a demora ao SQL raiz da Biblioteca. O Backend Log recebido permanece parcial; falta Copy all da mesma sessão.
+
+### Correção aplicada
+
+- `080fa137`: novo `tsunagu.extensionLibrary()` com seleção GraphQL enxuta (`id`, `title`, `contentType`, `thumbnailUrl`, `unreadCount`, `downloadedCount`, `source { id displayName }`). A query `tsunagu.library()` usada pela Biblioteca principal não foi modificada.
+- `Extensions.svelte` e `ExtensionLibrary.svelte` compartilham uma requisição/snapshot curto por servidor (TTL 5 s), incluindo coalescência de requests em andamento. O cache não reutiliza dados de outro servidor e falhas são removidas para permitir retry.
+- Importação, renomeação e exclusão de mídia local invalidam o snapshot. A antiga resolução repetida de `sourceId -> packageName` foi trocada por `Map`.
+- `719c96e`: o cache puro foi separado do adaptador Tsunagu porque os testes Node, ao importar o barrel de produção, tentavam resolver um módulo interno sem extensão. O módulo de integração continua separado e os testes exercitam a fábrica pura.
+- `5ff236b`: adicionada a constante `SNAPSHOT_TTL_MS` ao módulo puro depois de o typecheck detectar a referência ausente.
+
+### Testes e Actions
+
+- Os testes unitários adicionados cobrem: readers simultâneos compartilham uma única request; TTL e isolamento por servidor; falha permite nova tentativa; request invalidada não sobrescreve o snapshot atualizado.
+- O primeiro CI após o commit funcional falhou na nova suíte por import indireto do adapter (`ERR_MODULE_NOT_FOUND` de `tsunagu/meta`); corrigido em `719c96e`.
+- O segundo CI falhou em Svelte/TypeScript por `SNAPSHOT_TTL_MS` não definido no módulo puro; corrigido em `5ff236b`.
+- Estado do Action no momento desta atualização: completed/success; Svelte/TS=success; i18n=success; testes=success; build=success.
+
+### Limites / próximos passos
+
+- Não afirmar que o gargalo raiz da Biblioteca está resolvido. A query reduz campos e leitura duplicada nas telas de Extensões, mas a consulta principal pode continuar limitada por SQL, loaders ou contenção SQLite.
+- Após CI verde, medir novamente `extensions.library_counts` e `ExtensionLibrary` com sessão fria/quente. Verificar que contagens e agrupamentos permanecem iguais.
+- Solicitar apenas o Backend Log integral (Copy all) da sessão 03:54 BRT quando o usuário puder enviar; o Measurement JSON já foi recebido e não deve ser solicitado de novo.
+- Aguardar também o resumo/Issues do Health Check de 494 variantes; não interpretar status `empty` como fonte quebrada.
+- Não gerar Setup #19 até implementar um conjunto coerente, validar CI e comparar medições equivalentes.
