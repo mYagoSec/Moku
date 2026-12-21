@@ -34,5 +34,4 @@ export const CONTENT_TYPES: { id: ContentTypeFilter; label: MessageKey }[] = [
   { id: "all",    label: "nav.contentAll"    },
   { id: "MANGA",  label: "nav.contentManga"  },
   { id: "NOVEL",  label: "nav.contentNovels" },
-  { id: "ANIME",  label: "nav.contentAnime"  },
 ];

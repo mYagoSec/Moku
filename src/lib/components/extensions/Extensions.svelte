@@ -59,7 +59,7 @@
     settingsState.settings.enabledExtensionLangs,
     settingsState.settings.extensionLanguageOrder,
   ));
-  const matchesType = (ct: string | null | undefined) => contentTypeFilter === "all" || ct === contentTypeFilter;
+  const matchesType = (ct: string | null | undefined) => ct !== "ANIME" && (contentTypeFilter === "all" || ct === contentTypeFilter);
   let localMedia = $state<{ contentType: string }[]>([]);
   const localMangaCount = $derived(String(localMedia.filter((m) => matchesType(m.contentType)).length));
   let working      = $state(new Set<string>());
@@ -70,9 +70,9 @@
   const serverTab = $derived(filter === "available" || filter === "all");
 
   const extensions = $derived(
-    filter === "installed" ? installedExts
+    (filter === "installed" ? installedExts
     : filter === "updates" ? installedExts.filter((e) => e.needsUpdate)
-    : browse
+    : browse).filter((e) => e.contentType !== "ANIME")
   );
 
   type SourceEntry  = { id: string; displayName: string };
@@ -106,7 +106,7 @@
   }
   let checkingHealthIds = $state(new Set<string>());
   const healthRecords = $derived(settingsState.settings.extensionHealth ?? {});
-  const healthSummary = $derived(summarizeExtensionHealth(installedExts, healthRecords));
+  const healthSummary = $derived(summarizeExtensionHealth(installedExts.filter((e) => e.contentType !== "ANIME"), healthRecords));
   let healthOpen = $state(false);
   let healthScanRunning = $state(false);
   let healthScanStopRequested = $state(false);
@@ -166,7 +166,7 @@
       browseTotal = total;
       browseExhausted = items.length === 0 || browseOffset >= total;
       // Catalogue discovery is independent from global search participation.
-      const enabledItems = items;
+      const enabledItems = items.filter((e) => e.contentType !== "ANIME");
       const seen = new Set(browse.map((e) => `${e.packageName}::${canonicalLang(e.lang)}`));
       browse = [...browse, ...enabledItems.filter((e) => {
         const key = `${e.packageName}::${canonicalLang(e.lang)}`;

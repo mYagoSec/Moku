@@ -18,7 +18,7 @@
 
 <br/>
 
-Moku is a fast, minimal manga, novel and anime reader. It's a lightweight Tauri frontend for the [Tsunagu](https://github.com/moku-project/Tsunagu) backend — no Electron overhead. The desktop builds bundle Tsunagu and manage it for you.
+Moku is a fast, minimal manga and novel reader. It's a lightweight Tauri frontend for the [Tsunagu](https://github.com/moku-project/Tsunagu) backend — no Electron overhead. The desktop builds bundle Tsunagu and manage it for you.
 
 Need more information? Check out the website/docs: https://moku-project.github.io/
 
@@ -47,14 +47,14 @@ Need more information? Check out the website/docs: https://moku-project.github.i
 
 ## Features
 
-- **Manga, novels and anime** — one library, one reader shell; the right viewer (pages, scrolling text, or video player) mounts per title
+- **Manga and novels** — one library, one reader shell; the appropriate viewer (pages or scrolling text) mounts per title
 - **Library management** — organize titles into folders, track unread counts, filter by genre
 - **Per-folder sorting & filtering** — each folder has its own independent sort (unread, A–Z, recently read, latest chapter, and more) and publication status filter (Ongoing, Completed, Hiatus, etc.)
-- **Built-in reader** — single page, long strip, configurable fit modes, customizable keybinds; AniSkip intro/outro markers for anime
+- **Built-in reader** — single page, long strip, configurable fit modes, and customizable keybinds
 - **Tracking** — link titles to AniList, two-way progress sync
 - **Moku Sync** — pair your other devices with a code or QR code in Settings → Sync; library, progress, folders and history stay in step over your home network
 - **Reading history & stats** — kept on Tsunagu, so every device shows the same history, streaks and activity
-- **Extension support** — install and manage source extensions directly from the app; compatible with Mihon/Tachiyomi- and Aniyomi-format extension repositories, plus LNReader
+- **Extension support** — install and manage source extensions directly from the app; compatible with Mihon/Tachiyomi-format extension repositories and LNReader
 - **Download management** — queue and monitor chapter downloads with progress toasts
 - **Automation** — pre-download titles automatically and optionally delete chapters after reading (accessible from Series Detail)
 - **Discord Rich Presence** — shows title, current chapter, and elapsed timer in your Discord status; configurable in Settings → General

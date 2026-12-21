@@ -42,6 +42,8 @@ export async function loadSettingsIntoState(raw: unknown) {
   if (raw && typeof raw === 'object') {
     const loaded = raw as Record<string, unknown>
     const migrated = migrateReaderSettings(loaded)
+    // Anime is no longer exposed by this Moku build; clear an old anime-only filter.
+    if (migrated.contentTypeFilter === 'ANIME') migrated.contentTypeFilter = 'all'
     // Remove legacy content-filter preferences. Moku is permanently unrestricted.
     delete migrated.contentLevel
     delete migrated.sourceOverridesEnabled
