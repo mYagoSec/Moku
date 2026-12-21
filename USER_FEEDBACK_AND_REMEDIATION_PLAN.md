@@ -185,6 +185,13 @@ Não confundir evidência temporal com causalidade. Inspecionar e testar cada hi
 - CI do HEAD `e323df2`: push `50723428863` e PR `50723432876` queued no último checkpoint. Não declarar o conflito resolvido funcionalmente sem nova validação no Windows com o serviço real.
 - Não alterar o modo Managed/External do usuário em silêncio, não encerrar serviço que Tsunagu não iniciou, não gerar Setup #19.
 
+## 13. Comparação com os projetos de referência por marcos
+
+Esta checagem é complementar e deve caber no ciclo curto de desenvolvimento; não terá frequência mensal fixa. Conferir os projetos originais quando concluirmos um bloco funcional importante, antes da validação final/Setup ou quando uma mudança upstream afetar diretamente uma área que estamos alterando. Não comparar a cada commit/build/sessão, nem abrir auditoria ampla sem motivo.
+
+Referências: [moku-project/Moku](https://github.com/moku-project/Moku), [moku-project/Tsunagu](https://github.com/moku-project/Tsunagu) e [Suwayomi/Suwayomi-Server](https://github.com/Suwayomi/Suwayomi-Server). Comparar cada fork com seu upstream correspondente e consultar o Suwayomi nos subsistemas que serviram de inspiração. Procurar apenas correções e melhorias relevantes de desempenho, segurança, estabilidade, compatibilidade e comportamento. Classificar achados como adaptar/aplicar, acompanhar, não relevante/incompatível ou adiar. Não fazer merge geral/cherry-pick em massa, nem alterar upstreams ou dados originais do Suwayomi. Registrar escopo e itens acionáveis; se nada for relevante, encerrar a revisão.
+
+Detalhes do procedimento na seção 19 dos dois `PROJECT_CONTEXT.md`, que devem continuar byte a byte idênticos.
 ## 13. Manutenção periódica — comparação com os projetos de referência (21/12/2026)
 
 Esta atividade é **complementar** ao plano de correção do Test #18; não muda a prioridade atual de diagnóstico, correção e validação de desempenho/regressões, nem deve atrasá-la.
