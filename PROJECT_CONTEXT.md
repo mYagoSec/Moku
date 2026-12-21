@@ -484,8 +484,8 @@ Diferenciar tempo gasto no SQL e nos resolvers de tempo de espera para obter uma
 - Commit `6707b304bd0b5a61091b99018a489afc85a05991` — `test(covers): reject private cover candidates`: testes para loopback, `localhost`, IPv4 privado, esquema FTP e normalização de URLs públicas.
 
 ### CI e validação
-- CI PR `50731884401` do HEAD `6707b30` concluiu **success** (backend build/vet/test, cross-compile e sandbox/Gradle). CI push `50731874052` do commit anterior `d1d4c79` também concluiu **success`.
-- CI push `50731877827` do HEAD `6707b30`: sandbox/Gradle e backend build/vet/test passaram; cross-compile ainda estava **in_progress** no último checkpoint. O aceite funcional Windows ainda depende de teste manual de capas externas e fallback Cloudflare.
+- CI push `50731877827` e PR `50731884401` do HEAD `6707b30` concluíram **success** em backend build/vet/test, cross-compile e sandbox/Gradle. O push do commit de implementação `d1d4c79` (`50731874052`) também concluiu **success**.
+- A correção está validada em CI. O aceite funcional no Windows ainda depende de testar capas externas normais, fallback Cloudflare e confirmar que a URL local antiga não tenta acessar `127.0.0.1:443`.
 - Não altera nem limpa `cover_path`, overrides, backups ou dados do usuário. Se todos os candidatos de uma capa forem locais/privados, o proxy informa ausência de uma capa pública em vez de tentar acessar o host interno.
 - Validação manual posterior: confirmar capas externas normais e fallback Cloudflare, e que a URL local antiga `https://127.0.0.1/media/...` não dispara conexão em `127.0.0.1:443`. Sem Setup #19 até o aceite total do Test #18.
 
