@@ -182,13 +182,17 @@ body {
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
+  scrollbar-color: var(--text-faint) var(--bg-raised);
 }
 
-*::-webkit-scrollbar         { width: 4px; height: 4px; }
-*::-webkit-scrollbar-track   { background: transparent; }
-*::-webkit-scrollbar-thumb   { background: transparent; border-radius: 99px; }
-*::-webkit-scrollbar-thumb:hover { background: transparent; }
+*::-webkit-scrollbar         { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track   { background: var(--bg-raised); }
+*::-webkit-scrollbar-thumb   {
+  background: var(--text-faint);
+  border: 2px solid var(--bg-raised);
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-thumb:hover { background: var(--text-secondary); }
 
 @keyframes fadeIn {
   from { opacity: 0; }
