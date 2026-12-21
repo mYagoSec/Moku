@@ -754,3 +754,12 @@ O usuário confirmou que as fontes/obras de novels passaram a aparecer/carregar 
 - Windows Test Installer run `50832681517` (#27), mesmo HEAD `38909d13`: continua **in_progress**; na última consulta estava na etapa `Install Rust`, com 4/18 steps concluídos. Artifact ainda não publicado.
 - Tsunagu CI `50830349838` (#648): **completed/success** em backend build/vet/test/cross-compile e sandbox Gradle.
 - Não distribuir Setup até run #27 terminar e artifact ser inspecionado. CI verde não equivale a validação integrada no Windows.
+
+## 12. Instalador #27 validado por CI e pronto para teste manual (21/12/2026)
+
+- Build run `50832681517` (#27) **completed/success**; o log confirma checkout Moku `38909d13b0d89e1dce07686ec43cfdfc52394358` e checkout Tsunagu `57f6e05042b8346fa93722be6f236acc7b9caf80`. Todos os steps de build, validação do sandbox Java e upload passaram.
+- Artifact `17452766627`: ZIP `124679127` bytes, SHA-256 `5d111fa437642a900ec5d931e0be2fa86f9b9dea416989b8ae0edcea2a2eaedf`. O arquivo ZIP contém exatamente um Setup `Moku Test_0.16.0_x64-setup.exe` (`124943220` bytes), SHA-256 `21507cb9b3157b1c6164293059039b49ef1f326de57cf249ce6cfb67fc4e1cf0`. Retenção até 04/01/2027. A assinatura Authenticode não foi verificada.
+- Moku Validation #614 e Tsunagu CI #648 terminaram success. PR Tsunagu #1 continua aberta/draft e sem merge.
+- Entrega disponível como executável extraído do ZIP do Actions; o ZIP original não é um pacote portátil e não deve ser apresentado como tal.
+- **Ainda não há validação de runtime**. Próximo passo é o usuário instalar Moku Test em diretório/perfil isolado e testar Popular, migração, biblioteca, capas e leitor. Coletar Session Performance JSON + Backend Log da mesma sessão. Nunca sobrescrever o perfil/banco principal e nunca afirmar melhora de performance sem comparação de runtime.
+- Aviso técnico não bloqueante: algumas actions GitHub ainda declaram Node.js 20 e foram executadas sob Node.js 24 no runner. Rever versions em tarefa separada.
