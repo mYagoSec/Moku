@@ -405,3 +405,11 @@ Objetivo: dividir a demora entre o processo JVM, o bootstrap do runtime, a index
 - CI Moku para o commit atual `cbb0592`: run `50727265386` estava **queued** no último checkpoint; confirmar TypeScript/Svelte, testes e build antes de marcar como aprovado.
 - A correção é uma hipótese técnica fundamentada no fluxo de eventos, ainda não reproduzida manualmente no Windows. O aceite continua exigindo testar os casos relatados (20/33, 28, 34/46), single/double/longstrip, soltura dentro e fora da barra, e verificar que nenhum seek atravessa o limite do capítulo.
 - Não alterar a lógica de troca de capítulo nem o progresso salvo neste bloco. Sem Setup #19 até validação integrada do Test #18.
+
+## 23. Limite de concorrência ao retomar buscas globais salvas (21/12/2026)
+
+- Auditoria em `KeywordTab.svelte` encontrou que `kwResumePendingSearch` disparava simultaneamente uma requisição para cada fonte ainda marcada como pendente. A busca nova já usa o worker pool `runKeywordTasks`, com concorrência padrão de quatro.
+- Moku commit `a2cd625007f1a5e33c1edb0949e0fb01909d4776`: a retomada passou a reutilizar `runKeywordTasks`, portanto mantém o mesmo limite de quatro fontes simultâneas, o cancelamento cooperativo e a atualização individual dos resultados. Não muda filtros, resultados já concluídos, cursores ou a ordem das fontes.
+- O teste existente de `keywordSearchPolicy` já verifica que `runKeywordTasks` nunca ultrapassa a concorrência configurada e deixa de agendar tarefas depois do cancelamento; o CI mais recente também valida o componente integrado.
+- HEAD atual de Moku após ajuste de formatação: `5276f236ad982b8ce929d070268183d14857c07e`; Actions push run `50727734209` estava **queued** no último checkpoint. O run `50727644692` foi iniciado no commit intermediário e não valida sozinho o HEAD mais novo.
+- Mudança de controle de carga; não afirmar redução medida no tempo de pesquisa até comparar uma nova sessão equivalente. Sem Setup #19 enquanto os outros critérios permanecem abertos.
