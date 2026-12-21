@@ -12,7 +12,7 @@ test("publishes primary library entries before slower auxiliary data", async () 
   const loading = publishPrimaryBeforeAuxiliary(
     Promise.resolve("entries"),
     () => auxiliary,
-    (value) => events.push(`primary:${value}`),
+    (value) => { events.push(`primary:${value}`); },
     (value) => events.push(`auxiliary:${value}`),
   );
 
@@ -39,7 +39,7 @@ test("does not start auxiliary work before the primary request is published", as
       events.push("auxiliary-started");
       return "folders";
     },
-    (value) => events.push(`primary:${value}`),
+    (value) => { events.push(`primary:${value}`); },
     (value) => events.push(`auxiliary:${value}`),
   );
 
@@ -64,7 +64,7 @@ test("does not start auxiliary work when the primary request fails", async () =>
         events.push("auxiliary-started");
         return "folders";
       },
-      () => events.push("primary"),
+      () => { events.push("primary"); },
       () => events.push("auxiliary"),
     ),
     error,
@@ -80,7 +80,7 @@ test("publishes primary data before surfacing an auxiliary failure", async () =>
     publishPrimaryBeforeAuxiliary(
       Promise.resolve("entries"),
       () => Promise.reject(error),
-      () => events.push("primary"),
+      () => { events.push("primary"); },
       () => events.push("auxiliary"),
     ),
     error,
