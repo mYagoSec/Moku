@@ -149,9 +149,16 @@ import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/pe
 
   async function loadDetail(focal: Manga) {
     openedFor = focal.id;
-    manga = focal;
+    // Library rows already contain the preview fields. Reuse that in-memory
+    // snapshot instead of issuing another full media hydration just to show it.
+    const librarySnapshot = focal.inLibrary
+      ? libraryState.items.find((item) => item.id === focal.id && item.description !== undefined)
+      : undefined;
+    const previewSnapshot = librarySnapshot ? { ...focal, ...librarySnapshot } : focal;
+    const hasLocalPreviewSnapshot = previewSnapshot.description !== undefined;
+    manga = previewSnapshot;
     descExpanded = false; fetchError = null;
-    loadingDetail = true;
+    loadingDetail = !hasLocalPreviewSnapshot;
     const finishMeasurement = startPerformanceSpan("preview.metadata");
     let measurementStatus: PerformanceSampleStatus = "success";
     // Read the already-stored chapter inventory while the metadata request is in
@@ -159,10 +166,22 @@ import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/pe
     // for the authoritative source timestamp returned with the metadata.
     const storedChapters = seriesState.loadChapters(focal.id, false, "never");
     try {
+      const chapterSyncMode = previewSnapshot.extensionId && previewSnapshot.sourceEntryId && !previewSnapshot.extensionRemovedAt ? "if-empty" : "never";
+      if (hasLocalPreviewSnapshot) {
+        // The Library snapshot is enough for this preview; don't repeat Query.Media
+        // and its backend hydration when the user only opens the quick-details panel.
+        measurementStatus = "cache_hit";
+        void storedChapters.then(() => {
+          if (openedFor === focal.id) {
+            void seriesState.loadChapters(focal.id, false, chapterSyncMode, previewSnapshot.chaptersSyncedAt);
+          }
+        });
+        return;
+      }
+
       const full = await loadSeriesMetadata(focal);
       if (openedFor !== focal.id) { measurementStatus = "cancelled"; return; }
       manga = { ...full, contentType: full.contentType ?? focal.contentType };
-      const chapterSyncMode = focal.extensionId && focal.sourceEntryId && !focal.extensionRemovedAt ? "if-empty" : "never";
       const fullSyncTimestamp = findSourceChapterSyncTimestamp(full.sources, full.extensionId, full.sourceEntryId);
       const chapterSyncTimestamp = fullSyncTimestamp !== undefined ? fullSyncTimestamp : focal.chaptersSyncedAt;
       // Do not make the preview wait for a source refresh. If the local inventory
