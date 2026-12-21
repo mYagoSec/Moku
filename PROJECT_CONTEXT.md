@@ -990,10 +990,11 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 - Na primeira inicialização do Moku Test 0.16.0, o backend Go registra o cabeçalho `Tsunagu dev (unknown) starting` e os caminhos de working directory, data directory e `tsunagu.toml`, mas o log fornecido termina sem `TSUNAGU_READY`, sem mensagem de erro e sem o log final `tsunagu listening`.
 - O processo já foi executado: essas linhas são emitidas dentro de `main()` depois de `setupFileLog` e no início de `server.Start`. Isso não indica falha ao localizar o executável.
 - O launcher Rust do Moku espera a linha `TSUNAGU_READY` por apenas 20 segundos (`READY_TIMEOUT_SECS`) e depois encerra o processo que ainda não respondeu.
+- Em uma segunda execução (PID `6088`, início em 06:52:24.201), o log avançou: em 06:52:41.027 há operação SQLite `ClaimNextQueuedDownload` concluída (`empty`, 113 ms); em 06:52:41.129 o Moku Sync anuncia a porta `6008`; em 06:52:43.414 `project_pending` termina com sucesso em 122 ms. Isso comprova que a execução entrou em tarefas do servidor quase 19,2s depois do start e vai além do ponto observado no primeiro trecho. Ainda não foi fornecido o log posterior que confirme `TSUNAGU_READY`/porta HTTP `6007`; o trecho reforça a hipótese de que o limite de 20s era muito apertado.
 
 ### Hipótese técnica principal
 - O Moku Test usa um identificador Tauri e diretório de dados separados; na primeira abertura, o banco SQLite ainda não existe e o Tsunagu precisa aplicar o conjunto completo de migrações antes de retornar de `server.Start` e emitir `TSUNAGU_READY`.
-- Em disco lento/HDD ou com inspeção antivírus, esse cold start pode exceder os 20 segundos. Isso explicaria o processo ser encerrado antes de ficar pronto e uma tentativa posterior funcionar com o banco já criado ou parcialmente migrado. É uma hipótese de alta plausibilidade, ainda não confirmada sem saber se o processo permaneceu ativo ou foi encerrado pelo timeout.
+- Em disco lento/HDD ou com inspeção antivírus, esse cold start pode exceder os 20 segundos. O segundo PID chegou a executar operações de servidor em cerca de 19s, muito perto do deadline antigo. Isso torna a hipótese mais forte, mas ainda não confirma se o servidor ultrapassou o timeout nem se chegou a `TSUNAGU_READY`.
 
 ### Correções e instrumentação em andamento
 - Moku commit `548dd92e928bfe083657470e4a175b12af1b7558` aumenta `READY_TIMEOUT_SECS` de 20 para 120 segundos para permitir o primeiro boot em discos lentos.
@@ -1001,6 +1002,6 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 - Workflow Windows Moku pinado em `4c4631665083db1eb806db9b0fa34c9443a9fe49` para incluir a instrumentação. CI Tsunagu push/PR e CI/build Moku foram disparados em 21/12/2026 e aguardam resultado.
 
 ### Próximo diagnóstico
-- Aguardar CI e novo instalador Moku Test. No próximo primeiro start, verificar `tsunagu.log` no diretório de dados Test e identificar o último marcador `startup:` ou `database:`; comparar com a janela de 120 segundos.
+- Aguardar CI e novo instalador Moku Test. O trecho adicional enviado mostra o PID 6088 alcançando Moku Sync/porta 6008 e `project_pending` em ~19s; isso reforça o timeout de 20s, mas ainda falta confirmar `TSUNAGU_READY`/HTTP 6007. No novo primeiro start, verificar `tsunagu.log` e identificar o último marcador `startup:` ou `database:` dentro da janela de 120 segundos.
 - Se o log continuar parando, verificar se o PID do servidor ainda existe e se há listener na porta 6007. Processo vivo por mais de 120s indicaria bloqueio dentro da fase registrada; processo encerrado com mensagem de timeout indicaria cold start demorado; erro posterior deverá aparecer no log.
 - Não remover, sobrescrever ou migrar dados da instalação normal. Moku Test continua usando diretório e banco independentes.
