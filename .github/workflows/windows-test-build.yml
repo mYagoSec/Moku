@@ -36,9 +36,10 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: mYagoSec/Tsunagu
-          # Pin backend and sandbox to the Tsunagu revision with chapter-order normalization,
-          # batched SQLite compaction, and cover-source diagnostics.
-          ref: 3278274e13de13a6c6cec39cd218ed0677707bbd
+          # Pin backend and sandbox to the latest CI-validated fork revision, including
+          # chapter-order normalization, batched SQLite compaction, cover provenance,
+          # lazy About resolution, and accurate chapter-record totals.
+          ref: 57f6e05042b8346fa93722be6f236acc7b9caf80
           path: tsunagu-src
 
       - name: Install Go
