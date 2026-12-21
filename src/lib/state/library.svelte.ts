@@ -512,7 +512,7 @@ export async function loadLibrary(force = false) {
         (entries) => {
           if (seq !== loadSeq) {
             loadStatus = "cancelled";
-            return;
+            return false;
           }
           loadedEntries = entries;
           adoptLegacyKeys(entries.filter((entry) => entry.extensionId).map((entry) => [
@@ -538,6 +538,7 @@ export async function loadLibrary(force = false) {
           applyLibraryFolderMembership(entries, primaryItems);
           // A non-empty main library can render without waiting for orphan downloads/folders.
           if (primaryItems.length > 0) libraryState.loading = false;
+          return true;
         },
         ([orphanResult, folderResult]) => {
           if (seq !== loadSeq) {
