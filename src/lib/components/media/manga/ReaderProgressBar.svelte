@@ -70,8 +70,8 @@
   // Pointer-up commits the seek. Consume the following native click so it
   // cannot run a second seek against the still-updating slider state.
   // Keyboard activation has no pointer-down and continues through this handler.
-  function onSegClick(slot: number) {
-    if (seekActivation.consumeClick()) {
+  function onSegClick(e: MouseEvent, slot: number) {
+    if (e.detail > 0 && seekActivation.consumeClick()) {
       if (pointerClickTimer) clearTimeout(pointerClickTimer);
       pointerClickTimer = null;
       return;
@@ -125,7 +125,7 @@
     onpointerdown={(e) => onSegDown(e, slot)}
     onpointerenter={() => onSegEnter(slot)}
     onpointerleave={() => onSegLeave(slot)}
-    onclick={() => onSegClick(slot)}
+    onclick={(e) => onSegClick(e, slot)}
   >
     <span class="cell"></span>
     {#if hoverSlot === slot}
