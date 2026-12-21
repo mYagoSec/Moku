@@ -1196,7 +1196,13 @@
       "resetToSource": "重置为源封面",
       "saving": "保存中…",
       "setFailed": "设置封面失败",
-      "useThis": "使用此封面"
+      "useThis": "使用此封面",
+      "globalSearchTitle": "在全局搜索中查找封面",
+      "globalSearchHint": "仅搜索已启用的来源和语言版本。",
+      "globalSearchPlaceholder": "搜索作品标题……",
+      "globalSearchSearching": "正在搜索已启用的来源……",
+      "globalSearchNoResults": "未找到封面，请尝试其他标题。",
+      "globalSearchError": "全局封面搜索失败，请重试。"
     },
     "detail": {
       "addFailed": "加入书库失败",

@@ -1457,7 +1457,13 @@
       "refetch": "Refetch from source",
       "saving": "Saving…",
       "resetToSource": "Reset to source cover",
-      "useThis": "Use this cover"
+      "useThis": "Use this cover",
+      "globalSearchTitle": "Find covers in Global Search",
+      "globalSearchHint": "Searches only your enabled sources and language variants.",
+      "globalSearchPlaceholder": "Search for a title...",
+      "globalSearchSearching": "Searching enabled sources…",
+      "globalSearchNoResults": "No covers found. Try another title.",
+      "globalSearchError": "Global cover search failed. Try again."
     },
     "detail": {
       "loadFailed": "Could not load series",
