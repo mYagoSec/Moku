@@ -558,3 +558,54 @@ Esta seção registra observações qualitativas feitas pelo usuário com a buil
 - Não solicitar history.json nesta etapa. Não apagar nem limpar as medições antes da exportação.
 - Correlacionar as latências percebidas com graphql_operation_perf, graphql_field_perf, graphql_loader_perf, library_sql_perf, métricas de pool/SQLite, cover_candidate_perf e eventos de rede/capas disponíveis.
 - Separar melhorias de desempenho confirmadas de mudanças de UX. Não gerar Setup #19 nem afirmar que os gargalos foram resolvidos antes da análise e de validação equivalente.
+
+
+## Segundo feedback da validação Moku Test — Home, navegação, scrollbars e fontes (21/12/2026)
+
+O usuário fechou o Moku Test acidentalmente antes de exportar os diagnósticos da sessão anterior. A próxima captura de Backend Log e Session Performance Measurements será de uma nova execução; não misturar os dados de sessões. O usuário confirmou que enviará os dois artefatos na próxima mensagem. Não solicitar history.json.
+
+### Home — Recent Activity e Activity heatmap
+
+- O screenshot anexado mostra a Home com o bloco Recent Activity no topo e o heatmap Activity ocupando a maior parte do espaço vertical disponível logo abaixo. O usuário gosta do heatmap no estilo GitHub, mas acha que ele está grande/denso demais e que o espaço ocupado prejudica a área Recent Activity.
+- Ajustar proporções/altura/padding do heatmap para uma apresentação mais compacta, preservando legibilidade e a visualização anual. Não reduzir arbitrariamente a quantidade de dados exibidos.
+- O usuário sugeriu uma opção de layout nas configurações (área General/Home) para Recent Activity: manter o layout atual como padrão e oferecer uma apresentação alternativa mais compacta/horizontal, com título da obra e metadados (ex.: quando foi lida) organizados lado a lado. A descrição por áudio não deixou inequívoco se a intenção é uma faixa/carrossel horizontal ou linhas compactas com metadados em colunas; confirmar o desenho com referência visual antes de implementar esse segundo modo.
+- O print anexado é evidência visual do tamanho relativo atual do heatmap e do espaço reservado a Recent Activity.
+
+### Navegação, paginação e retorno ao contexto
+
+- O usuário relata um controle de seleção/jump de página dentro de uma obra: ao tentar selecionar/ir para a página 16, a navegação abre a página 17. O nome exato do controle/rota ficou ambíguo na transcrição; reproduzir e confirmar se é o seletor de página do leitor, uma barra de progresso ou outro componente antes de corrigir.
+- Há também problemas na barra de busca/controle da obra durante essa interação; detalhamento exato ainda depende de reprodução.
+- Ao abrir uma obra e usar Back, o app não preserva com consistência a posição/contexto anterior. O usuário esperava retornar exatamente ao ponto da lista em que estava, mas observa recarga do conteúdo; Library também demora a voltar a mostrar tudo. Tratar como requisito transversal de preservação de estado/scroll para listas de Popular, busca global, resultados por fonte, tags e biblioteca, além do caso Popular → Series Details → Back já registrado na seção anterior.
+
+### Scrollbars ausentes
+
+O usuário pede uma barra de rolagem visível/indicador de posição e extensão do conteúdo nas seguintes áreas:
+- Busca global.
+- Aba de busca que contém Popular Right Now.
+- Tela/listagem de extensões ao adicionar/gerenciar extensões.
+- Resultados de busca por fonte.
+- Resultados de tags.
+- Recent e Downloads precisam ser conferidos; o usuário não tinha conteúdo suficiente em Downloads para confirmar o comportamento.
+- Library já mostra scrollbar e serve como referência de comportamento.
+Também registrar que o usuário sente falta de um indicador que mostre quanto conteúdo ainda existe e em que ponto da lista está, não apenas permitir rolar.
+
+### Busca por fonte e quantidade de resultados
+
+- Pesquisa individual por fonte pode demorar muito ou, em alguns casos, não retornar nada; repetir em outra fonte conhecida como funcional foi rápido, mas apresentou poucos resultados. A quantidade retornada parece menor que a esperada.
+- Não assumir que a fonte está quebrada só porque uma tentativa foi lenta/vazia. Usar o diagnóstico de saúde por fonte já existente, observar erros/rede/paginação e distinguir falha real de rate limit, challenge, fonte sem resultados ou limite de página.
+- Tags, por outro lado, foram percebidas como rápidas e funcionando bem nesta sessão.
+- Resultados de busca global ainda carregam conteúdo adicional apenas após rolar; desejo do usuário é carregar resultados/capas mais cedo e mostrar claramente o progresso/posição e a extensão da lista.
+
+### Diagnóstico de saúde das fontes já existente no Moku
+
+O fork já possui um painel Extension Health em Extensions:
+- Abrir Extensions e clicar no ícone circular com check na barra superior direita.
+- O painel oferece Check all para varrer extensões instaladas e habilitadas, além de botão de verificação individual em cada linha.
+- O health check usa latestUpdates(extId, 1) quando a extensão suporta latest; caso contrário, usa popularManga(extId, 1). Registra status OK/erro, contagem de resultados, horário, código e mensagem de erro sanitizada, e permite filtrar operacionais, com problemas, não verificadas e desativadas.
+- A varredura em lote usa até dois workers simultâneos. O check é uma verificação básica de que a extensão responde a um endpoint de catálogo com limite de um resultado; não prova que todas as categorias, pesquisas ou capítulos da fonte funcionam. Um erro isolado também deve ser interpretado com contexto antes de desinstalar a fonte.
+
+### Captura de diagnóstico
+
+- A sessão anterior foi encerrada antes da exportação; a próxima execução deve ser tratada como nova sessão.
+- Depois de repetir a navegação principal, exportar Session Performance Measurements e o Backend Log completo. Não limpar as medições ou o log antes de copiar.
+- A solicitação atual é receber os dois relatórios na próxima mensagem. Ainda não há diagnóstico conclusivo de desempenho desta nova execução.
