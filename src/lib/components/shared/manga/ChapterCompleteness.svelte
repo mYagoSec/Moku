@@ -36,7 +36,35 @@
       : null;
   });
 
+  function applyInventory(inventory: Awaited<ReturnType<typeof loadChapterInventory>>) {
+    const total = Array.isArray(inventory.details.chapters)
+      ? inventory.details.chapters.length
+      : inventory.details.chapterCount;
+    chapterCount = typeof total === "number" && Number.isFinite(total)
+      ? Math.max(0, Math.trunc(total))
+      : chapterCount;
+    missingChapterCount = inventory.missingChapterCount;
+    loadState = "ready";
+  }
+
   async function loadInventory(priority: "background" | "interactive" = "interactive") {
+    if (loadState === "loading" && priority === "interactive" && activeController) {
+      // Subscribe again to promote a still-queued visible-card request in the shared inventory queue.
+      const controller = activeController;
+      const requestGeneration = generation;
+      try {
+        const inventory = await loadChapterInventory(
+          extensionId,
+          sourceEntryId,
+          () => tsunagu.mangaInfo(extensionId, sourceEntryId, true),
+          { signal: controller.signal, priority: "interactive" },
+        );
+        if (requestGeneration === generation && !controller.signal.aborted) applyInventory(inventory);
+      } catch {
+        // The original shared consumer owns the visible loading/error state.
+      }
+      return;
+    }
     if (loadState !== "idle") return;
     if (!extensionId.trim() || !sourceEntryId.trim()) {
       loadState = "unavailable";
@@ -57,14 +85,7 @@
       );
       if (requestGeneration !== generation || controller.signal.aborted) return;
 
-      const total = Array.isArray(inventory.details.chapters)
-        ? inventory.details.chapters.length
-        : inventory.details.chapterCount;
-      chapterCount = typeof total === "number" && Number.isFinite(total)
-        ? Math.max(0, Math.trunc(total))
-        : chapterCount;
-      missingChapterCount = inventory.missingChapterCount;
-      loadState = "ready";
+      applyInventory(inventory);
     } catch (error) {
       if (requestGeneration !== generation) return;
       if (controller.signal.aborted || (error instanceof Error && error.name === "AbortError")) {
