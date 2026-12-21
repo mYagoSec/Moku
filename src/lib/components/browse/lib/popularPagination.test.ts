@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   createPopularPageStates,
   interleavePopularResults,
+  interleavePopularFirstResults,
   getPopularNextPage,
   hasPopularPagesRemaining,
   setPopularPageResult,
@@ -71,6 +72,20 @@ test("popular results are interleaved fairly without changing each source's orde
     { sourceId: "short", items: ["s1"] },
     { sourceId: "other", items: ["o1", "o2"] },
   ]), ["f1", "s1", "o1", "f2", "o2", "f3"]);
+});
+
+test("progressive popular results reveal one lead item per responding source", () => {
+  assert.deepEqual(interleavePopularFirstResults([
+    { sourceId: "fast", items: ["f1", "f2", "f3"] },
+    { sourceId: "waiting", items: [] },
+    { sourceId: "other", items: ["o1", "o2"] },
+  ]), ["f1", "o1"]);
+
+  assert.deepEqual(interleavePopularFirstResults([
+    { sourceId: "fast", items: ["f1", "f2", "f3"] },
+    { sourceId: "slow", items: ["s1", "s2"] },
+    { sourceId: "other", items: ["o1"] },
+  ]), ["f1", "s1", "o1"]);
 });
 
 test("popular interleaving handles empty sources and empty batches", () => {

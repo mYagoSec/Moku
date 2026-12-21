@@ -187,51 +187,50 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
       if (signal.aborted || popular_raw.length >= POPULAR_CEILING) break;
       const resultsBySource = new Map<string, Manga[]>();
 
-      // Publish each group of four sources as soon as it finishes. Waiting for
-      // all twenty sources made the first Popular cards depend on the slowest source.
-      for (let offset = 0; offset < batch.length; offset += 4) {
-        const sourceBatch = batch.slice(offset, offset + 4);
-        await runConcurrent(sourceBatch, async (src) => {
-          if (signal.aborted || popular_raw.length >= POPULAR_CEILING || failedSourceIds.has(src.id)) return;
-          if ((popular_pageCountBySource.get(src.id) ?? 0) >= SEARCH_PAGES) return;
-          const page = getPopularNextPage(popular_nextPageBySource, src.id);
-          if (!page) return;
+      // Use one bounded worker pool for the whole source batch. The old
+      // sequential groups of four left idle workers waiting for the slowest
+      // source in each group before starting the next four.
+      await runConcurrent(batch, async (src) => {
+        if (signal.aborted || popular_raw.length >= POPULAR_CEILING || failedSourceIds.has(src.id)) return;
+        if ((popular_pageCountBySource.get(src.id) ?? 0) >= SEARCH_PAGES) return;
+        const page = getPopularNextPage(popular_nextPageBySource, src.id);
+        if (!page) return;
 
-          const finishSource = startPerformanceSpan(`browse.popular.source:${src.displayName}`);
-          let sourceStatus: PerformanceSampleStatus = "success";
-          try {
-            const result = await tsunagu.popularManga(src.id, page, signal);
-            if (signal.aborted) { sourceStatus = "cancelled"; return; }
-            const items = result.results.map((r) => toBrowseManga(r, src.id, undefined, src.contentType));
-            resultsBySource.set(src.id, items);
-            // Commit each completed source page immediately so navigation only resumes
-            // unfinished pages, even when another source in this four-source group is slow.
-            recordPopularPageCheckpoint({
-              nextPageBySource: popular_nextPageBySource,
-              pageCountBySource: popular_pageCountBySource,
-              pendingItemsBySource: popular_pendingItemsBySource,
-            }, src.id, page, result.hasNextPage, coverFirst(items));
-            popular_batchStartPages = new Map(popular_nextPageBySource);
-            sourceStatus = result.results.length > 0 ? "success" : "empty";
-          } catch {
-            sourceStatus = signal.aborted ? "cancelled" : "error";
-            // Keep the current page for a later load-more attempt, not this same round.
-            failedSourceIds.add(src.id);
-          } finally {
-            finishSource(sourceStatus);
-          }
-        }, signal);
+        const finishSource = startPerformanceSpan(`browse.popular.source:${src.displayName}`);
+        let sourceStatus: PerformanceSampleStatus = "success";
+        try {
+          const result = await tsunagu.popularManga(src.id, page, signal);
+          if (signal.aborted) { sourceStatus = "cancelled"; return; }
+          const items = result.results.map((r) => toBrowseManga(r, src.id, undefined, src.contentType));
+          resultsBySource.set(src.id, items);
+          // Commit each completed source page immediately so navigation only resumes
+          // unfinished pages, even when another source in the batch is slow.
+          recordPopularPageCheckpoint({
+            nextPageBySource: popular_nextPageBySource,
+            pageCountBySource: popular_pageCountBySource,
+            pendingItemsBySource: popular_pendingItemsBySource,
+          }, src.id, page, result.hasNextPage, coverFirst(items));
+          popular_batchStartPages = new Map(popular_nextPageBySource);
+          sourceStatus = result.results.length > 0 ? "success" : "empty";
 
-        if (signal.aborted) return;
-        // Reveal a balanced first slice from the sources that have completed so far.
-        // The full result set is merged after the batch has finished.
-        popular_push(interleavePopularResults(batch.slice(0, offset + sourceBatch.length).map((source) => ({
-          sourceId: source.id,
-          items: coverFirst(resultsBySource.get(source.id) ?? []).slice(0, 4),
-        }))));
-        // Per-source checkpoints were committed as each request completed above.
-      }
+          // Expose only one leading result per completed source while the rest
+          // of the batch is still running. This keeps early progress fair instead
+          // of letting the fastest source fill the visible list by itself.
+          popular_push(interleavePopularFirstResults(batch.map((source) => ({
+            sourceId: source.id,
+            items: coverFirst(resultsBySource.get(source.id) ?? []),
+          }))));
+        } catch {
+          sourceStatus = signal.aborted ? "cancelled" : "error";
+          // Keep the current page for a later load-more attempt, not this same round.
+          failedSourceIds.add(src.id);
+        } finally {
+          finishSource(sourceStatus);
+        }
+      }, signal);
 
+      if (signal.aborted) return;
+      // Merge all remaining results in a stable round-robin order once available.
       popular_push(interleavePopularResults(batch.map((source) => ({
         sourceId: source.id,
         items: coverFirst(resultsBySource.get(source.id) ?? []),

@@ -38,6 +38,14 @@ export interface PopularResultQueue<T> {
   items: readonly T[];
 }
 
+/** Take one leading result from every source that has responded so far. */
+export function interleavePopularFirstResults<T>(queues: readonly PopularResultQueue<T>[]): T[] {
+  return interleavePopularResults(queues.map((queue) => ({
+    sourceId: queue.sourceId,
+    items: queue.items.slice(0, 1),
+  })));
+}
+
 /** Interleave source results round-robin while preserving each source's order. */
 export function interleavePopularResults<T>(queues: readonly PopularResultQueue<T>[]): T[] {
   const merged: T[] = [];
