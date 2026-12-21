@@ -9,7 +9,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   import { toCachedManga, toBrowseManga, toSource, runConcurrent, takeFairSourceTasks, type CachedManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
   import type { Manga, Source } from "#lib/types/index.ts";
   import { normalizeTitle }     from "#lib/core/titles.ts";
-  import { createPopularPageStates, getPopularNextPage, hasPopularPagesRemaining, interleavePopularPreviewResults, interleavePopularResults, recordPopularPageCheckpoint } from "#lib/components/browse/lib/popularPagination.ts";
+  import { POPULAR_SOURCE_BATCH_SIZE, createPopularPageStates, getPopularNextPage, hasPopularPagesRemaining, interleavePopularPreviewResults, interleavePopularResults, recordPopularPageCheckpoint } from "#lib/components/browse/lib/popularPagination.ts";
   import { readPopularResultsSnapshot, savePopularResultsSnapshot, clearPopularResultsSnapshot } from "#lib/components/browse/lib/searchTabSessions.ts";
   import { filterEnabledSources, filterSourcesByGlobalLanguages, normalizeGlobalSourceLanguageSettings, orderSourcesByGlobalLanguage } from "#lib/components/browse/lib/sourceParticipation.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
@@ -111,7 +111,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   $effect(() => { urlTab; if (anims) requestAnimationFrame(() => requestAnimationFrame(updateIndicator)); });
 
   const SEARCH_PAGES        = 3;
-  const SEARCH_BATCH        = 20;
+  const SEARCH_BATCH        = POPULAR_SOURCE_BATCH_SIZE;
   const POPULAR_CACHE_PAGES = 3;
 
   let allSourcesRaw:  Source[] = $state([]);
