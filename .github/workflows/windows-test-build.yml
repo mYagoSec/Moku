@@ -38,7 +38,7 @@ jobs:
           repository: mYagoSec/Tsunagu
           # Pin backend and sandbox to the Tsunagu revision with chapter-order normalization,
           # batched SQLite compaction, and cover-source diagnostics.
-          ref: 18dba8513966de7a3231cc82ef9e08e14fb134a0
+          ref: 3278274e13de13a6c6cec39cd218ed0677707bbd
           path: tsunagu-src
 
       - name: Install Go
