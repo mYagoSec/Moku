@@ -134,7 +134,7 @@
   }
 
   function alignStrip(idx: number, offset: number) {
-    const slot = containerEl?.getElementsByClassName("strip-slot")[idx];
+    const slot = containerEl?.getElementsByClassName("strip-slot")[idx] as HTMLElement | undefined;
     if (!containerEl || !slot) return;
     alignElementToReadLine(containerEl, slot, offset);
   }
