@@ -155,3 +155,12 @@
 - `d50aa8ea` adiciona atualização da IntersectionObserver quando o argumento `eager` muda sem remontar o componente e permite promoção após hover sustentado. `03aa538f` adiciona teste de compartilhamento/promoção da mesma chave, garantindo um único fetch.
 - Moku Validation `50832319201` no HEAD `03aa538f` estava queued/in_progress na última consulta. Não classificar como verde até todos os steps.
 - Ainda precisa de teste manual no fluxo de migração: contar capítulos dos cards à medida que entram no viewport, promover por foco/hover, verificar que cards fora da tela não geram fan-out e que a migração mantém obra/fonte/capítulos originais.
+
+## Atualização de CI — assinatura da action e build #27 (21/12/2026)
+
+- Moku run `50832319201` (#612) falhou em TypeScript porque o retorno `update` da Svelte Action recebia indevidamente dois argumentos. `3002a262` retirou o parâmetro DOM e alinhou a assinatura `update(nextLoadVisibleCard: boolean)`.
+- Run Moku `50832641894` (#613) foi cancelado antes dos testes por novo push. Não tratar como falha.
+- Moku commit `38909d13` alterou apenas o comentário do workflow Windows para gerar nova execução integrada. Run #614 `50832681540` estava in_progress (setup); Windows Test Installer #27 `50832681517` estava in_progress (checkout Tsunagu); sem resultado/artifact na última consulta.
+- Windows Test Installer #26 `50829998901` estava sem artifact e apontado a Moku `dff04b62`; não contém o Popular batch-size 8 nem inventário de capítulos para migração. O candidato atual é #27.
+- Tsunagu CI #648 `50830349838` está concluído success nos dois jobs: backend build/vet/test/cross-compile e sandbox Gradle.
+- O build #27 fixa o código Tsunagu em `57f6e050`; o Tsunagu HEAD posterior `c706e505` contém apenas atualização documental e a PR #1 continua aberta draft.
