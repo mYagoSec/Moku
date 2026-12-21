@@ -695,3 +695,18 @@ O usuário confirmou que as fontes/obras de novels passaram a aparecer/carregar 
 2. Validar em runtime as novas migração global, membership/pastas e busca global de capas, confirmando que escolher capa altera somente o override visual.
 3. Continuar monitorando ordem/identidade do leitor e mapeamento das capas; não limpar caches nem reescrever overrides/dados para contornar sintomas.
 4. Não usar CI verde como prova de velocidade ou validação funcional no Windows. Não distribuir build antes de confirmar o run atual e registrar o teste manual.
+
+## 8. Popular — reduzir bloqueio entre lotes de fontes (21/12/2026)
+
+- Inspeção de `Search.svelte` confirmou `SEARCH_BATCH=20`, com até três rodadas de página por lote; o lote seguinte só começava depois de completar as três páginas do lote atual. Como as quatro workers aguardam chamadas ativas, uma fonte muito lenta podia atrasar a expansão para as próximas 20 fontes.
+- Moku commit `1c2af268`: cria `POPULAR_SOURCE_BATCH_SIZE=8` no módulo puro `popularPagination.ts`; `ab1e6960`: Search usa a constante no lugar do literal 20; `ee720c7a`: teste fixa o orçamento de lote entre 5 e 12 (atualmente 8). Concorrência continua 4; paginação independente, interleaving, checkpoints, snapshots e cancelamento foram preservados.
+- Esta correção reduz o tamanho do bloco sujeito à barreira de três páginas, não cancela nem ignora fontes lentas e não reduz a quantidade total de resultados solicitados. O efeito perceptível exige validação de runtime com o mesmo pool de fontes em cache frio/quente.
+- Moku Desktop Validation run `50831463763` no HEAD `ee720c7a`: **in_progress** na última consulta (setup/dependencies antes dos diagnósticos/testes/build). Commits intermediários `1c2af268`/`ab1e6960` tiveram runs cancelados automaticamente quando commits seguintes foram enviados; não classificá-los como falhas de teste.
+- O Windows Test Installer run `50829998901` continua `in_progress`, agora em `Build isolated Windows desktop app`; ele constrói o Moku do commit anterior `dff04b62`, por isso não inclui o lote de oito fontes. Nenhum artifact apareceu na última consulta.
+- Tsunagu CI run `50830349838`: sandbox Gradle `success`, backend na etapa `cross-compile` (build/vet/test já concluídos); run ainda in_progress.
+
+### Próxima validação
+- Confirmar o run `50831463763`; não declarar teste aprovado antes de todos os steps.
+- Confirmar se o run Windows #26 termina e revisar o artifact. Como seu HEAD é `dff04b62`, não o apresentar como contendo a redução do lote `POPULAR_SOURCE_BATCH_SIZE`.
+- Depois de CI verde e quando o conjunto justificar um teste integrado, produzir um Setup isolado do HEAD com oito fontes por lote; manter os dados de teste separados.
+- Medir Popular com o mesmo número de fontes: primeira resposta, primeiro card, primeiras oito capas, preenchimento da primeira/segunda/terceira fileira, fim da primeira rodada e comportamento de fontes lentas. Não inferir ganho apenas pelo tamanho do lote.
