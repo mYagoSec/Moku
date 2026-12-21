@@ -1290,3 +1290,90 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 - Fila na aba Downloads com tipo separado (download original, upscale, tradução, combinação), estado por capítulo/etapa, pause/cancel/retry, prioridade, limite de concorrência e ETA apenas com dados observados. Preparação manual de uma faixa (por exemplo 5–15) pode ser maior; prefetch automático durante leitura começa com janela pequena de 2–3 capítulos e adapta conforme page count, GPU, memória, disco e ritmo. O usuário quer que o trabalho ocorra em background enquanto lê, sem prejudicar a fluidez.
 - A função permanece roadmap exploratório; antes de implementação integrada, fazer prova de conceito com um capítulo/poucas páginas usando a instalação Upscayl existente e medir tempo, VRAM/RAM, qualidade, arquivos produzidos e retomada/cancelamento. Não executar agora.
 
+## 54. Escopo aprovado — upscale por obra, fidelidade do zoom e preparação visual (21/12/2026)
+
+O usuário aprovou integralmente o seguinte conjunto de ideias como roadmap do Moku. É uma especificação de produto/arquitetura para implementação incremental, não uma afirmação de que os recursos já existem.
+
+### 54.1. Laboratório de teste de upscale por obra
+
+- Integrar a engine/CLI do Upscayl já instalado no Windows, sem automação da GUI. Descobrir instalação, executável e modelos disponíveis; validar a engine e aceleração Vulkan antes de oferecer processamento. Se não encontrar a instalação, solicitar caminho na UI em vez de presumir pastas/PATH.
+- O modelo-alvo para esse fluxo é o modelo voltado a **Anime** do Upscayl. Não selecionar automaticamente modelos gerais/fotográficos como padrão. Mostrar modelo e variante efetivamente detectados.
+- Permitir que o usuário escolha a página para o teste ou solicite uma página aleatória da própria obra.
+- Gerar comparação do original (1x) com candidatos de 2x, 3x e 4x, somente nos fatores que o modelo/engine suportar ou puder produzir de forma documentada. Não afirmar que 2x/3x são nativos se a engine estiver usando um upscale maior seguido de redução.
+- Mostrar candidatos da mesma página com enquadramento, escala de apresentação e posição sincronizados. Oferecer comparação lado a lado e/ou slider antes/depois. Zoom e pan devem permanecer sincronizados para não favorecer uma versão.
+- Perguntar qual resultado o usuário prefere e salvar a escolha como perfil daquela obra. O perfil guarda modelo Anime, fator, parâmetros/versão do engine e demais settings relevantes; obras diferentes podem usar fatores diferentes. Permitir reabrir e repetir o teste quando quiser, sem descartar o perfil anterior sem consentimento.
+- Manter 1x/original como opção de referência e permitir que o usuário escolha não aplicar upscale em uma obra.
+
+### 54.2. Tamanho visual original e modos do leitor
+
+O problema relatado: após upscale, a imagem pode ficar muito maior em pixels e, em visualização 1:1, ultrapassar drasticamente o tamanho que a página tinha antes do processamento. O zoom manual para corrigir é inconveniente e pode expor a perda de nitidez descrita abaixo.
+
+Criar um modo **Tamanho visual original** que compense automaticamente o fator de upscale e apresente a página processada aproximadamente com a mesma dimensão visual em tela que a página original teria no mesmo layout. Exemplo: uma página de 800 px de largura processada em 4x gera 3.200 px, mas o modo de tamanho visual original deve exibi-la por volta dos mesmos 800 px de largura disponíveis no estado original, respeitando o viewport e o modo de leitura.
+
+Preservar modos distintos, com nomes e explicação claros:
+- **Tamanho visual original:** compensa o fator de processamento para conservar a dimensão aparente pre-upscale.
+- **Pixels 1:1:** um pixel da imagem corresponde a um pixel de tela; explicitar que o resultado ampliado ocupará mais espaço.
+- **Ajustar à largura:** usar a largura disponível sem distorcer a proporção.
+- Avaliar uma opção de aumento sutil acima do tamanho visual original para aproveitar mais detalhes sem criar zoom excessivo.
+
+O comportamento deve ser coerente em Single Page, Double Page, Long Strip, PDF e diferentes densidades/tamanhos de janela. Não resetar o modo do usuário inesperadamente ao trocar de capítulo.
+
+### 54.3. Auditoria e correção da perda de nitidez ao alterar o zoom
+
+O usuário reporta perda visual muito forte após aumentar ou diminuir um pouco o zoom, tanto no Moku quanto no Suwayomi. A causa ainda não está confirmada.
+
+Investigar com imagens originais e processadas:
+- transformações CSS/canvas/WebView e escala fracionária;
+- algoritmo de interpolação e qualidade de downsampling/upsampling;
+- se o leitor redimensiona uma versão já redimensionada em vez da imagem decodificada original/de maior resolução;
+- se a textura/canvas usa dimensões/DPI incorretos;
+- se o zoom durante gesto usa preview rápido e se a renderização final em alta qualidade é restaurada ao terminar;
+- efeito de várias reamostragens, cache de versões reduzidas e reutilização de bitmap;
+- comportamento em zoom-in, zoom-out, 90%, 100%, 110%, 125%, 150% e retorno a 100%.
+
+Não escolher cegamente pixelated/nearest-neighbor como correção universal: pode tornar line art e letras serrilhadas. Avaliar filtros apropriados para ilustração/mangá e evitar reamostragens cumulativas. Preferir uma transformação final direta a partir do melhor raster de origem disponível, com nitidez estável após o gesto e sem custo excessivo de memória.
+
+Critério central: mexer um pouco no zoom não pode tornar texto, retículas e contornos bizarramente borrados. A qualidade deve continuar aceitável durante e depois do gesto; comparar objetivamente original e processado no mesmo viewport.
+
+### 54.4. Comparação e proveniência dos derivados
+
+- Sempre preservar a imagem original baixada, seu caminho/proveniência e hash; nenhum upscale, inpainting ou lettering pode sobrescrevê-la.
+- Guardar derivados em cache separado, indexado por hash da origem, engine/modelo/versão/fator/parâmetros. Para tradução, incluir também idioma, OCR, tradução e parâmetros de composição.
+- Ao ler, usar automaticamente o derivado completo e compatível quando disponível; caso contrário, abrir original imediatamente, sem bloquear nem esperar processamento.
+- Permitir comparar original e resultado processado no leitor/ficha, mantendo zoom/pan sincronizados.
+- Mudança da origem, modelo, fator ou parâmetros gera outra chave de cache; invalidação e limpeza não apagam originais nem dados da biblioteca.
+
+### 54.5. Fila de preparação de capítulos e gerenciamento de recursos
+
+- Consolidar em Downloads/Preparação uma fila tipada que diferencie claramente download offline original, upscale, tradução e preparação combinada. A existência de derivado não deve ser confundida com capítulo baixado offline.
+- A ficha da obra deve permitir escolher um intervalo inclusivo (ex.: capítulos 5–15); o leitor deve oferecer ação equivalente para o capítulo atual/intervalo próximo.
+- Exibir estado real por etapa e capítulo: aguardando, baixando, processando, pronto, falhou, pausado, cancelado; progresso real; pause, cancel, retry e prioridade. ETA somente quando houver amostras suficientes.
+- Permitir continuar lendo enquanto tarefas de background avançam. Concorrência conservadora, limites de CPU/GPU/RAM/disco e cancelamento cooperativo. Diminuir o ritmo quando leitura interativa estiver usando recursos, sem bloquear ou congelar o leitor.
+- Prefetch automático começa pequeno (2–3 capítulos configuráveis/adaptativos) e aumenta/reduz conforme velocidade de leitura, recursos e cache; não iniciar lote grande de forma silenciosa.
+- Notificação do Moku quando uma preparação concluída for útil, com ação para abrir a obra/capítulo. Sem polling agressivo.
+
+### 54.6. Pipeline futuro de tradução integrada
+
+Manter tradução como possibilidade separada e muito mais complexa que upscale: original preservado → upscale do derivado → detecção/segmentação de balões e texto + OCR (comparar original e derivado quando útil) → tradução contextual/glossário → inpainting para remover texto-fonte → lettering PT-BR diretamente na resolução final. Nunca aplicar upscale após compor o texto traduzido. OCR em tempo real no caminho crítico do leitor não é desejado; preparar em background e permitir revisão/qualidade variável.
+
+### 54.7. Roadmap complementar aprovado
+
+- **Gerenciador de armazenamento:** separar espaço de originais, cache/derivados, miniaturas e downloads; identificar o que pode ser recalculado; limpar apenas derivados selecionados, sem perda de conteúdo original ou progresso.
+- **Painel de saúde das extensões:** distinguir falha temporária, Cloudflare, erro da extensão, mudança de domínio, fonte encerrada e busca sem resultados; backoff/retry controlado; fonte lenta não deve atrasar resultados das demais.
+- **Histórico diário:** cada quadrado/dia do ActivityHeatmap abre detalhes com obras, capítulos e total daquele dia; o gráfico usa apenas “Chapters”, não “Episodes”.
+- **Comparação visual antes/depois:** slider ou lado a lado, mesma posição/escala, incluindo integração com o laboratório de upscale.
+- Preservar as outras prioridades já registradas em 16, especialmente os P0 de seek, ActivityHeatmap, Recent Activity e Popular snapshot; essas regressões não são consideradas resolvidas por este roadmap.
+
+### 54.8. Critérios e ordem sugerida
+
+1. Auditar e corrigir a nitidez/renderização do zoom no leitor; estabelecer amostras reproduzíveis antes de trocar algoritmos.
+2. Criar prova isolada do Upscayl Anime em poucas páginas, incluindo escolha de fator e comparação 1x/2x/3x/4x quando suportados.
+3. Implementar o teste interativo por obra e perfil persistente.
+4. Implementar Tamanho visual original, mantendo 1:1 e Ajustar à largura como opções distintas.
+5. Integrar derivados ao reader com fallback instantâneo ao original e cache não destrutivo.
+6. Implementar fila e gerenciamento adaptativo; tradução permanece marco separado.
+7. Adicionar gerenciamento de armazenamento e painel de saúde sem comprometer performance.
+
+A qualidade e velocidade continuam sendo requisitos centrais. Não liberar processamento em lote antes de medir qualidade visual, GPU/RAM/CPU/tempo e impacto de I/O no PC real. Desenvolver em blocos coerentes, CI após avanço funcional substancial e uma única validação manual agregada por marco; não gerar Setup por protótipo pequeno.
+
+**Status em 21/12/2026:** escopo aprovado e documentado; nenhuma funcionalidade nova foi implementada nesta atualização documental.
