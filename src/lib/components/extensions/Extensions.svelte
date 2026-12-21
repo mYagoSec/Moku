@@ -9,6 +9,7 @@
   import { loadInstalledExtensions, applyInstalledExtensionMutation, peekInstalledExtensions } from "#lib/state/installedExtensions.svelte.ts";
   import { matchesFilter, groupExtensions, validateUrl, type Filter, type Panel } from "#lib/components/extensions/lib/extensionHelpers.ts";
   import { libraryCountByPkg, type LibraryManga } from "#lib/components/extensions/lib/extensionLibrary.ts";
+  import { loadExtensionLibrarySnapshot } from "#lib/components/extensions/lib/extensionLibrarySnapshot.ts";
   import { canonicalLang, LANG_ALL } from "#lib/core/lang.ts";
   import { normalizeGlobalSourceLanguageSettings, orderSourcesByGlobalLanguage } from "#lib/components/browse/lib/sourceParticipation.ts";
   import { sourceErrorInfo } from "#lib/core/sourceErrors.ts";
@@ -219,7 +220,7 @@
     // Extension cards can appear as soon as their own query finishes. Library counts
     // are secondary metadata and must not hold the entire Extensions screen behind it.
     const finishLibraryCounts = startPerformanceSpan("extensions.library_counts");
-    const libraryEntriesPromise = tsunagu.library().then((entries) => {
+    const libraryEntriesPromise = loadExtensionLibrarySnapshot().then((entries) => {
       finishLibraryCounts(entries.length ? "success" : "empty");
       return entries;
     }).catch((e) => {
@@ -233,7 +234,7 @@
 
     void libraryEntriesPromise.then((libraryEntries) => {
       if (!libraryEntries) return;
-      const pkgNameOf = (sourceId: string) => installedExts.find((e) => e.id === sourceId)?.packageName;
+      const packageBySourceId = new Map(installedExts.map((extension) => [extension.id, extension.packageName]));
       const mapped: LibraryManga[] = libraryEntries.map((entry) => ({
         id:            entry.id,
         title:         entry.title,
@@ -242,7 +243,7 @@
         downloadCount: entry.downloadCount,
         source:        entry.source ? { id: entry.source.id, displayName: entry.source.displayName } : null,
       }));
-      libCountByPkg = libraryCountByPkg(mapped, pkgNameOf);
+      libCountByPkg = libraryCountByPkg(mapped, (sourceId) => packageBySourceId.get(sourceId));
     }).catch((e) => {
       console.error(e);
       libCountByPkg = {};

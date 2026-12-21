@@ -67,6 +67,17 @@ export interface LibraryEntry {
 	names?: TitleName[]
 }
 
+/** Minimal library rows used by extension screens; excludes detail resolvers. */
+export interface ExtensionLibraryEntry {
+	id: string
+	title: string
+	contentType: ContentType
+	thumbnailUrl: string | null
+	unreadCount: number
+	downloadCount: number
+	source: { id: string; displayName: string } | null
+}
+
 export interface TitleName {
 	name: string
 	origin: 'source' | 'metadata'

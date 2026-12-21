@@ -1,6 +1,6 @@
 import { gql, baseUrl, allLibraryPages } from './gql'
 import { GraphQLError } from '#lib/graphql/client.ts'
-import type { ContentType, LibraryEntry, Chapter, MediaSource, MediaMetadata, MetadataCandidate, DuplicateTitle, DuplicatePair } from '#lib/server-adapters/types.ts'
+import type { ContentType, LibraryEntry, ExtensionLibraryEntry, Chapter, MediaSource, MediaMetadata, MetadataCandidate, DuplicateTitle, DuplicatePair } from '#lib/server-adapters/types.ts'
 
 const SOURCE_FIELDS = `id kind extensionId sourceId extensionName extensionIconUrl extensionLang packageName externalId title coverUrl active priority chapterCount available extensionRemovedAt chaptersSyncedAt addedAt`
 
@@ -72,6 +72,25 @@ export const library = {
 		)
 	},
 
+	/**
+	 * Lightweight rows for extension counts and catalogs. Keep detail fields out:
+	 * LIST_ITEM_FIELDS includes resolvers that these screens never display.
+	 */
+	extensionLibrary(contentType?: ContentType): Promise<ExtensionLibraryEntry[]> {
+		return allLibraryPages<ExtensionLibraryEntry>(
+			`query ExtensionLibrary($filter: LibraryFilter, $limit: Int, $offset: Int) {
+				library(filter: $filter, limit: $limit, offset: $offset) {
+					hasMore
+					items {
+						id title contentType thumbnailUrl unreadCount
+						downloadCount: downloadedCount
+						source { id displayName }
+					}
+				}
+			}` ,
+			{ filter: contentType ? { contentType } : undefined },
+		)
+	},
 	orphanedDownloads(contentType?: ContentType): Promise<LibraryEntry[]> {
 		return allLibraryPages<LibraryEntry>(
 			`query OrphanedDownloads($filter: LibraryFilter, $limit: Int, $offset: Int) {

@@ -12,6 +12,7 @@
   import { t, type MessageKey } from "#lib/i18n/index.svelte.ts";
 
   import { libraryByExtension, type LibraryManga, type SourceNode, type SourceLibrary } from "#lib/components/extensions/lib/extensionLibrary.ts";
+  import { loadExtensionLibrarySnapshot, invalidateExtensionLibrarySnapshot } from "#lib/components/extensions/lib/extensionLibrarySnapshot.ts";
   import { isSourceMigrationDraftFor, isSourceMigrationJobResumeFor, sourceMigrationResumeGroupMediaIds, type SourceMigrationDraft, type SourceMigrationJobResume } from "#lib/components/extensions/lib/sourceMigrationDraft.ts";
   import { baseUrl } from "#lib/server-adapters/tsunagu/gql.ts";
   import { loadSourceMigrationPersistence, saveSourceMigrationPersistence } from "#lib/core/persistence/sourceMigration.ts";
@@ -183,6 +184,7 @@
       });
       if (imported.length > 0) {
         await tsunagu.rescanLocalMedia();
+        invalidateExtensionLibrarySnapshot();
         addToast({ kind: "success", title: t("extensions.library.imported", { count: imported.length }), body: [...new Set(imported)].join(", ") });
         await load();
       }
@@ -208,7 +210,7 @@
     loading = true;
     try {
       if (isLocal) {
-        const entries = await tsunagu.library();
+        const entries = await loadExtensionLibrarySnapshot();
         localItems = entries
           .filter((e) => !e.source)
           .map((e) => ({
@@ -224,7 +226,7 @@
         localHasNext = false;
       } else {
         const [entries, exts] = await Promise.all([
-          tsunagu.library(),
+          loadExtensionLibrarySnapshot(),
           tsunagu.installedExtensions(),
         ]);
         const libraryManga: LibraryManga[] = entries.map((e) => ({
@@ -237,8 +239,8 @@
           source:        e.source ? { id: e.source.id, displayName: e.source.displayName } : null,
         }));
         sourceNodes = exts.filter((e) => e.installed).map((e) => ({ id: e.id, displayName: e.displayName, iconUrl: e.iconUrl }));
-        const pkgNameOf = (sourceId: string) => exts.find((e) => e.id === sourceId)?.packageName;
-        groups = libraryByExtension(libraryManga, pkgNameOf, pkgName);
+        const packageBySourceId = new Map(exts.map((extension) => [extension.id, extension.packageName]));
+        groups = libraryByExtension(libraryManga, (sourceId) => packageBySourceId.get(sourceId), pkgName);
       }
     } finally {
       loading = false;
@@ -260,6 +262,7 @@
     if (!newTitle || newTitle === oldTitle) { renaming = null; return; }
     try {
       await tsunagu.renameLocalSeries(renaming.id, newTitle);
+      invalidateExtensionLibrarySnapshot();
       renaming = null;
       await load();
     } catch (e: any) {
@@ -276,6 +279,7 @@
     deleteBusy = true;
     try {
       await tsunagu.deleteLocalSeries(deleting.id);
+      invalidateExtensionLibrarySnapshot();
       addToast({ kind: "success", title: t("extensions.library.deleted"), body: deleting.title });
       deleting = null;
       await load();
