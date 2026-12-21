@@ -383,7 +383,7 @@ Objetivo: dividir a demora entre o processo JVM, o bootstrap do runtime, a index
 - A captura anterior mostrou aproximadamente 162 s entre o spawn da JVM e o log de sandbox listening, com API Tsunagu já pronta. O código do bootstrap executa `registry.loadAll()` antes de iniciar gRPC, tornando essa fase uma hipótese relevante; ainda não havia decomposição de tempo.
 - A carga das 76 extensões instaladas ocorre depois do sandbox começar a escutar, em uma chamada separada. Os novos logs separam essa fase da preparação inicial da JVM.
 - São medições diagnósticas: **não afirmam que o startup ficou mais rápido** e não alteram consultas, banco, extensões, concorrência ou dados. A próxima captura integrada no Windows deve permitir decidir se existe uma fase realmente cara e qual correção é segura.
-- CI do HEAD `e4ed6b94b67073a3dd1afdaf0e61aa8fa4bbc345`: push run `50726357001` estava **queued** no último checkpoint; aguardar conclusão antes de marcar como aprovado. O run anterior `50726125920` também estava executando em um SHA intermediário e não valida sozinho o HEAD final.
+- CI push `50726357001` do HEAD `e4ed6b94` concluiu **success** em backend build/vet/test, cross-compile e sandbox/Gradle. Na PR #1, run `50726677782`: sandbox/Gradle **success**, backend build/vet/test **success** e cross-compile ainda em andamento no último checkpoint.
 - Tsunagu PR #1 continua aberta, draft, base `main`, head `work/windows-desktop`; não mesclar. Nenhum Setup #19 foi gerado. Moku não recebeu alteração de código neste bloco. Os dados/banco originais do Suwayomi não foram acessados ou alterados.
 
 ## 21. Navegação direta dos resultados da busca global (21/12/2026)
@@ -391,5 +391,17 @@ Objetivo: dividir a demora entre o processo JVM, o bootstrap do runtime, a index
 - A auditoria identificou que os cards de resultados da aba Keyword chamavam `onPreview`, abrindo apenas o modal `MediaPreview`, em vez de navegar para a página completa da obra. Os resultados já trazem o ID canônico do Tsunagu, `extensionId` e `sourceEntryId`; a rota completa pode ser construída com `seriesHref`.
 - Moku commit `ef312c1b74885a310a4984fa38e9177a068f4731` altera o callback do card da busca global para `onOpenDetail`. Commit `4f6dfda58e2ea278f864008b1befddfc2f9f3bf7` conecta o callback à navegação `goto(seriesHref(m))`.
 - A alteração é restrita aos resultados de pesquisa global da aba Keyword. A prévia rápida dos cards Popular, Tag e Source permanece inalterada; o arraste horizontal da rail continua com a proteção de clique já existente.
-- CI Moku push `50726610200` estava **queued** no último checkpoint. Confirmar Svelte/TypeScript, traduções, testes unitários e build estático antes de marcar como validado.
+- CI Moku run `50726676227` concluiu **success** com Svelte/TypeScript, traduções, testes unitários e build de produção; esse run contém também a correção de navegação global (`4f6dfda`).
 - A validação manual deve confirmar que selecionar um resultado abre a ficha correta e que voltar preserva a busca/posição quando aplicável. Não gerar Setup #19 antes dos demais critérios do Test #18.
+
+## 22. Correção localizada do alvo de seek no leitor (21/12/2026)
+
+### Causa provável e mudança
+- Os destinos de seek eram confirmados a partir de `hoverSlot`, atualizado por `pointerenter`. Em eventos rápidos, esse estado pode estar atrasado em relação à posição real do ponteiro no momento de soltar, hipótese compatível com um primeiro salto para uma página anterior e uma segunda tentativa chegando ao destino pretendido.
+- Moku commits `6fbafda2ee174143cf787d0dd413bbafa4660eba`, `1b9a19ca9edbda5acc35ba681f966417293cacbd` e `cbb059268e47b567d26b45702919dd90aa3cd3f7`: adiciona `data-seek-slot` às células, resolve a célula sob as coordenadas reais do `pointerup` via `document.elementFromPoint` e prefere esse slot ao hover anterior. Se o ponteiro terminar fora da barra, preserva o último slot sobre o qual passou; cancelamento continua sem commit.
+- Testes unitários cobrem: slot real de soltura vencendo hover stale, fallback quando solta fora e ausência de alvo.
+
+### Validação e limites
+- CI Moku para o commit atual `cbb0592`: run `50727265386` estava **queued** no último checkpoint; confirmar TypeScript/Svelte, testes e build antes de marcar como aprovado.
+- A correção é uma hipótese técnica fundamentada no fluxo de eventos, ainda não reproduzida manualmente no Windows. O aceite continua exigindo testar os casos relatados (20/33, 28, 34/46), single/double/longstrip, soltura dentro e fora da barra, e verificar que nenhum seek atravessa o limite do capítulo.
+- Não alterar a lógica de troca de capítulo nem o progresso salvo neste bloco. Sem Setup #19 até validação integrada do Test #18.
