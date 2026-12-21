@@ -285,8 +285,8 @@ Apenas depois de os critérios de aceite e a validação integrada passarem cons
 ### CI e handoff
 
 - HEAD de código atual: `363f5bfeb068f8ea12eaec50b652a2fd83ce15e3`.
-- Push `50718791576` e PR `50718796851`: no checkpoint, ainda **in_progress**. No PR, o sandbox/Gradle já passou; o backend build/vet/test continua em execução e cross-compile ainda não iniciou. No push, backend e sandbox continuam em execução. Confirmar a conclusão antes de marcar o commit como validado.
-- Moku não teve alteração de código nesta rodada; seu contexto/documentação está no commit `639d5bced1d04f9e11bc0e2e96c47b7da35c5e7d`, Actions `50717853326` **success**.
-- A documentação Tsunagu anterior `2005c034e7d71ccc4f79043085984dae0e9b4fc0` passou no Actions PR `50717861800`.
+- CI mais recente do código `363f5bf`: push `50718791576` — backend build/vet/test **success**, sandbox/Gradle **success**, cross-compile **in_progress**; PR `50718796851` — sandbox/Gradle **success**, backend build/vet/test **in_progress**, cross-compile pendente. Ainda não marcar o commit inteiro como aprovado. Confirmar a conclusão antes de marcar o commit como validado.
+- Moku não teve alteração de código nesta rodada. O contexto/documentação anterior `639d5bced1d04f9e11bc0e2e96c47b7da35c5e7d` passou no Actions `50717853326`; o handoff atualizado está no HEAD de documentação observado `ec25b3d100995b94542d86d564068296524cfb46`, com Actions push `50719117549` **in_progress**.
+- A documentação Tsunagu anterior `2005c034e7d71ccc4f79043085984dae0e9b4fc0` passou no Actions PR `50717861800`; o handoff atualizado está no HEAD `8655c5335f89909964d1a88c32d9fae7a3641d26`, com Actions PR `50719128918` **in_progress**.
 - Ainda falta a validação integrada no Windows com Backend Log e Session performance measurements. Comparar `graphql_field_perf operation=Media`, `graphql_field_perf operation=Chapters/SyncChapters`, `graphql_loader_perf operation=Media/Chapters/SyncChapters`, `library_sql_perf`, `sqlite_tx_perf` e `cover_candidate_perf`.
 - Não afirmar melhoria de velocidade até medir a mesma bateria; sem Setup #19 e sem tocar nos dados originais do Suwayomi.
