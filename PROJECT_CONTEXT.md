@@ -431,3 +431,28 @@ Objetivo: dividir a demora entre o processo JVM, o bootstrap do runtime, a index
 - A alteração reduz a concorrência entre o request principal e o auxiliar, mas **ainda não há medição antes/depois no Windows** que quantifique o efeito no tempo de abertura da Biblioteca.
 - Próxima captura deverá comparar `graphql_operation_perf`/campos/Loaders e `library.load.primary` vs `library.load.auxiliary`; verificar que a lista aparece antes e que a aba Downloaded continua recebendo os órfãos.
 - Sem Setup #19 até o conjunto do Test #18 ser validado de ponta a ponta.
+
+## 25. Cancelar fase auxiliar da Biblioteca quando a resposta principal fica obsoleta (21/12/2026)
+
+- A revisão do novo agendamento revelou um caso de lifecycle: se resetLibrary() ou uma troca de servidor invalidar a carga enquanto tsunagu.library() ainda está em execução, a resposta principal é descartada, mas sem um sinal explícito o helper ainda poderia iniciar OrphanedDownloads e folders contra o estado/servidor novo.
+- Commit Moku 00e5dd1af7602b56c7cb63e989fba0d14d27efd7: publishPrimaryBeforeAuxiliary aceita que o callback de publicação principal retorne false para interromper a cadeia antes de chamar a factory auxiliar.
+- Commit Moku e29b153a74df3e618ac7a5030382610e7a78f237: teste prova que, quando a resposta principal é marcada obsoleta, a factory auxiliar não inicia.
+- Commit Moku 8536f936f5cc94a286ab37af80fbfe13fba23f0a: loadLibrary retorna false quando seq !== loadSeq, e retorna true apenas após publicar a lista válida.
+- O primeiro CI desse ajuste falhou apenas porque callbacks de teste que usavam Array.push retornavam number em vez de void | boolean. Corrigido em ca1ee8f974e984e0f18209ad8504e8bb3ce8bfb7 (callbacks com corpo explícito).
+- CI Moku run 50729396250 concluiu success: Svelte/TypeScript, traduções, unit tests e production build.
+- A mudança só cancela trabalho secundário de uma solicitação já invalidada; não descarta dados válidos nem muda o conteúdo de uma biblioteca atual.
+
+## 26. Medição de contenção no pool de conexões SQLite por operação GraphQL (21/12/2026)
+
+### Objetivo
+Diferenciar tempo gasto no SQL e nos resolvers de tempo de espera para obter uma conexão de database/sql, uma possível fonte de contenção nas operações lentas da Biblioteca.
+
+### Implementação no Tsunagu
+- Commit dfdfde9ac528b73d76c3f131156d162fa3c130a6: graphql_operation_perf registra, além da duração/status, um snapshot das conexões abertas, em uso e ociosas ao fim da operação, mais os deltas de WaitCount e WaitDuration do pool durante sua janela.
+- Commit cdbaaf20e6343dce163ff7883e38a42a4f986353: adiciona testes unitários para deltas positivos, ausência de espera e contadores reiniciados.
+- Commit 83e094686e89fdf2ab2fd8f289d8bba1a1eb9a1f: atualiza os testes anteriores do profiler para fornecer snapshots explícitos, preservando as validações de operação lenta, GraphQL error e sucesso rápido.
+- Campos novos: db_open, db_in_use, db_idle, db_wait_count_window, db_wait_ms_window.
+- Limite de interpretação: DB.Stats() é agregado ao processo; requisições simultâneas também contribuem para o delta. O dado sinaliza contenção na janela da operação, mas não atribui cada espera exclusivamente ao request identificado.
+- No primeiro PR CI, Go vet/test encontrou chamadas dos testes existentes com a assinatura antiga; corrigidas no HEAD atual. Nenhuma falha funcional no código de FlareSolverr/sandbox foi reportada.
+- CI do HEAD atual 83e0946: push run 50729548634 estava queued e PR run 50729556715 in_progress no último checkpoint; só marcar como validado quando ambos concluírem.
+- A próxima sessão integrada deve comparar db_wait_count_window/db_wait_ms_window com library_sql_perf, graphql_field_perf, graphql_loader_perf e graphql_operation_perf.
