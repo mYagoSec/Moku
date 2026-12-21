@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Chapter } from "#lib/types/index.ts";
-import { buildChapterList, deriveChapterNumber, pickResume, readProgress } from "#lib/core/chapterList.ts";
+import { buildChapterList, buildReaderChapterList, deriveChapterNumber, pickResume, readProgress } from "#lib/core/chapterList.ts";
 
 function ch(n: number, over: Partial<Chapter> = {}): Chapter {
   return {
@@ -106,4 +106,37 @@ test("copies of a chapter from other scanlators count once and read once any cop
     ch(-1, { id: "extra" }), ch(-1, { id: "extra2", read: true }),
   ];
   assert.deepEqual(readProgress(list), { read: 2, total: 4 });
+});
+
+
+test("reader chapter order follows source order instead of library display sorting", () => {
+  const chapters = [
+    ch(3, { id: "source-first", sourceOrder: 0 }),
+    ch(1, { id: "source-second", sourceOrder: 1 }),
+    ch(2, { id: "source-third", sourceOrder: 2 }),
+  ];
+
+  const library = buildChapterList(chapters, { sortMode: "chapterNumber", sortDir: "desc" });
+  const reader = buildReaderChapterList(chapters, { sortMode: "chapterNumber", sortDir: "desc" });
+
+  assert.deepEqual(library.map(c => c.id), ["source-first", "source-third", "source-second"]);
+  assert.deepEqual(reader.map(c => c.id), ["source-first", "source-second", "source-third"]);
+});
+
+test("reader chapter order preserves scanlator preferences without reordering source sequence", () => {
+  const chapters = [
+    ch(1, { id: "preferred-copy", sourceOrder: 0, scanlator: "A" }),
+    ch(1, { id: "duplicate-copy", sourceOrder: 1, scanlator: "B" }),
+    ch(2, { id: "next-chapter", sourceOrder: 2, scanlator: "B" }),
+    ch(3, { id: "blocked-chapter", sourceOrder: 3, scanlator: "C" }),
+  ];
+
+  const reader = buildReaderChapterList(chapters, {
+    preferredScanlator: "A",
+    scanlatorBlacklist: ["C"],
+    sortMode: "chapterNumber",
+    sortDir: "desc",
+  });
+
+  assert.deepEqual(reader.map(c => c.id), ["preferred-copy", "next-chapter"]);
 });

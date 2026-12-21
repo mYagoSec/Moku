@@ -79,6 +79,11 @@ export function buildChapterList(chapters: Chapter[], prefs: ChapterDisplayPrefs
   return sortDir === 'desc' ? base.reverse() : base
 }
 
+// Reader navigation follows the source's canonical order, never the user's library display sort.
+export function buildReaderChapterList(chapters: Chapter[], prefs: ChapterDisplayPrefs = {}): Chapter[] {
+  return buildChapterList(chapters, { ...prefs, sortMode: 'source', sortDir: 'asc' })
+}
+
 export function chaptersAscending(chapters: Chapter[]): Chapter[] {
   return [...chapters].sort((a, b) => a.sourceOrder - b.sourceOrder)
 }

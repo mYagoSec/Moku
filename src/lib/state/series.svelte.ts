@@ -5,7 +5,7 @@ import { DEFAULT_MANGA_PREFS }                            from '#lib/types/setti
 import { settingsState, updateSettings }              from '#lib/state/settings.svelte.ts'
 import { tsunagu }                                    from '#lib/server-adapters/tsunagu/index.ts'
 import type { Extension, LibraryEntry, Chapter as TsunaguChapter, ReadingProgress } from '#lib/server-adapters/types.ts'
-import { buildChapterList, deriveChapterNumber }      from '#lib/core/chapterList.ts'
+import { buildChapterList, buildReaderChapterList, deriveChapterNumber } from '#lib/core/chapterList.ts'
 import { clearPageCache }                             from '#lib/core/cache/pageCache.ts'
 import { cache, CACHE_KEYS }                         from '#lib/core/cache/queryCache.ts'
 import { mapEntryToManga }                          from '#lib/core/manga.ts'
@@ -143,7 +143,7 @@ class SeriesStore {
   readonly readerChapterList = $derived.by(() => {
     const id = this.activeManga?.id
     if (id == null) return []
-    return buildChapterList(this.chaptersFor(id), { ...scanlatorPrefs(this.prefsFor(id)), sortMode: 'source', sortDir: 'asc' })
+    return buildReaderChapterList(this.chaptersFor(id), scanlatorPrefs(this.prefsFor(id)))
   })
 
   chaptersFor(mediaId: string): Chapter[] {
