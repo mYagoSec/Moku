@@ -723,3 +723,27 @@ O usuário confirmou que as fontes/obras de novels passaram a aparecer/carregar 
 ### Limites e validação manual
 - O inventário completo só é solicitado para candidatos próximos/visíveis durante a migração, não para toda a lista remota. O serviço compartilhado preserva cache/deduplicação, prioriza trabalho interativo e limita background a uma requisição ativa.
 - O CI unitário valida compartilhamento/promoção da fila; ainda falta conferir na aplicação se a contagem aparece ao rolar os candidatos, se hover/foco responde rapidamente e se a migração continua preservando a identidade e os dados da obra original.
+
+## 10. Última correção de Svelte Action e nova build integrada (21/12/2026)
+
+- Moku Validation `50832319201` (#612), HEAD `03aa538f`, falhou em Svelte/TypeScript: o objeto retornado pela action incluía `update(_node, nextValue)`, mas o contrato da action Svelte espera `update(nextValue)`; erro: `Argument of type '{ update(...); destroy(); }' is not assignable to __sveltets_2_SvelteActionReturnType`.
+- Moku commit `3002a262`: corrige a assinatura para `update(nextLoadVisibleCard: boolean)` sem parâmetro DOM extra.
+- Moku Validation `50832641894` (#613), commit `3002a26`, foi cancelado automaticamente antes de executar (novo push concorrente). Não é falha de teste.
+- Moku commit `38909d13`: atualiza comentário do workflow Windows para forçar uma nova execução integrada após os ajustes de contagem de capítulos na migração. O código do Moku do build passa a ser o HEAD deste push; o Tsunagu Go/sandbox continua fixado no `57f6e050` validado.
+- Moku Desktop Validation run `50832681540` (#614) está **in_progress**; na última consulta o job estava em checkout/setup, ainda não alcançou diagnostics/tests/build.
+- Windows Test Installer run `50832681517` (#27) está **in_progress**; na última consulta havia concluído setup e estava em Checkout Tsunagu. Ainda não há artifact.
+- O run anterior Windows Test Installer `50829998901` (#26), pin Moku antigo `dff04b62`, não publicou artifact. Não entregar nem confundir com o build novo #27.
+- Tsunagu CI `50830349838` (#648) terminou **success** em backend build/vet/test + cross-compile e sandbox Gradle.
+
+### Estado conhecido das correções de inventário na migração
+- `99126966`: inventário de capítulos em background somente quando cards entram na área visível (modo migração).
+- `2101ee8d`: foco promove uma tarefa background enfileirada para interativa usando a mesma chave/cache.
+- `4039d33c`: liga o argumento `eager` na action; CI #610 passou.
+- `d50aa8ea`: observer acompanha mudanças de `eager` e hover sustentado pode promover a tarefa.
+- `03aa538f`: teste garante um fetch compartilhado ao promover prioridade.
+- `3002a262`: assinatura de `update` alinhada ao contrato Svelte; aguarda CI #614.
+
+### Próximo passo
+- Confirmar todos os steps do Moku run #614, em especial Svelte/TypeScript, traduções, unit tests e production build.
+- Confirmar conclusão da build #27 e revisar artifact; validar se contém exatamente um Setup `.exe`, tamanho e estrutura do ZIP de transporte antes de apresentar o instalador.
+- Não considerar testado no Windows até o usuário executar a build isolada. Medir Popular e migração sem tocar na base principal/dados do Suwayomi.
