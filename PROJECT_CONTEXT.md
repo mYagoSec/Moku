@@ -312,3 +312,22 @@ Apenas depois de os critérios de aceite e a validação integrada passarem cons
 - A próxima etapa precisa de uma **nova sessão comparável, pós-instrumentação**, para capturar `Session performance measurements` e Backend Log com os eventos recentes. Além do baseline, analisar `graphql_field_perf operation=Media/Chapters/SyncChapters`, `graphql_loader_perf operation=Media/Chapters/SyncChapters`, `library_sql_perf`, `sqlite_tx_perf`, `sqlite_write_perf`, `repository_apply_perf` e `cover_candidate_perf`. A captura de 20/12 é evidência anterior à ampliação de profiling de capítulos do commit `363f5bf`; não substitui essa nova sessão.
 - O Backend Log foi agora fornecido diretamente nesta conversa em 21/12; a captura é de 20/12/2026, 20:14–20:18 BRT, e está analisada na seção 9. A busca anterior na Library não o localizou, mas isso não invalida o envio feito em outro chat. Não pedir reenvio desse log nem do JSON de Session performance.
 - Não afirmar melhoria de velocidade até medir a mesma bateria; sem Setup #19 e sem tocar nos dados originais do Suwayomi.
+
+
+## 17. Duração total por operação GraphQL (21/12/2026)
+
+### Implementação no Tsunagu
+
+- Commit `0fe45737c78c5918036d355ed3ed6727b154f464` — `perf(graphql): log slow operation summaries`.
+- `backend/internal/server/http.go`: adiciona `graphql_operation_perf` via `srv.AroundOperations` para as operações já selecionadas no profiler: `Library`, `OrphanedDownloads`, `Media`, `Chapters` e `SyncChapters`.
+- A linha contém nome da operação, duração total, status e quantidade de erros GraphQL. Registra falhas mesmo quando rápidas e sucessos somente a partir de 250 ms; requisições rápidas bem-sucedidas não aumentam o ruído.
+- Não grava query, variáveis, IDs de mídia, URLs nem conteúdo do usuário. Complementa `graphql_field_perf`, `graphql_loader_perf`, `library_sql_perf`, `sqlite_tx_perf` e `sqlite_write_perf`, permitindo reconhecer diretamente o request lento sem depender apenas da correlação de linhas HTTP.
+- Commit `574128cab761174305881ab044e7df8a8e9673fb` — `test(graphql): cover operation performance summaries`; testes cobrem operação lenta, resposta com erro GraphQL e sucesso rápido sem log.
+- CI do novo HEAD `574128c`: push run `50723070307` — backend queued e sandbox em andamento no último checkpoint; PR run `50723072790` queued. Não considerar validado até ambos concluírem com sucesso.
+- Tsunagu PR #1 continua aberta como draft, base `main`, validation-only e **não deve ser mesclada**. Moku não teve alteração de código neste bloco.
+
+### Próxima sessão integrada
+
+- Preservar o baseline de `Pasted text.txt` da seção 8 e o Backend Log já analisado na seção 9; não solicitar reenvio nem duplicar documentação desses materiais.
+- Na próxima amostra pós-instrumentação, comparar `graphql_operation_perf` com `graphql_field_perf`, `library_sql_perf` e os logs SQLite para separar tempo total de operação, resolvers/DataLoaders e consultas SQL. Observar especialmente `Library` e `OrphanedDownloads`.
+- Ainda não existe validação funcional integrada pós-instrumentação no Windows; sem Setup #19 e sem tocar nos dados originais do Suwayomi.
