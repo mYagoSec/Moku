@@ -1112,3 +1112,30 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 2. Verificar que hover sustentado e foco promovem a mesma tarefa já enfileirada, sem duplicar chamadas; confirmar cache/deduplicação.
 3. Confirmar que o fluxo de migração preserva ID da mídia original, fonte ativa, capítulos, progresso, histórico e dados de biblioteca; a contagem é apenas informativa.
 4. Continuar medindo Popular após a redução dos lotes a oito fontes e as oito capas prioritárias; não declarar ganho sem Performance JSON e Backend Log correspondentes.
+
+## 46. Continuidade — assinatura Svelte Action e build de teste #27 (21/12/2026)
+
+- Moku Validation run `50832319201` (#612) falhou em Svelte/TypeScript porque o objeto de retorno da action usou `update(_node, nextLoadVisibleCard)`, enquanto o contrato da Svelte Action espera somente `update(nextLoadVisibleCard)`. Erro completo: retorno não atribuível a `__sveltets_2_SvelteActionReturnType`.
+- Moku commit `3002a2624d8720a012627a1ace95fc4a1cb30255` corrige a assinatura de `update` removendo o argumento DOM extra.
+- Moku run `50832641894` (#613) no commit `3002a26` foi cancelado automaticamente antes de executar, devido a um novo push concorrente. Não classificar como erro de código.
+- Moku commit `38909d13b0d89e1dce07686ec43cfdfc52394358` atualiza o comentário do workflow Windows para iniciar novo candidato no HEAD atual. A alteração de workflow é documental; o build compila o Moku do evento/push e fixa Tsunagu em `57f6e050`.
+- Moku Validation run `50832681540` (#614) no HEAD `38909d13`: em andamento; job ainda estava no setup/checkout na última consulta.
+- Moku Windows Test Installer run `50832681517` (#27): em andamento; setup concluído e checkout Tsunagu em progresso na última consulta; nenhum artifact publicado ainda.
+- Windows Test Installer run #26 `50829998901`, no Moku commit antigo `dff04b62`, ainda sem artifact. Não o apresentar como build com as mudanças posteriores.
+- Tsunagu CI run `50830349838` (#648), commit `c706e505`, completed/success nos jobs backend e sandbox. O Tsunagu funcional incluído no build #27 permanece pinado no commit `57f6e050` que passou CI.
+
+### Cobertura atual de Moku no branch
+- Popular: commits `d63c4868`, `ffa95cf8`, `7b61ea51` limitam `fetchpriority=high` às primeiras oito capas; `1c2af268`, `ab1e6960`, `ee720c7a` reduzem os lotes de fontes de 20 para 8 mantendo quatro workers e checkpoints.
+- Migração: commits `99126966`, `2101ee8d`, `4039d33c`, `d50aa8ea`, `03aa538f`, `3002a262` carregam inventário apenas para candidatos visíveis, promovem fila compartilhada em foco/hover e acompanham alterações de `eager`. O teste de promoção do mesmo inventário está adicionado; a última CI que o cobrirá ainda é #614.
+- CI Moku `50831934597` (#610) passou após ligar `eager`; #612 detectou a assinatura incorreta de `update`; #613 cancelou antes de testar; #614 é a validação atual.
+
+### Próxima tarefa exata
+1. Acompanhar Moku Validation #614; corrigir qualquer erro real antes de build/entrega.
+2. Acompanhar Windows Test Installer #27; quando terminar, listar artifact, confirmar que contém somente um Setup `.exe`, verificar SHA-256/assinatura e não entregar o ZIP de transporte como instalador.
+3. Teste manual do Moku Test em diretório isolado: migração (contadores só quando visíveis, foco/hover promove sem fetch duplicado), Popular (lotes e prioridade de capa) e integridade da biblioteca/leitor/capas.
+4. Coletar Session Performance JSON e Backend Log da mesma sessão integrada para medir primeira resposta, primeira capa e preenchimento das fileiras, identificando fontes lentas.
+
+### Limites
+- Moku e Tsunagu continuam apenas em `work/windows-desktop`; `main`, upstream e banco/dados originais do Suwayomi não foram alterados.
+- Tsunagu PR #1 continua aberta/draft com base `main`, sem merge.
+- As duas cópias deste arquivo devem permanecer byte a byte idênticas.
