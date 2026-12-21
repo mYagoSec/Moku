@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createExtensionLibrarySnapshotCache } from "#lib/components/extensions/lib/extensionLibrarySnapshot.ts";
+import { createExtensionLibrarySnapshotCache } from "./extensionLibrarySnapshotCache.ts";
 
 test("concurrent readers share the same in-flight extension-library request", async () => {
   let calls = 0;
