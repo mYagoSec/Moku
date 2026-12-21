@@ -1,0 +1,46 @@
+# Moku Test — diagnóstico JSON + Backend Log
+**Data:** 21/12/2026  
+**Escopo:** diagnóstico apenas; nenhum código, banco ou preferência do usuário foi alterado.
+
+## Arquivos
+- JSON de desempenho gerado em 07:18:02 BRT (2026-12-21T10:18:02.969Z): 1.017 requests e 316 falhas (31,1%).
+- Backend Log: BACKEND_LOG_INBOX.txt, enviado pelo usuário neste fork. Janela observada: 06:58:01–07:08:54 BRT.
+- Os arquivos cobrem a mesma sessão ampla de teste, mas o JSON contém amostras ~10 minutos posteriores ao fim do Backend Log. Não parear requests individuais sem trace IDs comuns.
+
+## JSON — números importantes
+- About: 239 falhas em 241 chamadas (99,2%). O Backend Log não contém a operação nem o erro correspondente; causa desconhecida.
+- Library: média 195,2 s, máximo 224,9 s, último 172,8 s. Amostra library.load de 172,86 s agrega 79 requests no caminho primário.
+- ExtensionLibrary: média 172,7 s. extensions.library_counts agrega 139 requests em 190,974 s. Investigar fan-out/serialização/batching, sem presumir quais requests representam.
+- PopularManga: 22 falhas em 297, média 4,08 s, máximo 54,54 s. Search: 37 falhas em 71. Há fontes individuais com amostras de 30–34 s.
+- SetInLibrary: 41,6 ms na única amostra; os dados não apontam esta mutation como gargalo primário.
+
+## Backend — evidências confirmadas
+- library_sql_perf: consulta fria de 455 títulos em 17,989 s; hydrate_ms=17,041, count_ms=945, id_page_ms=0. Consulta posterior levou 257 ms (hydrate 12 ms). Hidratação fria é um gargalo, mas não explica sozinha requests GraphQL de 150–225 s.
+- Há POSTs GraphQL de 63,1 s, 154,5 s e 224,8 s. A captura não identifica a operação de cada POST; HTTP 200 só confirma o transporte.
+- SQLite está sob contenção real: BeginTx de sync de capítulos falhou após ~5 s em duas ocasiões; commits observados em 37,810 s (121 summaries) e 18,682 s (352 summaries); ForSources teve commit de 15,783 s; também há SQLITE_BUSY/database is locked na automação. O writer responsável e a contribuição para cada request interativo ainda precisam ser identificados.
+- Startup do sandbox/extensões: API ficou pronta em ~3 s. Sandbox levou 65,8 s até Ensure concluir; indexou os 76 arquivos em 37,1 s; lote carregou 76/76 extensões em 33,4 s; persistência de variantes levou 15,4 s; total de startup reportado 114,6 s. Não bloqueou a readiness HTTP até terminar, mas pode disputar CPU/disco.
+- BlNovels teve SOURCE_CLOUDFLARE após FlareSolverr Managed não ficar pronto em 45 s; mais tarde houve request de FlareSolverr de 66,7 s.
+- Foram registradas falhas concorrentes ao substituir plugin-storage/cookies.json (could not replace). Corrigir persistência/serialização compatível com Windows; provável impacto em cookies/sessões, não evidência de causa do leitor de manga.
+- cover_candidate_perf mede downloads de URLs candidatas, em geral bem-sucedidos, com alguns casos ~10,8 s. Não registra título + media ID + URL final nem qual campo forneceu a capa; não prova a origem das capas trocadas.
+
+## Leitor — auditoria estática e hipótese de ordenação
+- MediaViewer.svelte monta leitores distintos: NOVEL usa NovelReader, MANGA usa MangaReader. A alteração de normalização de idioma LNReader não modifica diretamente o carregador de páginas do manga; correlação temporal não prova causalidade.
+- Moku usa readerChapterList ordenada por sourceOrder; o backend preenche source_order conforme a ordem entregue pela extensão. Em sync.go, chaptersAreNewestFirst é avaliado antes de chapternum.Resolve extrair números do título. Quando todos os números vêm ausentes/zero e não há timestamps utilizáveis, a função aplica a convenção padrão newest first e inverte. Isso é um cenário de risco real para determinadas fontes, mas não prova que a obra testada tenha esse formato.
+- Criar testes para número ausente/zero com título numerado; timestamps ausentes ou iguais; ordenação mista; capítulos especiais; fonte que já entrega ordem ascendente.
+- ContentHandler valida que chapter pertence ao mediaId antes de servir páginas. O log não registra a sequência de IDs e page numbers das rotas /content; adicionar diagnóstico com mediaId, chapterId, sourceId, sourceOrder, capítulo ativo/lista adjacente e pageNumber, sem gravar conteúdo ou credenciais.
+
+## Capas — preservar dados
+- O código atual resolve a imagem pela preferência coverUrl (override) ou pela capa própria da obra. O proxy Tsunagu prioriza cache local e depois override, cover_path e metadata.
+- Não limpar nem sobrescrever cover_override, cover_path, cover_local_path, preferências ou metadados para tentar corrigir. Instrumentar a origem exata (campo/ID/URL) e identificar cada associação título↔capa primeiro.
+- O CoverPicker atual não oferece busca global por outra obra; essa melhoria continua pendente e deve aplicar somente a imagem como override, sem migrar identidade, fonte ou capítulos.
+
+## Próximas tarefas
+1. P0: rastrear identidade/ordem de capítulos e corrigir o leitor com testes de abertura do capítulo 1, avanço/retorno, long-strip, double-page e cancelamento de loads.
+2. P0: perfilar About, Library e ExtensionLibrary por operação/campo/DataLoader; reduzir fan-out com batching/cache e concorrência limitada.
+3. P0: identificar writers SQLite e reduzir contenção sem alterar pragmas/pool/dados por suposição.
+4. P0: mapear a origem das capas erradas sem tocar nos overrides/dados existentes.
+5. P1: melhorar Popular progressivo e isolar fontes lentas; corrigir FlareSolverr e persistência concorrente de cookies.
+6. P1: concluir UX da membership/pastas e adicionar pesquisa global ao CoverPicker.
+7. Sem novo Setup até fechar e validar os P0 com métricas equivalentes.
+
+**Estado desta rodada:** diagnóstico feito; nenhum código, dado do usuário ou instalador foi alterado. Nenhum teste novo ou CI novo foi iniciado.
