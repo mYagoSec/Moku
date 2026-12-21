@@ -1006,3 +1006,77 @@ O usuário já possui Upscayl no Windows e quer automatizar seu motor no Moku pa
 ### 17.3. Estado
 - Somente requisito/arquitetura documentados; nenhum código, configuração local, instalação Upscayl, modo FlareSolverr ou dados do usuário foi alterado nesta etapa.
 - Continuar apenas nos forks mYagoSec/Moku e mYagoSec/Tsunagu, branch work/windows-desktop; contexto compartilhado byte a byte idêntico; não tocar em main/upstream.
+
+## 18. Escopo aprovado — qualidade visual, upscale e preparação (21/12/2026)
+
+O usuário aprovou as seguintes funcionalidades como roadmap. São requisitos novos; não estão implementados ainda.
+
+### 18.1. Laboratório de upscale por obra
+
+- Integrar a CLI/engine do Upscayl já instalado no Windows; não automatizar a GUI. Detectar executável, modelos e aceleração disponível; pedir caminho pela UI somente se autodetecção falhar.
+- Usar o modelo voltado para Anime como modelo padrão deste fluxo.
+- Permitir selecionar uma página específica ou uma página aleatória da obra.
+- Comparar original 1x com versões 2x, 3x e 4x quando suportadas. Identificar corretamente o método efetivo: modelo/fator nativo ou upscale maior seguido de redução.
+- Comparação lado a lado ou slider sobre a mesma página, com viewport, zoom e pan sincronizados para avaliação justa.
+- Após comparação, o usuário escolhe o resultado preferido e salva um perfil por obra. Cada obra pode ter fator diferente. Permitir reteste e manter escolha anterior até substituição explícita.
+- Não processar toda a biblioteca automaticamente. Começar com poucas páginas e custo medido.
+
+### 18.2. Apresentação no leitor após upscale
+
+- Criar modo **Tamanho visual original**: compensar automaticamente o fator de upscale para manter tamanho aparente similar ao da imagem original no mesmo viewport/layout.
+- Manter opções explícitas e separadas: **Pixels 1:1**, **Ajustar à largura** e possivelmente aumento sutil acima do tamanho visual original.
+- Aplicar consistentemente em single page, double page, long strip e PDF, sem reset inesperado entre capítulos.
+- A comparação de qualidade deve usar exatamente o mesmo enquadramento/tamanho, não zoom manual diferente.
+
+### 18.3. Nitidez do zoom — investigação P0 de qualidade do leitor
+
+O usuário relata que pequenos ajustes no zoom provocam perda de qualidade muito acentuada no Moku e no Suwayomi. Não há causa confirmada.
+
+Investigar raster de origem versus bitmaps redimensionados, múltiplas reamostragens, transformações CSS/canvas/WebView, interpolação, escala fracionária/DPI, cache de imagens reduzidas e preview de baixa qualidade durante gesto. Criar casos repetíveis em 90%, 100%, 110%, 125% e 150%, zoom in/out e retorno a 100%, tanto com páginas originais como com derivados 2x/4x.
+
+Não assumir que nearest-neighbor/pixelated seja correto para todas as páginas. Selecionar método de renderização por evidência e garantir que a renderização final nítida seja restaurada após o gesto, sem multiplicar consumo de RAM.
+
+**Critério de aceite:** mudar pouco o zoom não pode deixar letras, retículas e linhas borradas de forma drástica; voltar a 100% deve restaurar nitidez consistente.
+
+### 18.4. Cache e não destrutividade
+
+- Nunca modificar/substituir os bytes da página original.
+- Armazenar derivados separados, identificados por hash original + engine/modelo/versão/fator/parâmetros.
+- Reader carrega derivado somente se completo e compatível; usa original instantaneamente se não estiver pronto.
+- Permitir comparação original/processado no leitor com zoom e pan sincronizados.
+- Limpeza de cache nunca apaga original, biblioteca, histórico ou progresso.
+
+### 18.5. Central de preparação e fila
+
+- A ação de preparação deve existir na ficha e no leitor, sem adicionar ícones permanentes desnecessários à sidebar.
+- Selecionar intervalo inclusivo de capítulos, ou capítulo atual.
+- Fila em Downloads distingue offline original, upscale, tradução e combinação; tarefas por capítulo/etapa com estado e progresso verdadeiros.
+- Pause/cancel/retry/prioridade, notificação clicável e ETA somente com amostras.
+- Continuar leitura enquanto processamento avança. Limites de concorrência/GPU/RAM/CPU/disco; trabalho cooperativo que reduz ritmo quando leitor está ativo.
+- Prefetch automático inicial 2–3 capítulos, configurável e adaptativo; nunca lote grande silencioso.
+
+### 18.6. Tradução/redesenho futuro
+
+Pipeline de capítulos separado: original → upscale derivado → detecção/segmentação + OCR → tradução contextual/glossário → inpainting → lettering PT-BR na resolução final. Não executar OCR em tempo real no caminho crítico do leitor. Não fazer upscale depois do lettering. É um marco próprio e mais complexo do que o upscale isolado.
+
+### 18.7. Ideias complementares aprovadas
+
+- Comparação original × processado por slider/lado a lado, sempre com enquadramento sincronizado.
+- Gerenciador de armazenamento por originais, downloads, miniaturas e derivados; limpar derivados recalculáveis sem tocar em originais ou progresso.
+- Painel de saúde de extensões com classificação (temporária, Cloudflare, erro de extensão, domínio alterado, encerrada, busca vazia) e retry/backoff controlado; uma fonte lenta não deve bloquear as outras.
+- Histórico diário clicável no ActivityHeatmap para listar obras/capítulos e total lido; manter label “Chapters”, não “Episodes”.
+
+### 18.8. Priorização e execução
+
+1. Corrigir/medir nitidez e qualidade do zoom, por ser problema de leitura já observado.
+2. Fazer POC pequena do Upscayl Anime, comparando fatores e medindo qualidade visual e custo.
+3. Criar laboratório de comparação e perfil por obra.
+4. Criar modo Tamanho visual original e manter modos 1:1/Ajustar à largura.
+5. Integrar derivados de modo transparente com fallback instantâneo.
+6. Criar fila adaptativa e gerenciador de armazenamento.
+7. Avançar na tradução em marco separado.
+
+Não conflitar com P0 anteriores do plano (seek, ActivityHeatmap, Recent Activity e Popular snapshot); mantê-los abertos e resolver em blocos funcionais coerentes. Não criar Setup de teste por protótipo isolado: CI normalmente e validação Windows agregada após marco substancial. Medir antes/depois em PC real; não alegar benefício sem medidas.
+
+**Estado:** escopo aprovado e documentado; nenhuma mudança funcional, instalação local, processamento de páginas ou novo Setup foi realizado nesta atualização.
+
