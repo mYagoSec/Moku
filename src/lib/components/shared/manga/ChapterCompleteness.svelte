@@ -149,7 +149,7 @@
     card.addEventListener("focusin", onFocusIn);
 
     return {
-      update(_node: HTMLElement, nextLoadVisibleCard: boolean) {
+      update(nextLoadVisibleCard: boolean) {
         if (nextLoadVisibleCard === loadVisibleCard) return;
         loadVisibleCard = nextLoadVisibleCard;
         observeVisibleCard();
