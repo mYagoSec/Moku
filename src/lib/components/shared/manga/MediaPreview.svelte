@@ -66,6 +66,7 @@ import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/pe
   const hasCoverOverride = $derived(!!(mangaId && seriesState.prefsFor(mangaId).coverUrl));
   const chapters        = $derived(mangaId != null ? seriesState.chaptersFor(mangaId) : []);
   const loadingChapters = $derived(mangaId != null ? seriesState.isLoadingChapters(mangaId) : false);
+  const chapterError     = $derived(mangaId != null ? seriesState.chapterError(mangaId) : null);
   const totalCount      = $derived(chapters.length);
   const readCount       = $derived(chapters.filter((c) => c.read).length);
   const unreadCount     = $derived(totalCount - readCount);
@@ -133,6 +134,17 @@ import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/pe
     if (!libraryState.items.length) await loadLibrary();
     const n = await autoLinkLibrary(focal, libraryState.items);
     if (n > 0) addToast({ kind: "success", title: t("shared.preview.seriesLinked"), body: t("shared.preview.newLinksFound", { count: n }) });
+  }
+
+  function retryChapterLoad() {
+    const current = displayManga;
+    if (!current) return;
+    void seriesState.loadChapters(
+      current.id,
+      true,
+      current.extensionId && !current.extensionRemovedAt ? "if-empty" : "never",
+      current.chaptersSyncedAt,
+    );
   }
 
   async function loadDetail(focal: Manga) {
@@ -476,6 +488,17 @@ import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/pe
                 <Play size={12} weight="fill" />{continueLabel}
               </button>
             {/if}
+            {#if chapterError}
+              <div class="chapter-error" role="status">
+                <span>{chapterError}</span>
+                <button class="dl-all-btn" onclick={retryChapterLoad} disabled={loadingChapters}>{t("common.retry")}</button>
+              </div>
+            {/if}
+          {:else if chapterError}
+            <div class="chapter-error" role="status">
+              <span>{chapterError}</span>
+              <button class="dl-all-btn" onclick={retryChapterLoad} disabled={loadingChapters}>{t("common.retry")}</button>
+            </div>
           {:else if !loadingDetail && !loadingChapters}
             <span class="chapter-label" style="color:var(--text-faint)">{t(isAnime ? "shared.preview.noEpisodes" : "shared.preview.noChapters")}</span>
           {/if}
@@ -768,6 +791,7 @@ import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/pe
   .chapter-box           { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); background: var(--bg-raised); border: 1px solid var(--border-dim); border-radius: var(--radius-md); }
   .chapter-loading       { display: flex; align-items: center; gap: var(--sp-2); }
   .chapter-loading-label { font-family: var(--font-ui); font-size: var(--text-xs); color: var(--text-faint); letter-spacing: var(--tracking-wide); }
+  .chapter-error         { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); flex-wrap: wrap; color: var(--text-muted); font-size: var(--text-2xs); }
   .chapter-meta          { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
   .chapter-label         { font-family: var(--font-ui); font-size: var(--text-xs); color: var(--text-muted); letter-spacing: var(--tracking-wide); }
   .dl-all-btn {
