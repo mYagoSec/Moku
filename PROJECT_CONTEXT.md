@@ -609,3 +609,63 @@ O fork já possui um painel Extension Health em Extensions:
 - A sessão anterior foi encerrada antes da exportação; a próxima execução deve ser tratada como nova sessão.
 - Depois de repetir a navegação principal, exportar Session Performance Measurements e o Backend Log completo. Não limpar as medições ou o log antes de copiar.
 - A solicitação atual é receber os dois relatórios na próxima mensagem. Ainda não há diagnóstico conclusivo de desempenho desta nova execução.
+
+
+## Análise da nova sessão Moku Test — measurements de 21/12/2026 03:54 BRT
+
+O usuário forneceu um relatório JSON válido de Session Performance Measurements, gerado em 2026-12-21T06:54:03Z (03:54 BRT), com 551 requests e 76 falhas (13,8%). O Backend Log fornecido na mesma mensagem é apenas um trecho que termina por volta de 03:46:39 BRT; ele não cobre o fim das medições e não contém os eventos graphql_operation_perf, graphql_field_perf e graphql_loader_perf esperados. Solicitar o Backend Log completo, exportado por Copy all; não pedir history.json.
+
+### Resultados objetivos do measurement.json
+
+- Library: 6 requests, média de 37.394,8 ms, máximo de 60.309,1 ms, última 36.440,4 ms; nenhuma falha. É o maior gargalo agregado das operações GraphQL na captura.
+- Search: 194 requests, 56 falhas (28,9%), média de 2.628,3 ms, máximo de 36.694,9 ms.
+- PopularManga: 192 requests, 20 falhas (10,4%), média de 3.057,5 ms, máximo de 71.003 ms.
+- About: 1 request, 3,3 ms, sucesso — problema antigo de falha em About não se reproduziu nesta amostra.
+- Media: 10 requests, média 579 ms, máximo 1.982 ms.
+- Chapters: 8 requests, média 228 ms, máximo 729 ms.
+- SyncChapters: 3 requests, média 733 ms, máximo 1.054 ms.
+- series.chapter_inventory: amostra de ~636 ms; series.metadata: ~518 ms. Nesta captura, a demora de 10–20 s percebida pelo usuário ao abrir algumas obras não aparece nos tempos desses endpoints específicos; não concluir que o sintoma inexiste, pois falta correlacionar o Backend Log completo e identificar esperas frontend/outros requests.
+- library.load: ~36.496 ms; library.load.primary: ~36.443 ms. Auxiliar de biblioteca (~48 ms), pastas (~44 ms) e orphaned downloads (~48 ms) são rápidos nesta sessão. O gargalo medido está no caminho primário da Library, não nas tarefas auxiliares.
+- extensions.library_counts: ~60.309 ms (aprox. 60,3 s), status success. É a espera observada pelo usuário para exibir a contagem de obras salvas por extensão.
+
+### Causas prováveis com suporte do código
+
+- Extensions.svelte inicia tsunagu.library() em segundo plano em load() para obter a lista inteira e calcular libCountByPkg; a contagem só é publicada quando essa Promise termina. Ela não usa diretamente o resultado já disponível em libraryState.items.
+- O adapter tsunagu/library.ts implementa library() via allLibraryPages, que carrega páginas completas de até 500 itens e repete até não haver mais páginas. A consulta inclui muitos campos e relações (tags, genres, metadata, trackLinks, folders, etc.), muito além do mínimo necessário para contar obras por extensão.
+- A tela ExtensionLibrary.svelte faz outra chamada completa a tsunagu.library() e também tsunagu.installedExtensions() ao abrir o catálogo de uma extensão, em vez de reutilizar a coleção/contagem que já foi buscada pela tela pai. Isso pode repetir o custo e ajuda a explicar a demora observada quando abre uma extensão. A observação de que o número apareceu após abrir uma extensão é uma correlação temporal; o código e a medição provam a espera da consulta, mas não que a abertura foi a causa direta do update dos contadores.
+- Direção de correção: compartilhar/reutilizar estado/caches do catálogo de biblioteca entre Home/Library/Extensions/ExtensionLibrary, calcular contagens com dados já carregados ou criar uma consulta agregada muito leve por pacote/extension ID, e evitar refazer a consulta paginada completa ao abrir uma extensão. Preservar atualidade após add/remove/migrate/update; não mostrar contagens erradas/obsoletas sem indicar fallback. Confirmar os detalhes de query/loaders no Backend Log completo antes de fechar implementação.
+- library.load.primary (~36,4 s) e extensions.library_counts (~60,3 s) mostram que o mesmo endpoint caro está afetando a tela Library e os contadores de Extensions; prioridade alta.
+
+### Popular Right Now e fontes lentas
+
+- browse.popular.first_page: 85.612 ms (85,6 s), 136 requests dentro da janela da medição, status partial.
+- Fonte Lycan Toons (PT-BR): 71.003 ms, status empty.
+- Manga Stop (PT-BR): 34.431 ms, status empty.
+- Niadd (PT-BR): 30.210 ms, status empty.
+- Outras fontes apresentaram tempos de ~7–9 s; várias fontes rápidas retornaram antes. Isso sustenta a hipótese de que a primeira carga agregada aguarda outliers lentos mesmo quando conteúdo parcial já existe. Investigar política de concorrência, timeout, cancelamento, streaming/progressive render e preservação do estado; não remover fontes automaticamente com base em status empty.
+- Busca keyword: browse.keyword.first_page_complete ~22,5 s com status cancelled; fonte Kagane ~20,5 s cancelled, Niadd ~9,85 s cancelled e OniSaga ~7,97 s cancelled. Há também cancelamentos no fluxo de pesquisa de fonte. Diferenciar cancelamento por navegação/obsolescência de erro da fonte.
+- No resumo GraphQL, Search tem 56 falhas e PopularManga 20. Na janela de 160 samples aparecem falhas ABORTED, INTERNAL, SOURCE_UNAVAILABLE, SOURCE_NOT_FOUND e SOURCE_NETWORK; o subconjunto de samples não permite reconstruir a distribuição completa das 76 falhas.
+- browse.source.first_page teve 6 amostras com máximo ~16,63 s; a pesquisa individual por fonte é variável e precisa ser correlacionada com extensão/rede.
+
+### Backend Log recebido (trecho)
+
+- Tsunagu iniciou às 03:43:40 BRT e API TSUNAGU_READY ficou pronta em ~0,4 s.
+- Sandbox levou ~6,9 s de spawn a ready; startup completo de 74 extensões: 15,36 s, com 74/74 carregadas com sucesso. Estágios: sandbox_ensure ~6,93 s; load de extensões ~6,30 s; persist_variants ~2,14 s. Não atribuir o atraso de tela Library a este startup sem evidência.
+- Sync de repositórios terminou parcial em 352 ms: o índice Keiyoushi em raw.githubusercontent.com/keiyoushi/extensions/repo/index.json não pôde ser interpretado como JSON ou protobuf, com erro de marker; registrar como falha de sincronização de um repositório, não causa geral de carregamento.
+- O trecho mostra chamadas /api/graphql HTTP 200 que demoraram ~24,18 s e ~23,13 s.
+- cover_candidate_perf para media_id=87, candidato media.cover_path, levou 270 ms e falhou; em seguida o sandbox registrou Cloudflare challenge no host e tentativa de resolver via FlareSolverr. Pode afetar uma capa específica; um único candidato não explica por si só o comportamento geral de imagens.
+- O trecho acaba em 03:46:39, enquanto o measurement JSON tem samples até 03:53:35. Também não contém as métricas GraphQL/SQL que a build deveria registrar para Library/Media/Chapters/About. Aguardar log completo antes de atribuir Library a uma consulta/loader/espera SQLite.
+
+### Contagem de obras por extensão — feedback funcional
+
+- Usuário relata que os cartões de extensões instaladas inicialmente não mostram a contagem de obras; depois de esperar bastante e abrir uma extensão, as contagens começaram a aparecer.
+- Code review confirma Extensions.svelte busca a biblioteca inteira de forma assíncrona para calcular libCountByPkg; o report desta sessão mede essa fase em ~60,3 s. ExtensionLibrary.svelte também faz fetch completo da biblioteca ao abrir uma extensão.
+- Não há evidência de que instalar Moku Test por cima de outra instalação tenha causado isso. O problema está documentado como latência/duplicação no caminho de dados de UI, não corrupção ou perda de biblioteca.
+
+### Próximos passos
+
+1. Receber Backend Log integral da mesma sessão via Copy all (o trecho atual não basta); não pedir history.json.
+2. Correlacionar graphql_operation_perf, graphql_field_perf, graphql_loader_perf, waits do pool, library_sql_perf, eventos SQLite, cover_candidate_perf e tempos HTTP para cada consulta Library demorada.
+3. Priorizar compartilhamento/reuso da coleção Library e redução da query duplicada que abastece as contagens de extensões e ExtensionLibrary. Considerar consulta agregada se for mais segura/leve.
+4. Priorizar retorno progressivo de Popular sem esperar fontes extremamente lentas, mantendo resultados tardios opcionais e respeitando cancelamento.
+5. Não gerar Setup #19 nem afirmar que desempenho está corrigido antes de implementar, testar e comparar medições equivalentes.
