@@ -67,7 +67,7 @@ Os números são baseline desta sessão; não são metas nem identificam sozinho
 
 **Confirmado pelas medições/logs:** Library é extremamente lenta; busca global espera muito para concluir; o sandbox teve inicialização lenta/timeout; a sessão falhou em adotar/iniciar FlareSolverr por conflito na porta; houve contenção SQLite; uma URL local de capa usou HTTPS/porta 443 e falhou.
 
-**Ainda não provado:** quais campos/resolvers/dataloaders tornam Library lenta; qual writer mantém locks SQLite e quanto explica a latência percebida; se o backfill é causa significativa ou apenas concorrente; origem persistida/gerada da URL HTTPS local; caminho exato de identidade/estado que faz cards Popular acharem que a obra não tem capítulos locais; handler que não navega a partir de resultado da busca; sequência de pointer events/estado assíncrono que causa salto no leitor.
+**Ainda não provado:** qual etapa (`count`, página de IDs ou hidratação), resolver ou DataLoader torna Library lenta; qual writer mantém locks SQLite e quanto explica a latência percebida; se o backfill é causa significativa ou apenas concorrente; origem persistida/gerada da URL HTTPS local; caminho exato de identidade/estado que faz cards Popular acharem que a obra não tem capítulos locais; handler que não navega a partir de resultado da busca; sequência de pointer events/estado assíncrono que causa salto no leitor. A auditoria do código mostra que a query da listagem não seleciona `media.chapters` e o resolver raiz `Query.Library` não chama `Sc.Ensure`; portanto, o timeout do sandbox não deve ser usado como explicação direta para o pico de Library sem nova evidência.
 
 Não confundir evidência temporal com causalidade. Inspecionar e testar cada hipótese antes da correção.
 
@@ -75,6 +75,7 @@ Não confundir evidência temporal com causalidade. Inspecionar e testar cada hi
 
 ### P0 — Biblioteca, banco e startup
 - Instrumentar o request GraphQL `Library` ponta a ponta: paginação, query SQL, resolvers de campos, DataLoaders, número de chamadas e tempo por etapa.
+- Para a consulta lenta, comparar as fases `library_sql_perf` (`count_ms`, `id_page_ms`, `hydrate_ms`) com `graphql_field_perf` e `graphql_loader_perf`; para `OrphanedDownloads`, testar separadamente o filtro `downloadedOnly`/`inLibrary=false`. Não atribuir à inicialização do sandbox, pois o selection set da listagem não contém `media.chapters` e o resolver raiz não chama `Sc.Ensure`.
 - Identificar transações/escritores SQLite, duração de locks e origem de `SQLITE_BUSY`; corrigir contenção sem sacrificar integridade.
 - Medir o ciclo de vida do sandbox/JVM e reload das 76 extensões. Garantir que readiness de background não bloqueie ações disponíveis; adotar carregamento preguiçoso/progressivo somente se o contrato das extensões continuar correto.
 - Verificar metadata backfill e tarefas de sync/download para que cedam recursos e não concorram com ações interativas.
