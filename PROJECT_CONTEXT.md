@@ -1199,3 +1199,33 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 - Próximo bloco funcional recomendado, antes de qualquer novo Setup: resolver por auditoria e testes as prioridades P0 do leitor e da identidade/proveniência das capas, protegendo IDs, ordem de capítulos, source mapping e overrides. Em seguida integrar as melhorias relevantes de Popular/ficha e o fluxo de migração com inventário/dados preservados; a rodada manual final deve validar o conjunto, não cada commit.
 - Não inventar medições de velocidade nem encerrar regressões com base apenas em CI. Não exigir Performance JSON/Backend Log para cada pequena alteração; solicitar/coletar esses diagnósticos na rodada abrangente quando existir suspeita mensurável de desempenho.
 - Restrições mantidas: trabalhar somente nos forks e branch work/windows-desktop; não tocar em main, upstream ou dados originais do Suwayomi. Manter os dois PROJECT_CONTEXT.md byte a byte idênticos.
+## 50. Marco funcional — integridade do leitor e proveniência/cache de capas (21/12/2026)
+
+### Moku — leitor
+- A auditoria confirmou que ReaderState.activeChapterList já era alias da lista canônica ordenada por sourceOrder. A hipótese de que a ordenação visual da Biblioteca causava a troca de capítulos foi descartada; não atribuir o salto do leitor a esse sort.
+- Commit 6069730 e correção fca770b formalizam/testam o contrato da lista canônica. A tentativa inicial de referenciar um alias inexistente foi identificada pela CI e revertida antes do estado final.
+- Commit 485977b8da55f7a377d12386cfc893d2163d3511: append do long-strip usa o loader partilhado getPagesForChapter, incluindo a rota PDF correta; adiciona cancelamento/generation token e valida media, capítulo atual, último bloco, próximo capítulo e identidade da lista antes de anexar. Requests antigos não podem inserir páginas na obra/capítulo seguinte.
+- O mesmo commit adiciona stripAppendGuard.ts e testes para contexto válido e mudanças de geração, mídia, capítulo raiz, último bloco, próximo capítulo e identidade indisponível.
+- Commit cf6d60f6fa3a2587f6b617ecace6433f65138837: a barra de progresso captura contexto do capítulo/layout/inventário no pointer-down e descarta pointer-up se o contexto mudou ou se o leitor está loading. O click nativo subsequente continua consumido, e ativação de teclado permanece disponível. Testes cobrem contexto estável, troca de capítulo, layout, loading e contexto ausente.
+- Moku Validation #617 (run 50868106179) passou no commit do long-strip; #618 (50869344199) passou no head funcional cf6d60f; #619 (50870716073) passou após atualizar o workflow Windows. Todos concluíram diagnostics Svelte/TypeScript, traduções, unit tests e production frontend build.
+
+### Tsunagu — capa/cache e preservação
+- Commit eaf044ce3f109579bc203db220aaa8c90632a657: o CoverProxy serializa requests por media ID e faz compare-and-set da origem (override, cover_path e URL de metadata selecionada) antes de persistir cover_local_path. Um fetch antigo pode responder ao seu caller, mas não pode ser associado como cache da capa atual depois de uma alteração concorrente.
+- O mesmo commit injeta DB no CoverProxyHandler e invalida o cache descartável do proxy quando cover_path próprio muda, sem limpar override do usuário. Testes adicionados para lock por mídia, execução paralela entre mídias e mudanças/estabilidade do snapshot.
+- O primeiro CI Tsunagu #650 (run 50867608310) encontrou mismatch de placeholders em UpdateSourcelessMedia. Commit 4dea428faea56b26e74fd9b9e761a6091cec16e1 corrigiu query e código gerado. Push CI #652 (50868408504) terminou success.
+- Commit 2b49df858754d14a38e9929ca5cd04e9eaa09d40: quando o URL de capa preferido dos metadata links muda, atualiza somente cover_path vazio ou ainda igual ao URL metadata anterior. Só invalida cache local se o basename é o arquivo descartável do proxy ({mediaID}.jpg/png/webp/gif). Mantém arquivos importados moku-*, capas explícitas da fonte e cover_override.
+- Foram adicionados seis cenários de teste de integração para cache numérico do proxy, arquivo importado, capa explícita da fonte, override e caminhos de metadata.
+- Tsunagu PR CI #655 (run 50869158269) terminou success no head 2b49df8, incluindo backend build/vet/test/cross-compile e sandbox Gradle. Push CI #654 (50869148812) terminou success no mesmo head.
+
+### Candidato Windows integrado #28
+- Workflow .github/workflows/windows-test-build.yml atualizado em Moku commit 810df29f0a189afd58abb07eafbc1870f164a641: fixa Tsunagu no SHA validado 2b49df858754d14a38e9929ca5cd04e9eaa09d40.
+- Moku Validation #619 (run 50870716073) terminou success.
+- Windows Test Installer #28 (run 50870716123) foi disparado a partir do workflow commit 810df29. O Moku funcional incluído é cf6d60f6fa3a2587f6b617ecace6433f65138837; Tsunagu Go e sandbox usam o pin 2b49df858754d14a38e9929ca5cd04e9eaa09d40.
+- No checkpoint documental, concluíram com sucesso checkout Moku/Tsunagu, Go 1.26, Rust, pnpm, Node, frontend dependencies, compilação Go do Tsunagu, Java 21, setup Gradle, sandbox JAR e verificação do runtime Java. A etapa Build isolated Windows desktop app ainda estava in progress; nenhum artifact publicado.
+- Não declarar Setup pronto antes de Tauri/NSIS, Upload installer e inspeção do artifact. Não iniciar outro build enquanto #28 estiver em andamento.
+
+### Rodada agregada e limites
+- Este marco agrega as otimizações anteriores do Popular (primeiras oito capas com fetchpriority alto; batches de oito fontes mantendo quatro workers) e o inventário de migração limitado aos candidatos visíveis, além das correções atuais de long-strip, seek e proveniência/cache de capas.
+- Quando o candidato estiver pronto, fazer uma única rodada de validação no Windows: Popular, migração, leitor single/double/long-strip, PDF, arraste/seek, capas de fonte/metadata/importadas/override, Biblioteca e navegação. Não pedir teste manual de cada commit.
+- Ainda não houve runtime test no Windows neste marco. CI e build não comprovam ganho de velocidade ou ausência universal de regressões antigas.
+- Não tocar em main, upstream nem dados originais do Suwayomi. Manter este arquivo byte a byte idêntico no Moku e Tsunagu.
