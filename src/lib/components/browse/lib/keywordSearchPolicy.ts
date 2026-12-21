@@ -7,6 +7,13 @@ export const KEYWORD_GROUP_RENDER_PAGE = 6;
 /** Initial Popular grid render count, sized for a 3–4 row wide desktop viewport. */
 export const POPULAR_INITIAL_RENDER_COUNT = 48;
 
+/** Keep browser high-priority image requests focused on the first visible Popular cards. */
+export const POPULAR_COVER_HIGH_PRIORITY_COUNT = 8;
+
+export function popularCoverPriority(index: number): number {
+  return Number.isInteger(index) && index >= 0 && index < POPULAR_COVER_HIGH_PRIORITY_COUNT ? 1 : 0;
+}
+
 /** Start with a compact rail while preserving searches the user already expanded. */
 export function initialKeywordRenderCount(savedCount?: number | null): number {
   const normalizedSavedCount = Number.isFinite(savedCount)
