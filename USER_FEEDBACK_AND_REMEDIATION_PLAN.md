@@ -597,3 +597,9 @@ Code review:
 - Moku commit `548dd92e928bfe083657470e4a175b12af1b7558` aumenta o limite para 120 segundos. Tsunagu commits `4de3b299f582532978571a9576227b3071987539` e `4c4631665083db1eb806db9b0fa34c9443a9fe49` adicionam marcadores por migração e fases da inicialização.
 - Workflow Windows usa Tsunagu commit `4c4631665083db1eb806db9b0fa34c9443a9fe49`. CI Tsunagu push/PR e CI/build Moku estão em execução; não distribuir outro instalador até validar todos os resultados e o artefato.
 - Próxima prova: verificar no novo `tsunagu.log` o último marcador de startup, junto do PID e listener local. Preservar totalmente a instalação normal e seus dados; Moku Test continua isolado.
+
+## 38. Continuação: segundo log avança até Moku Sync (21/12/2026)
+
+- Segunda execução do Tsunagu (PID `6088`) iniciou em 06:52:24.201. Em 06:52:41.027, aos ~16,8s, registrou `ClaimNextQueuedDownload` do SQLite; em 06:52:41.129, aos ~16,9s, anunciou o listener de Moku Sync na porta 6008; em 06:52:43.414, aos ~19,2s, concluiu `project_pending` em 122 ms.
+- Isso demonstra que o processo avançou para trabalho real do servidor, quase no limite de Ready de 20s usado pelo Moku original. Reforça a hipótese de cold start acima de 20s, mas não prova que tenha sido encerrado nem que tenha sinalizado Ready/aberto HTTP 6007.
+- A mudança de timeout para 120s + marcadores de startup e migração está em CI; o novo Setup deve compilar Tsunagu `4c4631665083db1eb806db9b0fa34c9443a9fe49`.
