@@ -132,3 +132,51 @@ test("interactive inventory jumps ahead of queued background card enrichment", a
   assert.equal(interactive.details.id, "interactive-selection");
   assert.equal(backgroundFetches, 0);
 });
+
+
+test("interactive interest promotes the same queued visible-card inventory", async () => {
+  const blockers = ["shared-a", "shared-b", "shared-c"].map(() => deferred<MangaInfo>());
+  const blockerRequests = blockers.map((blocker, index) =>
+    loadChapterInventory("shared-priority-test", `blocker-${index}`, () => blocker.promise),
+  );
+
+  const controller = new AbortController();
+  let fetches = 0;
+  let notifyStarted!: () => void;
+  const started = new Promise<void>((resolve) => {
+    notifyStarted = resolve;
+  });
+  const backgroundRequest = loadChapterInventory(
+    "shared-priority-test",
+    "visible-card",
+    async () => {
+      fetches++;
+      notifyStarted();
+      return details("visible-card");
+    },
+    { signal: controller.signal, priority: "background" },
+  );
+
+  const interactiveRequest = loadChapterInventory(
+    "shared-priority-test",
+    "visible-card",
+    async () => {
+      throw new Error("A shared inventory must reuse the queued background fetch.");
+    },
+    { priority: "interactive" },
+  );
+
+  blockers[0].resolve(details("shared-a"));
+  await started;
+  blockers[1].resolve(details("shared-b"));
+  blockers[2].resolve(details("shared-c"));
+
+  const [background, interactive] = await Promise.all([
+    backgroundRequest,
+    interactiveRequest,
+    ...blockerRequests,
+  ]);
+
+  assert.equal(fetches, 1);
+  assert.strictEqual(background, interactive);
+});
