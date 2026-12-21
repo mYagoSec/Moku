@@ -347,3 +347,37 @@ Ajustes de produto/UX aprovados para detalhar e implementar:
 - Após receber os dois relatórios, correlacionar latências com graphql_operation_perf, graphql_field_perf, graphql_loader_perf, library_sql_perf, métricas de pool/SQLite, cover_candidate_perf e eventos de rede/capas. Comparar cache frio/quente.
 - Só então escolher correções com base em gargalos confirmados. Separar correções frontend/UX de gargalos backend e validar regressões.
 - Sem Setup #19 até haver implementação de correções confirmadas e CI/validação apropriados.
+
+
+## 27. Segundo feedback Moku Test — Home, navegação, scrollbars e verificação de fontes (21/12/2026)
+
+O usuário fechou o Moku Test acidentalmente antes de exportar a sessão anterior. Os próximos Backend Log e Session Performance Measurements serão uma nova sessão; não misturar com a anterior. O usuário informou que enviará ambos na próxima mensagem; não pedir history.json.
+
+### Home
+- Screenshot: Recent Activity aparece espremido na parte superior, enquanto o heatmap Activity ocupa a maior parte da altura disponível. O usuário gosta do heatmap estilo GitHub, mas quer reduzir sua área/padding/densidade para liberar espaço para Recent Activity sem remover dados ou perder legibilidade.
+- Solicita opção em Settings/General/Home para manter o formato atual de Recent Activity e oferecer um modo alternativo compacto/horizontal, mostrando título da obra e metadados como momento da leitura lado a lado. A transcrição não distingue com certeza entre carrossel/faixa horizontal e linhas compactas com colunas; pedir/usar referência visual antes de implementar o novo formato.
+- Preservar o heatmap e melhorar proporção entre as seções.
+
+### Navegação e controles do leitor
+- Foi relatado que um controle de seleção/jump de página dentro de uma obra seleciona a página seguinte à solicitada: ao pedir 16, abre 17. O controle exato e a interação precisam ser reproduzidos, porque a transcrição por voz não identifica com precisão o componente.
+- Também foram mencionados problemas na barra de busca/controle da obra durante esse fluxo; sem detalhamento suficiente ainda para especificar a correção.
+- Reforçar persistência de contexto/scroll ao usar Back: retornar à exata posição anterior e não refazer carregamentos já concluídos. Aplicar à Library, Popular, busca global, pesquisa por fonte e tags, correlacionando com o caso Popular → Series Details → Back já registrado.
+
+### Scrollbars/posição em listas
+- O usuário pede scrollbar/indicador visível de posição e quantidade restante nas áreas de busca global, Popular Right Now, lista de extensões, resultados por fonte e tags.
+- Verificar também Recent e Downloads, mas o usuário não tinha downloads e não conseguiu avaliar. Library já tem scrollbar e é referência.
+- Não basta a área permitir scroll: deve ficar perceptível onde está e quanto conteúdo existe/quanto falta.
+
+### Busca por fonte e tags
+- Pesquisa por fonte pode levar muito tempo ou retornar zero; outra fonte que o usuário considera funcional respondeu rápido, porém trouxe poucos resultados. Não presumir que a primeira fonte está quebrada sem distinguir erros, rate limits, challenges, zero real e paginação.
+- Tags foram rápidas e funcionaram muito bem nesta sessão.
+- Global ainda carrega resultados adicionais somente ao rolar. Melhorar a disponibilidade inicial de resultados/capas e o indicador de progresso/lista, respeitando limites de concorrência.
+
+### Health check de extensões — orientar o usuário
+- Existe UI pronta em Extensions: ícone circular de check no cabeçalho abre Extension Health; Check all verifica extensões instaladas e habilitadas ou o botão circular em cada linha verifica uma fonte individual.
+- A verificação chama latestUpdates(id, 1) quando disponível; senão popularManga(id, 1). Guarda OK/erro, contagem de resultados, timestamp e detalhes sanitizados. O scan em lote usa no máximo dois workers.
+- Isso é um teste de conectividade/endpoint básico, não certifica pesquisa, capítulos e todas as categorias. Orientar o usuário a usar o painel antes de remover extensões, mas analisar falhas transitórias com contexto.
+
+### Próxima captura
+- Coletar na próxima sessão nova os dois artefatos: Session Performance Measurements e Backend Log integral. Não solicitar history.json, não limpar antes de copiar.
+- Ainda não há dados para atribuir as novas latências a backend, cache, fontes ou UI. Correlacionar a próxima amostra e separar otimizações de desempenho de correções visuais/funcionais.
