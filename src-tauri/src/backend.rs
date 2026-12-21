@@ -354,6 +354,8 @@ async fn start(app: AppHandle) -> Result<(), String> {
         // Enable the managed solver for Cloudflare challenges; Tsunagu starts
         // its browser only on demand and releases it after the idle grace period.
         .env("MOKU_AUTO_FLARESOLVERR", "1")
+        // Enable the LNReader-compatible novel plugins used by Moku.
+        .env("SANDBOX_ENABLE_NOVEL", "true")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
