@@ -9,7 +9,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   import { toCachedManga, toBrowseManga, toSource, runConcurrent, takeFairSourceTasks, type CachedManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
   import type { Manga, Source } from "#lib/types/index.ts";
   import { normalizeTitle }     from "#lib/core/titles.ts";
-  import { createPopularPageStates, getPopularNextPage, hasPopularPagesRemaining, interleavePopularFirstResults, interleavePopularResults, recordPopularPageCheckpoint } from "#lib/components/browse/lib/popularPagination.ts";
+  import { createPopularPageStates, getPopularNextPage, hasPopularPagesRemaining, interleavePopularPreviewResults, interleavePopularResults, recordPopularPageCheckpoint } from "#lib/components/browse/lib/popularPagination.ts";
   import { readPopularResultsSnapshot, savePopularResultsSnapshot, clearPopularResultsSnapshot } from "#lib/components/browse/lib/searchTabSessions.ts";
   import { filterEnabledSources, filterSourcesByGlobalLanguages, normalizeGlobalSourceLanguageSettings, orderSourcesByGlobalLanguage } from "#lib/components/browse/lib/sourceParticipation.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
@@ -211,10 +211,10 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
           popular_batchStartPages = new Map(popular_nextPageBySource);
           sourceStatus = result.results.length > 0 ? "success" : "empty";
 
-          // Expose only one leading result per completed source while the rest
-          // of the batch is still running. This keeps early progress fair instead
-          // of letting the fastest source fill the visible list by itself.
-          popular_push(interleavePopularFirstResults(batch.map((source) => ({
+          // Publish a small, bounded preview of each completed source page
+          // immediately. With four workers this can fill the first few rows
+          // without waiting for every source in the 20-source batch.
+          popular_push(interleavePopularPreviewResults(batch.map((source) => ({
             sourceId: source.id,
             items: coverFirst(resultsBySource.get(source.id) ?? []),
           }))));

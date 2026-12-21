@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   createPopularPageStates,
   interleavePopularResults,
-  interleavePopularFirstResults,
+  interleavePopularPreviewResults,
   getPopularNextPage,
   hasPopularPagesRemaining,
   setPopularPageResult,
@@ -74,18 +74,18 @@ test("popular results are interleaved fairly without changing each source's orde
   ]), ["f1", "s1", "o1", "f2", "o2", "f3"]);
 });
 
-test("progressive popular results reveal one lead item per responding source", () => {
-  assert.deepEqual(interleavePopularFirstResults([
-    { sourceId: "fast", items: ["f1", "f2", "f3"] },
+test("progressive popular results publish up to six items per responding source", () => {
+  assert.deepEqual(interleavePopularPreviewResults([
+    { sourceId: "fast", items: ["f1", "f2", "f3", "f4", "f5", "f6", "f7"] },
     { sourceId: "waiting", items: [] },
-    { sourceId: "other", items: ["o1", "o2"] },
-  ]), ["f1", "o1"]);
+    { sourceId: "other", items: ["o1", "o2", "o3"] },
+  ]), ["f1", "o1", "f2", "o2", "f3", "o3", "f4", "f5", "f6"]);
 
-  assert.deepEqual(interleavePopularFirstResults([
-    { sourceId: "fast", items: ["f1", "f2", "f3"] },
-    { sourceId: "slow", items: ["s1", "s2"] },
-    { sourceId: "other", items: ["o1"] },
-  ]), ["f1", "s1", "o1"]);
+  // A single fast source cannot publish more than the preview cap before peers respond.
+  assert.deepEqual(interleavePopularPreviewResults([
+    { sourceId: "only", items: ["1", "2", "3", "4", "5", "6", "7", "8"] },
+  ]), ["1", "2", "3", "4", "5", "6"]);
+  assert.deepEqual(interleavePopularPreviewResults([]), []);
 });
 
 test("popular interleaving handles empty sources and empty batches", () => {

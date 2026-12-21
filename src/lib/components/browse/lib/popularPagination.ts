@@ -38,11 +38,17 @@ export interface PopularResultQueue<T> {
   items: readonly T[];
 }
 
-/** Take one leading result from every source that has responded so far. */
-export function interleavePopularFirstResults<T>(queues: readonly PopularResultQueue<T>[]): T[] {
+/** Interleave a bounded preview from each source that has responded so far. */
+export function interleavePopularPreviewResults<T>(
+  queues: readonly PopularResultQueue<T>[],
+  maxItemsPerSource = 6,
+): T[] {
+  const limit = Number.isFinite(maxItemsPerSource)
+    ? Math.max(1, Math.floor(maxItemsPerSource))
+    : 6;
   return interleavePopularResults(queues.map((queue) => ({
     sourceId: queue.sourceId,
-    items: queue.items.slice(0, 1),
+    items: queue.items.slice(0, limit),
   })));
 }
 
