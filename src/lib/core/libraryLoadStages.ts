@@ -6,11 +6,13 @@
 export async function publishPrimaryBeforeAuxiliary<TPrimary, TAuxiliary>(
   primaryRequest: Promise<TPrimary>,
   loadAuxiliary: () => Promise<TAuxiliary>,
-  publishPrimary: (value: TPrimary) => void,
+  publishPrimary: (value: TPrimary) => void | boolean,
   publishAuxiliary: (value: TAuxiliary) => void,
 ): Promise<void> {
   const primary = await primaryRequest;
-  publishPrimary(primary);
+  // A false return means the request became stale while in flight. Do not
+  // start its auxiliary work after a server switch or library reset.
+  if (publishPrimary(primary) === false) return;
 
   const auxiliary = await loadAuxiliary();
   publishAuxiliary(auxiliary);
