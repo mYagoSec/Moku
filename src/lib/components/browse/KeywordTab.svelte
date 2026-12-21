@@ -224,44 +224,44 @@
     onSearchActivity(true);
     try {
     await runKeywordTasks(pending, async (savedRow) => {
-      const source = currentSources.get(savedRow.source.id);
-      const index = kw_results.findIndex((row) => row.source.id === savedRow.source.id);
-      if (index < 0 || ctrl.signal.aborted) return;
+        const source = currentSources.get(savedRow.source.id);
+        const index = kw_results.findIndex((row) => row.source.id === savedRow.source.id);
+        if (index < 0 || ctrl.signal.aborted) return;
 
-      if (!source) {
-        kw_results[index] = { ...kw_results[index], loading: false, error: t("common.error") };
-        return;
-      }
+        if (!source) {
+          kw_results[index] = { ...kw_results[index], loading: false, error: t("common.error") };
+          return;
+        }
 
-      try {
-        const result = await tsunagu.search(source.id, searchQuery, 1, undefined, ctrl.signal);
-        if (ctrl.signal.aborted) return;
-        const mangas = rankSearchResultsByTitle(
-          result.results.map((item) => toBrowseManga(item, source.id, source.id, source.contentType)),
-          searchQuery,
-        );
-        const currentIndex = kw_results.findIndex((row) => row.source.id === source.id);
-        if (currentIndex < 0) return;
-        kw_results[currentIndex] = {
-          ...kw_results[currentIndex],
-          source,
-          mangas,
-          loading: false,
-          page: 1,
-          hasMore: !!result.hasNextPage,
-          error: null,
-        };
-      } catch (error: any) {
-        if (ctrl.signal.aborted || error?.name === "AbortError") return;
-        const info = sourceErrorInfo(error);
-        const currentIndex = kw_results.findIndex((row) => row.source.id === savedRow.source.id);
-        if (currentIndex < 0) return;
-        kw_results[currentIndex] = {
-          ...kw_results[currentIndex],
-          loading: false,
-          error: info?.label ?? error?.message ?? t("common.error"),
-        };
-      }
+        try {
+          const result = await tsunagu.search(source.id, searchQuery, 1, undefined, ctrl.signal);
+          if (ctrl.signal.aborted) return;
+          const mangas = rankSearchResultsByTitle(
+            result.results.map((item) => toBrowseManga(item, source.id, source.id, source.contentType)),
+            searchQuery,
+          );
+          const currentIndex = kw_results.findIndex((row) => row.source.id === source.id);
+          if (currentIndex < 0) return;
+          kw_results[currentIndex] = {
+            ...kw_results[currentIndex],
+            source,
+            mangas,
+            loading: false,
+            page: 1,
+            hasMore: !!result.hasNextPage,
+            error: null,
+          };
+        } catch (error: any) {
+          if (ctrl.signal.aborted || error?.name === "AbortError") return;
+          const info = sourceErrorInfo(error);
+          const currentIndex = kw_results.findIndex((row) => row.source.id === savedRow.source.id);
+          if (currentIndex < 0) return;
+          kw_results[currentIndex] = {
+            ...kw_results[currentIndex],
+            loading: false,
+            error: info?.label ?? error?.message ?? t("common.error"),
+          };
+        }
     }, ctrl.signal);
     } finally {
       onSearchActivity(false);
