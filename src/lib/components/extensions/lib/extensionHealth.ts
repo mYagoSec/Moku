@@ -4,6 +4,29 @@ import type { ExtensionHealthRecord } from "#lib/types/settings.ts";
 export type ExtensionHealthState = "disabled" | "unchecked" | "operational" | "issue";
 export type ExtensionHealthFilter = "all" | "issues" | "unchecked" | "operational" | "disabled";
 
+export interface ExtensionHealthReportEntry {
+  id: string;
+  packageName: string;
+  name: string;
+  version: string;
+  language: string;
+  contentType: string;
+  enabled: boolean;
+  state: ExtensionHealthState;
+  linkedWorks: number;
+  checkedAt: number | null;
+  resultCount: number | null;
+  errorCode: string | null;
+  message: string | null;
+}
+
+export interface ExtensionHealthReport {
+  schemaVersion: 1;
+  generatedAt: string;
+  summary: ExtensionHealthSummary;
+  extensions: ExtensionHealthReportEntry[];
+}
+
 export interface ExtensionHealthSummary {
   total: number;
   enabled: number;
@@ -65,6 +88,39 @@ export function filterExtensionsByHealth(
       default: return true;
     }
   });
+}
+
+/** Create a shareable, deterministic JSON diagnostic snapshot for installed extensions. */
+export function buildExtensionHealthReport(
+  extensions: readonly Extension[],
+  records: Record<string, ExtensionHealthRecord>,
+  libraryCounts: Record<string, number>,
+  generatedAt = new Date(),
+): ExtensionHealthReport {
+  const installed = extensions.filter(extension => extension.installed);
+  return {
+    schemaVersion: 1,
+    generatedAt: generatedAt.toISOString(),
+    summary: summarizeExtensionHealth(installed, records),
+    extensions: installed.map(extension => {
+      const record = records[extension.id];
+      return {
+        id: extension.id,
+        packageName: extension.packageName,
+        name: extension.displayName || extension.name,
+        version: extension.version,
+        language: extension.lang,
+        contentType: extension.contentType,
+        enabled: extension.enabled,
+        state: extensionHealthState(extension, records),
+        linkedWorks: Math.max(0, Math.trunc(libraryCounts[extension.packageName] ?? 0)),
+        checkedAt: record?.checkedAt ?? null,
+        resultCount: record?.resultCount ?? null,
+        errorCode: record?.errorCode ?? null,
+        message: record?.message ?? null,
+      };
+    }),
+  };
 }
 
 function isHealthRecord(value: unknown): value is ExtensionHealthRecord {

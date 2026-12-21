@@ -4,6 +4,9 @@ export const KEYWORD_SEARCH_DEBOUNCE_MS = 220;
 /** Number of results rendered per source before the rail grows on scroll. */
 export const KEYWORD_GROUP_RENDER_PAGE = 6;
 
+/** Initial Popular grid render count, sized for a 3–4 row wide desktop viewport. */
+export const POPULAR_INITIAL_RENDER_COUNT = 48;
+
 /** Start with a compact rail while preserving searches the user already expanded. */
 export function initialKeywordRenderCount(savedCount?: number | null): number {
   const normalizedSavedCount = Number.isFinite(savedCount)

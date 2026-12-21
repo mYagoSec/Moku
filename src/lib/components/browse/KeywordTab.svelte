@@ -24,7 +24,7 @@
   import { filterEnabledSources, setSourceEnabled } from "#lib/components/browse/lib/sourceParticipation.ts";
   import { t, tSplit } from "#lib/i18n/index.svelte.ts";
   import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/performance/performanceMetrics.ts";
-  import { KEYWORD_GROUP_RENDER_PAGE, KEYWORD_SEARCH_DEBOUNCE_MS, initialKeywordRenderCount, nextKeywordRenderCount, runKeywordTasks } from "#lib/components/browse/lib/keywordSearchPolicy.ts";
+  import { KEYWORD_GROUP_RENDER_PAGE, KEYWORD_SEARCH_DEBOUNCE_MS, POPULAR_INITIAL_RENDER_COUNT, initialKeywordRenderCount, nextKeywordRenderCount, runKeywordTasks } from "#lib/components/browse/lib/keywordSearchPolicy.ts";
   import { horizontalRailScrollLeft, shouldShowKeywordSource, shouldStartHorizontalRailDrag, shouldShowPopularLoadingSkeleton, summarizeKeywordSourceStates, type HorizontalRailPointerState } from "#lib/components/browse/lib/searchRails.ts";
 
   interface Props {
@@ -170,7 +170,7 @@
   let kw_renderSentinel: HTMLDivElement | undefined = $state();
   let kw_renderObserver: IntersectionObserver | null = null;
 
-  let pop_renderCount = $state(restoredPopularView?.renderCount ?? RENDER_PAGE);
+  let pop_renderCount = $state(restoredPopularView?.renderCount ?? POPULAR_INITIAL_RENDER_COUNT);
   let pop_renderSentinel: HTMLDivElement | undefined = $state();
   let pop_renderObserver: IntersectionObserver | null = null;
   let pop_isShuffled = $state(restoredPopularView?.shuffled ?? false);
@@ -894,12 +894,12 @@
     <div class="keywordSearchStatus" role="status" aria-live="polite">
       <span>{t("browse.keyword.searchProgress", { completed: kw_sourceStatus.completed, total: kw_sourceStatus.total })}</span>
       {#if kw_sourceStatus.failed > 0}
-        <span class="keywordSearchFailure">{t("browse.keyword.partialSearchResults", { count: kw_sourceStatus.failed })}</span>
+        <span class:keywordSearchFailure={!kw_hasResults}>{t("browse.keyword.partialSearchResults", { count: kw_sourceStatus.failed })}</span>
       {/if}
     </div>
   {:else if kw_sourceStatus.failed > 0}
     <div class="keywordSearchStatus" role="status">
-      <span class="keywordSearchFailure">
+      <span class:keywordSearchFailure={!kw_hasResults}>
         {kw_hasResults
           ? t("browse.keyword.partialSearchResults", { count: kw_sourceStatus.failed })
           : t("browse.keyword.failedSearchSources", { count: kw_sourceStatus.failed })}

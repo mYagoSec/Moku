@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { CircleNotch, CheckCircle, WarningCircle, X, Books, ArrowsClockwise } from "phosphor-svelte";
+  import { CircleNotch, CheckCircle, WarningCircle, X, Books, ArrowsClockwise, DownloadSimple } from "phosphor-svelte";
   import type { Extension } from "#lib/server-adapters/types.ts";
   import type { ExtensionHealthRecord } from "#lib/types/settings.ts";
   import { langBadge } from "#lib/core/lang.ts";
-  import { filterExtensionsByHealth, summarizeExtensionHealth, type ExtensionHealthFilter } from "#lib/components/extensions/lib/extensionHealth.ts";
+  import { buildExtensionHealthReport, filterExtensionsByHealth, summarizeExtensionHealth, type ExtensionHealthFilter } from "#lib/components/extensions/lib/extensionHealth.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
 
   interface Props {
@@ -29,6 +29,21 @@
   function checkedTime(record: ExtensionHealthRecord): string {
     return new Date(record.checkedAt).toLocaleString();
   }
+
+  function downloadReport() {
+    const report = buildExtensionHealthReport(extensions, healthRecords, libraryCounts);
+    const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    anchor.href = url;
+    anchor.download = `moku-source-health-${stamp}.json`;
+    anchor.style.display = "none";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 </script>
 
 <section class="health-panel" aria-label={t("extensions.health.title")}>
@@ -50,6 +65,9 @@
           {t("extensions.health.checkAll")}
         </button>
       {/if}
+      <button class="export-btn" type="button" onclick={downloadReport} title={t("extensions.health.exportReport")}>
+        <DownloadSimple size={13} weight="bold" /> {t("extensions.health.exportReport")}
+      </button>
       <button class="close-btn" type="button" onclick={onClose} title={t("extensions.health.close")} aria-label={t("extensions.health.close")}>
         <X size={14} weight="bold" />
       </button>
@@ -141,6 +159,8 @@
   .scan-btn, .stop-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); padding: 6px 10px; border-radius: var(--radius-md); font-size: var(--text-xs); white-space: nowrap; border: 1px solid var(--accent-dim); background: var(--accent-muted); color: var(--accent-fg); }
   .scan-btn:disabled { opacity: .4; cursor: default; }
   .stop-btn { border-color: color-mix(in srgb, var(--color-error) 35%, var(--border-dim)); background: var(--color-error-bg); color: var(--color-error); }
+  .export-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 6px 9px; border: 1px solid var(--border-dim); border-radius: var(--radius-md); background: var(--bg-raised); color: var(--text-muted); font-size: var(--text-xs); white-space: nowrap; cursor: pointer; }
+  .export-btn:hover { border-color: var(--accent-dim); color: var(--accent-fg); background: var(--accent-muted); }
   .close-btn { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border-dim); border-radius: var(--radius-md); color: var(--text-faint); }
   .close-btn:hover { color: var(--text-primary); background: var(--bg-raised); }
   .scan-track { height: 3px; border-radius: 3px; overflow: hidden; background: var(--bg-overlay); flex: 0 0 auto; }
@@ -176,6 +196,6 @@
     .health-panel { padding-inline: var(--sp-3); max-height: 55vh; }
     .health-header { align-items: flex-start; flex-direction: column; }
     .health-actions { width: 100%; }
-    .health-actions .scan-btn, .health-actions .stop-btn { flex: 1; }
+    .health-actions .scan-btn, .health-actions .stop-btn, .health-actions .export-btn { flex: 1; }
   }
 </style>

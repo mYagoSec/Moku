@@ -1821,7 +1821,8 @@
       "uninstallTitle": "This extension has saved works",
       "uninstallBody": "{{count}} works are linked to {{name}}. Removing the extension does not migrate them. Review its library and migrate first, or explicitly uninstall anyway.",
       "reviewLibrary": "Review library and migrate",
-      "uninstallAnyway": "Uninstall anyway"
+      "uninstallAnyway": "Uninstall anyway",
+      "exportReport": "Export report"
     },
     "toast": {
       "refreshed": "Extensions refreshed",

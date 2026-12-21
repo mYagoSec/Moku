@@ -335,7 +335,8 @@
       "uninstallTitle": "此扩展仍有关联作品",
       "uninstallBody": "{{name}} 关联了 {{count}} 部作品。移除扩展不会自动迁移作品。请先检查库并迁移，或明确选择仍要卸载。",
       "reviewLibrary": "查看库并迁移",
-      "uninstallAnyway": "仍然卸载"
+      "uninstallAnyway": "仍然卸载",
+      "exportReport": "导出报告"
     },
     "filters": {
       "available": "可安装",

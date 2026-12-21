@@ -2,10 +2,17 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   initialKeywordRenderCount,
+  POPULAR_INITIAL_RENDER_COUNT,
   KEYWORD_GROUP_RENDER_PAGE,
   KEYWORD_SEARCH_DEBOUNCE_MS,
   nextKeywordRenderCount,
 } from "#lib/components/browse/lib/keywordSearchPolicy.ts";
+
+test("renders enough Popular cards for a wide desktop viewport without eagerly rendering the full result set", () => {
+  assert.equal(POPULAR_INITIAL_RENDER_COUNT, 48);
+  assert.ok(POPULAR_INITIAL_RENDER_COUNT > 13 * 3);
+  assert.ok(POPULAR_INITIAL_RENDER_COUNT < 13 * 5);
+});
 
 test("renders six results per source initially and preserves already-expanded rails", () => {
   assert.equal(KEYWORD_GROUP_RENDER_PAGE, 6);

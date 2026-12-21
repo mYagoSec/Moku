@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Extension } from "#lib/server-adapters/types.ts";
 import type { ExtensionHealthRecord } from "#lib/types/settings.ts";
-import { filterExtensionsByHealth, pruneExtensionHealthRecords, summarizeExtensionHealth } from "#lib/components/extensions/lib/extensionHealth.ts";
+import { buildExtensionHealthReport, filterExtensionsByHealth, pruneExtensionHealthRecords, summarizeExtensionHealth } from "#lib/components/extensions/lib/extensionHealth.ts";
 
 function extension(id: string, enabled = true): Extension {
   return {
@@ -52,4 +52,24 @@ test("prunes records for removed extensions and rejects malformed persisted reco
 
 test("an installed disabled source is never classified as a health issue", () => {
   assert.deepEqual(filterExtensionsByHealth([extension("disabled", false)], records, "issues"), []);
+});
+
+test("exports a portable health report with source identity, language, status and linked work counts", () => {
+  const report = buildExtensionHealthReport(
+    [extension("healthy"), extension("blocked"), extension("unchecked"), extension("disabled", false)],
+    records,
+    { "org.example.healthy": 3 },
+    new Date("2026-12-21T12:00:00.000Z"),
+  );
+  assert.equal(report.schemaVersion, 1);
+  assert.equal(report.generatedAt, "2026-12-21T12:00:00.000Z");
+  assert.deepEqual(report.summary, {
+    total: 4, enabled: 3, checked: 2, operational: 1, issues: 1, unchecked: 1, disabled: 1,
+  });
+  assert.deepEqual(report.extensions.map(item => item.state), ["operational", "issue", "unchecked", "disabled"]);
+  assert.equal(report.extensions[0].linkedWorks, 3);
+  assert.equal(report.extensions[1].errorCode, undefined === report.extensions[1].errorCode ? null : report.extensions[1].errorCode);
+  assert.equal(report.extensions[1].message, "Behind Cloudflare");
+  assert.equal(report.extensions[1].checkedAt, 200);
+  assert.equal(report.extensions[2].checkedAt, null);
 });
