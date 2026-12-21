@@ -586,6 +586,7 @@
   $effect(() => {
     const element = pop_resultsEl;
     const target = pop_restoreScrollTop;
+    const loading = popularLoading;
     void popularResults.length;
     if (target === null || !element) return;
     const frame = requestAnimationFrame(() => {
@@ -593,7 +594,7 @@
       const maxScrollTop = Math.max(0, element.scrollHeight - element.clientHeight);
       // Restore as soon as the already-cached results can honor the saved
       // position; do not wait for slow background sources to finish their batch.
-      if (!canRestorePopularScrollTop(target, maxScrollTop, popularLoading)) return;
+      if (!canRestorePopularScrollTop(target, maxScrollTop, loading)) return;
       element.scrollTop = Math.min(target, maxScrollTop);
       pop_restoreScrollTop = null;
     });
