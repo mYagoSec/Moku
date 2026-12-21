@@ -1,5 +1,8 @@
 export type PopularPageMap = Map<string, number>;
 
+/** Keep Popular's page-round barriers small so slow sources cannot hold back a large pool. */
+export const POPULAR_SOURCE_BATCH_SIZE = 8;
+
 /** Page number to request next for each source; zero means the source is exhausted. */
 export function createPopularPageStates(sourceIds: readonly string[], firstPage = 1): PopularPageMap {
   const page = Number.isInteger(firstPage) && firstPage > 0 ? firstPage : 1;
