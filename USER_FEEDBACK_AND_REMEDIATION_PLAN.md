@@ -1101,7 +1101,7 @@ Não conflitar com P0 anteriores do plano (seek, ActivityHeatmap, Recent Activit
 - Moku Desktop Validation #623 / run `50916004475` no commit `9791250`: **completed/success**.
 - Moku Desktop Validation #624 / run `50916211538` no commit `7c41145`: **completed/failure**, por três erros TypeScript de referências antigas a `pointerClickTimer`; corrigido em `abf815d`.
 - Runs #625 e #626 foram cancelados após pushes seguintes, não aprovam nem reprovam a versão final.
-- Run #627 / `50916534791`, no HEAD `abf815d`: **queued** no momento desta atualização. Verificar resultado e atualizar o handoff quando terminar.
+- Run #627 / `50916534791`, no HEAD `abf815d`: **completed/success**. Diagnósticos Svelte/TypeScript, checagens de tradução, testes unitários e build frontend de produção passaram.
 - Não foi criado Setup. Nenhuma validação visual ou medição integrada do Windows ocorreu ainda.
 
 ### Pendências que continuam abertas
