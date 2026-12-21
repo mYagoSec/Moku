@@ -484,8 +484,17 @@ Diferenciar tempo gasto no SQL e nos resolvers de tempo de espera para obter uma
 - Commit `6707b304bd0b5a61091b99018a489afc85a05991` — `test(covers): reject private cover candidates`: testes para loopback, `localhost`, IPv4 privado, esquema FTP e normalização de URLs públicas.
 
 ### CI e validação
-- CI push `50731877827` e PR `50731884401` do HEAD `6707b30` estavam **in_progress** no último checkpoint. Nos dois, Gradle/sandbox concluiu **success**; backend `build / vet / test` ainda executava e cross-compile estava pendente.
-- Um terceiro push `50731874052` cobriu o commit de implementação anterior `d1d4c79` e também estava em execução.
-- Ainda não declarar a alteração aprovada até backend, cross-compile e jobs finais concluírem nos eventos mais recentes.
+- CI PR `50731884401` do HEAD `6707b30` concluiu **success** (backend build/vet/test, cross-compile e sandbox/Gradle). CI push `50731874052` do commit anterior `d1d4c79` também concluiu **success`.
+- CI push `50731877827` do HEAD `6707b30`: sandbox/Gradle e backend build/vet/test passaram; cross-compile ainda estava **in_progress** no último checkpoint. O aceite funcional Windows ainda depende de teste manual de capas externas e fallback Cloudflare.
 - Não altera nem limpa `cover_path`, overrides, backups ou dados do usuário. Se todos os candidatos de uma capa forem locais/privados, o proxy informa ausência de uma capa pública em vez de tentar acessar o host interno.
 - Validação manual posterior: confirmar capas externas normais e fallback Cloudflare, e que a URL local antiga `https://127.0.0.1/media/...` não dispara conexão em `127.0.0.1:443`. Sem Setup #19 até o aceite total do Test #18.
+
+
+## 30. Diagnóstico das falhas GraphQL About (21/12/2026)
+
+- O relatório de Session performance enviado pelo usuário registrou `About` em 48 requests, com 46 falhas; média aproximada de 75 ms, máximo 3,39 s e último request 5,3 ms. O agregado não contém a mensagem individual que explique essas falhas.
+- A tela Moku `AboutSettings.svelte` chama `tsunagu.about()` quando a tela monta; `loadServerInfo` captura o erro sem exibi-lo. A operação GraphQL `About` no Tsunagu chama `Resolver.instanceID`, que lê ou cria a configuração persistente `instance_id` no SQLite. Isso é um caminho de banco plausível para investigar, mas não prova a causa das falhas.
+- Tsunagu commit `a429f4a0be296700cb73f6e290f59d8a4552b347` adiciona `About` à allowlist de `graphql_operation_perf`; commit `812aa8a7469843d655762c928d4d5c60d0835512` acrescenta o teste da allowlist.
+- A telemetria permanece limitada a nome da operação, duração/status, contagem de erros e snapshot/delta global do pool SQL; não registra query, variáveis, ID da instância ou texto do usuário. O delta do pool continua sendo um sinal por janela e pode incluir outras operações concorrentes.
+- CI push `50732740318` e PR `50732742094` do HEAD `812aa8a` estavam **in_progress** no último checkpoint; backend build/vet/test e sandbox/Gradle ainda executavam.
+- Objetivo: na próxima captura integrada, verificar se falhas de About coincidem com contenção do pool e distinguir requests lentos de falhas rápidas. Não alterar a geração ou persistência do `instance_id` sem evidência. Nenhuma melhoria de desempenho foi medida.
