@@ -310,3 +310,40 @@ O baseline registrou 46 falhas em 48 requests `About`, porém o profiling por ca
 - Para uma medição representativa, não testar somente o banco vazio: com Moku/Tsunagu normal totalmente encerrados, criar uma cópia offline de todo `%APPDATA%\\Tsunagu` e lançar Moku Test com `TSUNAGU_DATA_DIR` apontando para a cópia. Nunca apontar para o banco original.
 - Captura necessária: Backend Log + Session performance measurements pós-`7ba1490`, cobrindo Library, Search, Popular, ficha/Media, capítulos/seeking e About. Correlacionar `Query.about` falho, waits do pool, SQL/DataLoaders e transações SQLite.
 - Esta build é de diagnóstico; não representa Setup #19 nem comprova melhora de latência. Não gerar nova build até implementar correções confirmadas e validar a bateria integrada.
+
+
+## 26. Validação manual pós-instrumentação — feedback de 21/12/2026
+
+O usuário percorreu Popular Right Now, Series Details/Back, busca global por Naruto, resultados, lista de fontes, capítulos, Library e seletor de pastas na build Moku Test 3c46006 com Tsunagu 7ba1490.
+
+### Leitura do feedback
+
+A navegação já parece melhor que a experiência anterior, mas segue lenta e inconsistente. Algumas telas/obras carregam rápido e outras levam aproximadamente 10–20 segundos. As operações parecem acelerar após o app permanecer aberto, então cache frio/quente é uma variável importante. Isso é percepção qualitativa; não afirmar melhoria de throughput nem atribuir a causa ao backend, fonte ou frontend sem os relatórios.
+
+Problemas de desempenho para correlacionar com os novos logs:
+- Popular: primeira carga não preenche rapidamente todo o viewport (ultrawide, zoom 125%, aproximadamente 13 cards por linha e três linhas visíveis); as páginas/itens restantes chegam mais tarde.
+- Popular → Series Details → Back reinicia a lista, volta ao topo e faz refetch; preservar a lista carregada e o scroll ao retornar.
+- Resolução/listagem de capítulos varia muito entre obras (algumas imediatas, outras ~10–20 s); correlacionar Media, Chapters, SyncChapters, loaders, rede e banco.
+- Busca global, resultados e imagens ainda demoram; conteúdo adicional só aparece ao rolar. O usuário pede resultados/imagens prontos rapidamente após pesquisar; medir o fluxo completo de paginação, fan-out, cache e capas antes de alterar concorrência.
+- Sources e capas demoram; alguns cards ficam minúsculos durante o carregamento e depois voltam ao tamanho final, indicando layout instável a investigar.
+- Library e troca de pastas também têm atraso na carga de capas/itens.
+
+Ajustes de produto/UX aprovados para detalhar e implementar:
+1. Preservar estado e posição da lista Popular quando o usuário abre Series Details e retorna.
+2. Fazer o carregamento inicial de Popular/Search considerar a quantidade de cards realmente visível no viewport e preencher as linhas visíveis rapidamente; projetar a continuação de resultados para não depender de scroll lento. O desejo expresso para Global é que os resultados carreguem de imediato; validar o custo em grandes catálogos antes de adotar carregamento sem limites.
+3. Reservar dimensões estáveis para cards/capas enquanto imagens carregam, inclusive em Sources, para não ocorrer encolhimento/expansão temporária.
+4. Mostrar total de capítulos nos detalhes e resultados globais, contando todas as entradas disponíveis, inclusive extras e múltiplas versões do mesmo número (não usar distinct por número de capítulo).
+5. Mostrar aviso de lacunas apenas quando realmente houver lacunas.
+6. Reduzir a severidade visual vermelha de results may be incomplete para um aviso informativo, sem esconder que os resultados podem estar incompletos.
+7. Fazer o seletor Add Folder fechar tanto pelo X quanto pelo backdrop e remover o + redundante de New Folder.
+8. Usar a ordem definida pelo usuário em Manage Folders em todos os diálogos e ações: Mangá, Manhwa, HQ, Aquelas Crocâncias.
+9. Na tela da obra, indicar as pastas em que ela já está salva. Clicar em In Library deve permitir gerenciar associações por pasta, não remover tudo imediatamente; remoções individuais devem pedir confirmação em diálogo próprio e consistente com a UI.
+
+### Evidência ainda necessária antes de corrigir os gargalos
+
+- Nova exportação Session Performance Measurements desta execução via Settings → Performance → Measurements → Copy measurements.
+- Backend Log integral desta execução via Copy all. Não usar apenas o botão filtrado de backend performance: precisamos dos eventos de perfil GraphQL/SQLite completos.
+- Não pedir history.json por enquanto. Não limpar medições/logs antes da cópia.
+- Após receber os dois relatórios, correlacionar latências com graphql_operation_perf, graphql_field_perf, graphql_loader_perf, library_sql_perf, métricas de pool/SQLite, cover_candidate_perf e eventos de rede/capas. Comparar cache frio/quente.
+- Só então escolher correções com base em gargalos confirmados. Separar correções frontend/UX de gargalos backend e validar regressões.
+- Sem Setup #19 até haver implementação de correções confirmadas e CI/validação apropriados.
