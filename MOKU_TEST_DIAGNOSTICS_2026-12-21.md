@@ -111,3 +111,11 @@
 - O próximo Moku Test deve medir se as primeiras fileiras do Popular aparecem mais cedo e se a prévia mostra capítulos armazenados sem esperar a consulta completa de metadados.
 - Comparar a abertura de uma obra da Biblioteca e uma do Popular; registrar a duração de `preview.metadata`, o carregamento de capítulos, `browse.popular.first_cover` e a conclusão da primeira página. Capturar Backend Log e Session Performance JSON da mesma sessão.
 - Continuar observando a integridade das capas e a leitura, mas não limpar cache, modificar overrides, relinkar obras ou apagar dados para tentar acelerar o teste.
+
+## Moku Test — ficha rápida com snapshot da Biblioteca (21/12/2026)
+
+- Moku commit `ad11ed041fea3336b63e0e6a24201afeef13b580`: o adapter da Biblioteca também solicita `author` e `artist` junto dos demais campos simples da obra.
+- `MediaPreview.svelte` agora procura um snapshot já carregado em `libraryState.items`. Quando a obra salva já tem `description` no snapshot, a prévia usa esses dados em memória e não repete a consulta completa `loadSeriesMetadata`/Query.Media só para exibir a ficha rápida. A leitura local dos capítulos continua independente; se estiver vazia, a política `if-empty` pode sincronizar depois.
+- Obras que ainda não estão na Biblioteca continuam usando a consulta detalhada normal. A alteração não muda a navegação para a página completa da obra nem o fluxo de metadados de outros ecrãs.
+- Moku Desktop Validation run `50809071445`: **completed/success**; Svelte/TypeScript, traduções, testes unitários e build de produção passaram.
+- A melhoria ainda precisa de teste manual: comparar a ficha aberta a partir da Biblioteca com uma ficha de obra ainda não salva, e verificar se autor/artista/descrição continuam corretos. Não há medição runtime no Windows nem novo Setup distribuído neste registro.

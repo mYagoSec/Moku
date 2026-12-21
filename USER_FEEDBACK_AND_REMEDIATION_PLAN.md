@@ -646,3 +646,11 @@ O usuário confirmou que as fontes/obras de novels passaram a aparecer/carregar 
 - O mesmo commit altera `MediaPreview.svelte`: começa a leitura do inventário local de capítulos em paralelo com os metadados; só inicia a atualização remota depois que os metadados fornecem o timestamp da fonte. O objetivo é não serializar uma consulta local de capítulos atrás da consulta completa da ficha.
 - CI Moku run `50807753500`: **completed/success** em Svelte/TypeScript, traduções, testes unitários e build de produção.
 - Não houve ainda validação de runtime dessas alterações no Windows nem novo Setup distribuído. Não afirmar que a lentidão foi resolvida antes da próxima comparação no Moku Test.
+
+## 42. Ficha da Biblioteca: reutilizar snapshot em memória (21/12/2026)
+
+- A lista da Biblioteca já carrega `description`, status, gênero/tags, capa, origem e contadores. Antes, ao clicar numa obra, `MediaPreview.loadDetail` repetia `loadSeriesMetadata`/GraphQL `media(id)`, que passa pelo caminho de hidratação do Tsunagu, mesmo quando o painel rápido só precisava dos campos já presentes.
+- Moku commit `ad11ed041fea3336b63e0e6a24201afeef13b580`: `LIST_ITEM_FIELDS` passa a selecionar também `author` e `artist`; `MediaPreview` reutiliza o objeto de `libraryState.items` para a ficha quando existe snapshot (campo description definido) e deixa de disparar a consulta completa de metadata nesse caso.
+- A leitura local dos capítulos começa junto com a abertura da prévia. A política de sync continua `if-empty`, baseada no inventário local quando o timestamp específico não veio no snapshot da Biblioteca. Obras não salvas continuam no caminho detalhado normal.
+- CI Moku run `50809071445`: **completed/success** em diagnostics Svelte/TypeScript, traduções, testes unitários e build de produção.
+- Próximo teste: abrir uma obra já salva a partir da Biblioteca, depois uma obra não salva do Popular. Conferir velocidade percebida e se autor/artista/descrição/status/capa e capítulos permanecem corretos. A redução do tempo ainda não foi provada em runtime.
