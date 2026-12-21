@@ -71,11 +71,7 @@
   // cannot run a second seek against the still-updating slider state.
   // Keyboard activation has no pointer-down and continues through this handler.
   function onSegClick(e: MouseEvent, slot: number) {
-    if (e.detail > 0 && seekActivation.consumeClick()) {
-      if (pointerClickTimer) clearTimeout(pointerClickTimer);
-      pointerClickTimer = null;
-      return;
-    }
+    if (e.detail > 0 && seekActivation.consumeClick()) return;
     if (dragging || slot === sliderPage) return;
     onJumpToPage(slot);
   }
