@@ -280,3 +280,23 @@
 
 **Estado:** feedback documentado; nenhum código funcional foi alterado, nenhuma fonte/extensão foi removida, nenhuma migração foi executada e nenhum novo instalador foi criado.
 
+
+
+## Esclarecimento técnico — FlareSolverr Managed e preferência always-ready (21/12/2026)
+
+- O Setup #28 do Moku Test não foi construído com FlareSolverr simplesmente desativado: src-tauri/src/backend.rs passa MOKU_AUTO_FLARESOLVERR=1; Tsunagu server.Start promove disabled para managed em builds Moku desktop se não houver modo External explícito.
+- Managed é demand-driven no estado atual: não inicia/instala browser em startup; começa no primeiro desafio Cloudflare. Limite de espera da request = 45 s; health-check de start = até 120 s; idle stop do processo filho = 2 min após último uso. Uma primeira request pode falhar antes de a recuperação em background terminar.
+- Diagnóstico histórico registrou que a porta 8191 já respondia por outro FlareSolverr e Managed não conseguiu iniciar; esse conflito é consistente com o usuário manter seu FlareSolverr manual já aberto. A evidência não prova que todos os erros da rodada #28 são por essa causa.
+- O pin Tsunagu do #28 2b49df858754d14a38e9929ca5cd04e9eaa09d40 contém 716c481a34d12fed554c322c1672ff8263924253: detecta/reutiliza FlareSolverr local existente somente se /health for saudável e / retornar versão; não adota nem encerra processo externo. Verificar o log recente para confirmar se o processo manual passou nesses checks.
+- Preferência confirmada: manter o endpoint FlareSolverr pronto durante toda a sessão Moku. Proposta: iniciar/validar assincronamente ao startup, manter servidor em idle até o encerramento do Moku, exibir status Installing/Starting/Ready/Error, usar browser apenas para challenges e limitar concorrência. Opcional Stop after idle; não usar sessões persistentes sem política de fechamento. Oferecer modo External para serviço independente e nunca matar o processo externo.
+- Não classificar HTTP 502/source unreachable como Cloudflare sem evidência. O interceptor tenta o solver para 403/503 reconhecidos como Cloudflare challenge; problemas diferentes devem manter classificação própria. Próxima telemetria deve registrar mode/health/readiness/port/host/status sem cookies/tokens/conteúdo protegido.
+
+## Upscayl — engine CLI e pipeline proposto (21/12/2026)
+
+- O usuário já possui Upscayl instalado e deseja que Moku automatize o processamento de páginas. O projeto oficial documenta CLI upscayl-ncnn; a distribuição desktop contém um binário de engine invocável por argumentos (upscayl-bin), incluindo input/output, modelo, escala, GPU, formato e tile. Preferir subprocesso/CLI e autodetecção do executável/modelos; não automação de GUI nem assumir que o CLI já está no PATH.
+- NCNN/Vulkan requer GPU compatível. Upscale é inferencial: melhora ou estima detalhes, não recupera pixels/linhas originais perdidas. Prova de qualidade e custo primeiro.
+- Pipeline: original preservado → upscale derivado → OCR/detecção de texto (original e opcionalmente ampliado) → tradução contextual → inpainting sobre o derivado ampliado → lettering PT-BR na resolução final. Upscale antes da composição de lettering; OCR pode comparar as duas fontes. Nunca sobrescrever original.
+- Resultados ficam em cache derivado separado, indexados por hash da origem/modelo/escala/idioma/parâmetros; o leitor usa o derivado se pronto e compatível, caso contrário lê o original sem bloquear.
+- Downloads exibem fila tipada por capítulo/etapa e progresso real, com pause/cancel/retry e ETA apenas após amostras. Preparação manual pode abranger intervalos grandes; prefetch automático inicia com 2–3 capítulos configuráveis/adaptativos para não sufocar CPU/GPU/memória/disco.
+- Nenhum código alterado nesta etapa. Próxima prova técnica deve usar poucas páginas e a instalação existente do usuário; só depois avaliar processamento de faixa completa.
+
