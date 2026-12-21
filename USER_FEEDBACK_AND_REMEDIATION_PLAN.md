@@ -769,3 +769,12 @@ O usuário confirmou que as fontes/obras de novels passaram a aparecer/carregar 
 - Dados separados foram verificados no código: identificador Tauri `io.github.MokuProject.Moku.Test`, backend data dir em `app_config_dir()` no build MOKU_TEST_BUILD e armazenamento Moku em `app_data_dir()`.
 - Ainda não há isolamento do IPC/portas de execução: ambos usam IPC TCP `47823`/handshake `MOKU:1` e portas de backend locais padrão. Não executar os dois simultaneamente.
 - O hook NSIS usa `taskkill /F` nos nomes genéricos `Moku.exe` e `tsunagu.exe`. Antes de instalar, atualizar ou desinstalar Moku Test, encerrar o Moku normal graciosamente pela bandeja e aguardar que ambos os processos terminem. Não deixar gravações, migração ou downloads em andamento. Para regressar ao app normal, fechar Moku Test primeiro.
+
+## 13. Regra de trabalho atualizada — acumular avanços antes de Setup (21/12/2026)
+
+- O usuário não quer validar manualmente correções pequenas uma a uma. A partir deste checkpoint, desenvolver em blocos funcionais maiores e coerentes, acumular correções relacionadas e executar CI de código normalmente.
+- Não criar Setup intermediário para helper, ajuste visual isolado ou uma única correção. Um novo Windows Test Installer só deve ser criado ao fechar um marco funcional substancial, com várias mudanças relacionadas, testes de regressão e CI integral verde.
+- O artefato #27 (Moku 38909d13 + Tsunagu 57f6e050) fica arquivado como referência, sem pedido de instalação/teste imediato e sem tratar como release.
+- Próximo bloco recomendado: auditoria e resolução agrupada das regressões P0 de leitor e identidade/proveniência das capas, adicionando testes que protejam IDs, ordenação e overrides. Depois integrar Popular/ficha e migração/inventário em conjuntos coerentes; só então uma rodada abrangente de teste no Windows.
+- Não pedir Session Performance JSON/Backend Log a cada alteração pequena. Solicitar o par da mesma sessão somente ao fim de um marco integrado, se a medição for necessária para avaliar Popular/ficha ou uma suspeita concreta.
+- A última evidência manual continua sendo o teste do candidato c36e365: leitor/capas normais nas obras testadas, uma obra lenta isolada, Popular ainda sem terceira fileira completa. Não declarar resolvido universalmente.
