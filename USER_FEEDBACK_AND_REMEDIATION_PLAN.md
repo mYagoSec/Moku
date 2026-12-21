@@ -1,7 +1,7 @@
 # Moku Test #18 — plano ativo de correção de desempenho e regressões
 
 **Atualizado:** 20/12/2026  
-**Status:** diagnóstico inicial recebido; investigação de código e correções funcionais ainda pendentes. **Nenhuma correção deste novo relatório foi declarada concluída.**  
+**Status:** correções de frontend do Test #18 implementadas e validadas no CI do Moku; correções/diagnósticos de backend implementados no Tsunagu. No último estado observado, backend build/vet/test e sandbox Gradle passaram, mas o cross-compile ainda estava em execução. Validação integrada no Windows e benchmarks equivalentes continuam pendentes; nenhum Setup #19 foi gerado.  
 **Build testada:** Moku Test 0.16.0, Moku `b948c977f148bce04a0f2dc08c7d0ddd7d712595`, Tsunagu `4b38a4907a0f15e7301f18a18dd349b326761e9a`.
 
 > O histórico do plano anterior, incluindo feedbacks, implementações, commits e validações dos testes anteriores, foi preservado integralmente em [USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md](USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md). Este arquivo contém somente o problema ativo do teste #18. O estado geral, as regras permanentes e o baseline completo estão no [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
@@ -93,7 +93,31 @@ Não confundir evidência temporal com causalidade. Inspecionar e testar cada hi
 - Medir operações frias e quentes, tempo até primeira resposta útil e conclusão, por fonte e subsistema.
 - Comparar a mesma bateria com este baseline e confirmar ausência das regressões relatadas.
 
-## 7. Critérios de aceite antes de novo Setup
+## 7. Progresso de implementação após o diagnóstico
+
+### Implementado no Moku
+
+- Busca/Popular: skeleton evita exibir “0 sources” enquanto as fontes ainda carregam; clique horizontal não deve ser tratado como drag com movimentos mínimos/verticais; snapshots preservam páginas completas por fonte ao navegar.
+- Popular: checkpoint de cada fonte agora registra imediatamente cursor, quantidade de páginas e itens completos ao terminar a requisição, sem esperar outras três fontes do grupo. Testes cobrem snapshots parciais e respostas stale.
+- Ficha: consulta primeiro a entrada local canônica antes de tentar `ResolveMedia`; erros na sincronização de capítulos são expostos com retry, em vez de aparecer como lista vazia.
+- Leitor: pointer-generated click não repete o seek após o pointerup, mas a ativação de teclado continua funcional; há testes de regressão do mecanismo.
+- Clique/arraste em rails e ativação do leitor passaram no CI junto com os demais testes.
+- Actions run Moku `50702632236`: **success** (Svelte/TypeScript, tradução, unit tests e build frontend).
+
+### Implementado no Tsunagu
+
+- FlareSolverr Managed pode verificar/reutilizar serviço local já válido sem assumir ownership ou encerrar processo que não iniciou.
+- Busca/Popular tem fast path somente-leitura quando a listagem não mudou; mudanças continuam usando transação e preservam atualizações de mídia.
+- Profiler GraphQL mede campos para `Library` e `OrphanedDownloads`; o rótulo da operação agora é dinâmico e tem teste.
+- Último Actions run `50702927928`: backend build/vet/test **success**, sandbox Gradle test **success**, cross-compile **em andamento** no último estado observado.
+
+### Ainda aberto
+
+- O custo real de Library e os campos/resolvers lentos só serão conhecidos com uma nova amostra do profiler no cenário integrado.
+- Origem e mitigação dos `SQLITE_BUSY`, startup das 76 extensões/sandbox e URL HTTPS local de capa ainda não foram resolvidos.
+- A validação dos comportamentos no Windows, benchmarks frio/quente e aceite do usuário continuam pendentes.
+
+## 8. Critérios de aceite antes de novo Setup
 
 - Biblioteca aparece progressivamente e sem espera de minutos; a causa do request de até 181 s é identificada e removida/contida.
 - Navegação para ficha/leitor e retorno às telas não recarrega dados válidos sem motivo.

@@ -69,11 +69,13 @@ Não reimplementar recursos já existentes sem primeiro auditar o código atual.
 
 ## 6. Estado verificado dos forks em 20/12/2026
 
-- Moku HEAD documental: `cad5f0a3bb98db516a0d243fcef569a99e0373b9`.
-- Tsunagu HEAD documental: `c4aaef82f2ea78c45cedba70aedbf81e12332296`.
-- Os commits documentais anteriores passaram: Moku run `50692481342` (Desktop Validation, success); Tsunagu PR run `50692491944` (CI, success).
-- Tsunagu PR #1 continua open/draft, base `main`, sem merge.
-- Não foi gerado Setup #19. O teste integrado #18 é o baseline pendente de regressões; a próxima build deve agrupar correções reais e só ser preparada depois da validação de código/CI.
+- Branches ativas: `work/windows-desktop` nos dois forks.
+- Últimos commits de código antes desta sincronização documental:
+  - Moku: `20ebd70343f0a637410b49f1d5651ffd66c1473f`; validação Desktop completa passou no Actions run `50702632236`.
+  - Tsunagu: `f99da2cbf9659ff0299af1b095b884e4b0285dce`; no último estado observado, build/vet/test do backend e Gradle test do sandbox passaram, e o cross-compile ainda estava em execução no run `50702927928`. A CI do commit documental também deverá validar o estado final da branch.
+- A PR #1 do Tsunagu permanece aberta, draft, base `main`, sem merge.
+- Não foi gerado Setup #19. A validação integrada/manual no Windows e os benchmarks equivalentes continuam pendentes; não tratar CI de código como aceite funcional do Test #18.
+- Detalhes das alterações recentes e próximos passos estão na seção 13.
 
 ## 7. Regressões do Moku Test #18 — feedback do usuário
 
@@ -143,7 +145,16 @@ Critérios gerais: nenhuma falha silenciosa, nenhum resultado inventado, nenhuma
 
 ## 11. Próxima tarefa exata
 
-Continuar a investigação no código atual das branches, começando pelo caminho completo da query `Library` (GraphQL + resolvers/dataloaders + SQL) e pelas escritas SQLite concorrentes; paralelamente rastrear startup sandbox/FlareSolverr e a URL de capa inválida. Em seguida corrigir os fluxos de Search/Popular, navegação de resultado e leitor. Manter cada diagnóstico classificado como confirmado ou hipótese e adicionar testes de regressão. Não gerar novo instalador antes de concluir a rodada e passar CI.
+Fazer a próxima validação integrada no Windows com a branch atual, sem tocar nos dados originais do Suwayomi. Capturar o Backend Log e os novos `Session performance measurements`; usar os registros `graphql_field_perf operation=Library` para identificar os resolvers/campos caros e separar o custo do resolver raiz de `Library` dos DataLoaders. Não remover campos da biblioteca sem evidência.
+
+Em paralelo:
+1. Identificar a origem dos `SQLITE_BUSY` e as transações/escritores que concorrem com Library e navegação.
+2. Medir o startup do sandbox e a recarga das 76 extensões por etapa, verificando se qualquer operação síncrona bloqueia a primeira UI útil.
+3. Rastrear a origem da URL de capa `https://127.0.0.1/media/...` até o produtor/persistência.
+4. Validar Popular/snapshots, busca, abertura da ficha, capítulos e seeking com os casos do Test #18.
+5. Comparar cache frio/quente com o baseline e manter cada resultado classificado como confirmado, hipótese ou ainda não medido.
+
+Apenas depois de os critérios de aceite e a validação integrada passarem considerar novo Setup, sempre somente como Setup `.exe` isolado. Nenhum instalador #19 foi criado nesta rodada.
 
 ## 12. Histórico e documentos de apoio
 
@@ -151,3 +162,31 @@ Continuar a investigação no código atual das branches, começando pelo caminh
 - Plano ativo e conciso para feedback/regressões do Moku: [USER_FEEDBACK_AND_REMEDIATION_PLAN.md](USER_FEEDBACK_AND_REMEDIATION_PLAN.md).
 - Histórico anterior desse plano, preservado: [USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md](USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md).
 - `README.md` de cada repositório continua sendo a referência de instalação/desenvolvimento daquele projeto; ele não precisa duplicar o histórico nem a telemetria.
+
+## 13. Atualização pós-diagnóstico e correções recentes (20/12/2026)
+
+### Moku — commits de código
+
+- `359c4874effb0ec63074f9ace9722514b892e053` e `7c1c6b4fd0ac14148f5f5da0b368122c96063174`: correções de apresentação progressiva da busca/Popular, comportamento de clique/arraste em rails e ativação de seek por pointer/keyboard, com testes de regressão.
+- `b7ae22c5627240f4cac74a23eab9c5de404f3f56`: detalhes tentam primeiro carregar a mídia local já persistida pelo ID canônico, evitando `ResolveMedia` remoto quando a obra já existe no backend.
+- `b71c455b0c25254e46024c85cf0d5c47223bbf3e`: a ficha deixa de representar falha de sincronização como biblioteca vazia; mostra o erro de capítulos e permite retry.
+- `4c5c731ec2b682a3c972ee3703e39c4082431f4f`: snapshot do Popular preserva itens completos e progresso/cursor por fonte na navegação.
+- `327914dd7fe029a3f9c06fd579bac558768f2870` e `20ebd70343f0a637410b49f1d5651ffd66c1473f`: checkpoint de cada página é salvo assim que a fonte termina, sem esperar o restante do grupo de quatro. Respostas atrasadas/stale não podem avançar cursor nem alterar snapshot. Testes cobrem preservação dos itens por fonte e rejeição de conclusão stale.
+- A validação Desktop do Moku no Actions run `50702632236` passou: diagnósticos Svelte/TypeScript, validações de tradução, testes unitários e build frontend de produção.
+
+### Tsunagu — commits de código
+
+- `0270c35b38ee3a38f8fa4e07c9f0ac452902b0b0`: instrumentação agregada dos resolvers GraphQL para operações `Library` e `OrphanedDownloads`, com quantidade, tempo acumulado/máximo e falhas por campo.
+- `716c481a34d12fed554c322c1672ff8263924253`: Managed FlareSolverr verifica e reutiliza um serviço local válido já ativo, sem assumir propriedade nem terminar processo externo.
+- `1c3e7836b17f7f900f69a6d2df4d292d06860f59`: caminho read-only para listagens Search/Popular inalteradas; evita transação de escrita quando fonte e mídia não mudaram, mantendo update transacional quando há mudanças. Testes cobrem ambos os caminhos.
+- `f99da2cbf9659ff0299af1b095b884e4b0285dce`: correção do rótulo do profiler para registrar o nome real da operação GraphQL, sem rotular `OrphanedDownloads` como `Library`; teste adicionado.
+- No Actions run `50702927928`, o último estado observado foi: backend build/vet/test concluído com sucesso, sandbox Gradle test concluído com sucesso e cross-compile ainda em execução. Não declarar a execução completa como aprovada até o status final.
+
+### Diagnóstico e limites atuais
+
+- O query de Library no frontend solicita contagens/campos auxiliares por mídia, mas não seleciona o campo GraphQL `chapters`; portanto não atribuir a demora da query de biblioteca a uma sincronização remota de capítulos sem nova evidência.
+- A query raiz `Query.library` executa contagem, seleção/paginação de IDs e hidratação dos registros. Os campos extras são resolvidos separadamente com DataLoaders; o profiler deve mostrar se o tempo está no resolver raiz ou em campos como contagens, progresso, tags, gêneros, pastas, tracker, metadados e fonte.
+- As mudanças passam pelos testes/CI indicados, mas ainda não foram validadas na sessão integrada do usuário no Windows. Nenhuma melhoria de desempenho real foi quantificada antes/depois ainda.
+- Continuam pendentes: causa dos requests de Library de até 181 s, origem dos locks SQLite, startup/reload do sandbox (~180 s/76 extensões), URL HTTPS de capa localhost e validação manual de busca, Popular, ficha, leitor e seeking.
+- Nenhuma instalação/Setup #19 foi gerada. Não alterar nem usar os dados reais do Suwayomi durante os testes.
+
