@@ -154,7 +154,7 @@
   }
 </script>
 
-<div class="chapterCompleteness" class:chapterCompletenessOverlay={variant === "overlay"} use:observeUserInterest aria-live="polite">
+<div class="chapterCompleteness" class:chapterCompletenessOverlay={variant === "overlay"} use:observeUserInterest={eager} aria-live="polite">
   {#if chapterCount !== null}
     <span>{t("browse.keyword.chapterCount", { count: chapterCount })}</span>
   {:else if loadState === "loading"}
