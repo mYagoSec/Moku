@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolveSeekReleaseSlot, SeekActivationGuard } from "#lib/components/media/manga/lib/seekActivation.ts";
+import { canCommitSeek, resolveSeekReleaseSlot, SeekActivationGuard } from "#lib/components/media/manga/lib/seekActivation.ts";
 
 test("the native click after pointer-up is consumed instead of seeking twice", () => {
   const guard = new SeekActivationGuard();
@@ -45,4 +45,25 @@ test("drag release outside the bar keeps the last hovered segment", () => {
 
 test("release without a segment or hover target does not seek", () => {
   assert.equal(resolveSeekReleaseSlot(null, null), null);
+});
+
+
+test("a seek commits only while the original chapter and page layout are current", () => {
+  assert.equal(canCommitSeek("manga-1:chapter-3:double:24:2-3", "manga-1:chapter-3:double:24:2-3", false), true);
+});
+
+test("a seek is discarded when the reader changes chapter during the gesture", () => {
+  assert.equal(canCommitSeek("manga-1:chapter-3:single:24:", "manga-1:chapter-4:single:28:", false), false);
+});
+
+test("a seek is discarded when the page layout changes during the gesture", () => {
+  assert.equal(canCommitSeek("manga-1:chapter-3:double:24:1,2-3", "manga-1:chapter-3:single:24:", false), false);
+});
+
+test("a seek is discarded while a new page inventory is loading", () => {
+  assert.equal(canCommitSeek("manga-1:chapter-3:single:24:", "manga-1:chapter-3:single:24:", true), false);
+});
+
+test("a seek without a captured context cannot commit", () => {
+  assert.equal(canCommitSeek(null, "manga-1:chapter-3:single:24:", false), false);
 });

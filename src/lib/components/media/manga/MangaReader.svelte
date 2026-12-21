@@ -184,6 +184,20 @@
     return lastPage || 1;
   });
 
+  // Pointer seeks are tied to the chapter and exact page/spread inventory that
+  // was visible when the gesture began; stale release events must not target a new chapter.
+  const seekContextKey = $derived([
+    readerState.activeManga?.id ?? "",
+    style,
+    style === "longstrip"
+      ? (visibleChapterId ?? readerState.activeChapter?.id ?? "")
+      : (readerState.activeChapter?.id ?? ""),
+    lastPage,
+    readerState.pageGroups.map(group => group.join("-")).join(","),
+    readerState.pageUrls[0] ?? "",
+    readerState.pageUrls[readerState.pageUrls.length - 1] ?? "",
+  ].join(":"));
+
   const perMangaEnabled = $derived(
     readerState.activeManga?.id != null &&
     !!(settingsState.settings.mangaReaderSettings ?? {})[readerState.activeManga.id]
@@ -924,6 +938,7 @@
     <ReaderProgressBar
       {style}
       loading={readerState.loading}
+      {seekContextKey}
       {rtl} {sliderPage} {sliderMax} {lastPage}
       pageGroups={readerState.pageGroups}
       {adjacent}
@@ -939,6 +954,7 @@
     <ReaderProgressBar
       {style}
       loading={readerState.loading}
+      {seekContextKey}
       {rtl} {sliderPage} {sliderMax} {lastPage}
       pageGroups={readerState.pageGroups}
       {adjacent}

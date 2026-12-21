@@ -2,11 +2,12 @@
   import { ArrowLeft, ArrowRight } from "phosphor-svelte";
   import { onDestroy }             from "svelte";
   import type { Chapter }          from "#lib/types/index.ts";
-  import { resolveSeekReleaseSlot, SeekActivationGuard } from "#lib/components/media/manga/lib/seekActivation.ts";
+  import { canCommitSeek, resolveSeekReleaseSlot, SeekActivationGuard } from "#lib/components/media/manga/lib/seekActivation.ts";
 
   interface Props {
     style:        string;
     loading:      boolean;
+    seekContextKey: string;
     rtl:          boolean;
     sliderPage:   number;
     sliderMax:    number;
@@ -21,7 +22,7 @@
   }
 
   const {
-    style, loading, rtl, sliderPage, sliderMax, lastPage,
+    style, loading, seekContextKey, rtl, sliderPage, sliderMax, lastPage,
     pageGroups = [],
     adjacent, uiVisible,
     barPosition,
@@ -33,6 +34,7 @@
 
   let dragging  = $state(false);
   let hoverSlot = $state<number | null>(null);
+  let gestureContextKey: string | null = null;
 
   function slotLabel(slot: number): string {
     if (style === "double" && pageGroups[slot - 1]) {
@@ -52,6 +54,7 @@
   function onSegDown(e: PointerEvent, slot: number) {
     if (e.button !== 0 || !e.isPrimary) return;
     seekActivation.beginPointer(e.pointerId);
+    gestureContextKey = seekContextKey;
     if (pointerClickTimer) clearTimeout(pointerClickTimer);
     pointerClickTimer = null;
     dragging = true;
@@ -83,6 +86,8 @@
   function finishPointer(e: PointerEvent, commit: boolean, releasedSlot: number | null) {
     if (!dragging || !seekActivation.finishPointer(e.pointerId)) return;
     const target = resolveSeekReleaseSlot(releasedSlot, hoverSlot);
+    const contextKey = gestureContextKey;
+    gestureContextKey = null;
     dragging = false;
     if (pointerClickTimer) clearTimeout(pointerClickTimer);
     // A drag released outside a button has no click event. Expire the guard
@@ -91,7 +96,9 @@
       seekActivation.clearClickPending();
       pointerClickTimer = null;
     }, 0);
-    if (commit && target != null && target !== sliderPage) onJumpToPage(target);
+    if (commit && canCommitSeek(contextKey, seekContextKey, loading) && target != null && target !== sliderPage) {
+      onJumpToPage(target);
+    }
   }
 
   function releasedSlotAtPointer(e: PointerEvent): number | null {

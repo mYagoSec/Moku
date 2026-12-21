@@ -34,3 +34,13 @@ export class SeekActivationGuard {
     this.clickPending = false;
   }
 }
+
+
+/** A pointer seek is valid only for the exact chapter/layout snapshot it began on. */
+export function canCommitSeek(
+  startedContext: string | null,
+  currentContext: string,
+  loading: boolean,
+): boolean {
+  return !loading && startedContext !== null && startedContext === currentContext;
+}
