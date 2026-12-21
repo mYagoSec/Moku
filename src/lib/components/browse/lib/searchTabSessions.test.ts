@@ -116,6 +116,8 @@ const popularResultsSample = (): PopularResultsSnapshot => ({
   sourcePool: [source()],
   sourceCursor: 1,
   nextPageBySource: [["source-a", 4]],
+  pendingItemsBySource: [["source-a", [manga("popular-a"), manga("popular-b")]]],
+  pageCountBySource: [["source-a", 1]],
   exhausted: false,
   resumePending: true,
 });
@@ -133,6 +135,8 @@ test("Popular results snapshot preserves per-source cursors and in-flight resume
   assert.ok(restored);
   assert.equal(restored.sourceCursor, 1);
   assert.deepEqual(restored.nextPageBySource, [["source-a", 4]]);
+  assert.deepEqual(restored.pendingItemsBySource, [["source-a", [manga("popular-a"), manga("popular-b")]]]);
+  assert.deepEqual(restored.pageCountBySource, [["source-a", 1]]);
   assert.equal(restored.resumePending, true);
   assert.equal(restored.results[0].id, "popular-a");
 });
@@ -143,8 +147,12 @@ test("Popular results snapshots return defensive copies", () => {
   assert.ok(restored);
   restored.results.push(manga("mutated"));
   restored.nextPageBySource.push(["source-b", 1]);
+  restored.pendingItemsBySource?.[0][1].push(manga("mutated-pending"));
+  restored.pageCountBySource?.push(["source-b", 1]);
   assert.equal(readPopularResultsSnapshot()?.results.length, 1);
   assert.deepEqual(readPopularResultsSnapshot()?.nextPageBySource, [["source-a", 4]]);
+  assert.deepEqual(readPopularResultsSnapshot()?.pendingItemsBySource, [["source-a", [manga("popular-a"), manga("popular-b")]]]);
+  assert.deepEqual(readPopularResultsSnapshot()?.pageCountBySource, [["source-a", 1]]);
 });
 
 test("Popular view snapshot preserves shuffle order, rendered count and scroll", () => {

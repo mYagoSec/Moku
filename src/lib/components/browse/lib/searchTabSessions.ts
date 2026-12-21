@@ -96,6 +96,10 @@ export interface PopularResultsSnapshot {
   sourcePool: Source[];
   sourceCursor: number;
   nextPageBySource: [string, number][];
+  /** Full items from source pages completed since the last round checkpoint. */
+  pendingItemsBySource?: [string, Manga[]][];
+  /** Number of pages already completed per source in the in-flight source batch. */
+  pageCountBySource?: [string, number][];
   exhausted: boolean;
   resumePending: boolean;
 }

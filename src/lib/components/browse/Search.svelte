@@ -140,6 +140,8 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   let popular_sourcePool:   Source[] = restoredPopularSession?.sourcePool ?? [];
   let popular_sourceCursor             = restoredPopularSession?.sourceCursor ?? 0;
   const popular_nextPageBySource = new Map<string, number>(restoredPopularSession?.nextPageBySource ?? []);
+  const popular_pendingItemsBySource = new Map<string, Manga[]>(restoredPopularSession?.pendingItemsBySource ?? []);
+  const popular_pageCountBySource = new Map<string, number>(restoredPopularSession?.pageCountBySource ?? []);
   let popular_seenIds = new Set(popular_raw.map((manga) => manga.id));
   let popular_seenTitles = new Set(popular_raw.map((manga) => normalizeTitle(manga.title)).filter(Boolean));
   let popular_batchInFlight = false;
@@ -191,6 +193,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
         const sourceBatch = batch.slice(offset, offset + 4);
         await runConcurrent(sourceBatch, async (src) => {
           if (signal.aborted || popular_raw.length >= POPULAR_CEILING || failedSourceIds.has(src.id)) return;
+          if ((popular_pageCountBySource.get(src.id) ?? 0) >= SEARCH_PAGES) return;
           const page = getPopularNextPage(popular_nextPageBySource, src.id);
           if (!page) return;
 
@@ -200,6 +203,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
             const result = await tsunagu.popularManga(src.id, page, signal);
             if (signal.aborted) { sourceStatus = "cancelled"; return; }
             setPopularPageResult(popular_nextPageBySource, src.id, page, result.hasNextPage);
+            popular_pageCountBySource.set(src.id, (popular_pageCountBySource.get(src.id) ?? 0) + 1);
             resultsBySource.set(
               src.id,
               result.results.map((r) => toBrowseManga(r, src.id, undefined, src.contentType)),
@@ -221,16 +225,25 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
           sourceId: source.id,
           items: coverFirst(resultsBySource.get(source.id) ?? []).slice(0, 4),
         }))));
-        // Keep the resumable cursor at the start of this source batch until
-        // every source's full page has been merged. The first slice above is
-        // progressive UI only; advancing here would skip the remaining items
-        // from a source if the user leaves before the batch completes.
+        // Keep the complete page results and advance only sources whose page
+        // has fully completed. If the user leaves now, restore can merge these
+        // rows and resume each source at its next page without repeating work.
+        for (const source of sourceBatch) {
+          const items = resultsBySource.get(source.id);
+          if (!items) continue;
+          const pending = popular_pendingItemsBySource.get(source.id) ?? [];
+          popular_pendingItemsBySource.set(source.id, [...pending, ...coverFirst(items)]);
+        }
+        popular_batchStartPages = new Map(popular_nextPageBySource);
       }
 
       popular_push(interleavePopularResults(batch.map((source) => ({
         sourceId: source.id,
         items: coverFirst(resultsBySource.get(source.id) ?? []),
       }))));
+      // The entire round is now in the visible results; its pending checkpoint
+      // can be dropped while per-source page counts carry progress to next round.
+      popular_pendingItemsBySource.clear();
       popular_batchStartPages = new Map(popular_nextPageBySource);
 
       if (request === 0 && popularFirstPageFinish) {
@@ -244,6 +257,9 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
     }
     popular_sourceCursor += batch.length;
     popular_batchInFlight = false;
+    for (const source of batch) popular_pageCountBySource.delete(source.id);
+    popular_pendingItemsBySource.clear();
+    popular_batchStartPages = new Map(popular_nextPageBySource);
   }
 
   async function popular_run(signal: AbortSignal) {
@@ -274,6 +290,8 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
     popular_batchInFlight = false;
     popular_batchStartCursor = 0;
     popular_batchStartPages = new Map();
+    popular_pendingItemsBySource.clear();
+    popular_pageCountBySource.clear();
   }
 
   function popularStart(sources: Source[]) {
@@ -289,6 +307,13 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
         popular_sourcePool = sources;
         popular_seenIds = new Set(popular_raw.map((manga) => manga.id));
         popular_seenTitles = new Set(popular_raw.map((manga) => normalizeTitle(manga.title)).filter(Boolean));
+        // Restore full results from source pages completed before navigation.
+        // The progressive UI may only have exposed their first four items.
+        popular_push(interleavePopularResults(popular_sourcePool.map((source) => ({
+          sourceId: source.id,
+          items: popular_pendingItemsBySource.get(source.id) ?? [],
+        }))));
+        popular_pendingItemsBySource.clear();
         popular_abortCtrl?.abort();
         const ctrl = new AbortController();
         popular_abortCtrl = ctrl;
@@ -580,6 +605,8 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
         sourcePool: popular_sourcePool,
         sourceCursor: cursor,
         nextPageBySource: [...pages.entries()],
+        pendingItemsBySource: [...popular_pendingItemsBySource.entries()],
+        pageCountBySource: [...popular_pageCountBySource.entries()],
         exhausted: popular_exhausted,
         resumePending: popular_loading,
       });
