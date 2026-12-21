@@ -1110,3 +1110,18 @@ Não conflitar com P0 anteriores do plano (seek, ActivityHeatmap, Recent Activit
 - **P0 Recent Activity:** a nova resolução está em código/teste; falta confirmar atualização após alterar capa na ficha, mantendo override e cache corretos.
 - **P0 Popular:** remoção do Shuffle e restauração antecipada do viewport estão em código/teste; ainda falta testar retorno da ficha com os mesmos cards, ordem e scroll, inclusive quando fontes lentas continuam em background.
 - Não gerar outro instalador até finalizar um bloco substancial e obter CI integral verde. A rodada Windows deve ser agregada, não um teste manual por commit.
+
+
+
+## 20. Histórico diário clicável — Moku/Tsunagu (21/12/2026)
+
+**Implementado no código; validação manual no Windows pendente.**
+
+- Moku commit `8324fa23b549b0752767b998ffc8d675cdafbd7f`: o ActivityHeatmap agora permite selecionar um dia passado e abre painel com total oficial, obras, capítulos e tempo das sessões. A busca de detalhes só ocorre após o clique. Os capítulos/obras são agrupados e podem abrir o capítulo no leitor.
+- Os dias futuros são desabilitados. A faixa é calculada em meia-noite local até a meia-noite seguinte, avançando por data de calendário (não somando 24 h fixas).
+- Tsunagu commit `b1432d934b6e42f5ad011d90a77af062e067f59c`: `readingSessions` oferece `after` inclusivo e `before` exclusivo, com `countedOnly`; `history.ListRange` filtra no SQLite por `ended_at` e mantém o limite máximo de 1.000 resultados.
+- `countedOnly` impede que registros importados não contados sejam somados de novo quando seus totais já estão preservados no histórico diário agregado. O painel usa o total oficial das estatísticas e sinaliza a parcela sem detalhes atribuíveis. Registros ocultos/importados podem fazer o detalhe por obra ficar abaixo do total do heatmap; isso não altera a estatística.
+- Os novos testes cobrem limite de data inclusivo/exclusivo, filtro de importação, agrupamento por obra/capítulo, somas e datas locais inválidas.
+- Moku Actions #628 / run `50923481310`: **success** — zero erros Svelte/TypeScript, i18n passou, os quatro testes novos passaram e o build de produção estático foi concluído.
+- Tsunagu Actions #657 / run `50923189400`: sandbox **success** e backend `build / vet / test` **success**; o cross-compile ainda estava em andamento na última checagem. A confirmação final do workflow deve ser registrada assim que o job fechar.
+- Pendências manuais: comportamento visual/teclado do painel, dias vazios e importados, clique para abrir capítulo, zona local/zoom; o teste do seek com alvos anteriormente problemáticos continua obrigatório e não foi resolvido por este marco. Nenhum Setup foi criado.

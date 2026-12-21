@@ -1420,3 +1420,36 @@ Este bloco reúne correções P0 e uma correção de navegação relacionada. Os
 - P0 permanecem em estado **implementado parcialmente / validação manual pendente**, não resolvidos universalmente. Próxima rodada integrada deve testar capa alterada na Recent Activity, heatmap em diferentes zooms/larguras, seek por clique/arraste nos alvos problemáticos e retorno de Popular com o mesmo conjunto/ordem/scroll.
 - Se o seek continuar errado, continuar a auditoria do cálculo geométrico e da sincronização de `pageNumber`/inventário; não retirar proteções nem mascarar o problema com repetição de cliques.
 - Depois de validar P0, fechar a restauração completa de Popular e implementar o histórico diário clicável. Nenhum dado original do Suwayomi foi tocado.
+
+
+
+## 56. Histórico diário clicável do ActivityHeatmap — implementação (21/12/2026)
+
+Esta seção registra a implementação funcional do histórico diário aprovada no roadmap 54.7. A feature já está no código dos dois forks, mas ainda requer validação visual/manual no Windows.
+
+### Tsunagu — consulta por intervalo de datas
+- Commit funcional: `b1432d934b6e42f5ad011d90a77af062e067f59c` — `feat(history): add bounded daily session queries`.
+- A query GraphQL `readingSessions` ganhou os argumentos opcionais `after` e `countedOnly`. `after` é inclusivo; `before` continua exclusivo. O intervalo usa timestamps absolutos produzidos a partir da meia-noite local do dia selecionado e da meia-noite seguinte.
+- Novo `history.ListRange` aplica o intervalo `[after, before)` diretamente no SQLite, mantendo a ordenação por data e o limite máximo de 1.000 resultados. O filtro opcional `countedOnly` retorna apenas registros que entram nas estatísticas.
+- O filtro é importante para não somar novamente os detalhes importados cujo total diário já foi preservado em `reading_days`. O frontend compara os detalhes retornados com o total diário oficial e identifica a parcela sem obra/capítulo atribuível, em vez de inflar o total.
+- Novo teste de backend cobre limite inicial inclusivo, final exclusivo e exclusão das linhas de detalhe importadas da soma contada.
+
+### Moku — interação e painel diário
+- Commit funcional: `8324fa23b549b0752767b998ffc8d675cdafbd7f` — `feat(home): open daily reading details from heatmap`.
+- Os quadrados de dias passados no ActivityHeatmap agora respondem ao clique; dias futuros ficam desabilitados. A consulta só é feita depois da seleção de um dia — não há polling nem carregamento antecipado do histórico detalhado.
+- A faixa do dia é calculada usando a timezone local do navegador e duas meias-noites consecutivas, com avanço por calendário para respeitar transições de horário de verão.
+- O painel mostra o total diário vindo de `dailyReadCounts`, quantidade de obras, capítulos disponíveis para abrir no leitor e tempo somado das sessões contadas. Os registros são agrupados por obra/capítulo; os detalhes de importações agregadas ou sessões ocultadas que não fazem parte da consulta são informados separadamente.
+- Os rótulos e tooltips do heatmap usam somente “chapter(s)”/“chapters”; removi a referência a “episodes” nesse gráfico. As novas mensagens foram adicionadas aos arquivos de inglês e chinês.
+- Novo `activityDay.test.ts` cobre agrupamento por obra/capítulo, totais por sessões repetidas, limites de dia local e rejeição de datas inválidas.
+
+### Validação e limites deste marco
+- Moku Actions #628 / run `50923481310`, no commit `8324fa2`: **success**. `svelte-check` encontrou zero erros; checagem de i18n passou; os quatro novos testes passaram; o build de produção estático foi concluído. O log ainda reporta avisos Svelte no projeto, sem erros de diagnóstico.
+- Tsunagu Actions #657 / run `50923189400`, no commit `b1432d9`: sandbox **success** e etapa `build / vet / test` **success**. Na última checagem deste registro, a etapa final de cross-compile ainda estava em execução; confirmar a conclusão do workflow antes de declarar a validação integral verde.
+- A validação visual e funcional agregada no Windows permanece pendente: clicar em dias vazios, dias com sessões, dias cujo total veio de importação, abrir capítulo pelo detalhe, voltar/fechar painel e conferir fuso/dia local. Testar também em zoom de UI diferente.
+- Nenhum Setup foi gerado. O histórico detalhado carrega apenas sob demanda e é limitado a 1.000 registros do dia. Nenhum dado original do Suwayomi foi alterado.
+- O P0 de seek continua aberto: esta implementação não altera a geometria do seek nem comprova que os saltos errados foram resolvidos.
+
+### Próxima sequência
+1. Confirmar a conclusão do cross-compile do Tsunagu e corrigir caso haja falha.
+2. Fazer uma rodada manual agregada no Windows para ActivityHeatmap, Recent Activity, Popular e seek, sem gerar instalador até o conjunto de validações estar pronto.
+3. Depois, retomar a integração da migração à Busca Global, preservando os contadores e sem reconsultar desnecessariamente as fontes.
