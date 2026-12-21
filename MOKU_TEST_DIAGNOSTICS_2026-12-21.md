@@ -221,3 +221,18 @@
 - Windows Installer #28 (50870716123): checkouts Moku/Tsunagu, toolchains Go/Rust/Node/pnpm, dependências frontend, compilação Go Tsunagu, Java 21, Gradle, sandbox JAR e validação do runtime Java terminaram success. Build isolated Windows desktop app ainda estava in progress no checkpoint; nenhum artifact publicado.
 - Moku Validation #619 terminou success. O Moku funcional do candidato é cf6d60f; o pin Tsunagu é 2b49df8. Confirmar SHAs nos logs após o build terminar.
 - Ainda não houve teste manual/runtime do candidato. Não declarar ganho de velocidade só por CI.
+
+## Windows Test Installer #28 — resultado final e inspeção do pacote (21/12/2026)
+
+- Run `50870716123` terminou **completed/success**; job `Build isolated Moku Test installer` concluiu todos os passos de build e upload.
+- Logs confirmam checkout Moku `810df29f0a189afd58abb07eafbc1870f164a641`, código funcional Moku `cf6d60f6fa3a2587f6b617ecace6433f65138837`, e Tsunagu fixado em `2b49df858754d14a38e9929ca5cd04e9eaa09d40`.
+- Tauri recebeu target `x86_64-pc-windows-msvc`; produziu `Moku Test_0.16.0_x64-setup.exe`.
+- Artifact ID `17469306566`; nome `Moku-Test-Windows-x64-810df29f0a189afd58abb07eafbc1870f164a641`; ZIP com `124679991` bytes; SHA-256 do ZIP `7a7947c0d24f53d33cc763cdbfb7050f3970f77d73980f4060970b5e214cb54f`. Retenção até 04/01/2027 18:50 UTC.
+- O ZIP baixado foi validado: contém somente `Moku Test_0.16.0_x64-setup.exe`, com `124944086` bytes; SHA-256 do executável `9c2572d57476598d488528533b874025986b1a64ff12faf1c02e652ff60f9837`. Nenhum arquivo interno/ZIP adicional.
+- O Tauri build target é x86_64. O stub do instalador NSIS é PE32/i386; não inferir a arquitetura do aplicativo pelo cabeçalho do Setup. Assinatura Authenticode não verificada.
+- Warning NSIS 6040: `LangString "choowHowToInstall"` ausente na tabela de idioma English; build prosseguiu com sucesso. Também houve avisos não bloqueantes de depreciação de setup-java v4 e actions que declaram Node.js 20 (executadas em Node.js 24).
+- Moku Validation #619 (run `50870716073`) terminou success: diagnósticos Svelte/TypeScript, traduções, unit tests e build de produção do frontend.
+- **Não houve teste de runtime Windows nesta etapa.** O sucesso comprova compilação/empacotamento, não instalação correta, ganho de performance ou ausência de regressões em execução.
+- Manter rodada manual agregada, sem testes por commit: Popular/fontes lentas; migração/inventário e preservação; Biblioteca/navegação; leitor single/double/long-strip/PDF e seek; proveniência de capas/overrides.
+- Moku Test usa diretório de dados separado, mas não pode coexistir com Moku normal devido IPC `47823`, handshake `MOKU:1` e portas locais partilhadas. Fechar graciosamente Moku/tsunagu antes de acionar o Setup; o hook NSIS termina processos genéricos por nome.
+- PR Tsunagu #1 permanece aberta/draft e não deve ser mergeada.
