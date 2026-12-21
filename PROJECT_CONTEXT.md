@@ -493,8 +493,9 @@ Diferenciar tempo gasto no SQL e nos resolvers de tempo de espera para obter uma
 ## 30. Diagnóstico das falhas GraphQL About (21/12/2026)
 
 - O relatório de Session performance enviado pelo usuário registrou `About` em 48 requests, com 46 falhas; média aproximada de 75 ms, máximo 3,39 s e último request 5,3 ms. O agregado não contém a mensagem individual que explique essas falhas.
+- Comparação do `AboutSettings.svelte` local com o upstream Moku: ambos usam o mesmo padrão de `$effect` e `releasesLoaded`; não há divergência local que justifique alterar o frontend por suspeita de chamadas duplicadas. Nenhuma mudança de frontend foi feita.
 - A tela Moku `AboutSettings.svelte` chama `tsunagu.about()` quando a tela monta; `loadServerInfo` captura o erro sem exibi-lo. A operação GraphQL `About` no Tsunagu chama `Resolver.instanceID`, que lê ou cria a configuração persistente `instance_id` no SQLite. Isso é um caminho de banco plausível para investigar, mas não prova a causa das falhas.
 - Tsunagu commit `a429f4a0be296700cb73f6e290f59d8a4552b347` adiciona `About` à allowlist de `graphql_operation_perf`; commit `812aa8a7469843d655762c928d4d5c60d0835512` acrescenta o teste da allowlist.
 - A telemetria permanece limitada a nome da operação, duração/status, contagem de erros e snapshot/delta global do pool SQL; não registra query, variáveis, ID da instância ou texto do usuário. O delta do pool continua sendo um sinal por janela e pode incluir outras operações concorrentes.
-- CI push `50732740318` e PR `50732742094` do HEAD `812aa8a` estavam **in_progress** no último checkpoint; backend build/vet/test e sandbox/Gradle ainda executavam.
+- CI push `50732740318` do HEAD `812aa8a`: backend build/vet/test e sandbox/Gradle passaram; cross-compile estava **in_progress** no último checkpoint. CI PR `50732742094`: sandbox/Gradle passou e backend build/vet/test ainda executava.
 - Objetivo: na próxima captura integrada, verificar se falhas de About coincidem com contenção do pool e distinguir requests lentos de falhas rápidas. Não alterar a geração ou persistência do `instance_id` sem evidência. Nenhuma melhoria de desempenho foi medida.
