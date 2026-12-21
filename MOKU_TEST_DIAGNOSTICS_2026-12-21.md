@@ -187,3 +187,9 @@
 - Migração: só inventariar candidatos visíveis/próximos; hover/foco promovem a tarefa sem fetch duplicado; confirmar mídia, fonte, capítulos, progresso, histórico e biblioteca preservados.
 - Regressão: Biblioteca, capas, leitor e abertura de capítulos.
 - Anexar Session Performance JSON e Backend Log da mesma sessão. Não declarar ganho/resolução apenas por CI.
+
+
+### Segurança do perfil isolado — condições do teste
+- O build usa identificador Tauri separado `io.github.MokuProject.Moku.Test`; `MOKU_TEST_BUILD` direciona os dados/backend Tsunagu para a pasta de configuração própria do app. O armazenamento Moku também utiliza o app data dir do identificador. Isso não compartilha a raiz de perfil da instalação normal.
+- Ainda não há coexistência simultânea: `src-tauri/src/lib.rs` compartilha IPC `127.0.0.1:47823` e handshake `MOKU:1` entre os builds; o backend também possui portas locais padrão. Não iniciar Moku e Moku Test ao mesmo tempo.
+- O hook NSIS atual usa `taskkill /F` para `Moku.exe` e `tsunagu.exe` por nome. Antes de instalar/atualizar/desinstalar Moku Test, fechar graciosamente o Moku normal pela bandeja e confirmar que os dois processos terminaram; não manter operações de escrita ativas. Fechar Moku Test antes de retornar à instalação normal.
