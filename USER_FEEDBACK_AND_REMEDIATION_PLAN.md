@@ -192,3 +192,15 @@ Esta checagem é complementar e deve caber no ciclo curto de desenvolvimento; n�
 Referências: [moku-project/Moku](https://github.com/moku-project/Moku), [moku-project/Tsunagu](https://github.com/moku-project/Tsunagu) e [Suwayomi/Suwayomi-Server](https://github.com/Suwayomi/Suwayomi-Server). Comparar cada fork com seu upstream correspondente e consultar o Suwayomi nos subsistemas que serviram de inspiração. Procurar apenas correções e melhorias relevantes de desempenho, segurança, estabilidade, compatibilidade e comportamento. Classificar achados como adaptar/aplicar, acompanhar, não relevante/incompatível ou adiar. Não fazer merge geral/cherry-pick em massa, nem alterar upstreams ou dados originais do Suwayomi. Registrar escopo e itens acionáveis; se nada for relevante, encerrar a revisão.
 
 Detalhes do procedimento na seção 19 dos dois `PROJECT_CONTEXT.md`, que devem continuar byte a byte idênticos.
+
+## 14. Instrumentação das etapas internas de inicialização do sandbox (21/12/2026)
+
+A captura antiga mostrou cerca de 162 s entre o spawn da JVM e o servidor gRPC anunciar listening. A API Go do Tsunagu já estava pronta em cerca de 4 s. A auditoria do código confirmou que o bootstrap chama `ExtensionRegistry.loadAll()` antes de iniciar gRPC; a carga das extensões instaladas é um request posterior e separado. Essa separação motivou medições em três níveis:
+
+- `sandbox_startup_perf` em `Main.kt`: tempo de Conscrypt, bootstrap, build/start gRPC e total até listening. Commit `852aad68fce5d9ec7cbd2b878454a68a9df38c62`.
+- `sandbox_registry_perf` em `ExtensionRegistry.loadAll()`: listagem, limpeza de cache APK/dex2jar, indexação por arquivo, falhas, JS e total. Commit `fb2e3b9ca4504cacaee1af2cee1051dbd7131ce0`, refinado em `bd28725f3d56df9381932dc64096f7a5d1df7815`.
+- `load_extensions_perf` em `ExtensionServiceImpl.loadExtensions`: tempo do lote, sucessos/falhas e cinco cargas individuais mais lentas. Commit `e4ed6b94b67073a3dd1afdaf0e61aa8fa4bbc345`.
+
+As três alterações são instrumentação somente: mantêm o limite de concorrência e a semântica de carga atuais; não mudam banco, arquivos de extensões, cache ou dados do usuário. Não declarar ganho de desempenho ainda. O próximo log do Windows deverá indicar onde está o tempo de inicialização e se extensões individuais atrasam a carga posterior.
+
+CI push do HEAD `e4ed6b9`, run `50726357001`, estava **queued** no último checkpoint; confirmar conclusão antes de considerar validado. PR #1 continua draft, aberta e sem merge. Sem Setup #19 e sem alteração dos dados originais do Suwayomi.
