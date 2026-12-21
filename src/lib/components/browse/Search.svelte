@@ -9,7 +9,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   import { toCachedManga, toBrowseManga, toSource, runConcurrent, takeFairSourceTasks, type CachedManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
   import type { Manga, Source } from "#lib/types/index.ts";
   import { normalizeTitle }     from "#lib/core/titles.ts";
-  import { createPopularPageStates, getPopularNextPage, setPopularPageResult, hasPopularPagesRemaining, interleavePopularResults, recordPopularPageCheckpoint } from "#lib/components/browse/lib/popularPagination.ts";
+  import { createPopularPageStates, getPopularNextPage, hasPopularPagesRemaining, interleavePopularResults, recordPopularPageCheckpoint } from "#lib/components/browse/lib/popularPagination.ts";
   import { readPopularResultsSnapshot, savePopularResultsSnapshot, clearPopularResultsSnapshot } from "#lib/components/browse/lib/searchTabSessions.ts";
   import { filterEnabledSources, filterSourcesByGlobalLanguages, normalizeGlobalSourceLanguageSettings, orderSourcesByGlobalLanguage } from "#lib/components/browse/lib/sourceParticipation.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
