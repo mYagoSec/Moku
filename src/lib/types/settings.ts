@@ -16,7 +16,7 @@ export type ChapterSortMode = 'source' | 'chapterNumber' | 'uploadDate'
 export type ChapterReadFilter = 'all' | 'read' | 'unread'
 export type ChapterDownloadFilter = 'all' | 'downloaded' | 'notDownloaded'
 export type ChapterBookmarkFilter = 'all' | 'bookmarked' | 'notBookmarked'
-export type ContentTypeFilter = 'all' | 'MANGA' | 'NOVEL'
+export type ContentTypeFilter = 'all' | 'MANGA' | 'NOVEL' | 'ANIME'
 
 
 export type LibrarySortDir = 'asc' | 'desc'

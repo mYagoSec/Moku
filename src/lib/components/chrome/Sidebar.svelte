@@ -9,14 +9,13 @@
   import {
     House, Books, MagnifyingGlass, ClockCounterClockwise,
     DownloadSimple, PuzzlePiece, GearSix,
-    ImageSquare, BookOpenText, FilmSlate, SquaresFour,
+    ImageSquare, BookOpenText, SquaresFour,
   } from 'phosphor-svelte'
 
   const CONTENT_TYPES: { id: ContentTypeFilter; label: MessageKey; icon: any }[] = [
     { id: 'all',   label: 'nav.contentAll',    icon: SquaresFour  },
     { id: 'MANGA', label: 'nav.contentManga',  icon: ImageSquare  },
     { id: 'NOVEL', label: 'nav.contentNovels', icon: BookOpenText },
-    { id: 'ANIME', label: 'nav.contentAnime',  icon: FilmSlate    },
   ]
 
   function setContentType(type: ContentTypeFilter) {
