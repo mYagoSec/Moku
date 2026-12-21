@@ -3,6 +3,9 @@
   import { timeAgo } from '#lib/core/util.ts'
   import Thumbnail from '#lib/components/shared/manga/Thumbnail.svelte'
   import { historyState } from '#lib/state/history.svelte.ts'
+  import { libraryState } from '#lib/state/library.svelte.ts'
+  import { seriesState } from '#lib/state/series.svelte.ts'
+  import { resolveActivityFeedCover } from '#lib/components/home/activityFeedCover.ts'
   import { settingsState } from '#lib/state/settings.svelte.ts'
   import type { ReadSession } from '#lib/types/history.ts'
   import { t } from '#lib/i18n/index.svelte.ts'
@@ -22,6 +25,20 @@
       .filter((s, i, arr) => arr.findIndex(x => x.mangaId === s.mangaId) === i)
       .slice(0, 5)
   )
+
+  // History stores the cover as it looked when the session was recorded. Resolve
+  // the live library cover/override so Recent Activity follows later cover changes.
+  const rows = $derived(entries.map(entry => {
+    const current = libraryState.items.find(m => m.id === entry.mangaId)
+    return {
+      entry,
+      coverUrl: resolveActivityFeedCover(
+        entry.thumbnailUrl,
+        current?.thumbnailUrl,
+        seriesState.prefsFor(entry.mangaId).coverUrl,
+      ),
+    }
+  }))
 </script>
 
 <div class="section" class:compact={settingsState.settings.homeRecentActivityCompact ?? false}>
@@ -35,17 +52,17 @@
   </div>
 
   <div class="list">
-    {#if entries.length > 0}
-      {#each entries as entry (entry.id)}
-        <button class="row" onclick={() => onresume(entry)}>
-          <Thumbnail src={entry.thumbnailUrl} alt={entry.mangaTitle} class="row-thumb" contentType={entry.contentType} />
+    {#if rows.length > 0}
+      {#each rows as row (row.entry.id)}
+        <button class="row" onclick={() => onresume(row.entry)}>
+          <Thumbnail src={row.coverUrl} id={row.entry.mangaId} alt={row.entry.mangaTitle} class="row-thumb" contentType={row.entry.contentType} />
           <div class="row-info">
-            <span class="row-title">{entry.mangaTitle}</span>
+            <span class="row-title">{row.entry.mangaTitle}</span>
             <span class="row-sub">
-              {entry.endChapterName}{entry.endPage > 1 ? t('home.feed.pageSuffix', { page: entry.endPage }) : ''}
+              {row.entry.endChapterName}{row.entry.endPage > 1 ? t('home.feed.pageSuffix', { page: row.entry.endPage }) : ''}
             </span>
           </div>
-          <span class="row-time" title={new Date(entry.endedAt).toLocaleString()}>{timeAgo(entry.endedAt)}</span>
+          <span class="row-time" title={new Date(row.entry.endedAt).toLocaleString()}>{timeAgo(row.entry.endedAt)}</span>
           <span class="row-play"><Play size={10} weight="fill" /></span>
         </button>
       {/each}

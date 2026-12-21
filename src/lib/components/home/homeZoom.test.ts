@@ -29,6 +29,13 @@ test("keeps the complete year visible at compact dimensions", () => {
   assert.equal(compact.cellSize, 6);
 });
 
+test("uses the compact panel height efficiently instead of shrinking the day cells", () => {
+  const compactPanel = calculateHomeHeatmapLayout(720, 100, 1);
+  assert.equal(compactPanel.columns, 52);
+  assert.equal(compactPanel.cellSize, 9);
+  assert.equal(compactPanel.cellGap, 1);
+});
+
 test("retains natural zoom-out scaling", () => {
   const normal = calculateHomeHeatmapLayout(720, 220, 1);
   const zoomedOut = calculateHomeHeatmapLayout(720, 220, 0.75);

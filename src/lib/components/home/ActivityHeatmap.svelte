@@ -171,7 +171,7 @@
 <style>
   .heatmap-wrap {
     display: flex; flex-direction: column; justify-content: center;
-    gap: var(--outer-gap); width: 100%; height: 100%;
+    gap: var(--outer-gap); width: 100%; height: auto; flex: 1 1 auto;
     min-width: 0; min-height: 0; overflow-x: auto; overflow-y: hidden; box-sizing: border-box;
   }
 
@@ -215,9 +215,9 @@
   .cell-today  { outline: 1.5px solid var(--accent-fg); outline-offset: 1px; }
   .cell-future { opacity: 0.2; cursor: default; pointer-events: none; }
 
-  .legend { display: flex; align-items: center; gap: var(--cell-gap); justify-content: flex-end; flex-shrink: 0; padding-top: var(--heatmap-padding); }
+  .legend { display: flex; align-items: center; gap: var(--cell-gap); justify-content: flex-start; flex-shrink: 0; padding-top: var(--heatmap-padding); }
   .legend-cell { width: calc(10px / var(--home-zoom-compensation, 1)); height: calc(10px / var(--home-zoom-compensation, 1)); border-radius: 2px; flex-shrink: 0; }
-  .legend-label { font-family: var(--font-ui); font-size: 9px; color: var(--text-faint); letter-spacing: var(--tracking-wide); }
+  .legend-label { flex: 0 0 auto; font-family: var(--font-ui); font-size: 10px; color: var(--text-faint); letter-spacing: var(--tracking-wide); }
 
   :global(.moku-heatmap-tip) {
     position: fixed; transform: translate(-50%, -100%);

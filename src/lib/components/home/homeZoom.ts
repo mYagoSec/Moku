@@ -21,12 +21,15 @@ export function calculateHomeHeatmapLayout(width: number, height: number, zoomVa
   const zoom = homeZoomCompensation(zoomValue);
   const rows = 7;
   const columns = 52;
-  const physicalCellGap = 2;
+  // The Home panel is intentionally compact. Keep the fixed label rows lean so
+  // the seven reading-day rows receive the available height instead of shrinking
+  // to tiny cells at the user's normal 152px panel size.
+  const physicalCellGap = 1;
   const physicalDayGutter = 20;
-  const physicalOuterGap = 3;
-  const physicalPadding = 2;
-  const physicalLegendHeight = 16;
-  const physicalMonthHeight = 12;
+  const physicalOuterGap = 2;
+  const physicalPadding = 1;
+  const physicalLegendHeight = 12;
+  const physicalMonthHeight = 10;
 
   const usableHeight = Math.max(0, height - physicalLegendHeight - physicalMonthHeight -
     2 * physicalOuterGap - (rows - 1) * physicalCellGap - 2 * physicalPadding);
