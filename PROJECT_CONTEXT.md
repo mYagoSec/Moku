@@ -718,7 +718,7 @@ Não é necessário capturar centenas de linhas Operational uma a uma. Atualment
 - Portanto, a varredura de Health Check e o fan-out de uma pesquisa normal são fluxos diferentes. Investigar o tamanho do pool ativo em Search/Popular e sua relação com as 494 variantes, mas não afirmar que o app chama 494 fontes em toda pesquisa.
 - O usuário está preocupado com a possibilidade de todas as fontes/idiomas serem consultados em cada busca. Responder com essa distinção e, quando receber o resultado, analisar se a quantidade de variantes instaladas é excessiva para a configuração de idiomas que ele realmente quer usar.
 
-### Prioridades técnicas abertas após receber o log completo
+### Prioridades técnicas abertas com as evidências disponíveis
 
 1. Library: query primária leva em média ~36,4 s; operação Library 6 chamadas, média ~37,4 s, max ~60,3 s.
 2. Extensions: extensions.library_counts leva ~60,3 s porque Extensions.svelte busca a biblioteca inteira para calcular contagens; ExtensionLibrary.svelte também refaz library() e installedExtensions(). Reutilizar dados/estado e/ou criar agregação leve.
@@ -735,7 +735,7 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 2. Continuar em `work/windows-desktop`; nunca tocar em `main`/upstreams.
 3. Não pedir novamente o Measurement JSON; ele já foi recebido.
 4. O relatório Extension Health de 494 variantes foi recebido em 21/12/2026: 41 linhas INTERNAL em quatro pacotes; consultar a seção 34 e o plano, sem pedir o relatório outra vez.
-5. A única evidência ainda pendente é o Backend Log integral/continuação da mesma sessão, cobrindo pelo menos 03:46:39–04:13:10 BRT e as chamadas do Health Check. O trecho atual termina antes delas. Usar Copy all; não pedir history.json.
+5. O usuário informou que já enviou o Backend Log que conseguiu fornecer. Não voltar a solicitar o Copy all integral dessa sessão nem bloquear o desenvolvimento por essa ausência. O trecho não contém os erros Kotlin das verificações de saúde; registrar essa limitação e usar a instrumentação nova do Tsunagu quando houver próxima execução. Não pedir history.json.
 6. Não gerar Setup #19 até medir e validar um conjunto integrado de correções.
 
 ## 33. Consulta leve e snapshot compartilhado para as telas de Extensões (21/12/2026)
@@ -744,7 +744,7 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 
 - O Moku Test #18 mediu `extensions.library_counts` em aproximadamente 60,3 s. O código anterior executava `tsunagu.library()` em `Extensions.svelte` para calcular contagens e repetia a consulta completa ao abrir `ExtensionLibrary.svelte`.
 - `LIST_ITEM_FIELDS` usado pela Biblioteca principal inclui campos/resolvers que as telas de Extensões não exibem: descrição/status, contagem de capítulos, caminho de download, último capítulo, gêneros/tags, metadados, track links e pastas.
-- Não há evidência de corrupção ou perda de dados. O diagnóstico é de seleção GraphQL excessiva e duplicação de leitura na UI; a causa da latência restante na consulta primária da Biblioteca ainda exige o Backend Log integral.
+- Não há evidência de corrupção ou perda de dados. O diagnóstico é de seleção GraphQL excessiva e duplicação de leitura na UI; a causa da latência restante na consulta primária da Biblioteca ainda não pode ser atribuída sem as fases SQL/loader. Não solicitar novamente o log integral da sessão anterior.
 
 ### Implementação no Moku
 
@@ -765,10 +765,10 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 
 ### Próxima tarefa
 
-1. Concluir o Action Moku `50750673890` e atualizar este registro com o resultado final.
-2. Fazer teste integrado no Windows quando houver um próximo build de teste relevante; conferir contagens, abrir várias extensões, import/rename/delete local e alternar servidor sem dados cruzados.
-3. Analisar o Backend Log integral (Copy all) da sessão Moku Test #18, correlacionando `graphql_operation_perf`, `graphql_field_perf`, `graphql_loader_perf`, `library_sql_perf` e waits SQLite. Não pedir novamente o Measurement JSON.
-4. O relatório Extension Health das 494 variantes foi recebido em 21/12/2026 e analisado na seção 34; não solicitar novamente. A pendência de evidência é somente o Backend Log integral/continuação que cubra as chamadas do Health Check.
+1. O Action Moku `50750673890` foi concluído com success; a consulta leve/cache está incorporada.
+2. Fazer teste integrado no Windows após o próximo build de teste relevante; conferir contagens, import/rename/delete local, alternância de servidor e as novas barras de rolagem.
+3. O Backend Log disponível da sessão Moku Test #18 é parcial; o usuário informou que não tem outro trecho para fornecer. Não pedir o mesmo Copy all novamente. Usar as medições já recebidas e os novos eventos de diagnóstico em capturas futuras, quando existirem.
+4. O relatório Extension Health das 494 variantes foi recebido em 21/12/2026 e analisado na seção 34; não solicitar novamente.
 
 ## 34. Backend Log parcial e resultado do Source Health (21/12/2026)
 
@@ -776,7 +776,7 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 
 - O Backend Log recebido nesta conversa continua parcial: começa em 21/12/2026 03:43:40.312 BRT e termina em 03:46:39.337 BRT. O relatório Extension Health foi executado depois, com verificações apresentadas entre 03:58:41 e 04:13:01 BRT; portanto o trecho não inclui as chamadas de Health nem os erros Kotlin que as originaram.
 - O Measurement JSON de 21/12/2026 03:54 BRT já foi recebido anteriormente (schemaVersion 1; 551 requests; 76 falhas). Não solicitar novamente. Não pedir `history.json`.
-- A próxima evidência necessária é o Copy all integral do Backend Log da mesma sessão, principalmente o intervalo após 03:46:39 até o fim do Health Check, incluindo `extension call failed`, `graphql_operation_perf`, `graphql_field_perf`, `graphql_loader_perf`, métricas SQL/SQLite e erros de timeout. Não concluir causa de falha `INTERNAL` sem esses detalhes.
+- O usuário já enviou o trecho de Backend Log que conseguiu fornecer e indicou que não tem outro material dessa sessão. Não solicitar novamente o Copy all integral. O recorte não contém as linhas `extension call failed` do Health Check, então a causa específica dos 41 `INTERNAL` permanece indeterminada. A instrumentação do sincronizador de repositórios foi melhorada nesta continuação; para outras causas, usar logs de uma execução futura caso apareçam naturalmente.
 
 ### Inicialização e repositório
 
@@ -811,8 +811,49 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 
 ### Próxima sequência
 
-1. Obter Copy all integral/continuação do Backend Log; não pedir novamente Measurement JSON nem Health Check.
-2. Correlacionar falhas `INTERNAL` pelos logs Kotlin do intervalo 03:58–04:13, identificando packageName + source variant ID + operação + causa compacta.
-3. Investigar a falha de descoberta `repo.json/index_v2` no Tsunagu e acrescentar logs específicos para fetch/status/parse/fallback, sem alterar os dados/URL do usuário automaticamente.
-4. Correlacionar as operações lentas Library/Popular com métricas GraphQL/SQL; a query leve de Extensões já foi implementada e o CI Moku está verde, mas ainda falta medição posterior no Windows.
+1. Não pedir novamente o Copy all integral/continuação da sessão antiga; o usuário já informou que esse é o material disponível. Não pedir Measurement JSON nem Health Check novamente.
+2. A causa específica dos 41 erros `INTERNAL` não pode ser recuperada do trecho fornecido, pois as linhas Kotlin do intervalo do Health Check não estão nele. Manter a conclusão como indeterminada, sem atribuir culpa definitiva às extensões.
+3. A instrumentação de descoberta `repo.json/index_v2` foi implementada no Tsunagu no commit `725417b`; conferir o CI e, em uma próxima execução normal, ler a nova linha de diagnóstico. A URL configurada do usuário não foi alterada automaticamente.
+4. Correlacionar operações lentas Library/Popular com métricas GraphQL/SQL quando houver uma nova captura; não misturar POSTs sem nome de operação. A query leve de Extensões já foi implementada; ainda falta medir no Windows.
 5. Não gerar Setup #19 até existir conjunto relevante de correções, CI verde e medição comparável.
+
+
+## 35. Correções incrementais de responsividade e diagnósticos (21/12/2026)
+
+### Tsunagu — descoberta de índice v2 com motivo explícito
+
+- Commit: `725417b4057652b1b278efbdb071eec52b71bf7d` (`fix(repository): report index v2 discovery failures`).
+- `indexV2URL` agora retorna erro contextual quando não consegue buscar `repo.json`, recebe HTTP diferente de 200, não consegue decodificar JSON ou não encontra `index_v2`. Cancelamento de contexto continua sendo propagado.
+- `FetchIndexContext` registra `index_v2 discovery failed (...); using the index as given` e preserva o fallback para o índice configurado. Se o próprio `index.pb` falhar, a mensagem de fallback já existente continua ativa. Nenhuma URL ou configuração persistida do usuário é modificada automaticamente.
+- Testes acrescentados: HTTP 503, JSON inválido, campo `index_v2` ausente e fallback bem-sucedido para o índice legado.
+- CI run `50753909234`: sandbox Gradle passou; backend build/vet/test passou; cross-compile ainda estava em andamento no momento desta atualização. Não marcar o run completo como success até o estado final do workflow.
+
+### Moku — barras de rolagem visíveis
+
+- Commit: `9be22c4952c87441a75c7a0620b80849519bcfda` (`fix(ui): make scrollbars visible across views`).
+- A regra global em `src/app.css` tornava thumb e track totalmente transparentes. A Biblioteca aparecia corretamente porque `LibraryGrid.svelte` sobrescrevia a regra local.
+- O padrão global agora usa a mesma paleta da Biblioteca: thumb em `var(--text-faint)`, track em `var(--bg-raised)`, 10 px e hover em `var(--text-secondary)`. Isso alcança os contêineres com overflow das telas de busca, Popular, extensões e tags sem remendos por componente.
+- CI run `50754152481`: completed/success, incluindo Svelte/TypeScript, i18n, unit tests e build de produção.
+
+### Moku — Popular sem barreira sequencial de grupos de quatro
+
+- Commits: `8972f20a8142bff57bc88690ebaedaa3586fc34d` (fan-out compartilhado + helper/teste) e `30a6e323f70472e31d98e520c75af2bbb6b6d709` (import explícito do helper).
+- Antes, cada lote de até 20 fontes era dividido em grupos sequenciais de quatro; o próximo grupo só começava quando todas as fontes do grupo atual terminavam. Uma fonte lenta podia deixar trabalhadores ociosos e atrasar o início das demais.
+- Agora um único `runConcurrent(batch, ...)` mantém o limite existente de quatro workers e distribui o lote todo. Cada fonte concluída registra o checkpoint e pode revelar um primeiro resultado sem esperar a fonte mais lenta. Quando o lote termina, os resultados restantes são unidos em round-robin. Limite de concorrência, paginação por fonte, deduplicação e checkpoints de retomada foram preservados.
+- Helper puro `interleavePopularFirstResults` + teste de progressividade/fairness adicionados. O CI do commit final `30a6e32` estava aguardando fila; run `50754822930` é o workflow correto para validar esse HEAD. O run anterior `50754789828` no commit intermediário foi cancelado quando o novo commit foi enviado; não é falha funcional.
+
+### Estado e limites
+
+- Branches de desenvolvimento continuam em `work/windows-desktop`; nenhuma alteração foi feita em `main` ou upstreams.
+- Tsunagu PR #1 permanece aberta como draft, base `main`, sem merge.
+- Nenhum Setup foi gerado; nenhum banco, biblioteca original, fonte instalada ou dado do usuário foi modificado.
+- O log fornecido da sessão de Source Health termina antes das chamadas de Health. O usuário indicou que não tem outro trecho dessa sessão; não solicitar novamente o mesmo log. A causa raiz dos 41 erros `INTERNAL` continua indeterminada, sem justificativa para remover automaticamente pacotes.
+- Ainda falta validação manual integrada no Windows das barras de rolagem e da experiência Popular, bem como nova medição comparável de `browse.popular.first_page`, primeira resposta útil e Library. A melhoria de concorrência é uma correção de scheduling sustentada pelo código e baseline; não declarar um ganho numérico antes da próxima medição.
+
+### Próxima sequência
+
+1. Concluir e inspecionar CI run `50753909234` (Tsunagu) e `50754822930` (Moku); corrigir qualquer falha real antes de considerar as mudanças validadas.
+2. Fazer o próximo ciclo integrado de teste no Windows sem gerar Setup prematuramente; comparar Popular com a sessão de baseline, incluindo primeira resposta útil e conclusão do lote.
+3. Conferir visualmente as barras de rolagem em Search/Popular, busca por fonte, Tags, Extensões, Downloads e Recent; verificar que a Biblioteca mantém o aspecto atual.
+4. Continuar o gargalo Library primário com o profiling já presente (SQL, loaders, waits SQLite) quando houver nova captura disponível; não exigir outro arquivo da sessão anterior.
+5. Não gerar Setup #19 até existir um conjunto integrado de correções relevantes, CI completo verde e medição comparável.

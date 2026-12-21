@@ -480,8 +480,8 @@ Code review:
 
 - Não afirmar que o gargalo raiz da Biblioteca está resolvido. A query reduz campos e leitura duplicada nas telas de Extensões, mas a consulta principal pode continuar limitada por SQL, loaders ou contenção SQLite.
 - Após CI verde, medir novamente `extensions.library_counts` e `ExtensionLibrary` com sessão fria/quente. Verificar que contagens e agrupamentos permanecem iguais.
-- Solicitar apenas o Backend Log integral (Copy all) da sessão 03:54 BRT quando o usuário puder enviar; o Measurement JSON já foi recebido e não deve ser solicitado de novo.
-- Aguardar também o resumo/Issues do Health Check de 494 variantes; não interpretar status `empty` como fonte quebrada.
+- O usuário informou que o trecho de Backend Log enviado é o material que tem; não solicitar novamente o Copy all integral da sessão 03:54 BRT. Não pedir o Measurement JSON nem o Health Check novamente.
+- O relatório Health Check de 494 variantes já foi recebido e analisado na seção 31; não interpretar status `empty` como fonte quebrada.
 - Não gerar Setup #19 até implementar um conjunto coerente, validar CI e comparar medições equivalentes.
 
 ## 31. Análise do Backend Log parcial e Source Health — 21/12/2026
@@ -506,5 +506,35 @@ Code review:
 
 ### Próximo passo
 
-- Solicitar apenas Copy all integral/continuação do Backend Log de 03:43 até depois de 04:13 BRT. Measurement JSON e Source Health já recebidos. Correlacionar os erros INTERNAL por pacote/variante/causa; instrumentar `repo.json/index_v2`; correlacionar as operações lentas antes de mudar lógica.
+- Não solicitar novamente Copy all integral/continuação da sessão anterior; o usuário já informou que o trecho fornecido é o material disponível. Measurement JSON e Source Health já recebidos.
+- A causa específica dos 41 erros INTERNAL segue indeterminada porque as linhas Kotlin do Health Check não estão no trecho. Não atribuir falha definitiva nem desinstalar fontes automaticamente por esse diagnóstico.
+- A instrumentação `repo.json/index_v2` foi implementada no Tsunagu no commit `725417b`; conferir o CI e ler a mensagem mais específica na próxima execução normal. Não alterar URL configurada do usuário.
+- Correlacionar futuras medições de Library/Popular com GraphQL/SQL sem atribuir POSTs pelo tempo apenas.
 - Não gerar Setup #19 antes de correções relevantes, CI verde e medição comparável.
+
+
+## 32. Instrumentação de repositórios, barras visíveis e fan-out de Popular (21/12/2026)
+
+### Tsunagu — diagnóstico do `index_v2`
+
+- Commit `725417b4057652b1b278efbdb071eec52b71bf7d`: `indexV2URL` agora expõe falhas de fetch/status/JSON/campo ausente, e o caller registra o motivo antes de usar o índice original.
+- O fallback legado permanece inalterado; a configuração/URL salva do usuário não é reescrita.
+- Foram adicionados testes de HTTP 503, JSON inválido, ausência de `index_v2` e fallback preservado. CI `50753909234`: sandbox Gradle e backend build/vet/test passaram; cross-compile ainda estava em execução no momento do registro.
+
+### Moku — scrollbars
+
+- Commit `9be22c4952c87441a75c7a0620b80849519bcfda`: removeu o comportamento global que tornava todas as barras transparentes e aplica os mesmos tokens visuais já usados na Biblioteca.
+- CI run `50754152481`: completed/success (Svelte/TypeScript, i18n, testes unitários e build de produção).
+- Validar visualmente no Windows as áreas indicadas pelo usuário: busca global/Popular, resultados por fonte, Tags, Extensions, Recent e Downloads.
+
+### Moku — Popular
+
+- Commits `8972f20a8142bff57bc88690ebaedaa3586fc34d` e `30a6e323f70472e31d98e520c75af2bbb6b6d709`.
+- O fan-out não espera mais a conclusão de cada grupo sequencial de quatro fontes para iniciar o próximo. Um worker pool único percorre as até 20 fontes com o limite anterior de quatro chamadas simultâneas.
+- Uma fonte que termina pode publicar seu primeiro resultado, sem deixar que ela consuma sozinha todos os slots visíveis; os itens restantes entram em round-robin ao fim do lote. Mantidos cursores/checkpoints por fonte, deduplicação, cancelamento e limite de concorrência.
+- Teste unitário adicionado para publicação progressiva do primeiro item de cada fonte concluída. CI do HEAD final `30a6e32` em execução/fila no run `50754822930`; o run do commit intermediário foi cancelado pela atualização subsequente, não sendo falha final.
+
+### Limites e sequência
+
+- O Backend Log disponível para o Source Health é parcial e o usuário informou que não tem outro segmento. Não voltar a pedir o mesmo Copy all. As causas Kotlin dos 41 erros `INTERNAL` permanecem indeterminadas.
+- Não gerar Setup #19. Priorizar CI do HEAD atual, teste integrado no Windows e medição comparável do Popular/Library antes de distribuir um novo instalador.
