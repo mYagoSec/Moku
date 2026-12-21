@@ -89,3 +89,4 @@
 - O arquivo foi publicado como candidato de teste, não release de produção. A execução integrada com biblioteca copiada ainda depende de teste manual no Windows.
 - O build usa o identificador separado `io.github.MokuProject.Moku.Test` e aceita `TSUNAGU_DATA_DIR` para apontar exclusivamente para uma cópia offline do diretório de dados.
 - Nenhum dado/perfil do usuário foi aberto ou alterado durante CI/build. Teste integrado em Windows com cópia isolada ainda pendente.
+- Helper local preparado: `Preparar-Moku-Test-Isolado.ps1` (PowerShell 5.1, SHA-256 `1a28d3e67fb3ad7147d9180243d44184d544b7431341f7f0ae599695a884564d`). Ele copia `%APPDATA%\\Tsunagu` uma única vez para `%APPDATA%\\Tsunagu-MokuTest-3278274`, recusa cópia enquanto Moku/Tsunagu estiverem ativos, cria atalho que sempre define `TSUNAGU_DATA_DIR` e reusa o diretório isolado em aberturas seguintes. O script ainda não foi executado na máquina do usuário.
