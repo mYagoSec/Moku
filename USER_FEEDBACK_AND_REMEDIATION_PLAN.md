@@ -1,7 +1,7 @@
 # Moku Test #18 — plano ativo de correção de desempenho e regressões
 
 **Atualizado:** 21/12/2026  
-**Status:** correções de frontend do Test #18 aprovadas no CI do Moku. Instrumentação Tsunagu `04dad54`, `8e0102a` e `bf21655` aprovada em push/PR (backend, cross-compile e sandbox). O commit `363f5bf` amplia o profiling para capítulos; push `50718791576` passou build/vet/test e sandbox, cross-compile ainda em andamento; PR `50718796851` passou sandbox, backend em andamento e cross-compile pendente. O baseline `Pasted text.txt` já foi recebido em 20/12/2026 20:29 BRT e não deve ser solicitado novamente; falta uma nova medição pós-instrumentação e localizar o Backend Log enviado em outro chat. Nenhum Setup #19 foi gerado.  
+**Status:** correções de frontend do Test #18 aprovadas no CI do Moku. Instrumentação Tsunagu `04dad54`, `8e0102a` e `bf21655` aprovada em push/PR (backend, cross-compile e sandbox). O commit `363f5bf` amplia o profiling para capítulos; push `50718791576` passou build/vet/test e sandbox, cross-compile ainda em andamento; PR `50718796851` passou sandbox, backend em andamento e cross-compile pendente. O baseline `Pasted text.txt` já foi recebido em 20/12/2026 20:29 BRT, e o Backend Log da sessão de 20/12 20:14–20:18 foi fornecido nesta conversa em 21/12; nenhum dos dois deve ser solicitado novamente. Falta a nova sessão integrada pós-instrumentação com medições comparáveis. Nenhum Setup #19 foi gerado.  
 **Build testada:** Moku Test 0.16.0, Moku `b948c977f148bce04a0f2dc08c7d0ddd7d712595`, Tsunagu `4b38a4907a0f15e7301f18a18dd349b326761e9a`.
 
 > O histórico do plano anterior, incluindo feedbacks, implementações, commits e validações dos testes anteriores, foi preservado integralmente em [USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md](USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md). Este arquivo contém somente o problema ativo do teste #18. O estado geral, as regras permanentes e o baseline completo estão no [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
@@ -55,7 +55,12 @@ Os números são baseline desta sessão; não são metas nem identificam sozinho
 - O backend tentou recarregar 76 extensões. A readiness do sandbox/JVM excedeu o timeout de 180 s; houve outra inicialização/readiness.
 - Metadata backfill percorreu 85 mídias sem vínculo confiável e registrou múltiplos “no confident match”.
 - Uma capa foi requisitada por `https://127.0.0.1/media/...`; a conexão falhou em `127.0.0.1:443`, resultando em 502 no proxy local.
-- Requisições GraphQL chegaram a dezenas de segundos.
+- Requisições GraphQL chegaram a dezenas de segundos; o log detalhado mostra um POST de 3m0,94s, outros de 55,55s e 54,68s, mas sem nome de operação nas linhas HTTP.
+- O processo Tsunagu anunciou a API pronta em cerca de 4 s, mas o reload das 76 extensões expirou após 180 s em `sandbox_ensure`; o primeiro sandbox só registrou listening cerca de 162 s após o spawn, e a tentativa seguinte ficou pronta após cerca de 11 s.
+- `list_installed` levou 759 ms, indicando que a demora observada está no caminho de sandbox/reload, não na simples enumeração das extensões.
+- A aplicação dos índices levou 5,27 s e falhou parcialmente ao atualizar uma extensão por `SQLITE_BUSY`; Moku Sync, limpeza de deleções e claim de downloads também registraram `database is locked`. O escritor que reteve o lock ainda não foi identificado.
+- Metadata backfill verificou 50/85 mídias e encontrou 40 correspondências na janela do log; é concorrência temporal, não causalidade demonstrada.
+- A captura comprova que a URL de capa local `https://127.0.0.1/media/...` falhou ao conectar em 127.0.0.1:443 e que FlareSolverr Managed repetiu retries por conflito na porta 8191.
 
 ## 5. Causas: o que está confirmado e o que ainda precisa de prova
 
@@ -118,9 +123,9 @@ Não confundir evidência temporal com causalidade. Inspecionar e testar cada hi
 
 - O custo real de Library e os campos/resolvers lentos só serão conhecidos com uma nova amostra do profiler no cenário integrado. A cobertura também inclui o DataLoader `ProgressByMedia` na operação `Media`; commits `04dad54` e `8e0102a` aguardavam o resultado final do CI.
 - As fontes de `SQLITE_BUSY` e o custo dos resolvers ainda dependem da nova amostra integrada; os logs agora separam espera pelo lock e tempo do corpo.
-- Startup/reload das 76 extensões/sandbox ainda precisa de medição integrada na sessão do usuário.
+- Startup/reload das 76 extensões/sandbox já tem uma captura com timeout de 180 s, mas ainda precisa de nova medição pós-instrumentação para separar etapas e confirmar a correção.
 - O caminho `/media/` não existe no servidor Tsunagu atual. O backup Mihon pode persistir `ThumbnailUrl` como `cover_path`; a preferência `mangaPrefs.coverUrl` do Moku também pode substituir a capa. A origem exata no Test #18 ainda não foi confirmada; novo log identifica o campo.
-- A validação dos comportamentos no Windows, benchmarks frio/quente e aceite do usuário continuam pendentes.
+- O Backend Log de 20/12 foi recebido e analisado; a validação dos comportamentos no Windows, benchmarks frio/quente e aceite do usuário continuam pendentes.
 - Extensão do profiler: `04dad54` mede `ProgressByMedia`; `8e0102a` permite perfil de DataLoaders também na operação `Media`. Os Actions correspondentes estavam pendentes no handoff; consultar o GitHub antes de atualizar o status.
 
 ## 8. Critérios de aceite antes de novo Setup
