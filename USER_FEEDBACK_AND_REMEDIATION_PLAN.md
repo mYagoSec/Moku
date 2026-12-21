@@ -162,7 +162,7 @@ Não confundir evidência temporal com causalidade. Inspecionar e testar cada hi
 - Commit Tsunagu `363f5bfeb068f8ea12eaec50b652a2fd83ce15e3`: inclui `Chapters` e `SyncChapters` no profiler agregado de campos; mede `ProgressByChapter`, `DownloadedPagesByChapter` e os três SELECTs internos de `DownloadedByChapter`.
 - A verificação de contexto GraphQL evita panic quando o loader for usado sem um operation context. Logs seguem limitados a erros e consultas >=100 ms; o profiler de campos não loga requests rápidos.
 - A sincronização por mídia já era coalescida por singleflight entre o ensure em background de `Media` e a mutation `SyncChapters`; a proteção foi preservada.
-- Actions do commit atual: push `50718791576` e PR `50718796851`. No último checkpoint, PR sandbox/Gradle passou, backend build/vet/test ainda executava e cross-compile estava pendente; push backend e sandbox ainda executavam. Verificar conclusão no GitHub antes de aprovar.
+- CI push `50718791576` e PR `50718796851` do HEAD `363f5bf` concluíram success (backend build/vet/test, cross-compile e sandbox/Gradle).
 - O objetivo é separar o tempo da leitura local do tempo de sync remoto e das consultas por capítulo. A captura integrada no Windows e a comparação com o baseline ainda são necessárias; não afirmar ganho de desempenho.
 - Sem Setup #19, sem alterações nos dados originais do Suwayomi.
 
@@ -172,7 +172,7 @@ Não confundir evidência temporal com causalidade. Inspecionar e testar cada hi
 - Tsunagu commit `0fe45737c78c5918036d355ed3ed6727b154f464`: adiciona `graphql_operation_perf` em `srv.AroundOperations` para `Library`, `OrphanedDownloads`, `Media`, `Chapters` e `SyncChapters`. Loga nome, duração, status e contagem de erros GraphQL; sucesso só a partir de 250 ms, falha sempre.
 - Não registra query, variáveis, IDs, URLs ou conteúdo pessoal. A nova medição total complementa os perfis de campos, DataLoaders, SQL e transações SQLite.
 - Commit `574128cab761174305881ab044e7df8a8e9673fb` adiciona testes para chamada lenta, erro rápido e sucesso rápido sem ruído.
-- CI push `50723070307` e PR `50723072790` ainda estavam queued/in progress no último checkpoint. Consultar os resultados antes de marcar como aprovado.
+- O profiler `graphql_operation_perf` foi incluído em HEADs posteriores; CI push `50729548634` e PR `50729556715` do Tsunagu HEAD `83e0946` concluíram success em backend build/vet/test, cross-compile e sandbox/Gradle.
 - A documentação do Backend Log e do Measurement JSON já está nas seções 4 e 3, respectivamente; não criar cópias nem solicitar reenvio. A próxima sessão deve produzir novos arquivos comparáveis após esta instrumentação.
 - Moku não recebeu alteração de código neste bloco; não gerar Setup #19; manter Tsunagu PR #1 aberta como draft sem merge.
 
@@ -182,7 +182,7 @@ Não confundir evidência temporal com causalidade. Inspecionar e testar cada hi
 - O código detecta serviço respondendo em `/health` antes de iniciar um filho Managed, mas essa verificação isolada não confirma a identidade/versão. O texto anterior dizia incorretamente que FlareSolverr já estava servindo na porta.
 - Commit `bc18fb48291a49a1836bfaaf9a3fc52026464e9e`: muda apenas o texto para indicar que há outro serviço na porta gerenciada cuja identidade não pôde ser confirmada; não relaxa a verificação nem assume ownership.
 - Commit `e323df20f7c71f9944c3ffcb1fb214fb1f547fc9`: teste usa um servidor externo de teste, confirma que não é adotado como processo filho e permanece ativo após `Shutdown`.
-- CI do HEAD `e323df2`: push `50723428863` e PR `50723432876` queued no último checkpoint. Não declarar o conflito resolvido funcionalmente sem nova validação no Windows com o serviço real.
+- As alterações de mensagem/ownership e os testes de preservação de serviço externo estão incluídos em HEADs posteriores que passaram CI completo, incluindo PR `50727805757` (backend, cross-compile e sandbox). A validação Windows com serviço FlareSolverr real ainda é necessária; não encerrar processo externo nem alterar modo Managed/External em silêncio.
 - Não alterar o modo Managed/External do usuário em silêncio, não encerrar serviço que Tsunagu não iniciou, não gerar Setup #19.
 
 ## 13. Comparação com os projetos de referência por marcos
@@ -203,7 +203,7 @@ A captura antiga mostrou cerca de 162 s entre o spawn da JVM e o servidor gRPC a
 
 As três alterações são instrumentação somente: mantêm o limite de concorrência e a semântica de carga atuais; não mudam banco, arquivos de extensões, cache ou dados do usuário. Não declarar ganho de desempenho ainda. O próximo log do Windows deverá indicar onde está o tempo de inicialização e se extensões individuais atrasam a carga posterior.
 
-CI push do HEAD `e4ed6b9`, run `50726357001`, estava **queued** no último checkpoint; confirmar conclusão antes de considerar validado. PR #1 continua draft, aberta e sem merge. Sem Setup #19 e sem alteração dos dados originais do Suwayomi.
+CI push do HEAD `e4ed6b9`, run `50726357001`, e PR run `50727805757` concluíram success em backend, cross-compile e sandbox/Gradle. PR #1 continua draft, aberta e sem merge. Sem Setup #19 e sem alteração dos dados originais do Suwayomi.
 
 ## 15. Busca global — abrir o resultado diretamente na ficha (21/12/2026)
 
@@ -211,7 +211,7 @@ Auditoria de `KeywordTab.svelte` mostrou que o clique da rail global usava `onPr
 
 - Commits Moku `ef312c1b74885a310a4984fa38e9177a068f4731` e `4f6dfda58e2ea278f864008b1befddfc2f9f3bf7`: introduzem `onOpenDetail` somente nos cards de Keyword search e conectam com `goto(seriesHref(m))`.
 - A grade Popular continua usando a prévia, assim como as abas Tag e Source; não alteramos esses contratos.
-- CI Moku push `50726610200` estava **queued** no último checkpoint; validar antes de aprovar.
+- CI Moku run `50726676227` concluiu success (Svelte/TypeScript, traduções, unit tests e production build).
 - Aceite manual: clicar resultado global abre a ficha correspondente; voltar retorna à busca preservada e sem recarregar desnecessariamente. Sem Setup #19 até todos os critérios do Test #18 passarem.
 
 ## 16. Leitor — corrigir alvo stale no seek por ponteiro (21/12/2026)
@@ -220,7 +220,7 @@ O componente `ReaderProgressBar.svelte` escolhia a página no `pointerup` pelo �
 - Commit `6fbafda2ee174143cf787d0dd413bbafa4660eba`: registra `data-seek-slot` em cada segmento e usa `document.elementFromPoint(clientX, clientY)` para encontrar a célula diretamente sob o ponteiro no `pointerup`.
 - Commit `1b9a19ca9edbda5acc35ba681f966417293cacbd`: adiciona helper `resolveSeekReleaseSlot` para preferir destino sob o ponteiro e manter o hover anterior como fallback quando o usuário solta fora da barra.
 - Commit `cbb059268e47b567d26b45702919dd90aa3cd3f7`: adiciona testes unitários do mapeamento.
-- CI Moku run `50727265386` estava queued no último checkpoint; validar antes de considerar corrigido.
+- CI Moku run `50727339356` concluiu success (Svelte/TypeScript, traduções, testes unitários e build de produção). O aceite manual dos casos 20/33, 28 e 34/46 continua pendente.
 - Teste manual obrigatório após build integrada: casos 20/33, 28 e 34/46, clique e arraste, soltura dentro/fora da barra, estilos single/double/longstrip e confirmação de que nenhum alvo cai em capítulo diferente. Esta é uma correção fundamentada no fluxo de eventos, mas ainda precisa ser comprovada no Windows.
 - Sem Setup #19 enquanto a validação total do Test #18 estiver pendente.
 
@@ -228,7 +228,7 @@ O componente `ReaderProgressBar.svelte` escolhia a página no `pointerup` pelo �
 
 - A retomada de uma busca suspensa em `kwResumePendingSearch` usava `Promise.allSettled(pending.map(...))`, disparando todas as fontes pendentes em paralelo. A busca nova já limita o pool a quatro workers.
 - Moku commit `a2cd625007f1a5e33c1edb0949e0fb01909d4776` substitui o fan-out ilimitado por `runKeywordTasks`, reaproveitando o limite de quatro. Cancelamento, erros por fonte, resultados parciais e estado de cada linha permanecem preservados.
-- O helper já possui testes de concorrência máxima e cancelamento. O novo CI do HEAD formatado `5276f23`, run `50727734209`, estava queued; validar antes de marcar aprovado.
+- O helper já possui testes de concorrência máxima e cancelamento. Os commits estão incluídos nos HEADs Moku posteriores; CI runs `50728400081` e `50729396250` concluíram success em Svelte/TypeScript, traduções, unit tests e build de produção.
 - A alteração evita uma rajada de chamadas ao retornar à busca, mas não equivale a redução de tempo medida. Comparar o próximo Measurement JSON para confirmar efeito no cenário real.
 
 ## 18. Biblioteca — não concorrer com a query principal usando downloads órfãos (21/12/2026)
@@ -288,5 +288,5 @@ O JSON baseline registrou 48 requests `About`, dos quais 46 falharam. A duraçã
 
 - Commit Tsunagu `a429f4a0be296700cb73f6e290f59d8a4552b347` adiciona `About` à allowlist `graphql_operation_perf`; commit `812aa8a7469843d655762c928d4d5c60d0835512` adiciona teste de allowlist.
 - A próxima captura registrará duração, sucesso/erro, contagem de erros GraphQL e métricas de pool. Os deltas de `DB.Stats()` são globais ao processo e incluem requests simultâneos; não atribuir uma espera exclusivamente a About.
-- CI push `50732740318` e PR `50732742094` estavam em andamento; validar backend, cross-compile e Gradle antes de marcar a instrumentação aprovada.
+- CI push `50732740318`: backend build/vet/test e sandbox/Gradle passaram; cross-compile ainda executava. CI PR `50732742094`: sandbox/Gradle passou e backend build/vet/test ainda executava. Aguardar ambos completarem.
 - Sem mudança de comportamento do resolver ou dos dados; nenhuma melhora medida. O objetivo é identificar a classe da falha no próximo Backend Log/Session Performance.
