@@ -1,7 +1,7 @@
 # Moku Test #18 — plano ativo de correção de desempenho e regressões
 
 **Atualizado:** 21/12/2026  
-**Status:** correções de frontend do Test #18 aprovadas no CI do Moku. Instrumentação Tsunagu `04dad54`, `8e0102a`, `bf21655` e `363f5bf` aprovada em push/PR (backend build/vet/test, cross-compile e sandbox). Os commits `0fe4573`/`574128c` adicionam o resumo de duração total GraphQL e os testes; `bc18fb4`/`e323df2` corrigem a mensagem do conflito de porta não verificado e testam a preservação do serviço externo. HEAD funcional atual `e323df2`; Actions push `50723428863` e PR `50723432876` estavam queued. O baseline `Pasted text.txt` já foi recebido em 20/12/2026 20:29 BRT, e o Backend Log da sessão de 20/12 20:14–20:18 foi fornecido nesta conversa em 21/12; nenhum dos dois deve ser solicitado novamente. Falta a nova sessão integrada pós-instrumentação com medições comparáveis. Nenhum Setup #19 foi gerado.  
+**Status:** Moku global-search navigation fix passed CI run `50726676227` (Svelte/TypeScript, translations, unit tests and production build). The additional seek-release target fix is at code HEAD `cbb0592`; CI run `50727265386` was queued at the last check. Tsunagu sandbox profiling HEAD `e4ed6b9` passed push CI `50726357001` (backend build/vet/test, cross-compile and Gradle). PR #1 run `50726677782` had sandbox and backend build/vet/test passed; cross-compile was still in progress. `graphql_operation_perf` plus FlareSolverr ownership-protection code remain part of the diagnostic backend. The baseline `Pasted text.txt` (20/12/2026 20:29 BRT) and Backend Log (20/12/2026 20:14–20:18 BRT) have already been supplied; do not request them again. Next measurement must be a new integrated Windows session using the new profiler fields. No Setup #19 yet.  
 **Build testada:** Moku Test 0.16.0, Moku `b948c977f148bce04a0f2dc08c7d0ddd7d712595`, Tsunagu `4b38a4907a0f15e7301f18a18dd349b326761e9a`.
 
 > O histórico do plano anterior, incluindo feedbacks, implementações, commits e validações dos testes anteriores, foi preservado integralmente em [USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md](USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md). Este arquivo contém somente o problema ativo do teste #18. O estado geral, as regras permanentes e o baseline completo estão no [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
@@ -213,3 +213,13 @@ Auditoria de `KeywordTab.svelte` mostrou que o clique da rail global usava `onPr
 - A grade Popular continua usando a prévia, assim como as abas Tag e Source; não alteramos esses contratos.
 - CI Moku push `50726610200` estava **queued** no último checkpoint; validar antes de aprovar.
 - Aceite manual: clicar resultado global abre a ficha correspondente; voltar retorna à busca preservada e sem recarregar desnecessariamente. Sem Setup #19 até todos os critérios do Test #18 passarem.
+
+## 16. Leitor — corrigir alvo stale no seek por ponteiro (21/12/2026)
+
+O componente `ReaderProgressBar.svelte` escolhia a página no `pointerup` pelo último `hoverSlot` atualizado por `pointerenter`. Se o hover state atrasar em relação à posição real de soltura, pode confirmar outro slot. Alteração:
+- Commit `6fbafda2ee174143cf787d0dd413bbafa4660eba`: registra `data-seek-slot` em cada segmento e usa `document.elementFromPoint(clientX, clientY)` para encontrar a célula diretamente sob o ponteiro no `pointerup`.
+- Commit `1b9a19ca9edbda5acc35ba681f966417293cacbd`: adiciona helper `resolveSeekReleaseSlot` para preferir destino sob o ponteiro e manter o hover anterior como fallback quando o usuário solta fora da barra.
+- Commit `cbb059268e47b567d26b45702919dd90aa3cd3f7`: adiciona testes unitários do mapeamento.
+- CI Moku run `50727265386` estava queued no último checkpoint; validar antes de considerar corrigido.
+- Teste manual obrigatório após build integrada: casos 20/33, 28 e 34/46, clique e arraste, soltura dentro/fora da barra, estilos single/double/longstrip e confirmação de que nenhum alvo cai em capítulo diferente. Esta é uma correção fundamentada no fluxo de eventos, mas ainda precisa ser comprovada no Windows.
+- Sem Setup #19 enquanto a validação total do Test #18 estiver pendente.
