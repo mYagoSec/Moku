@@ -538,3 +538,11 @@ Code review:
 
 - O Backend Log disponível para o Source Health é parcial e o usuário informou que não tem outro segmento. Não voltar a pedir o mesmo Copy all. As causas Kotlin dos 41 erros `INTERNAL` permanecem indeterminadas.
 - Não gerar Setup #19. CI dos HEADs funcionais está verde; permanecem teste integrado no Windows e medição comparável do Popular/Library antes de distribuir um novo instalador.
+
+## 33. Biblioteca — combinar as três leituras de downloadFolderPath (21/12/2026)
+
+- Tsunagu commit 0fc7d97c242dc506a9a4eaba99171f8cf4ff9fe1: novo SQLC query AnyDownloadedPathByMediaIDs resolve manga/novel/anime numa só consulta em vez de três queries seriais no DataLoader.
+- Preservada a precedência manga > novel > anime, ordenação chapter/page dentro de cada tipo e conversão do caminho para pasta (ZIP manga incluído). O campo GraphQL e o menu Abrir no gerenciador de arquivos continuam disponíveis.
+- Teste de integração novo em backend/internal/api/graph/download_folder_path_test.go cobre prioridade e ausência de caminho. Nenhuma alteração de schema/migration nem dados foi feita.
+- CI push 50756440879 e PR 50756448464 estavam in_progress no momento da atualização; backend build/vet/test e Gradle ainda executavam, cross-compile pendente. Confirmar o resultado final antes de declarar sucesso.
+- Não há medição integrada Windows após a mudança. Não dizer que o gargalo de Library foi resolvido; medir o loader novo e as três fases library_sql_perf na próxima validação.

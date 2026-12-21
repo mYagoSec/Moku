@@ -857,3 +857,33 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 3. Conferir visualmente as barras de rolagem em Search/Popular, busca por fonte, Tags, Extensões, Downloads e Recent; verificar que a Biblioteca mantém o aspecto atual.
 4. Continuar o gargalo Library primário com o profiling já presente (SQL, loaders, waits SQLite) quando houver nova captura disponível; não exigir outro arquivo da sessão anterior.
 5. Não gerar Setup #19 até existir um conjunto integrado de correções relevantes, CI completo verde e medição comparável.
+
+## 36. Biblioteca — reduzir leituras seriais de caminhos de download (21/12/2026)
+
+### Diagnóstico de código
+
+- A listagem GraphQL da Biblioteca inclui downloadFolderPath porque o menu de contexto usa esse caminho para a ação Abrir no gerenciador de arquivos. O campo não pode ser removido sem preservar um caminho alternativo para essa ação.
+- O DataLoader DownloadFolderPathByMedia executava três queries sequenciais por lote: localizar um caminho de página de mangá; localizar conteúdo de novel; localizar stream de anime. Cada uma fazia uma janela/ordenação própria por título.
+- A semântica observada no código anterior foi preservada: mangá tem precedência sobre novel, que tem precedência sobre anime; dentro de mangá, escolhe chapter ID e page number menores; novel/anime escolhem chapter ID menor. A transformação do caminho para a pasta continua diferente para páginas de mangá (incluindo ZIP) e arquivos de novel/anime.
+- Não foi recebido um perfil novo que prove que esse loader é o principal responsável pelos ~37 s da Biblioteca. É uma redução de trabalho SQL conhecido e desnecessariamente serial, não a correção comprovada do gargalo total.
+
+### Implementação no Tsunagu
+
+- Commit funcional: 0fc7d97c242dc506a9a4eaba99171f8cf4ff9fe1 (perf(library): combine downloaded path lookups).
+- Novo SQLC query AnyDownloadedPathByMediaIDs une os três tipos de conteúdo numa única consulta com CTE/UNION ALL e escolhe o caminho prioritário por título.
+- O loader agora faz uma chamada SQL e emite um único evento graphql_loader_perf loader=DownloadFolderPath, em vez de três eventos separados para Manga/Novel/Anime.
+- Nenhum campo GraphQL ou ação da interface foi removido. Não houve migração, alteração de tabela, escrita ou exclusão de dados.
+- Teste de integração novo cobre os três formatos, prioridade manga > novel > anime, escolha do caminho de mangá por capítulo/página, itens sem download e IDs inexistentes.
+
+### Validação
+
+- Push CI run 50756440879 e PR CI run 50756448464 estão associados ao HEAD 0fc7d97c242dc506a9a4eaba99171f8cf4ff9fe1.
+- No momento do registro, ambos ainda apareciam in_progress: backend build / vet / test e sandbox gradle test em execução; cross-compile pendente. Não considerar validado até consultar os estados finais.
+- Não há medição antes/depois no Windows. O benefício mensurável neste commit é a redução de três consultas sequenciais a uma única consulta para esse campo; não extrapolar isso como aceleração de 3x nem afirmar que a Biblioteca inteira já está rápida.
+
+### Próximos passos
+
+1. Concluir/inspecionar os dois workflows 50756440879 (push) e 50756448464 (PR); corrigir falhas reais antes de marcar a mudança como aprovada.
+2. Não gerar Setup #19 por causa desta alteração isolada.
+3. Na próxima sessão Windows relevante, comparar graphql_loader_perf loader=DownloadFolderPath, library_sql_perf (count/id_page/hydrate), demais loaders e library.load.primary em condições frias e quentes.
+4. Continuar a causa da latência total da Biblioteca a partir desses perfis; não alterar count, paginação, ordenação ou campos usados pela UI sem evidência específica.
