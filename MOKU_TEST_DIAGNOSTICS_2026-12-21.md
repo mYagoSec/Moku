@@ -57,7 +57,7 @@
 ### Tsunagu — inventário de capítulos
 - Commit `27257f2314ff73f287cb136d1be582cb4d47516d`: números são resolvidos a partir dos títulos antes de inferir se a extensão entregou a lista do mais recente para o mais antigo. Testes cobrem listas com números ausentes, ordem ascendente/descendente, decimais e números explícitos autoritativos.
 - Commit `18f052346dd1b12c0d11b2959edbaea23efb6a74`: parser reconhece prefixos PT-BR `Capítulo`, `Capitulo`, `Cap.`, `Episódio`, `Episodio` e `Ep.`; números fornecidos pela extensão continuam prioritários.
-- Tsunagu CI PR run `50784686391`: **completed/success** (backend build/vet/test, cross-compile e Gradle). O push run `50784677400` ainda estava em andamento na última consulta; não substituir a validação do PR por esse status parcial.
+- Tsunagu CI push `50784677400` e PR `50784686391`: **completed/success** (backend build/vet/test, cross-compile e Gradle).
 
 ### Tsunagu — contenção de escrita durante Moku Sync
 - Commit `8de14d23a7b2120b5949577d3269487825ae803f`: compaction passou de uma transação única para lotes de 64 tombstones, liberando o lock entre lotes.
@@ -68,7 +68,7 @@
 ### Tsunagu — proveniência das capas
 - Commit `18dba8513966de7a3231cc82ef9e08e14fb134a0`: adiciona `cover_source_perf` para registrar, sem URL ou título, a origem efetivamente servida (`cover_local_path`, `cover_override`, `media.cover_path`, `metadata.cover_url` ou cache da capa original), status e duração. O ID é o ID técnico já usado pelos logs anteriores.
 - Adiciona teste para garantir que a linha de diagnóstico identifica a origem sem expor URL.
-- CI push/PR `50785528148` / `50785520197`: **in_progress** na última consulta; não considerar aprovado até conclusão.
+- CI push `50785520197` e PR `50785528148`: **completed/success**. Em ambos, backend build/vet/test, cross-compile e sandbox Gradle concluíram sem falhas.
 
 ### Limites e segurança do trabalho
 - Nenhuma preferência de capa, override, URL armazenada, banco do usuário, biblioteca do Suwayomi ou dado de leitura foi apagado, reescrito ou migrado.
