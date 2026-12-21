@@ -424,3 +424,30 @@ O trecho termina 03:46:39, mas a medição tem samples até 03:53:35 e não há 
 4. Investigar a latência da primeira página Popular quando fontes muito lentas retornam empty; estratégia progressive partial, timeouts por fonte e preservação de results já carregados, sem paralelismo ilimitado.
 5. Investigar Search source errors e cancellations com o Backend Log integral.
 6. Não criar Setup #19 até implementação e validação/medição comparável.
+
+
+## 29. Handoff para próxima conversa e varredura de 494 variantes de fonte (21/12/2026)
+
+### Pendência única a solicitar na próxima conversa
+
+Pedir somente o Backend Log integral (Copy all) da execução correspondente ao Measurement JSON gerado em 2026-12-21T06:54:03.028Z (03:54 BRT). O trecho já recebido começa às 03:43:40 e termina às 03:46:39; não cobre as medições até aproximadamente 03:53:35 e não contém todos os eventos GraphQL de operação/campo/DataLoader necessários. Não pedir outra cópia do Measurement JSON e não pedir history.json.
+
+Ao receber o log integral: analisar, cruzar com JSON existente, documentar as conclusões, e substituir/remover a pendência ativa deste handoff por um registo de concluído. Não continuar pedindo o mesmo arquivo.
+
+### Health Check com 494 entradas — resultado pendente do usuário
+
+O usuário iniciou Extensions → Extension Health → Check all e viu 494 entradas a testar, aparentemente variantes por idioma. Ele pode enviar os resultados após terminar. Pedir apenas o resumo All / Operational / Issues / Unchecked / Disabled e screenshots da lista filtrada Issues; não exigir centenas de resultados operacionais. O painel ainda não tem função de exportação de relatório; considerar adicionar Copy/Export report para facilitar auditoria numa próxima melhoria.
+
+Code review:
+- scanInstalledExtensionHealth() é chamado pelo botão Check all; a varredura não é autoexecutada em cada pesquisa.
+- A lista é installedExts.filter(installed && enabled), que pode conter centenas de variantes de fonte/idioma por pacote. Cada entrada faz latestUpdates(id,1) ou popularManga(id,1), e o resultado persiste em settings.extensionHealth.
+- A concorrência da varredura é no máximo 2 workers. É uma execução manual, com até uma chamada de teste por variante; pode demorar e pode ser parada pelo botão Stop. status empty não comprova fonte quebrada.
+- Fluxo normal de Search usa allSources filtrado por enabledExtensionLangs e disabledSearchSourceIds. Popular também usa disabledPopularSourceIds. Defaults atuais de enabledExtensionLangs são [all, en, pt-br]; o literal all é variante multilíngue independente, não wildcard de todos os idiomas. Portanto, 494 testes no Health Check não significam 494 fontes chamadas a cada pesquisa. Ainda é necessário verificar a configuração efetiva e quantos sources ficam no pool ativo.
+- 74 no log de startup e 494 no Health Health provavelmente representam pacotes/artefatos instalados versus variantes/identidades por idioma, não necessariamente contagens equivalentes. Confirmar ao analisar o relatório recebido.
+- Investigar preocupação do usuário com uso de todos os idiomas em pesquisas normais; não sugerir desinstalar fontes ou alterar idioma sem entender sua preferência.
+
+### Sequência de continuação
+1. Primeiro receber o Backend Log integral indicado acima.
+2. Depois, quando o Health Check terminar, analisar resumo e Issues (se ainda não enviado).
+3. Correlacionar o pool ativo Search/Popular com enabledExtensionLangs e as variantes realmente instaladas.
+4. Prosseguir com correções confirmadas. Não criar Setup #19 até correções relevantes, CI e validação comparável.
