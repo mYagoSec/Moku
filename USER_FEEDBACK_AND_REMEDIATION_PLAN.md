@@ -381,3 +381,46 @@ O usuário fechou o Moku Test acidentalmente antes de exportar a sessão anterio
 ### Próxima captura
 - Coletar na próxima sessão nova os dois artefatos: Session Performance Measurements e Backend Log integral. Não solicitar history.json, não limpar antes de copiar.
 - Ainda não há dados para atribuir as novas latências a backend, cache, fontes ou UI. Correlacionar a próxima amostra e separar otimizações de desempenho de correções visuais/funcionais.
+
+
+## 28. Diagnóstico da captura 21/12/2026 03:54 BRT — Library, Extensions e Popular
+
+### Measurement report recebido
+
+JSON válido, schemaVersion 1, 551 requests, 76 failures (13,8%). Principais agregados:
+- Library: 6 requests, avg 37,4 s, max 60,3 s, last 36,4 s, 0 falhas.
+- Search: 194 requests, 56 falhas (28,9%), avg 2,63 s, max 36,7 s.
+- PopularManga: 192 requests, 20 falhas (10,4%), avg 3,06 s, max 71,0 s.
+- Media max 1,98 s; Chapters max 729 ms; SyncChapters max 1,05 s; series.chapter_inventory ~636 ms. A captura não explica a sensação de 10–20 s ao abrir algumas obras nesses endpoints; verificar outros requests e tempo de UI com log completo.
+- About: 1 chamada, 3,3 ms, sucesso (a falha anterior não reproduziu aqui).
+- library.load.primary ~36,44 s, enquanto auxiliary ~48 ms, folders ~44 ms e orphaned downloads ~48 ms.
+- extensions.library_counts ~60,31 s.
+
+### Contadores da extensão — diagnóstico de código
+
+Code review na branch work/windows-desktop:
+- Extensions.svelte chama tsunagu.library() para toda a biblioteca ao carregar a página; libCountByPkg é preenchido apenas depois da Promise terminar.
+- tsunagu.library() chama allLibraryPages (páginas de até 500 entradas, até obter todas as páginas) e seleciona muitos campos/relacionamentos, não apenas fonte e ID.
+- ExtensionLibrary.svelte repete consulta paginada tsunagu.library() mais tsunagu.installedExtensions() para abrir o acervo de uma extensão.
+- A combinação de query medida em 60,3 s com a dependência da contagem nessa Promise explica por que os números chegam muito tarde e por que abrir um catálogo pode disparar fetch duplicado. A coincidência de o contador aparecer após abrir uma extensão não prova que a ação o atualizou diretamente.
+- Não relacionar isso a instalação sobreposta nem suspeitar de dados apagados. Planejar compartilhamento/caching do estado da biblioteca ou endpoint agregado leve por extensão; garantir invalidação após modificações e não deixar contagens incorretas.
+
+### Popular/Search — gargalos confirmados
+
+- Popular first page: 85,6 s parcial; Lycan Toons 71,0 s (empty), Manga Stop 34,4 s (empty), Niadd 30,2 s (empty). Alguns fornecedores rápidos retornaram antes. Investigar como a primeira página aguarda as fontes lentas e como entrega resultados parciais ao usuário. Não desinstalar fontes com status empty sem verificar error code/contexto.
+- Search 56/194 falhas; PopularManga 20/192. Amostra retained de falhas inclui ABORTED, INTERNAL, SOURCE_UNAVAILABLE, SOURCE_NOT_FOUND e SOURCE_NETWORK. Separar cancelamentos obsoletos de falha real.
+- Busca por fonte tem amostras lentas/canceladas; verificar individualmente com logs do backend.
+
+### Backend log
+
+O usuário forneceu trecho parcial: startup Tsunagu 03:43:40 BRT, API pronta em ~0,4 s, sandbox pronta em 6,9 s e 74 extensões reloaded em 15,36 s (74/74 success; load_extensions ~6,30 s, persist_variants ~2,14 s). Repo Keiyoushi index parse failure após sync parcial em 352 ms. Um cover candidate de media id 87 falhou após 270 ms e desencadeou Cloudflare challenge/FlareSolverr; não generalizar de um caso. Algumas rotas GraphQL 200 duraram 23–24 s.
+O trecho termina 03:46:39, mas a medição tem samples até 03:53:35 e não há graphql_operation_perf/graphql_field_perf/graphql_loader_perf visíveis. Pedir Backend Log integral via Copy all. Não pedir history.json.
+
+### Ações próximas
+
+1. Receber Backend Log completo da mesma execução.
+2. Investigar fields/loaders/SQL do Library nas chamadas lentas e impacto do tamanho da query/paginação.
+3. Reusar estado/caches de Library nas telas Extensions e ExtensionLibrary e considerar agregação SQL leve de contagens por extension/package; manter consistência após mutações.
+4. Investigar a latência da primeira página Popular quando fontes muito lentas retornam empty; estratégia progressive partial, timeouts por fonte e preservação de results já carregados, sem paralelismo ilimitado.
+5. Investigar Search source errors e cancellations com o Backend Log integral.
+6. Não criar Setup #19 até implementação e validação/medição comparável.
