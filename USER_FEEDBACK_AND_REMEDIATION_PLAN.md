@@ -792,3 +792,14 @@ O usuário confirmou que as fontes/obras de novels passaram a aparecer/carregar 
 - Próxima etapa: concluir #28, conferir logs dos SHAs usados, inspecionar ZIP de transporte (deve conter exatamente um Setup .exe) e hash do executável. Não disparar build concorrente.
 - Sem teste de runtime Windows neste bloco. Quando Setup estiver pronto, executar uma única rodada abrangente de leitor/seek/long-strip/PDF, capas (metadata/fonte/importadas/override), Popular e migração visível. Não pedir testes de commits isolados.
 - Preservar IDs, progresso, ordem, overrides, capas importadas, perfil original e dados Suwayomi. Nenhuma mudança em main/upstream.
+
+## 15. Windows Test Installer #28 — pronto para rodada agregada no Windows (21/12/2026)
+
+- Run `50870716123` terminou **success** e publicou o Setup Windows x64 do Moku Test. Checkout: código funcional Moku `cf6d60f6fa3a2587f6b617ecace6433f65138837`; workflow Moku `810df29f0a189afd58abb07eafbc1870f164a641`; Tsunagu `2b49df858754d14a38e9929ca5cd04e9eaa09d40`.
+- Artifact `17469306566`, ZIP `124679991` bytes, SHA-256 `7a7947c0d24f53d33cc763cdbfb7050f3970f77d73980f4060970b5e214cb54f`. Contém exatamente um executável `Moku Test_0.16.0_x64-setup.exe` de `124944086` bytes; SHA-256 `9c2572d57476598d488528533b874025986b1a64ff12faf1c02e652ff60f9837`. Não é build portátil nem release.
+- Moku Validation #619 terminou success. CI verde e Setup inspecionado não equivalem a validação de runtime. Ainda não há medição de velocidade nem prova de regressões resolvidas em execução.
+- Quando fizer a rodada agregada: fechar primeiro o Moku normal pela bandeja e confirmar término de `Moku.exe` e `tsunagu.exe`; o hook NSIS usa `taskkill /F` nos nomes genéricos. Instalar/executar apenas Moku Test. Apesar dos diretórios de dados separados, os builds compartilham IPC TCP `47823`, handshake `MOKU:1` e portas padrão; não executar juntos.
+- Cobertura sugerida para uma única sessão: Popular (primeiras respostas/capas, múltiplas fileiras, fontes lentas); migração/inventário (candidatos visíveis e promoção sem duplicar fetch; verificar mídia, fonte, capítulos, progresso, histórico e biblioteca); Biblioteca e navegação; leitor single/double/long-strip/PDF, seek/arraste e avanço/retorno; capas de source/metadata/importadas/override.
+- Coletar Session Performance JSON e Backend Log da mesma sessão somente se forem necessários para diagnosticar gargalos concretos. Não exigir teste manual de cada commit.
+- Warning de empacotamento a corrigir depois: NSIS 6040 para `choowHowToInstall` ausente na tabela English. Warnings de depreciação setup-java v4/Node.js 20 também merecem manutenção separada; não bloquearam #28.
+- O SHA do Setup foi registrado no diagnóstico compartilhado dos dois forks. Authenticode não foi verificado; não atribuir assinatura digital.
