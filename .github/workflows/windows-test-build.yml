@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       milestone:
-        description: "Name of the completed development milestone"
+        description: "Validated milestone for an isolated Moku Test build (not a production release)"
         required: true
         type: string
 
