@@ -1092,3 +1092,23 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 - Moku `work/windows-desktop` HEAD no início desta atualização: `ee720c7a56e9d57be8aaab90cf191cafb019daeb`; o plano e os diagnósticos foram atualizados depois desse código.
 - Tsunagu `work/windows-desktop` HEAD: `c706e5058a77c72e4c296d0cabbb25a9beb16768`.
 - Moku e Tsunagu `PROJECT_CONTEXT.md` devem ser gravados com o mesmo texto completo byte a byte; `main`, upstream e dados Suwayomi permanecem intocados.
+
+## 45. Migração — inventário de capítulos dos candidatos visíveis (21/12/2026)
+
+- Moku commit `99126966dba560d2eda29decffa190ada7a5f197`: `ChapterCompleteness` aceita `eager`; `KeywordTab` ativa isso quando `migrationMode` está ligado. Candidatos que entram no viewport pedem a contagem/inventário em background; candidatos fora da tela não disparam o request só por existir.
+- O caminho reutiliza `loadChapterInventory`: chave por `(extensionId, sourceEntryId)`, cache TTL de 15 minutos, deduplicação por chave, máximo de três inventários ativos e apenas um background ativo. A prioridade interativa permanece acima dos requests especulativos.
+- Moku commit `2101ee8d4d54335ed01755afef0f6496d1993782`: foco em um card cujo inventário background ainda está na fila adiciona um consumidor interativo da mesma chave e promove a tarefa, sem duplicar o fetch.
+- Moku CI `50831750258` falhou no commit `99126966` com um erro Svelte/TypeScript: `observeUserInterest` esperava dois argumentos e o markup passava um. Moku `4039d33c5fd3a1d8685aeab267962265a5c8ad72` corrigiu o binding para `use:observeUserInterest={eager}`; Validation `50831934597` terminou **success** em diagnostics, traduções, testes e build.
+- Moku commit `d50aa8ea9ac92cffb1b69560ec8e7e95f2c9e1ce`: `observeUserInterest` mantém o observer sincronizado quando o argumento muda e permite hover sustentado promover um request background em fila para prioridade interativa.
+- Moku commit `03aa538f063504682da6ac1b2365fc60128f91b8`: adiciona teste `interactive interest promotes the same queued visible-card inventory`, verificando um único fetch compartilhado.
+
+### Validação
+- Moku Validation run `50832319201` no HEAD `03aa538f`: queued/in_progress na última consulta, ainda sem conclusão conhecida. As mudanças de `d50aa8ea` e `03aa538f` precisam estar cobertas por essa rodada ou por CI posterior verde.
+- Tsunagu CI run `50830349838` no HEAD `c706e505`: **completed/success** nos jobs backend (build/vet/test e cross-compile) e sandbox Gradle.
+- Windows Test Installer #26 run `50829998901` foi disparado no commit Moku antigo `dff04b62` e pin Tsunagu `57f6e05`; na última consulta estava em `Build isolated Windows desktop app`, sem artifact. Ele não contém os lotes Popular de oito fontes nem as melhorias de inventário visível para migração.
+
+### Próxima validação manual
+1. Testar o modo migração e confirmar que os contadores aparecem apenas para cards visíveis/próximos, sem solicitar todas as páginas de candidatos fora da tela.
+2. Verificar que hover sustentado e foco promovem a mesma tarefa já enfileirada, sem duplicar chamadas; confirmar cache/deduplicação.
+3. Confirmar que o fluxo de migração preserva ID da mídia original, fonte ativa, capítulos, progresso, histórico e dados de biblioteca; a contagem é apenas informativa.
+4. Continuar medindo Popular após a redução dos lotes a oito fontes e as oito capas prioritárias; não declarar ganho sem Performance JSON e Backend Log correspondentes.
