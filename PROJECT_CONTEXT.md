@@ -958,7 +958,7 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 - Os quatro plugins instalados no teste do usuário implementam `popularNovels`, `searchNovels`, `parseNovel` e `parseChapter` no script JS. Isso confirma que possuem as entradas de API esperadas pelo bridge, mas ainda não prova conectividade real nem resultados de pesquisa dentro do aplicativo.
 
 ### Validação e próximos passos
-- CI Moku run `50762496204` e CI Tsunagu run `50762075631` estavam `in_progress` na hora desta atualização; conferir os dois resultados antes de distribuir Setup.
+- CI Moku run `50762496204` terminou `success`. Tsunagu push `50762075631` e PR `50762081670` também terminaram `success`, incluindo `gradle test`, `build / vet / test` e `cross-compile`; os testes pendentes foram reconsultados em 21/12/2026 e todos estão concluídos com sucesso.
 - Ainda falta teste integrado no Windows do usuário após a build com os commits. Não afirmar que busca de novels está funcionando end-to-end até testar Popular, busca por título, abertura de detalhes e leitura de capítulo em pelo menos uma fonte.
 - Após build aprovada, reiniciar Moku, abrir a navegação Novel e confirmar se as fontes aparecem em PT-BR. Testar Blog do Amon, Illusia ou Tsundoku individualmente. Se continuar zero fontes, conferir o valor efetivo de `novel_enabled` no servidor (o padrão do código é `true`) e logs do sandbox; não remover novels antes desse teste.
 - Não mudar dados ou desinstalar plugins existentes. Keiyoushi continua sendo o catálogo de quadrinhos; LNReader fica separado para novels. Anime permanece fora da experiência do fork.
@@ -979,6 +979,6 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 
 ### CI após a correção
 - Moku run `50762496204` terminou `success`: diagnósticos Svelte/TypeScript, checagem de traduções, unit tests e build frontend de produção passaram.
-- Tsunagu push `50762075631` e PR `50762081670`: sandbox `gradle test` terminou `success`; backend `build / vet / test` terminou `success`; step `cross-compile` ainda aparecia `in_progress`. O endpoint de logs retornou `BlobNotFound`, então não foi possível saber o progresso interno. Não chamar a CI inteira de verde e não gerar Setup ainda.
+- Tsunagu push `50762075631` e PR `50762081670` terminaram `success`: sandbox `gradle test`, backend `build / vet / test` e step `cross-compile` passaram nos dois workflows. A checagem atual dos jobs/steps confirmou `completed/success` em todos; a antiga indicação `in_progress` era apenas o estado observado antes da conclusão.
 - PR Tsunagu #1 permanece aberto/draft, base `main`, head `work/windows-desktop`; não fazer merge.
-- Não houve build/instalador Windows desta correção e falta teste real no aplicativo do usuário com as fontes instaladas. A implementação está pronta para esse teste assim que a validação completa permitir gerar Setup.
+- O workflow `.github/workflows/windows-test-build.yml` foi atualizado no commit Moku `73dfed06f39d3af6e9e158e96fabfcaa8f52ffa0`: o build de teste agora compila Tsunagu a partir do commit `d95ad7bc38709a35bc4dfc95daae0df67e543e4e`, cuja CI e cross-compile passaram, em vez do pin antigo `7ba1490`. O workflow monta o instalador isolado Moku Test e publica o artefato `Moku-Test-Windows-x64-<sha>`; a execução ainda não apareceu na consulta imediatamente após o commit. Nenhum Setup foi gerado até o momento.
