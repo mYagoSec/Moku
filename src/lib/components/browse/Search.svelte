@@ -11,6 +11,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   import { normalizeTitle }     from "#lib/core/titles.ts";
   import { POPULAR_SOURCE_BATCH_SIZE, createPopularPageStates, getPopularNextPage, hasPopularPagesRemaining, interleavePopularPreviewResults, interleavePopularResults, recordPopularPageCheckpoint } from "#lib/components/browse/lib/popularPagination.ts";
   import { readPopularResultsSnapshot, savePopularResultsSnapshot, clearPopularResultsSnapshot } from "#lib/components/browse/lib/searchTabSessions.ts";
+  import { clearKeywordSearchSnapshot, migrationSearchScope } from "#lib/components/browse/lib/keywordSearchSession.ts";
   import { filterEnabledSources, filterSourcesByGlobalLanguages, normalizeGlobalSourceLanguageSettings, orderSourcesByGlobalLanguage } from "#lib/components/browse/lib/sourceParticipation.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
   import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/performance/performanceMetrics.ts";
@@ -38,6 +39,12 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
     seriesState.migrationSession?.mode === "switch" ? seriesState.migrationSession : null
   );
   const migrationMode = $derived(!!migrationSession && migrationSession.stage !== "confirm");
+  const searchScope = $derived(migrationSession ? migrationSearchScope(migrationSession) : "global");
+  const migrationSourceChapterCount = $derived(
+    migrationSession
+      ? (migrationSession.sourceChapterCount ?? seriesState.chaptersFor(migrationSession.sourceMediaId).length)
+      : 0
+  );
 
   function setTab(next: SearchTab) {
     const u = new URL(page.url.href);
@@ -88,6 +95,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   function cancelMigrationSearch() {
     const session = migrationSession;
     if (!session) return;
+    clearKeywordSearchSnapshot(migrationSearchScope(session));
     seriesState.migrationSession = null;
     void goto(seriesHref({
       id: session.sourceMediaId,
@@ -702,8 +710,10 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
       onPrefillConsumed={() => { pendingPrefill = ""; }}
       onSearchActivity={onInteractiveSearchActivity}
       onPreview={(m) => { seriesState.previewManga = m }}
+      searchScope={searchScope}
       migrationMode={migrationMode}
       migrationSourceTitle={migrationSession?.query ?? ""}
+      migrationSourceChapterCount={migrationSourceChapterCount}
       onCancelMigration={cancelMigrationSearch}
       onOpenDetail={openKeywordResult}
       onOpenSource={openSourceSearch}

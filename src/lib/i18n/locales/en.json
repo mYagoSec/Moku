@@ -1710,7 +1710,9 @@
       "adding": "Adding…",
       "addSource": "Add source",
       "differentWorks": "That entry is already a title matched to a different work. Add it anyway to merge the two.",
-      "addAnyway": "Add anyway"
+      "addAnyway": "Add anyway",
+      "currentSourceChapters_one": "Current source: {{count}} chapter",
+      "currentSourceChapters_other": "Current source: {{count}} chapters"
     },
     "preview": {
       "episodeFallback": "episode",

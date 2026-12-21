@@ -153,7 +153,7 @@
 
   function showEntry(hit: SearchHit) {
     const extension = hit.extension;
-    const extensionId = extension.packageName ?? extension.id;
+    const extensionId = extension.id;
     seriesState.migrationSession = {
       sourceMediaId: manga.id,
       sourceExtensionId: sourceRouteExtensionId ?? manga.extensionId ?? manga.sourceId ?? "_",
@@ -330,7 +330,7 @@
     try {
       // Resolve metadata and the chapter inventory together, without a second
       // request for the same title.
-      const extensionId = hit.extension.packageName ?? hit.extension.id;
+      const extensionId = hit.extension.id;
       const inventory = await loadChapterInventory(
         extensionId,
         hit.sourceEntryId,
@@ -352,7 +352,9 @@
         return old?.read;
       }).length;
       // The full inventory list is authoritative, including numbered duplicates and extras.
-      const chapterCount = chapters.length;
+      const chapterCount = Array.isArray(details.chapters)
+        ? chapters.length
+        : Math.max(0, Math.trunc(details.chapterCount ?? 0));
       selectedMatch = { hit, details, chapters, chapterCount, readCount: matchReadCount, similarity: hit.similarity };
       step = "confirm";
     } catch (cause: any) {
@@ -581,7 +583,7 @@
                         </div>
                         <div class="result-info">
                           <span class="result-title">{hit.title}</span>
-                          <ChapterCompleteness extensionId={hit.extension.packageName ?? hit.extension.id} sourceEntryId={hit.sourceEntryId} />
+                          <ChapterCompleteness extensionId={hit.extension.id} sourceEntryId={hit.sourceEntryId} />
                           <div class="result-meta">
                             {#if idx === 0 && hit.similarity > 0.5}
                               <span class="best-match">{t("shared.migrate.bestMatch")}</span>

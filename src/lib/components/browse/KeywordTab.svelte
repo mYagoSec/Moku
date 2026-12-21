@@ -38,8 +38,10 @@
     onPopularLoadMore: () => void;
     sourceCache:       Map<string, unknown>;
     query:             string;
+    searchScope:       string;
     migrationMode:     boolean;
     migrationSourceTitle: string;
+    migrationSourceChapterCount: number;
     onCancelMigration: () => void;
     onQueryChange:     (q: string) => void;
     onPrefillConsumed: () => void;
@@ -52,12 +54,12 @@
     allSources, availableLangs, hasMultipleLangs, loadingSources,
     pendingPrefill, popularResults, popularLoading, popularExhausted, onPopularLoadMore,
     sourceCache,
-    query, migrationMode, migrationSourceTitle, onCancelMigration, onQueryChange,
+    query, searchScope, migrationMode, migrationSourceTitle, migrationSourceChapterCount, onCancelMigration, onQueryChange,
     onPrefillConsumed, onSearchActivity, onPreview, onOpenDetail, onOpenSource,
   }: Props = $props();
 
   const restoredPopularView = query.trim() ? null : readPopularViewSnapshot();
-  const restoredKeywordSearch = readKeywordSearchSnapshot(query);
+  const restoredKeywordSearch = readKeywordSearchSnapshot(query, searchScope);
   let restoringKeywordSearch = restoredKeywordSearch !== null;
 
   let kw_results:       SourceResult[] = $state(restoredKeywordSearch?.results ?? []);
@@ -632,9 +634,9 @@
         selectedLangs: [...kw_selectedLangs],
         renderCount: kw_renderCount,
         scrollTop: kw_resultsEl?.scrollTop ?? 0,
-      });
+      }, searchScope);
     } else {
-      clearKeywordSearchSnapshot();
+      clearKeywordSearchSnapshot(searchScope);
     }
     if (!kw_localQuery.trim() && !query.trim()) {
       savePopularViewSnapshot({
@@ -691,7 +693,7 @@
     <div class="migration-search-banner" role="status">
       <div class="migration-search-copy">
         <strong>{t("shared.migrate.searchingForMigration", { title: migrationSourceTitle })}</strong>
-        <span>{t("shared.migrate.globalSearchLanguages", { languages: availableLangs.map(langBadge).join(" · ") })}</span>
+        <span>{t("shared.migrate.globalSearchLanguages", { languages: availableLangs.map(langBadge).join(" · ") })} · {t("shared.migrate.currentSourceChapters", { count: migrationSourceChapterCount })}</span>
       </div>
       <button type="button" onclick={onCancelMigration}>{t("shared.migrate.cancelMigration")}</button>
     </div>

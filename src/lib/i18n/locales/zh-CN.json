@@ -2287,7 +2287,9 @@
       "progressToCarry": "保留的阅读进度",
       "searchPlaceholder": "搜索标题…",
       "stepSource": "选择源",
-      "titleMatch": "标题匹配"
+      "titleMatch": "标题匹配",
+      "currentSourceChapters_one": "当前来源：{{count}} 章",
+      "currentSourceChapters_other": "当前来源：{{count}} 章"
     },
     "preview": {
       "addToFolder": "加入文件夹",

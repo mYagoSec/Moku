@@ -53,6 +53,7 @@ export interface MigrationSearchSession {
   selectedLang: string;
   resultsScrollTop: number;
   target: { mediaId: string; extensionId: string; sourceEntryId: string; title: string; coverUrl?: string | null } | null;
+  sourceChapterCount?: number;
 }
 
 // Old links and bookmarks name a title as "extension:sourceId"; the server knows its media id.

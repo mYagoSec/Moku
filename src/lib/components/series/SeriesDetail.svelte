@@ -41,7 +41,7 @@ import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourc
   import TrackerPanel     from '#lib/components/series/panels/TrackerPanel.svelte'
   import MetadataMatchPanel from '#lib/components/series/panels/MetadataMatchPanel.svelte'
   import MigrateModal     from '#lib/components/shared/manga/MigrateModal.svelte'
-  import { clearKeywordSearchSnapshot } from '#lib/components/browse/lib/keywordSearchSession.ts'
+  import { clearKeywordSearchSnapshot, migrationSearchScope } from '#lib/components/browse/lib/keywordSearchSession.ts'
   import LibraryFolderPicker from '#lib/components/shared/manga/LibraryFolderPicker.svelte'
   import SeriesLinkPanel  from '#lib/components/shared/manga/SeriesLinkPanel.svelte'
   import SourcesPanel     from '#lib/components/series/panels/SourcesPanel.svelte'
@@ -97,20 +97,24 @@ import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourc
   })
 
   function clearMigrationSession() {
-    if (seriesState.migrationSession?.sourceMediaId === manga?.id) seriesState.migrationSession = null
+    const session = seriesState.migrationSession
+    if (session?.sourceMediaId === manga?.id) {
+      clearKeywordSearchSnapshot(migrationSearchScope(session))
+      seriesState.migrationSession = null
+    }
   }
 
   function beginMigrationSearch() {
     if (!manga) return
-    clearKeywordSearchSnapshot()
-    seriesState.migrationSession = {
+    const session = {
       sourceMediaId: manga.id,
       sourceExtensionId: extensionId,
       sourceEntryId,
-      mode: 'switch',
+      mode: 'switch' as const,
       query: manga.title,
       contentType: manga.contentType ?? 'MANGA',
-      stage: 'search',
+      sourceChapterCount: seriesState.chaptersFor(manga.id).length,
+      stage: 'search' as const,
       results: [],
       searchErrors: [],
       selectedExtensionId: null,
@@ -118,6 +122,8 @@ import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourc
       resultsScrollTop: 0,
       target: null,
     }
+    clearKeywordSearchSnapshot(migrationSearchScope(session))
+    seriesState.migrationSession = session
     void goto(`/browse?tab=keyword&q=${encodeURIComponent(manga.title)}`, { reset: false })
   }
 
@@ -680,7 +686,7 @@ import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourc
     onShowEntry={(destination) => { migrateOpen = false; goto(seriesHref(destination)) }}
     onReturnToSearch={returnToMigrationSearch}
     onClose={() => { migrateOpen = false; clearMigrationSession() }}
-    onMigrated={(newManga) => { migrateOpen = false; seriesState.migrationSession = null; goto(seriesHref(newManga), { replaceState: true, invalidateAll: true }) }}
+    onMigrated={(newManga) => { migrateOpen = false; clearMigrationSession(); goto(seriesHref(newManga), { replaceState: true, invalidateAll: true }) }}
   />
 {/if}
 

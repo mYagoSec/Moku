@@ -19,46 +19,72 @@ export interface KeywordSearchSnapshot {
   scrollTop: number;
 }
 
-let savedSnapshot: KeywordSearchSnapshot | null = null;
+const DEFAULT_SCOPE = "global";
+const MAX_SNAPSHOTS = 8;
+const savedSnapshots = new Map<string, KeywordSearchSnapshot>();
 
-/** Keep global keyword-search navigation state in memory while a full entry is open. */
-export function saveKeywordSearchSnapshot(snapshot: KeywordSearchSnapshot): void {
+function normalizedScope(scope?: string): string {
+  return scope?.trim() || DEFAULT_SCOPE;
+}
+
+function cloneSnapshot(snapshot: KeywordSearchSnapshot): KeywordSearchSnapshot {
+  return {
+    ...snapshot,
+    selectedLangs: [...snapshot.selectedLangs],
+    results: snapshot.results.map((row) => ({ ...row, mangas: [...row.mangas] })),
+  };
+}
+
+/** Keep keyword-search navigation state separately for normal and migration searches. */
+export function saveKeywordSearchSnapshot(snapshot: KeywordSearchSnapshot, scope = DEFAULT_SCOPE): void {
+  const key = normalizedScope(scope);
   const normalizedQuery = snapshot.query.trim();
   if (!normalizedQuery || snapshot.localQuery.trim() !== normalizedQuery) {
-    savedSnapshot = null;
+    savedSnapshots.delete(key);
     return;
   }
 
-  savedSnapshot = {
-    ...snapshot,
-    query: normalizedQuery,
-    selectedLangs: [...snapshot.selectedLangs],
-    results: snapshot.results.map((row) => ({
-      ...row,
-      mangas: [...row.mangas],
-    })),
-  };
+  savedSnapshots.delete(key);
+  savedSnapshots.set(key, cloneSnapshot({ ...snapshot, query: normalizedQuery }));
+  while (savedSnapshots.size > MAX_SNAPSHOTS) {
+    const oldest = savedSnapshots.keys().next().value;
+    if (oldest === undefined) break;
+    savedSnapshots.delete(oldest);
+  }
 }
 
-/** Return a defensive copy only for the query that was originally captured. */
-export function readKeywordSearchSnapshot(query: string): KeywordSearchSnapshot | null {
+/** Return a defensive copy only for the query and search scope that were captured. */
+export function readKeywordSearchSnapshot(query: string, scope = DEFAULT_SCOPE): KeywordSearchSnapshot | null {
+  const key = normalizedScope(scope);
   const normalizedQuery = query.trim();
-  if (!normalizedQuery || !savedSnapshot) return null;
-  if (savedSnapshot.query !== normalizedQuery) {
-    savedSnapshot = null;
+  if (!normalizedQuery) return null;
+  const saved = savedSnapshots.get(key);
+  if (!saved) return null;
+  if (saved.query !== normalizedQuery) {
+    savedSnapshots.delete(key);
     return null;
   }
 
-  return {
-    ...savedSnapshot,
-    selectedLangs: [...savedSnapshot.selectedLangs],
-    results: savedSnapshot.results.map((row) => ({
-      ...row,
-      mangas: [...row.mangas],
-    })),
-  };
+  savedSnapshots.delete(key);
+  savedSnapshots.set(key, saved);
+  return cloneSnapshot(saved);
 }
 
-export function clearKeywordSearchSnapshot(): void {
-  savedSnapshot = null;
+export function clearKeywordSearchSnapshot(scope?: string): void {
+  if (scope === undefined) savedSnapshots.clear();
+  else savedSnapshots.delete(normalizedScope(scope));
+}
+
+/** A stable, isolated in-memory snapshot key for one source-to-source migration. */
+export function migrationSearchScope(identity: {
+  sourceMediaId: string;
+  sourceExtensionId: string;
+  sourceEntryId: string;
+}): string {
+  return [
+    "migration",
+    identity.sourceMediaId,
+    identity.sourceExtensionId,
+    identity.sourceEntryId,
+  ].map((part) => encodeURIComponent(part)).join(":");
 }
