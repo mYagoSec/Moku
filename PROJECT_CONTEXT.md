@@ -75,8 +75,8 @@ Não reimplementar recursos já existentes sem primeiro auditar o código atual.
   - Documentação: os workflows de handoff Moku previamente verificados passaram; confira os HEADs reais antes de editar.
 - Tsunagu:
   - Último commit com CI de código completo: `4c1eb0265188b09e261f4979eda845d16354e15d`; Actions push `50707603029` e PR `50707607047` **success** (backend build/vet/test, cross-compile e sandbox).
-  - Profiling adicional do DataLoader `ProgressByMedia`: commit `04dad54c9d434911055aef6a7401bf41cc191d1a`; push `50708849210` e PR `50708854176` estavam no cross-compile após build/vet/test e sandbox passarem.
-  - Extensão do profiling para a operação GraphQL `Media`: commit `8e0102a4ee0e06da0c578f1d63973ef3326babbe`; push `50708978027` e PR `50708983390` estavam no build/vet/test; sandbox passou.
+  - Profiling adicional do DataLoader `ProgressByMedia`: commit `04dad54c9d434911055aef6a7401bf41cc191d1a`; push `50708849210` e PR `50708854176` concluíram com **success** (backend build/vet/test, cross-compile e sandbox).
+  - Extensão do profiling dos DataLoaders para a operação GraphQL `Media`: commit `8e0102a4ee0e06da0c578f1d63973ef3326babbe`; push `50708978027` e PR `50708983390` concluíram com **success** (backend build/vet/test, cross-compile e sandbox).
 - Os dois `PROJECT_CONTEXT.md` ativos devem permanecer byte a byte idênticos. Antes de editar, confira os HEADs reais diretamente no GitHub.
 - A PR #1 do Tsunagu permanece aberta, draft, base `main`, sem merge.
 - Não foi gerado Setup #19. A validação integrada/manual no Windows e os benchmarks equivalentes continuam pendentes; CI de código não equivale a aceite funcional do Test #18.
@@ -226,7 +226,7 @@ Apenas depois de os critérios de aceite e a validação integrada passarem cons
 
 - `04dad54c9d434911055aef6a7401bf41cc191d1a`: acrescenta medição de `ProgressByMedia` com `graphql_loader_perf` para a query de detalhes.
 - `8e0102a4ee0e06da0c578f1d63973ef3326babbe`: renomeia o helper para `logProfiledLoaderQuery` e habilita profiling nas operações `Library`, `OrphanedDownloads` e `Media`. Assim, a lista e a ficha podem ser comparadas sem misturar seus campos ou tempos.
-- Último estado de CI no momento deste handoff: para `04dad54`, push/PR `50708849210` / `50708854176` — backend build/vet/test e sandbox passaram, cross-compile estava em andamento; para `8e0102a`, push/PR `50708978027` / `50708983390` — sandbox passou, backend build/vet/test estava em execução. Confirmar status final antes de considerar esta extensão validada.
+- Resultado final do CI: `04dad54` (push/PR `50708849210` / `50708854176`) e `8e0102a` (push/PR `50708978027` / `50708983390`) concluíram com **success** nos jobs backend (build/vet/test e cross-compile) e sandbox (Gradle test).
 
 
 
