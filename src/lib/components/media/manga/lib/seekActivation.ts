@@ -1,3 +1,8 @@
+/** Prefer the segment physically under the pointer at release over a stale hover update. */
+export function resolveSeekReleaseSlot(releasedSlot: number | null, hoveredSlot: number | null): number | null {
+  return releasedSlot ?? hoveredSlot;
+}
+
 /** Prevent a pointer seek's native click from committing the same seek twice. */
 export class SeekActivationGuard {
   private activePointerId: number | null = null;
