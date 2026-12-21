@@ -1180,3 +1180,10 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 ### Entrega
 - O ZIP do Actions é apenas o invólucro de transporte que contém um único Setup. Para uso, fornecer o executável extraído diretamente, não confundir o arquivo ZIP com pacote portátil.
 - Não alterar `main`, upstream, nem dados originais do Suwayomi.
+
+
+### Isolamento de dados e restrição de execução simultânea
+- Verificação do código do candidato: `src-tauri/tauri.windows.conf.json` define `productName: Moku Test` e o identificador independente `io.github.MokuProject.Moku.Test`. `src-tauri/src/backend.rs` usa `option_env!("MOKU_TEST_BUILD")` para colocar o banco/dados do Tsunagu em `app.path().app_config_dir()`; `src-tauri/src/commands/storage.rs` usa `app.path().app_data_dir()` para os dados Moku. Isso separa as raízes de dados e armazenamento do Moku normal.
+- **Não executar Moku e Moku Test simultaneamente.** Ambos ainda usam o mesmo IPC de instância única (porta TCP `47823` e handshake `MOKU:1`); ao abrir um enquanto o outro estiver ativo, a nova instância pode apenas focalizar a aplicação já aberta e sair. O backend também usa portas locais padrão compartilhadas; executar um de cada vez evita conflito.
+- **Antes de instalar, atualizar ou desinstalar o Moku Test**, sair graciosamente do Moku normal pela opção Quit da bandeja e confirmar que `Moku.exe` e `tsunagu.exe` encerraram. O `src-tauri/installer-hooks.nsh` atual usa `taskkill /F` por nome de processo para `Moku.exe` e `tsunagu.exe`; se o Moku normal ainda estiver aberto, o hook pode terminar o processo/backend à força. Não deixar operações de escrita/migração/download em andamento.
+- Para o teste: iniciar somente Moku Test; fechar Moku Test normalmente antes de voltar ao Moku principal. O perfil Moku Test não deve ser importado sobre a base principal nem compartilhar suas pastas de dados.
