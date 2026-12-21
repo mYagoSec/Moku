@@ -11,7 +11,6 @@
   import type { Manga, Source } from "#lib/types/index.ts";
   import { toBrowseManga } from "#lib/components/browse/lib/searchFilter.ts";
   import { orderKeywordResultGroups, orderKeywordSources, rankSearchResultsByTitle } from "#lib/components/browse/lib/keywordRanking.ts";
-  import { reconcileShuffledOrder, shuffleItems } from "#lib/components/browse/lib/shuffle.ts";
   import { recordSearchHistory } from "#lib/core/searchHistory.ts";
   import { readPopularViewSnapshot, savePopularViewSnapshot, clearPopularViewSnapshot } from "#lib/components/browse/lib/searchTabSessions.ts";
   import {
@@ -173,8 +172,6 @@
   let pop_renderCount = $state(restoredPopularView?.renderCount ?? POPULAR_INITIAL_RENDER_COUNT);
   let pop_renderSentinel: HTMLDivElement | undefined = $state();
   let pop_renderObserver: IntersectionObserver | null = null;
-  let pop_isShuffled = $state(restoredPopularView?.shuffled ?? false);
-  let pop_shuffledIds = $state<string[]>(restoredPopularView?.shuffledIds ?? []);
   let pop_resultsEl: HTMLDivElement | undefined = $state();
   let pop_restoreScrollTop = $state<number | null>(restoredPopularView?.scrollTop ?? null);
 
@@ -555,43 +552,8 @@
     })));
     return groups.filter((row) => shouldShowKeywordSource(kw_showOnlyResults, row.mangas.length, row.loading, row.error));
   });
-  const pop_orderedResults = $derived.by(() => {
-    if (!pop_isShuffled) return popularResults;
-    const byId = new Map(popularResults.map((manga) => [manga.id, manga]));
-    const ordered = pop_shuffledIds
-      .map((id) => byId.get(id))
-      .filter((manga): manga is (typeof popularResults)[number] => !!manga);
-    const existing = new Set(pop_shuffledIds);
-    for (const manga of popularResults) {
-      if (!existing.has(manga.id)) ordered.push(manga);
-    }
-    return ordered;
-  });
-
-  $effect(() => {
-    const incomingIds = popularResults.map((manga) => manga.id);
-    untrack(() => {
-      if (incomingIds.length === 0) {
-        pop_isShuffled = false;
-        pop_shuffledIds = [];
-        return;
-      }
-      if (!pop_isShuffled) {
-        pop_shuffledIds = incomingIds;
-        return;
-      }
-      pop_shuffledIds = reconcileShuffledOrder(pop_shuffledIds, incomingIds);
-    });
-  });
-
-  function shufflePopular() {
-    const current = pop_orderedResults;
-    if (current.length < 2) return;
-    pop_shuffledIds = shuffleItems(current.map((manga) => manga.id));
-    pop_isShuffled = true;
-  }
-
-  const pop_renderedResults = $derived(pop_orderedResults.slice(0, pop_renderCount));
+  // Keep source order stable while restoring Popular after detail navigation.
+  const pop_renderedResults = $derived(popularResults.slice(0, pop_renderCount));
 
   $effect(() => {
     kw_observer?.disconnect();
@@ -672,8 +634,8 @@
     if (!kw_localQuery.trim() && !query.trim()) {
       savePopularViewSnapshot({
         renderCount: pop_renderCount,
-        shuffled: pop_isShuffled,
-        shuffledIds: pop_shuffledIds,
+        shuffled: false,
+        shuffledIds: [],
         scrollTop: pop_resultsEl?.scrollTop ?? pop_restoreScrollTop ?? 0,
       });
     } else {
@@ -820,17 +782,7 @@
   {:else if popularResults.length > 0}
     <div class="searchHeader">
       <span class="searchLabel">{t("browse.keyword.popular")}</span>
-      {#if popularResults.length > 1}
-        <button class="popularShuffleButton" type="button" title={t("browse.keyword.shuffle")} aria-label={t("browse.keyword.shuffle")} onclick={shufflePopular}>
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="m18 14 4 4-4 4" />
-            <path d="m18 2 4 4-4 4" />
-            <path d="M2 18h2.5c3.5 0 5.5-12 9-12H22" />
-            <path d="M2 6h2.5c3.5 0 5.5 12 9 12H22" />
-          </svg>
-          <span>{t("browse.keyword.shuffle")}</span>
-        </button>
-      {/if}
+
     </div>
     <div class="searchGrid" bind:this={pop_resultsEl}>
       {#each pop_renderedResults as m (`${m.extensionId}-${m.sourceEntryId}`)}

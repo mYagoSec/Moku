@@ -67,3 +67,14 @@ test("a seek is discarded while a new page inventory is loading", () => {
 test("a seek without a captured context cannot commit", () => {
   assert.equal(canCommitSeek(null, "manga-1:chapter-3:single:24:", false), false);
 });
+
+
+test("pointer click suppression remains active across a later event-loop turn", async () => {
+  const guard = new SeekActivationGuard();
+  guard.beginPointer(12);
+  assert.equal(guard.finishPointer(12), true);
+
+  await new Promise<void>(resolve => setTimeout(resolve, 0));
+  assert.equal(guard.consumeClick(), true);
+  assert.equal(guard.consumeClick(), false);
+});
