@@ -2,6 +2,7 @@
   import { onMount, tick } from "svelte";
   import type { Chapter } from "#lib/types/index.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
+  import { centeredListScrollTop } from "./chapterPickerScroll.ts";
 
   interface Props {
     chapters:  Chapter[];
@@ -36,7 +37,14 @@
     tick().then(() => {
       if (!currentId || !listEl) return;
       const el = listEl.querySelector(`[data-ch="${CSS.escape(currentId)}"]`) as HTMLElement | null;
-      el?.scrollIntoView({ block: "center" });
+      if (!el) return;
+      const maxScrollTop = Math.max(0, listEl.scrollHeight - listEl.clientHeight);
+      listEl.scrollTop = centeredListScrollTop(
+        el.offsetTop,
+        el.offsetHeight,
+        listEl.clientHeight,
+        maxScrollTop,
+      );
     });
   });
 
@@ -109,6 +117,7 @@
   .filter input::placeholder { color: var(--text-faint); }
 
   .list {
+    position: relative;
     overflow-y: auto;
     flex: 1;
     min-height: 0;
