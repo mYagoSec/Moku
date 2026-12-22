@@ -469,33 +469,36 @@
     const trimmed = kw_localQuery.trim();
     if (!trimmed) return;
     kw_loadingMore = true;
-    await Promise.allSettled(targets.map(async ({ r, i }) => {
-      const next = r.page + 1;
-      try {
-        const result = await tsunagu.search(r.source.id, trimmed, next, undefined, ctrl.signal);
-        if (ctrl.signal.aborted) return;
-        const mangas = result.results
-          .map((x) => toBrowseManga(x, r.source.id, r.source.id, r.source.contentType));
-        const seen = new Set(kw_results[i].mangas.map((item) => item.id));
-        const appended = mangas.filter((item) => {
-          if (seen.has(item.id)) return false;
-          seen.add(item.id);
-          return true;
-        });
-        kw_results[i] = {
-          ...kw_results[i],
-          mangas: rankSearchResultsByTitle([...kw_results[i].mangas, ...appended], trimmed),
-          page: next,
-          hasMore: !!result.hasNextPage,
-          error: null,
-        };
-      } catch (error: any) {
-        if (ctrl.signal.aborted || error?.name === "AbortError") return;
-        const info = sourceErrorInfo(error);
-        kw_results[i] = { ...kw_results[i], error: info?.label ?? error?.message ?? t("common.error") };
-      }
-    }));
-    kw_loadingMore = false;
+    try {
+      await runKeywordTasks(targets, async ({ r, i }) => {
+        const next = r.page + 1;
+        try {
+          const result = await tsunagu.search(r.source.id, trimmed, next, undefined, ctrl.signal);
+          if (ctrl.signal.aborted) return;
+          const mangas = result.results
+            .map((x) => toBrowseManga(x, r.source.id, r.source.id, r.source.contentType));
+          const seen = new Set(kw_results[i].mangas.map((item) => item.id));
+          const appended = mangas.filter((item) => {
+            if (seen.has(item.id)) return false;
+            seen.add(item.id);
+            return true;
+          });
+          kw_results[i] = {
+            ...kw_results[i],
+            mangas: rankSearchResultsByTitle([...kw_results[i].mangas, ...appended], trimmed),
+            page: next,
+            hasMore: !!result.hasNextPage,
+            error: null,
+          };
+        } catch (error: any) {
+          if (ctrl.signal.aborted || error?.name === "AbortError") return;
+          const info = sourceErrorInfo(error);
+          kw_results[i] = { ...kw_results[i], error: info?.label ?? error?.message ?? t("common.error") };
+        }
+      }, ctrl.signal);
+    } finally {
+      kw_loadingMore = false;
+    }
   }
 
   function kwToggleLang(lang: string) {
