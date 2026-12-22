@@ -59,8 +59,8 @@ export interface LibraryEntry {
 	source: Extension | null
 	chapters?: Chapter[]
 	readingProgress: ReadingProgress[]
-	tags: string[]
-	genres: string[]
+	tags?: string[]
+	genres?: string[]
 	folders: Folder[]
 	trackLinks?: TrackLink[]
 	metadata?: MediaMetadata | null

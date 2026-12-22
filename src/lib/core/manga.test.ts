@@ -24,8 +24,6 @@ function entry(addedAt: string | null, bookmarkCount = 0): LibraryEntry {
     downloadCount: 0,
     source: null,
     readingProgress: [],
-    tags: [],
-    genres: [],
     folders: [],
   };
 }
@@ -49,4 +47,12 @@ test("maps bookmarked chapter count for the library bookmarked filter", () => {
   const manga = mapEntryToManga(entry("2026-12-22T10:00:00.000Z", 3));
 
   assert.equal(manga.bookmarkCount, 3);
+});
+
+
+test("defaults unrequested list genres and tags to empty arrays", () => {
+  const manga = mapEntryToManga(entry("2026-12-22T10:00:00.000Z"));
+
+  assert.deepEqual(manga.genre, []);
+  assert.deepEqual(manga.tags, []);
 });

@@ -52,7 +52,6 @@ const LIST_ITEM_FIELDS = `
 	thumbnailUrl description status author artist extensionRemovedAt addedAt sourceName
 	unreadCount bookmarkCount: bookmarkedCount downloadCount: downloadedCount chapterCount downloadFolderPath
 	latestChapter { number uploadedAt }
-	genres tags
 	metadata { coverUrl }
 	trackLinks {
 		id mediaId trackerKey remoteId title url
