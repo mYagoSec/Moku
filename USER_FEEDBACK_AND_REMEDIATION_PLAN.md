@@ -1439,3 +1439,15 @@ Implementado e validado por CI; validação manual agregada no Windows pendente.
 - Na captura anterior havia 141 transações SQLite. syncSourceChapters: 122 eventos, 120 sucesso/2 erro de BEGIN, P50/P90 de total 178/1.225 ms e máximo 37.977 ms (commit máximo 37.810 ms). ForSources: 16 eventos, total P50/P90 728/3.204 ms e máximo 16.566 ms (commit máximo 15.783 ms). Moku Sync compactação = 19.264 ms no corpo. Três erros SQLITE_BUSY.
 - A configuração já é WAL + synchronous=NORMAL, timeout de busy 5 s e pool de 16 conexões. Não foi alterada a durabilidade nem o pool sem prova. Picos de COMMIT podem envolver lock/checkpoint/armazenamento; a captura isolada não distingue definitivamente essas causas.
 - Próximo marco: rodar a versão atualizada do Moku Test com o backend do fork, coletar a nova exportação sanitizada e comparar P50/P90/máximos de BEGIN, corpo, COMMIT e operações GraphQL em frio/quente. Só então decidir se há uma correção adicional para as transações de capítulos/hidratação. Sem Setup por enquanto; sem mudança no Suwayomi ou banco do usuário. Seek e zoom seguem tarefas P0 independentes.
+
+
+## 46. Leitor — buffer limitado e preparação das páginas no Long Strip (22/12/2026)
+
+**Implementado no Moku; CI integral aprovado; validação visual real ainda pendente.**
+
+- O carregamento ao redor da linha de leitura era simétrico (±5 páginas), e só o primeiro capítulo recebia prioridade especial nas primeiras oito páginas. Capítulos anexados podiam entrar na janela sem a mesma prioridade de fetch.
+- O commit `265038a2bfdfab642c9b36838cb9a8eb336a793e` adiciona janela forward-biased: 4 páginas atrás/8 à frente para carregamento, com retenção limitada de 10 atrás/12 à frente. O máximo da janela ativa é 13 páginas e não cresce com a quantidade de capítulos da obra; capítulos completos não são pré-carregados.
+- As requisições são priorizadas pela distância até a página sob a linha de leitura, inclusive quando a página pertence a um capítulo anexado. A URL não é exposta ao estado renderizado até `Image.decode()` concluir; o placeholder continua presente durante a preparação. Falha de decodificação limpa o cache da URL/blob antes das tentativas de retry.
+- Sete testes unitários cobrem limites de janela, clamp nas extremidades, entradas inválidas, prioridade da direção de leitura e independência do primeiro capítulo. Moku Action `51122887201`: **success integral** em Svelte/TypeScript, i18n, testes e build de produção.
+- Ainda é necessário validar na prática no Windows/WebView2 se os flashes/áreas pretas ao alcançar o próximo capítulo diminuíram, observando também CPU/RAM e se o buffer permanece fluido em rolagem rápida. Não afirmar resolvido antes dessa rodada.
+- Este trabalho não corrige nem encerra os P0 de seleção do capítulo 13/36 e do seek da barra (20/33, 28 e 34/46); permanecem independentes. Sem Setup nesta etapa, sem alteração de dados Suwayomi ou banco do usuário.

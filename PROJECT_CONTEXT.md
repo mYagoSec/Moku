@@ -1878,3 +1878,17 @@ Este marco fecha uma parte do fluxo de migração de uma obra individual. Não r
 - Esses registros apontam contenção e/ou latência de commit/armazenamento além da compactação inicial; não provam que todos os picos têm a mesma causa. O banco já usa WAL, synchronous=NORMAL, busy_timeout=5000 e pool de até 16 conexões. Não alteramos durabilidade, timeout ou pool por especulação.
 - Próxima etapa: atualizar o Moku Test com os dois forks correspondentes e recolher Copy Performance Diagnostics após carga inicial e navegação repetida. Comparar beginMs, bodyMs, commitMs e totalMs separadamente para syncSourceChapters, ForSources e mokusync, além de dbWaitMsWindow das operações GraphQL. Isso dirá se a correção de compactação removeu a maior disputa e se os commits lentos persistem.
 - Sem Setup/instalador, sem alterações no banco do usuário ou nos dados Suwayomi, sem merge. PROJECT_CONTEXT.md deve continuar byte a byte idêntico nos dois forks.
+
+
+## 83. Moku — Long Strip: buffer de páginas à frente e decodificação antes da exibição (22/12/2026)
+
+**Implementado no commit `265038a2bfdfab642c9b36838cb9a8eb336a793e`; CI integral aprovado.**
+
+- A janela anterior carregava cinco páginas para cada lado da posição de leitura. A prioridade alta também se aplicava apenas às primeiras oito páginas do primeiro capítulo da tira; páginas iniciais de capítulos anexados não recebiam o mesmo tratamento.
+- O novo helper `stripLoadWindow.ts` define uma janela assimétrica e limitada: até **4 páginas atrás e 8 à frente** (13 páginas na janela de carregamento), com faixa de retenção de até 10 páginas atrás e 12 à frente (23 posições). A janela continua independente do tamanho total da obra; não busca nem decodifica capítulos inteiros.
+- A prioridade de fetch agora é calculada pela distância até a linha de leitura, dando preferência à página atual e às seguintes. A regra não depende do identificador do primeiro capítulo, portanto se aplica igualmente a páginas de capítulos anexados.
+- O LongstripViewer aguarda `HTMLImageElement.decode()` antes de publicar a URL resolvida no estado renderizado. Enquanto o download/decoding não termina, o placeholder existente permanece; se a decodificação falhar, a URL/blob resolvida é removida antes de usar a política de retry, evitando repetir indefinidamente um blob inválido.
+- Sete testes unitários cobrem janela limitada, início/fim do inventário, inventário/índice inválido, prioridade à frente, independência do primeiro capítulo e limite em listas extensas.
+- Moku Action `51122887201`: **completed/success integral**, incluindo diagnósticos Svelte/TypeScript, verificações de tradução, unit tests e build de produção. O log confirma os testes novos da janela e prioridade do Long Strip aprovados.
+- A CI não mede a experiência visual no Windows/WebView2. Os flashes/áreas pretas ficam como hipótese a verificar na próxima rodada do Moku Test; a mudança reduz o risco de página aparecer antes de estar decodificada, mas não deve ser declarada como correção visual comprovada sem reprodução no dispositivo. Também não altera os P0 separados de seek de página (20/33, 28, 34/46) e seleção do capítulo 13/36.
+- Nenhum schema/migration, backend, banco do usuário, dado Suwayomi ou instalador foi alterado. Tsunagu não recebeu código neste marco. Ambos `PROJECT_CONTEXT.md` permanecem idênticos.
