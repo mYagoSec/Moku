@@ -1,8 +1,8 @@
 # Moku Test #18 — plano ativo de correção de desempenho e regressões
 
 **Atualizado:** 22/12/2026  
-**Status:** O Moku recebeu uma proteção adicional para não redirecionar um seek Long Strip a outro capítulo quando o ID visível não corresponde a um chunk carregado. Commits `87296d2` e `f0b0009`; a primeira Action falhou por import ausente no teste e a execução final `51005541903` concluiu **success** em diagnósticos Svelte/TypeScript, traduções, testes unitários e build frontend de produção. O Tsunagu não recebeu mudança de código; PR #1 continua aberta como draft, base `main`. A validação manual no Windows permanece pendente; sem Setup e sem alteração dos dados originais do Suwayomi.
-**Build testada:** Moku Test 0.16.0, Moku `b948c977f148bce04a0f2dc08c7d0ddd7d712595`, Tsunagu `4b38a4907a0f15e7301f18a18dd349b326761e9a`.
+**Status:** O Moku agora compartilha chamadas simultâneas idênticas do inventário de capítulos por mídia e parâmetros, no commit `d22636be0c6ed8b44f5500da9187976a34b393ad`. A Action `51197684434` concluiu **success integral** (Svelte/TypeScript, i18n, testes unitários e build estático). O diagnóstico de seek/seleção (Section 47) segue disponível e a validação manual Windows permanece pendente. A PR #1 do Tsunagu continua aberta como draft, base `main`, sem merge; sua última Action de PR `51195357646` concluiu **success** em backend e sandbox. Sem Setup/instalador ou alteração de dados Suwayomi.
+**Última build de teste documentada:** Moku Test 0.16.0, Moku `b948c977f148bce04a0f2dc08c7d0ddd7d712595`, Tsunagu `4b38a4907a0f15e7301f18a18dd349b326761e9a`.
 
 > O histórico do plano anterior, incluindo feedbacks, implementações, commits e validações dos testes anteriores, foi preservado integralmente em [USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md](USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md). Este arquivo contém somente o problema ativo do teste #18. O estado geral, as regras permanentes e o baseline completo estão no [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
 
@@ -1464,3 +1464,15 @@ Implementado e validado por CI; validação manual agregada no Windows pendente.
 - A primeira Action 51194587358 falhou por expectativa de schema do relatório de extensões alterada em conjunto; a correção está no commit 6d948886cfada83373e427113a17c6554384f0d3. Action final 51194834378: success integral, com Svelte/TypeScript, i18n, testes (fail 0) e build de produção.
 - Próximo teste manual no Moku Test: capturar uma sessão com o relatório Copy Measurements, reproduzindo os alvos 20/33, 28 e 34/46, cliques e arrastes, Single/Double, RTL, offset, zoom e seleção do capítulo 13/36. Comparar releaseSlot, selectedSlot, targetPage, pageAfter e os índices da seleção. Não enviar o log bruto.
 - O P0 não está encerrado: sem reprodução no Windows não se deve alterar a matemática de mapeamento às cegas nem declarar a seleção corrigida. Sem Setup, sem mudança do backend, sem alterações do banco ou da biblioteca original Suwayomi.
+
+## 48. Moku — coalescer chamadas idênticas do inventário de capítulos (22/12/2026)
+
+**Implementado e aprovado pelo CI integral do commit `d22636be0c6ed8b44f5500da9187976a34b393ad`.**
+
+- Antes, qualquer nova chamada de `loadChapters` que não encontrasse cache válido abortava a consulta em andamento, mesmo quando outra tela solicitava a mesma mídia com os mesmos parâmetros. Isso podia reiniciar a mesma leitura na transição da prévia para a ficha.
+- O registro `#chapterLoads` compartilha a Promise apenas quando `mediaId`, `force`, `syncMode` e `chaptersSyncedAt` são iguais. Requisições com parâmetros diferentes mantêm o cancelamento/substituição preexistentes; leitura `never`, `if-empty` e refresh `force` não são confundidos.
+- O helper `src/lib/core/chapterLoadRequest.ts` contém a comparação pura e quatro testes novos cobrem chamadas idênticas, modos distintos, refresh forçado e `undefined` vs. `null`. `reset()` também limpa o registro.
+- Moku Push Action `51197684434`: **completed/success integral**. Passaram Svelte/TypeScript diagnostics, interface translation checks, unit tests e production frontend build. Sem falha ou etapa pendente.
+- A alteração reduz duplicação de trabalho em chamadas sobrepostas; não foi feita alegação de ganho de latência real nem benchmark em Windows. Validar no Moku Test a passagem da prévia para a ficha, observando contagem/tempo de requisições. Não gerar Setup para esta mudança isolada.
+- A auditoria estática da busca global encontrou o handler correto `openKeywordResult → seriesHref(manga)`; o relato no Popular sobre “No chapters in local library” continua sem causa provada e não recebeu correção especulativa. Seek e seleção de capítulo permanecem P0 pendentes de reprodução e Copy Measurements.
+- Nenhum dado Suwayomi/banco original foi aberto ou alterado; não houve mudança de código no Tsunagu neste marco. PR #1 permanece draft, sem merge.
