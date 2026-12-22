@@ -136,7 +136,6 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   }
 
   async function persistBatchMigrationDraft(
-    session: NonNullable<typeof seriesState.batchMigrationSearchSession>,
     draft: NonNullable<typeof seriesState.batchMigrationSearchSession>["draft"],
   ): Promise<void> {
     await saveSourceMigrationPersistence(baseUrl(), draft, null);
@@ -150,7 +149,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
       phase: "review" as const,
       completedTaskKeys: completedBatchTaskKeys(session),
     };
-    await persistBatchMigrationDraft(session, draft);
+    await persistBatchMigrationDraft(draft);
     seriesState.batchMigrationSearchSession = {
       ...session,
       stage: "return",
@@ -171,7 +170,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
       currentIndex: nextIndex,
       stage: nextIndex >= session.manga.length ? "return" as const : "search" as const,
     };
-    await persistBatchMigrationDraft(session, draft);
+    await persistBatchMigrationDraft(draft);
     seriesState.batchMigrationSearchSession = nextSession;
     if (nextSession.stage === "return") {
       await goto("/extensions", { replaceState: true, reset: false });
@@ -855,7 +854,6 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
       </div>
       <div class="batch-migration-actions">
         <button type="button" onclick={skipBatchMigrationTitle}>{t("extensions.migrate.skipGlobalTitle")}</button>
-        <button type="button" class="batch-migration-review" onclick={returnBatchMigrationToReview}>{t("extensions.migrate.reviewGlobalMatches")}</button>
       </div>
     </div>
   {/if}
@@ -883,6 +881,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
       {migrationSourceTitle}
       migrationSourceChapterCount={migrationSourceChapterCount}
       onCancelMigration={cancelMigrationSearch}
+      migrationReturnLabel={batchMigrationSession ? t("extensions.migrate.reviewGlobalMatches") : t("shared.migrate.cancelMigration")}
       onOpenDetail={openKeywordResult}
       onOpenSource={openSourceSearch}
     />
@@ -930,7 +929,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   .batch-migration-actions { display: flex; gap: var(--sp-2); flex-shrink: 0; }
   .batch-migration-actions button { padding: 5px 9px; border-radius: var(--radius-md); border: 1px solid var(--border-dim); background: var(--bg-overlay); color: var(--text-muted); font: inherit; font-size: var(--text-2xs); cursor: pointer; }
   .batch-migration-actions button:hover { color: var(--text-primary); border-color: var(--border-strong); }
-  .batch-migration-actions .batch-migration-review { color: var(--accent-fg); border-color: var(--accent-dim); background: var(--accent-muted); }
+
   .tabActive { color: var(--accent-fg); background: var(--accent-muted); border-color: var(--accent-dim); }
   .tabs-anims .tabActive { background: transparent; border-color: transparent; }
   .tabActive:hover { color: var(--accent-fg); }

@@ -43,6 +43,7 @@
     migrationSourceTitle: string;
     migrationSourceChapterCount: number;
     onCancelMigration: () => void;
+    migrationReturnLabel?: string;
     onQueryChange:     (q: string) => void;
     onPrefillConsumed: () => void;
     onSearchActivity:  (active: boolean) => void;
@@ -54,7 +55,7 @@
     allSources, availableLangs, hasMultipleLangs, loadingSources,
     pendingPrefill, popularResults, popularLoading, popularExhausted, onPopularLoadMore,
     sourceCache,
-    query, searchScope, migrationMode, migrationSourceTitle, migrationSourceChapterCount, onCancelMigration, onQueryChange,
+    query, searchScope, migrationMode, migrationSourceTitle, migrationSourceChapterCount, onCancelMigration, migrationReturnLabel, onQueryChange,
     onPrefillConsumed, onSearchActivity, onPreview, onOpenDetail, onOpenSource,
   }: Props = $props();
 
@@ -696,7 +697,7 @@
         <strong>{t("shared.migrate.searchingForMigration", { title: migrationSourceTitle })}</strong>
         <span>{t("shared.migrate.globalSearchLanguages", { languages: availableLangs.map(langBadge).join(" · ") })}{migrationSourceChapterCount > 0 ? ` · ${t("shared.migrate.currentSourceChapters", { count: migrationSourceChapterCount })}` : ""}</span>
       </div>
-      <button type="button" onclick={onCancelMigration}>{t("shared.migrate.cancelMigration")}</button>
+      <button type="button" onclick={onCancelMigration}>{migrationReturnLabel ?? t("shared.migrate.cancelMigration")}</button>
     </div>
   {/if}
 
