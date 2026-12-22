@@ -1609,3 +1609,25 @@ Este marco fecha uma parte do fluxo de migração de uma obra individual. Não r
 - A CI prova a correção da lógica isolada, mas ainda não substitui validação de interação no Moku Test. Na rodada agregada, pular uma obra, terminar o restante, retornar à revisão e usar **Search missing titles globally**; confirmar que a obra pulada volta a ser pesquisável, enquanto obras explicitamente excluídas permanecem fora da fila.
 - Confirmar também que os resultados escolhidos antes do pulo permanecem associados aos IDs originais e que fechar/reabrir o aplicativo recupera o rascunho. Não executar migração real em biblioteca original durante a primeira validação.
 - Nenhum Setup foi gerado. Nenhum dado original do Suwayomi, banco, backup ou estado de leitura foi alterado.
+
+## 63. Busca Global — limitar prioridade de capas e concorrência da paginação (21/12/2026)
+
+### Otimizações implementadas no Moku Desktop
+
+- A auditoria do `KeywordTab.svelte` encontrou que a prioridade alta de imagens era calculada com índice local de cada fonte (`index < 12`). Como cada trilho renderiza inicialmente seis cards, isso podia marcar até seis capas por fonte como `fetchpriority=high`, escalando com a quantidade de extensões habilitadas.
+- Moku commit `b4c8e9163092f33881d07cce08e7e0a0cda3b834` — `fix(search): cap high-priority keyword covers globally` — calcula a prioridade depois de ordenar os grupos e usa um índice global. Só os primeiros oito cards da Busca Global recebem prioridade alta; as outras capas continuam com carregamento lazy e prioridade normal. Não foram removidos resultados, alterados filtros/ordenação, reduzida a página de cada fonte ou modificados cache e URLs de capas.
+- A revisão do mesmo caminho encontrou que `kwLoadMore` usava `Promise.allSettled` sobre todas as fontes com mais páginas, disparando uma requisição simultânea por fonte. A paginação agora reutiliza `runKeywordTasks`, com o limite existente de quatro tarefas concorrentes e `finally` para sempre limpar o estado de carregamento.
+- Moku commit `2d4a779ae17612066defe528bbe3ac2a848b5d2e` — `perf(search): bound keyword pagination concurrency` — preserva a deduplicação por ID, a ordenação por relevância, os cursores de página por fonte e o tratamento de cancelamento/erro.
+
+### Testes e CI
+
+- O teste `keywordSearchPolicy.test.ts` cobre o limite global de oito capas prioritárias simulando vinte trilhos com seis resultados cada, além de entradas inválidas/fora do limite.
+- A paginação usa o mesmo helper `runKeywordTasks` cujo teste automatizado verifica que a concorrência máxima não excede quatro e que tarefas pendentes deixam de ser agendadas após cancelamento.
+- Moku Action #645 / run `50949950480` no commit `2d4a779`: **completed/success** — diagnósticos Svelte/TypeScript, checagem de traduções, testes unitários e build frontend de produção.
+- Tsunagu Action #664 / run `50949135684` no head documental anterior: **completed/success** — backend build/vet/test, cross-compile e Gradle/sandbox.
+- Nenhum código do backend Tsunagu, schema GraphQL, banco, biblioteca, backup ou dados originais do Suwayomi foi alterado neste marco.
+
+### Limites e validação manual
+
+- O CI confirma compilação e lógica testada, mas não mede ganho real de CPU/RAM nem substitui a rolagem longa no Moku Test. Na próxima rodada Windows, validar uma busca com muitas fontes habilitadas, conferir que somente oito cards recebem prioridade alta no conjunto inteiro e observar que o carregamento de páginas seguintes mantém no máximo quatro requisições concorrentes.
+- Comparar cache frio/quente e fluidez ao percorrer vários trilhos; não alegar redução medida de memória sem capturar a mesma sessão/profiler antes e depois. Nenhum Setup foi gerado nesta etapa.

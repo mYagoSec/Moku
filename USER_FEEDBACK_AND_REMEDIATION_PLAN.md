@@ -1219,3 +1219,13 @@ Implementado e validado por CI; validação manual agregada no Windows pendente.
 - Validação manual pendente: pular uma obra, terminar a sequência, retornar à revisão e pesquisar os títulos ausentes; conferir que a obra pulada volta à fila, enquanto uma exclusão explícita continua excluída. Testar também reabertura do rascunho e preservação das correspondências já escolhidas, usando perfil isolado.
 - Nenhum Setup foi gerado; não houve alteração nos dados originais do Suwayomi.
 
+## 27. Busca Global — limitar prioridade de imagens e concorrência ao paginar (21/12/2026)
+
+**Implementado no Moku Desktop; CI integral verde; validação de desempenho no Windows pendente.**
+
+- A prioridade de capa em `KeywordTab.svelte` era calculada por índice local de cada fonte (`index < 12`), não pelo conjunto da Busca Global. Como cada fonte renderiza inicialmente seis resultados, cada trilho podia promover todos os seus cards a `fetchpriority=high`. Moku commit `b4c8e9163092f33881d07cce08e7e0a0cda3b834` muda para índice global e limita a prioridade alta aos primeiros oito cards de toda a tela. Não corta resultados nem altera a ordenação, filtros, cache ou URLs.
+- A paginação também estava usando `Promise.allSettled` para todas as fontes com páginas restantes, sem limite de concorrência. Moku commit `2d4a779ae17612066defe528bbe3ac2a848b5d2e` reutiliza `runKeywordTasks` e o pool já configurado para quatro tarefas simultâneas; `finally` encerra o estado mesmo após cancelamento/falha. A deduplicação e os cursores por fonte continuam preservados.
+- Novo teste confirma oito prioridades altas no total através de vinte trilhos × seis cards. Os testes existentes do worker pool verificam o teto de quatro e o cancelamento de tarefas ainda não iniciadas.
+- Action #645 / run `50949950480` no commit `2d4a779`: **success integral**, incluindo diagnósticos, traduções, testes e build de produção.
+- Validação de campo ainda necessária: em Moku Test, executar uma busca com muitas fontes, rolar por várias páginas, conferir prioridade das capas e observar a concorrência durante carregamento incremental. Não declarar melhora medida de CPU/RAM sem profiler/sessão equivalente.
+- Sem Setup, sem alterações no Tsunagu backend e sem tocar dados originais do Suwayomi.
