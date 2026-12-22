@@ -1323,3 +1323,14 @@ Implementado e validado por CI; validação manual agregada no Windows pendente.
 - O teste `src/lib/core/manga.test.ts` cobre a conversão e comparação de datas válidas, além de strings inválidas e `null`. Moku commit final `44e16e6c6657c1bd960da0c7091d3c7e249d1d26`; Action `51039738911`: **success integral** em Svelte/TypeScript, traduções, testes unitários e build frontend de produção.
 - Corrige a semântica de ordenação por data de adição, mas não altera a carga/consulta da Biblioteca e não constitui benchmark ou melhoria de latência medida. Manter a investigação do tempo de carregamento separada.
 - Nenhuma mudança no banco/servidor, nenhum Setup gerado e nenhum dado original do Suwayomi tocado.
+
+
+## 37. Biblioteca — conectar filtro de marcados e retirar resoluções não utilizadas da listagem (22/12/2026)
+
+**Implementado no Moku e aprovado no CI completo; redução de consultas verificada pelo fluxo GraphQL, tempo ponta a ponta ainda não medido.**
+
+- O filtro `bookmarked` comparava `Manga.bookmarkCount`, mas o cliente não pedia `bookmarkedCount` na seleção da Biblioteca e o mapper não copiava o valor. Agora o GraphQL usa o alias `bookmarkCount: bookmarkedCount`, o mapper preenche o campo e o teste unitário verifica o número. O valor vem do DataLoader agregado `ChapterMetricsByMedia` do Tsunagu, já compartilhado com contagem de capítulos e não lidos; não há consulta extra para o filtro.
+- A auditoria da tela da Biblioteca, cartões, painel de tracking e tela de downloads confirmou que `genres`, `tags` e `source { id }` não eram lidos pelos consumidores dessa listagem. Eles foram removidos de `LIST_ITEM_FIELDS` (usado tanto pela listagem principal quanto pelos downloads órfãos). Tipos e mapper agora toleram tags/gêneros ausentes e usam defaults vazios; o ID da extensão vem de `extensionId` diretamente. O objeto aninhado `source` deixa de ser materializado. As consultas de detalhe continuam podendo solicitar os campos quando necessário.
+- As seleções anteriores acionavam os DataLoaders `GenresByMedia`, `TagsByMedia` e `ExtensionByID`; retirá-las evita três consultas SQL em lote por operação de listagem. O número de consultas foi reduzido por construção e CI validou o cliente, mas ainda não há medição de latência ponta a ponta nem benchmark do perfil integrado.
+- Código final Moku `8effa335e120944dde3168b30bcbf4add013f254`. CI: Actions `51040807080`, `51041134981` e `51041697812` em **success**; o último passou em Svelte/TypeScript, traduções, testes unitários e build frontend.
+- Sem mudança no schema público, banco, migrações, Setup ou dados originais do Suwayomi.
