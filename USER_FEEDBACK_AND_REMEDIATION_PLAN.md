@@ -1351,3 +1351,16 @@ Implementado e validado por CI; validação manual agregada no Windows pendente.
 
 - O comparador `latestFetched` lê `Manga.latestFetchedChapter?.uploadDate`, mas o mapper da listagem não popula esse objeto; apenas mapeia `Media.latestChapter` para `latestUploadedChapter`. O SQL de `LatestChapterByMediaIDs` escolhe o capítulo de maior número/source order, enquanto `RecentChapter.foundAt` representa quando o servidor viu um capítulo pela primeira vez.
 - O campo `foundAt` não existe em `Chapter` e não está disponível na seleção da Biblioteca. A ordenação `latestFetched` portanto não recebe hoje um valor específico via caminho normal da lista. Não copiar o mesmo valor de `latestUploadedChapter`; decidir se o significado correto é `first_seen_at`/outro timestamp de obtenção e expor um dado próprio, preservando `latestUploaded`.
+
+
+## 40. Biblioteca — ordenar por última sincronização, sem confundir com data de publicação (22/12/2026)
+
+**Implementado no Moku e Tsunagu; o CI completo do último commit do Tsunagu ainda está em execução.**
+
+- O critério `latestFetched` agora usa `chaptersSyncedAt` do Tsunagu, isto é, a última sincronização bem-sucedida da lista de capítulos, já persistida em `media.chapters_synced_at`. O cliente mapeia para `Manga.chaptersLastFetchedAt` e ordena por esse timestamp.
+- O critério `latestUploaded` permanece usando `latestChapter.uploadedAt`, a data de publicação informada pela fonte. Não reutilizar essa data como data de obtenção.
+- O Tsunagu expõe `Media.chaptersSyncedAt: Time` diretamente do modelo/linha existente, sem resolver com nova SQL, DataLoader, coluna ou migration. O teste `TestToMediaIncludesChaptersSyncedAt` cobre o mapper do servidor.
+- Moku lista o novo campo e usa comparador próprio, com datas inválidas/ausentes seguras. Para Tsunagu anterior ao campo, a consulta detecta erro de validação GraphQL, remove o campo e repete a listagem, preservando compatibilidade retroativa.
+- Moku commit `a6cd8cd8af4c8de2a6f179713b2c77f887c88177`, CI #51045912407 **success** integral. Tsunagu: implementação `327b822e5ae7a4d1ca6cd85b9da49b159afcbf66`, reparo do arquivo de teste `232ba99d2f0178adcd9bdd5653dd45b5daaf5dd0`; PR #51046285274 **success** integral (backend, cross-compile e sandbox). O teste de cancelamento concorrente já existente falhou uma vez no Push #51046267567 por corrida no próprio teste; seu job backend foi reexecutado.
+- Commit Tsunagu `d36114981b365452e13a18d7a5e2c324cf016203` estabiliza o teste segurando o segundo item até a asserção sobre `Running`. Push #51048080795 e PR #51048090304 tinham sandbox verde, mas build/vet/test ainda em execução no último check; não marcar como integralmente validado antes do resultado.
+- Corrige semântica funcional de ordenação, sem alegação de ganho de velocidade medido. Sem migration, alteração dos dados do Suwayomi ou Setup.
