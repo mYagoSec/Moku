@@ -10,6 +10,7 @@ import { runBulk, type BulkResult } from "#lib/core/runBulk.ts";
 import { measurePerformanceAsync, startPerformanceSpan } from "#lib/core/performance/performanceMetrics.ts";
 import { publishPrimaryBeforeAuxiliary } from "#lib/core/libraryLoadStages.ts";
 import { resolveDefaultLibraryTab } from "#lib/core/libraryDefaultFolder.ts";
+import { compareLatestFetched } from "#lib/core/librarySort.ts";
 
 const titleCollator = new Intl.Collator();
 
@@ -211,7 +212,7 @@ class LibraryState {
         case "lastRead":       return (b.lastReadAt ?? 0) - (a.lastReadAt ?? 0);
         case "dateAdded":      return (b.addedAt ?? 0) - (a.addedAt ?? 0);
         case "totalChapters":  return (b.chapters?.totalCount ?? 0) - (a.chapters?.totalCount ?? 0);
-        case "latestFetched":  return Number(b.latestFetchedChapter?.uploadDate ?? 0) - Number(a.latestFetchedChapter?.uploadDate ?? 0);
+        case "latestFetched":  return compareLatestFetched(a, b);
         case "latestUploaded": return Number(b.latestUploadedChapter?.uploadDate ?? 0) - Number(a.latestUploadedChapter?.uploadDate ?? 0);
         default:               return titleCollator.compare(a.title, b.title);
       }

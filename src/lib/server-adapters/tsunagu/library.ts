@@ -7,6 +7,7 @@ const SOURCE_FIELDS = `id kind extensionId sourceId extensionName extensionIconU
 // Servers before title sources reject the sources fields.
 const sourcesSupport = new Map<string, boolean>()
 const mediaSourcesSupport = new Map<string, boolean>()
+const chaptersSyncedAtSupport = new Map<string, boolean>()
 
 function isValidationError(e: unknown): boolean {
 	return e instanceof GraphQLError && e.code === 'GRAPHQL_VALIDATION_FAILED'
@@ -60,14 +61,32 @@ const LIST_ITEM_FIELDS = `
 	folders { id }
 `
 
+async function fetchLibraryEntries(
+	operationName: "Library" | "OrphanedDownloads",
+	filter: Record<string, unknown>,
+): Promise<LibraryEntry[]> {
+	const server = baseUrl()
+	const withChaptersSyncedAt = chaptersSyncedAtSupport.get(server) !== false
+	const query = (includeSyncTime: boolean) => `query ${operationName}($filter: LibraryFilter, $limit: Int, $offset: Int) {
+		library(filter: $filter, limit: $limit, offset: $offset) {
+			hasMore
+			items { ${LIST_ITEM_FIELDS} ${includeSyncTime ? "chaptersSyncedAt" : ""} }
+		}
+	}`
+	try {
+		const entries = await allLibraryPages<LibraryEntry>(query(withChaptersSyncedAt), { filter })
+		if (withChaptersSyncedAt) chaptersSyncedAtSupport.set(server, true)
+		return entries
+	} catch (e) {
+		if (!withChaptersSyncedAt || !isValidationError(e)) throw e
+		chaptersSyncedAtSupport.set(server, false)
+		return allLibraryPages<LibraryEntry>(query(false), { filter })
+	}
+}
+
 export const library = {
 	library(contentType?: ContentType): Promise<LibraryEntry[]> {
-		return allLibraryPages<LibraryEntry>(
-			`query Library($filter: LibraryFilter, $limit: Int, $offset: Int) {
-				library(filter: $filter, limit: $limit, offset: $offset) { hasMore items { ${LIST_ITEM_FIELDS} } }
-			}`,
-			{ filter: contentType ? { contentType } : undefined },
-		)
+		return fetchLibraryEntries("Library", { ...(contentType ? { contentType } : {}), inLibrary: true })
 	},
 
 	/**
@@ -91,12 +110,7 @@ export const library = {
 		)
 	},
 	orphanedDownloads(contentType?: ContentType): Promise<LibraryEntry[]> {
-		return allLibraryPages<LibraryEntry>(
-			`query OrphanedDownloads($filter: LibraryFilter, $limit: Int, $offset: Int) {
-				library(filter: $filter, limit: $limit, offset: $offset) { hasMore items { ${LIST_ITEM_FIELDS} } }
-			}`,
-			{ filter: { ...(contentType ? { contentType } : {}), inLibrary: false, downloadedOnly: true } },
-		)
+		return fetchLibraryEntries("OrphanedDownloads", { ...(contentType ? { contentType } : {}), inLibrary: false, downloadedOnly: true })
 	},
 
 	async rescanLocalMedia(): Promise<Array<{ id: string; title: string; contentType: ContentType; chapterCount: number }>> {

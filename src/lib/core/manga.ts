@@ -30,6 +30,7 @@ export function mapEntryToManga(entry: LibraryEntry): Manga {
     sourceName:         entry.sourceName ?? entry.extensionName ?? null,
     extensionRemovedAt: entry.extensionRemovedAt,
     addedAt:            Number.isFinite(addedAt) ? addedAt : undefined,
+    chaptersLastFetchedAt: entry.chaptersSyncedAt ?? null,
     metadata:           entry.metadata ?? null,
     trackLinks:         entry.trackLinks ?? [],
     sources:            entry.sources,

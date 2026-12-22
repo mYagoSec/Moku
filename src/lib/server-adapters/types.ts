@@ -50,6 +50,7 @@ export interface LibraryEntry {
 	artist?: string | null
 	extensionRemovedAt: string | null
 	addedAt: string | null
+	chaptersSyncedAt?: string | null
 	unreadCount: number
 	bookmarkCount?: number
 	downloadCount: number

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { LibraryEntry } from "#lib/server-adapters/types.ts";
 import { mapEntryToManga } from "#lib/core/manga.ts";
 
-function entry(addedAt: string | null, bookmarkCount = 0): LibraryEntry {
+function entry(addedAt: string | null, bookmarkCount = 0, chaptersSyncedAt: string | null = null): LibraryEntry {
   return {
     id: "media-1",
     extensionId: null,
@@ -19,6 +19,7 @@ function entry(addedAt: string | null, bookmarkCount = 0): LibraryEntry {
     artist: null,
     extensionRemovedAt: null,
     addedAt,
+    chaptersSyncedAt,
     unreadCount: 0,
     bookmarkCount,
     downloadCount: 0,
@@ -75,4 +76,12 @@ test("maps list entries when long-form detail text was not requested", () => {
   assert.equal(manga.description, undefined);
   assert.equal(manga.author, undefined);
   assert.equal(manga.artist, undefined);
+});
+
+
+test("maps the successful chapter-sync timestamp for latest-fetched sorting", () => {
+  const syncedAt = "2026-12-22T10:30:00.000Z";
+  const manga = mapEntryToManga(entry("2026-12-20T10:00:00.000Z", 0, syncedAt));
+
+  assert.equal(manga.chaptersLastFetchedAt, syncedAt);
 });
