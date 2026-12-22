@@ -2,6 +2,8 @@ import type { Manga } from '#lib/types/index.ts'
 import type { LibraryEntry } from '#lib/server-adapters/types.ts'
 
 export function mapEntryToManga(entry: LibraryEntry): Manga {
+  const addedAt = Date.parse(entry.addedAt)
+
   return {
     id:                 entry.id,
     title:              entry.title,
@@ -26,6 +28,7 @@ export function mapEntryToManga(entry: LibraryEntry): Manga {
     sourceEntryId:      entry.externalId,
     sourceName:         entry.sourceName ?? entry.extensionName ?? null,
     extensionRemovedAt: entry.extensionRemovedAt,
+    addedAt:            Number.isFinite(addedAt) ? addedAt : undefined,
     source:             entry.source
       ? { id: entry.source.id, name: entry.source.name, displayName: entry.source.displayName, isNsfw: entry.source.isNsfw, iconUrl: entry.source.iconUrl }
       : null,

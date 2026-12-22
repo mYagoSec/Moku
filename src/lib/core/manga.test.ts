@@ -1,0 +1,43 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { LibraryEntry } from "#lib/server-adapters/types.ts";
+import { mapEntryToManga } from "#lib/core/manga.ts";
+
+function entry(addedAt: string): LibraryEntry {
+  return {
+    id: "media-1",
+    extensionId: null,
+    extensionName: "Test source",
+    externalId: "external-1",
+    contentType: "MANGA",
+    title: "Test title",
+    thumbnailUrl: null,
+    inLibrary: true,
+    description: null,
+    status: null,
+    author: null,
+    artist: null,
+    extensionRemovedAt: null,
+    addedAt,
+    unreadCount: 0,
+    downloadCount: 0,
+    source: null,
+    readingProgress: [],
+    tags: [],
+    genres: [],
+    folders: [],
+  };
+}
+
+test("maps the library addedAt timestamp to milliseconds for date-added sorting", () => {
+  const earlier = mapEntryToManga(entry("2026-12-21T10:00:00.000Z"));
+  const later = mapEntryToManga(entry("2026-12-22T10:00:00.000Z"));
+
+  assert.equal(earlier.addedAt, Date.parse("2026-12-21T10:00:00.000Z"));
+  assert.equal(later.addedAt, Date.parse("2026-12-22T10:00:00.000Z"));
+  assert.ok((later.addedAt ?? 0) > (earlier.addedAt ?? 0));
+});
+
+test("omits an invalid addedAt timestamp instead of sorting it as NaN", () => {
+  assert.equal(mapEntryToManga(entry("not-a-date")).addedAt, undefined);
+});
