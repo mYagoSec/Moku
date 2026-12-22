@@ -1676,6 +1676,16 @@ Este marco fecha uma parte do fluxo de migração de uma obra individual. Não r
 
 ### CI e limites
 
-- Moku Action #? / run `50957174275` no commit `e310f700774b1052a7c7c370b928604818a37b91`: **completed/success** — Svelte/TypeScript, checagem de traduções, testes unitários e build frontend de produção.
+- Moku Action #652 / run `50957174275` no commit `e310f700774b1052a7c7c370b928604818a37b91`: **completed/success** — Svelte/TypeScript, checagem de traduções, testes unitários e build frontend de produção.
 - Esta correção não resolve o P0 separado de mapeamento do destino no seek Single/Double. Permanecem obrigatórios os testes de alvos 20/33, 28 e 34/46; clique e arraste; RTL; escalas/larguras diferentes; e a confirmação do nome/ID do capítulo aberto. Não atribuir a causa dos saltos à seleção por capítulos nem alterar geometria sem reprodução.
 - ActivityHeatmap, Recent Activity, restauração de Popular, migração real e desempenho da Busca Global ainda precisam de validação agregada no Moku Test. Nenhum Setup foi criado; nenhum dado original do Suwayomi foi tocado.
+
+
+## 67. Popular — preparar apenas os cards já renderizados (21/12/2026)
+
+- A lista Popular podia acumular até 3.000 obras, mas o componente pai calculava `popular_raw.map(...)` e criava um novo objeto com `_priority` para cada obra em toda atualização, embora a interface montasse inicialmente apenas 48 cards e expandisse progressivamente.
+- A prioridade de capa só era consumida pelo `Thumbnail` dos cards que estavam efetivamente renderizados. Moku commit `b8d33380a96cb14b0626655b92fca9df347e1c53` remove a cópia de toda a coleção no `Search.svelte`, passa a lista original ao `KeywordTab` e aplica o recorte antes de preparar os objetos visíveis.
+- A ordem dos resultados, o limite de oito capas com prioridade alta, a quantidade inicial, a expansão progressiva e os dados de origem permanecem iguais. A preparação agora trabalha apenas com o conjunto atualmente montado, em vez de reconstruir metadados para até 3.000 obras por atualização.
+- Testes novos usam uma coleção de 3.000 itens e verificam o limite renderizado, a ordem, as oito prioridades altas, a prioridade normal dos demais, a ausência de mutação da lista original e limites vazios/inválidos.
+- Moku Action #654 / run `50959474961`: **completed/success** — diagnósticos Svelte/TypeScript, checagem de traduções, testes unitários e build frontend de produção.
+- Nenhuma alteração no backend Tsunagu, nas fontes, no banco, no cache, na biblioteca ou nos dados originais do Suwayomi. Nenhum Setup foi gerado. A validação integrada no Windows e a medição equivalente de CPU/RAM continuam pendentes; não declarar ganho quantitativo sem profiler.

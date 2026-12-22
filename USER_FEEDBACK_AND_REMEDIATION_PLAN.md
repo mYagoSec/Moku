@@ -1256,3 +1256,15 @@ Implementado e validado por CI; validação manual agregada no Windows pendente.
 - Action Moku run `50957174275` no commit `e310f70`: **success integral** — diagnósticos Svelte/TypeScript, traduções, unit tests e build de produção.
 - Limite importante: o bug P0 de seleção/mapeamento errado no seek Single/Double **continua aberto**. Esta correção resolve somente a proteção após cancelamento do gesto. Testar alvos 20/33, 28, 34/46, clique/arraste e RTL no Moku Test; não declarar o destino corrigido com base nesta CI.
 - Nenhum Setup ou benchmark foi criado nesta etapa; validação integrada e comparação equivalente de desempenho continuam necessárias.
+
+
+## 31. Popular Right Now — preparar somente os cards renderizados (21/12/2026)
+
+**Implementado e aprovado pelo CI integral; validação visual e medição no Windows pendentes.**
+
+- O componente pai preparava `_priority` com um `map` sobre toda a coleção Popular, com teto de 3.000 obras, embora o `KeywordTab` monte inicialmente 48 cards e expanda em blocos. O campo só era consumido pelo `Thumbnail` dos cards renderizados.
+- Moku commit `b8d33380a96cb14b0626655b92fca9df347e1c53` passa a entregar a lista sem cópia ao `KeywordTab` e aplica o limite de renderização antes de anexar as prioridades das capas. A mudança mantém a ordem e o mesmo conjunto de oito imagens prioritárias, sem mutar os objetos recebidos.
+- Foram adicionados testes com 3.000 resultados e janela de 48 cards, cobrindo ordem, limite, prioridade, imutabilidade e entradas inválidas.
+- Moku Action #654 / run `50959474961`: **success integral** — Svelte/TypeScript, traduções, unit tests e build de produção.
+- Isso reduz o número de objetos preparados por atualização para o tamanho da janela visível; não é uma medição de CPU/RAM nem prova ganho perceptível sem uma sessão equivalente no Moku Test. Próximo teste: busca Popular com muitas fontes, expansão vertical, retorno de ficha, ordem e capas; coletar profiler frio/quente.
+- Sem Setup, sem mudança do backend Tsunagu e sem tocar nos dados originais do Suwayomi.
