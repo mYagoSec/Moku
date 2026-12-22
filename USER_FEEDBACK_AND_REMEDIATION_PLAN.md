@@ -1311,4 +1311,15 @@ Implementado e validado por CI; validação manual agregada no Windows pendente.
 - O teste novo compara o DataLoader compartilhado com os métodos antigos em uma fixture com duplicatas, número NULL/zero, capítulo concluído, bookmark, fonte alternativa e obra vazia. Resultado esperado para a obra principal: 5 capítulos, 3 não lidos e 1 marcado.
 - Tsunagu HEAD funcional/testado: `85be852366cb195d7df3f2bc7ae9e309aa213cf6`. Push Action `51016127890` e PR Action `51016139060` concluíram **success**; backend build/vet/test, cross-compile e sandbox/Gradle passaram em ambos.
 - A consolidação reduz o número de agregações SQL para esses três campos, mas **não há ainda medição de redução de tempo**. Na próxima captura integrada, conferir `graphql_loader_perf` para `LibraryChapterMetricsByMedia` e comparar a Biblioteca em perfis equivalentes, sem misturar cache frio e quente.
-- Nenhuma mudança de código no Moku, nenhum Setup gerado e nenhum dado original do Suwayomi alterado neste marco.
+- A consolidação do backend não exigiu ajuste no frontend Moku. Nenhum Setup foi gerado e nenhum dado original do Suwayomi foi alterado neste marco.
+
+
+## 36. Biblioteca — conservar addedAt no mapeamento de obras (22/12/2026)
+
+**Implementado no Moku e aprovado pelo CI integral; sem alegação de ganho de velocidade.**
+
+- A consulta GraphQL da Biblioteca já pedia `addedAt`, mas o mapper `mapEntryToManga` descartava a data. O comparador `dateAdded` usa valores numéricos em milissegundos e, portanto, tratava os itens mapeados sem data como zero.
+- `LibraryEntry.addedAt` agora é `string | null`, em linha com `Media.addedAt: Time` anulável no schema GraphQL do Tsunagu. O tipo `Repository.addedAt` permanece `string` obrigatório. `mapEntryToManga` converte ISO para milissegundos e mantém `undefined` quando a origem é nula ou inválida.
+- O teste `src/lib/core/manga.test.ts` cobre a conversão e comparação de datas válidas, além de strings inválidas e `null`. Moku commit final `44e16e6c6657c1bd960da0c7091d3c7e249d1d26`; Action `51039738911`: **success integral** em Svelte/TypeScript, traduções, testes unitários e build frontend de produção.
+- Corrige a semântica de ordenação por data de adição, mas não altera a carga/consulta da Biblioteca e não constitui benchmark ou melhoria de latência medida. Manter a investigação do tempo de carregamento separada.
+- Nenhuma mudança no banco/servidor, nenhum Setup gerado e nenhum dado original do Suwayomi tocado.
