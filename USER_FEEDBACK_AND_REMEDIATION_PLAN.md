@@ -1187,3 +1187,20 @@ Implementado e validado por CI; validação manual agregada no Windows pendente.
 - O scroll do seletor agora fica confinado à lista, mas não há prova de que `scrollIntoView` tenha causado o relato de capítulo errado. Testar a seleção do capítulo 13 em uma obra de 36 e a região do capítulo 28; conferir nome/ID aberto. Não alterar sort/identidade de capítulos sem reprodução.
 - **Seek de páginas Single/Double segue pendente:** testar alvos 20/33, 28 e 34/46, clique e arraste, RTL e ambos os estilos. A auditoria estática não encontrou divergência óbvia entre o slot físico, `pageGroups` e `jumpToPage`; não aplicar mudança geométrica especulativa.
 - Nenhum Setup foi gerado. Agrupar a validação no Windows com os demais P0; nenhum dado original do Suwayomi foi tocado.
+
+
+## 25. Migração em lote integrada à Busca Global — 21/12/2026
+
+**Implementada no Moku Desktop; CI integral verde; validação manual agregada no Moku Test pendente.**
+
+- A auditoria encontrou uma divergência entre migração individual e em lote: a individual usava a Busca Global existente; `SourceMigrateModal.svelte` executava uma busca própria em matriz título × fonte.
+- Moku commit `1fe1470af53bf5b011fe50cff132ba6f9b8b8793` encaminha a descoberta de candidatos em lote para a aba Keyword de `/browse`, título por título. As fontes selecionadas, o tipo de conteúdo e os filtros/idiomas da Busca Global continuam sendo respeitados.
+- A escolha de uma obra é gravada como seleção manual no `SourceMigrationDraft` existente. O fluxo avança para a próxima obra não resolvida; também permite pular uma obra e voltar à revisão. Um namespace de snapshot independente por obra protege resultados, filtros e posição de rolagem.
+- O rascunho é salvo pela persistência existente, vinculada à URL do servidor. A revisão reabre o modal original e reconstrói as correspondências sem repetir a antiga matriz de buscas. O job no servidor, snapshots de capítulos, retomada, progresso e transferência de bookmarks continuam usando a implementação anterior.
+- Moku commit `13bbf48c32c2639a94276e0044e5371559fed0a3` remove o botão redundante e identifica explicitamente a ação de retorno à revisão.
+- Action #637 / run `50947615584` no commit `1fe1470`: **success** em diagnósticos Svelte/TypeScript, traduções, testes unitários e build de produção.
+- Action #638 / run `50947811994` no HEAD final `13bbf48`: **success** no job completo, incluindo testes unitários e build de produção.
+- Tsunagu não recebeu alterações de código; esta integração é da camada Moku Desktop. Os `PROJECT_CONTEXT.md` de Moku e Tsunagu receberam o mesmo texto e precisam permanecer byte a byte idênticos.
+- Validação manual pendente no Moku Test: grupo com múltiplas obras, seleção em diversas fontes/idiomas, resultado e capítulos do candidato, títulos sem correspondência, pular/retomar revisão, reabertura após encerrar o app e persistência do rascunho. Depois, executar somente em perfil/backup de teste e conferir leitura, bookmarks e capítulos especiais transferidos. Não gerar Setup antes de acumular validações funcionais relevantes.
+- Nenhum dado original do Suwayomi foi lido para alteração ou modificado; não houve mudança de banco, formato de backup ou serviço backend.
+
