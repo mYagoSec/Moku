@@ -1425,3 +1425,17 @@ Implementado e validado por CI; validação manual agregada no Windows pendente.
 - Moku Action `51074118878`: success integral (Svelte/TypeScript, traduções, unit tests, build de produção); saída confirmou `exports only allowlisted SQLite, Library and GraphQL timing fields` aprovado.
 - Próxima etapa: usar o novo **Copy Performance Diagnostics** em uma sessão integrada Moku Test atualizada, coletando a primeira carga e repetição, comparando hydrate/list query, transações Moku Sync e eventuais busy/batch logs. Não concluir que a lentidão foi resolvida apenas pelo CI ou pelos índices sintéticos; confirmar no Windows e com a biblioteca do usuário. Não compartilhar log bruto sem revisão.
 - Sem Setup/instalador, sem alteração de dados Suwayomi e sem merge do PR. Seek e nitidez pós-zoom continuam como tarefas P0 do leitor independentes desta regressão SQLite.
+
+
+## 45. Moku — corrigir formatos reais do profiler SQLite e GraphQL por campo (22/12/2026)
+
+**Implementado no commit 649d6429e05320c0d6719419e0da04017ecc7ce9; CI integral verde.**
+
+- Auditoria dos emissores revelou que o parser anterior descartava sqlite_tx_perf de syncSourceChapters e titles.ForSources: os dois não incluem mutex_wait_ms, e a transação de capítulos coloca source_id/summaries antes de status. Agora todos são reconhecidos sem exportar o ID da fonte, com mutexWaitMs: null quando o campo não é medido e summaryCount opcional.
+- O parser de sqlite_capture_batch_perf não descarta mais operações CRDT quando ops > rows; uma linha suja de biblioteca pode originar múltiplas operações. Limites numéricos continuam aplicados.
+- Incluído graphql_field_perf para campos internos allowlisted (Query.library, MediaPage.items, Media.chapterCount, Media.unreadCount etc.). Operações e campos desconhecidos/aliases arbitrários são descartados.
+- Teste com linhas idênticas ao formato real dos três subsistemas SQLite, lote com rows=128 ops=170, campo Media.chapterCount, alias privado e operação privada. Testes antigos de privacidade continuam aprovados.
+- Moku Action 51118508805: success integral; o log confirma os testes exports only allowlisted SQLite, Library and GraphQL timing fields e accepts real SQLite subsystem formats and only schema-backed GraphQL field timings.
+- Na captura anterior havia 141 transações SQLite. syncSourceChapters: 122 eventos, 120 sucesso/2 erro de BEGIN, P50/P90 de total 178/1.225 ms e máximo 37.977 ms (commit máximo 37.810 ms). ForSources: 16 eventos, total P50/P90 728/3.204 ms e máximo 16.566 ms (commit máximo 15.783 ms). Moku Sync compactação = 19.264 ms no corpo. Três erros SQLITE_BUSY.
+- A configuração já é WAL + synchronous=NORMAL, timeout de busy 5 s e pool de 16 conexões. Não foi alterada a durabilidade nem o pool sem prova. Picos de COMMIT podem envolver lock/checkpoint/armazenamento; a captura isolada não distingue definitivamente essas causas.
+- Próximo marco: rodar a versão atualizada do Moku Test com o backend do fork, coletar a nova exportação sanitizada e comparar P50/P90/máximos de BEGIN, corpo, COMMIT e operações GraphQL em frio/quente. Só então decidir se há uma correção adicional para as transações de capítulos/hidratação. Sem Setup por enquanto; sem mudança no Suwayomi ou banco do usuário. Seek e zoom seguem tarefas P0 independentes.
