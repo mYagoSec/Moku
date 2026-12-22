@@ -25,14 +25,11 @@ export function mapEntryToManga(entry: LibraryEntry): Manga {
     latestUploadedChapter: entry.latestChapter
       ? { id: '', chapterNumber: entry.latestChapter.number ?? 0, uploadDate: entry.latestChapter.uploadedAt ?? undefined }
       : null,
-    extensionId:        entry.extensionId ?? entry.source?.id,
+    extensionId:        entry.extensionId,
     sourceEntryId:      entry.externalId,
     sourceName:         entry.sourceName ?? entry.extensionName ?? null,
     extensionRemovedAt: entry.extensionRemovedAt,
     addedAt:            Number.isFinite(addedAt) ? addedAt : undefined,
-    source:             entry.source
-      ? { id: entry.source.id, name: entry.source.name, displayName: entry.source.displayName, isNsfw: entry.source.isNsfw, iconUrl: entry.source.iconUrl }
-      : null,
     metadata:           entry.metadata ?? null,
     trackLinks:         entry.trackLinks ?? [],
     sources:            entry.sources,

@@ -22,7 +22,6 @@ function entry(addedAt: string | null, bookmarkCount = 0): LibraryEntry {
     unreadCount: 0,
     bookmarkCount,
     downloadCount: 0,
-    source: null,
     readingProgress: [],
     folders: [],
   };
@@ -55,4 +54,12 @@ test("defaults unrequested list genres and tags to empty arrays", () => {
 
   assert.deepEqual(manga.genre, []);
   assert.deepEqual(manga.tags, []);
+});
+
+
+test("maps the library row without fetching nested extension details", () => {
+  const manga = mapEntryToManga(entry("2026-12-22T10:00:00.000Z"));
+
+  assert.equal(manga.extensionId, null);
+  assert.equal(manga.source, undefined);
 });

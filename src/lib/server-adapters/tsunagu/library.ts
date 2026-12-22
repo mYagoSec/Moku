@@ -58,7 +58,6 @@ const LIST_ITEM_FIELDS = `
 		status statusName lastChapterRead totalChapters score
 	}
 	folders { id }
-	source { id }
 `
 
 export const library = {
