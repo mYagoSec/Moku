@@ -1699,3 +1699,22 @@ Este marco fecha uma parte do fluxo de migração de uma obra individual. Não r
 - A ação `New Folder` já tinha ícone `Plus`, mas a tradução `series.actions.newFolder` também começava com `+`. O texto foi corrigido em inglês e chinês; permanece um único sinal visual.
 - Moku Action #656 / run `50960315549`: **completed/success** — diagnósticos Svelte/TypeScript, checagem de traduções, testes unitários e build frontend de produção.
 - A alteração não modifica estrutura de pastas, associações, membership, frequência, ordem persistida, dados do servidor ou a biblioteca. É somente apresentação/ordenação do menu. Validação visual e navegação por mouse/teclado no Moku Test ainda pendentes; nenhum Setup foi gerado e nenhum dado original do Suwayomi foi tocado.
+
+
+## 69. Leitor — captura de click após arraste e coerência entre slots Double e páginas físicas (22/12/2026)
+
+### Click nativo após arraste
+- Quando o ponteiro começava num segmento da barra e terminava em outro, o navegador podia direcionar o evento `click` ao ancestral comum dos dois botões, e não ao botão que continha o handler local. A proteção de clique duplicado era consumida apenas no handler do segmento e podia permanecer pendente, bloqueando o próximo clique físico.
+- Moku commit `d0511bd86f2fc96d5ff08d4fcc43a257a147eb36` arma uma captura de um único click nativo no nível da janela após `pointerup`. O evento é consumido antes de alcançar qualquer controle; clicks de teclado (`detail === 0`) continuam preservados. O listener é removido ao ser consumido ou ao destruir o componente.
+- Testes cobrem o click cujo alvo é o ancestral comum após arraste entre irmãos, o consumo único e a preservação do caminho de teclado. Moku Action #658 / run `51002004920`: **completed/success** — diagnósticos Svelte/TypeScript, traduções, unit tests e build de produção.
+
+### Double — impedir mistura entre slot e página física
+- A barra usa o índice do slot (uma dupla no modo Double), enquanto o estado do leitor usa o primeiro número de página física do grupo. Antes, se `pageGroups` estivesse temporariamente vazio durante a atualização do layout, `sliderMax` caía no total de páginas físicas e `jumpSlot` podia tratar o slot como se já fosse página física.
+- Moku commit `8cb363a6cdb95de02dbdb9db87302288e04992f7` remove esse fallback: em Double, a barra só expõe os slots existentes em `pageGroups`; `resolveSeekSlotTarget` converte slot para a primeira página física do grupo e retorna `null` quando o grupo não está pronto ou não existe. Single e Long Strip continuam enviando página local diretamente.
+- A construção de grupos foi extraída para `pageGroups.ts`. O modo com offset não cria mais a página 2 fantasma quando o inventário contém somente uma página, e uma lista vazia gera zero grupos.
+- Testes percorrem inventários de 0 a 128 páginas, com offset ligado/desligado, verificando que cada página física existente aparece exatamente uma vez, em ordem, sem páginas inexistentes; também cobrem alvos Single/Long Strip, slots Double válidos e slots indisponíveis. Moku Action #659 / run `51002300161`: **completed/success** — diagnósticos, traduções, unit tests e build frontend de produção.
+
+### Limites e validação que permanece aberta
+- As duas correções resolvem a captura do click gerado pelo navegador e removem a conversão insegura quando os grupos Double ainda não estão disponíveis. **Não declarar resolvido o P0 dos saltos relatados pelo usuário** (alvos 20/33, 28 e 34/46) antes da rodada no Moku Test.
+- Ainda é obrigatório testar click e arraste, primeiro/meio/último slot, Single e Double, offset ligado/desligado, RTL, zoom e larguras diferentes; após cada ação confirmar o número físico e o capítulo exibidos. Se algum alvo ainda divergir, coletar a reprodução exata para continuar o rastreamento.
+- Nenhum Setup foi gerado, nenhuma alteração foi feita no backend Tsunagu e nenhum dado original do Suwayomi foi tocado.

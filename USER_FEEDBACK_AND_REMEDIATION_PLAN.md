@@ -1280,3 +1280,14 @@ Implementado e validado por CI; validação manual agregada no Windows pendente.
 - O seletor de pastas mostrava `+` no texto `New Folder` além do ícone `Plus`. A chave `series.actions.newFolder` foi corrigida em inglês e chinês para manter somente o ícone.
 - Moku commit `8619b9391f060ce7f3e59d82bb257492ae1ab3d5`; Moku Action #656 / run `50960315549`: **success integral** — Svelte/TypeScript, traduções, unit tests e build de produção.
 - Validar no Moku Test: menu com mais pastas que a altura disponível, scroll interno, último item clicável, mouse/teclado, retorno/fechamento; confirmar pasta ativa em primeiro, restantes na ordem visual salva e apenas um símbolo de + em New Folder. Sem Setup, sem modificação do backend Tsunagu e sem alteração dos dados originais do Suwayomi.
+
+
+## 33. Leitor — captura global do click de arraste e mapeamento explícito de slots Double (22/12/2026)
+
+**Duas correções implementadas e aprovadas pelo CI integral; P0 do destino errado permanece aberto até validação real no Moku Test.**
+
+- Moku commit `d0511bd86f2fc96d5ff08d4fcc43a257a147eb36` resolve um caso de interação: ao arrastar entre botões irmãos, o `click` nativo pode ser direcionado ao ancestral comum da barra e escapar do handler do segmento. A barra agora consome esse único click na captura da janela antes que alcance outro controle. Clicks de teclado seguem sem bloqueio. Testes unitários cobrem esse evento e o guard. Action #658 / run `51002004920`: **success integral**.
+- Moku commit `8cb363a6cdb95de02dbdb9db87302288e04992f7` remove a interpretação ambígua de slot como página física em Double. O máximo da barra segue estritamente `pageGroups.length`; `resolveSeekSlotTarget` retorna a primeira página física do grupo ou `null` se o inventário ainda não estiver pronto. Single/Long Strip conservam a conversão direta.
+- A função de construção de grupos foi extraída e corrigida para não inventar uma segunda página em capítulo de uma página com offset ativado. Testes cobrem 0–128 páginas nos dois modos, garantindo cobertura completa, ordem e ausência de índices fantasmas, além de slot → página. Action #659 / run `51002300161`: **success integral**.
+- **O P0 original não está fechado.** Ainda devem ser reproduzidos no Moku Test os alvos 20/33, 28 e 34/46; click e arraste; Single/Double; offset; RTL; zoom e larguras. Confirmar depois de cada gesto o número físico da página e o capítulo efetivamente aberto. Se houver divergência, preservar o resultado exato e seguir investigando, sem compensar com cliques extras.
+- Nenhum Setup ou benchmark foi criado; nenhuma mudança no backend Tsunagu ou nos dados originais do Suwayomi.
