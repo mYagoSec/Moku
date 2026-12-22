@@ -1394,12 +1394,20 @@ Implementado e validado por CI; validação manual agregada no Windows pendente.
 
 ## 43. Biblioteca — criar benchmark integrado do caminho SQL e DataLoader (22/12/2026)
 
-**Benchmarks executaram com sucesso; a saída numérica será registrada depois que o job terminar e seus logs estiverem disponíveis.**
+**Benchmarks medidos com sucesso no CI; push integralmente verde; PR aguardando apenas `cross-compile`.**
 
 - Tsunagu commit `a2e406313f52cbb6ebff04a23c45ea297faa43ad` acrescenta `library_metrics_benchmark_test.go` e `library_page_benchmark_test.go`.
 - O primeiro mede o batch function real `libraryChapterMetricsByMediaFn` nos lotes 12/48/100, com 100 mídias e 300 capítulos cada, e compara com as quatro consultas SQL anteriores executadas separadamente. Inclui números duplicados, capítulos concluídos, bookmarks e downloads com arquivo local.
 - O segundo mede `Syncer.QueryLibrary` com 5.000 títulos, primeira página e página profunda, cobrindo count, seleção ordenada de IDs e hidratação.
 - O CI executa o benchmark apenas em push com marcador `[library-benchmark]`; três repetições, `-benchmem`, 300 ms por cenário. Dataset temporário descartável, sem contato com o banco Suwayomi. É um benchmark de SQLite/backend sintético e aquecido; não equivale à latência ponta a ponta no Moku Test nem a cache frio.
-- Push Action `51068864221`: build/vet/test success, benchmark step success e sandbox/Gradle success; cross-compile ainda estava ativo e sem falha reportada. PR Action `51068878007`: build/vet/test e sandbox/Gradle success; cross-compile ainda em execução. Os jobs ainda precisam encerrar.
-- A saída numérica não pôde ser recuperada enquanto o job backend estava ativo (endpoint de logs retorna `BlobNotFound`). Próximo passo: aguardar a conclusão e extrair do log `ns/op`, `B/op` e `allocs/op`, comparando o loader agrupado com a baseline de quatro queries e as duas páginas. Só então atualizar a conclusão de desempenho; não inferir ganho com base no estado do job.
-- Moku sem alteração funcional. Não criar mais otimizações sem evidência; a rodada Moku Test deve coletar a captura integrada para frio/quente, CPU/RAM, zoom/nitidez e seek Single/Double/RTL/offset. Sem Setup, sem migrações ou alterações aos dados do Suwayomi.
+- Push Action `51068864221`: **success integral**, backend build/vet/test, benchmark, cross-compile e Gradle/sandbox; nenhuma etapa falhou. PR Action `51068878007`: build/vet/test e Gradle/sandbox concluíram success; `cross-compile` ainda está ativo e sem falhas reportadas na última checagem.
+- Resultados médios de três repetições (Linux amd64, Xeon 6975P-C; SQLite sintético e aquecido), extraídos do log completo:
+  | Lote | Agrupado | Quatro queries | Speedup | Redução de tempo |
+  |---:|---:|---:|---:|---:|
+  | 12 | 9,224 ms | 100,896 ms | 10,94× | 90,86% |
+  | 48 | 35,024 ms | 407,401 ms | 11,63× | 91,40% |
+  | 100 | 74,080 ms | 837,061 ms | 11,30× | 91,15% |
+- Alocações: lote 12 7.353 vs 10.464 B/op e 59 vs 164 allocs/op; lote 48 18.720 vs 32.736 B/op e 135 vs 360 allocs/op; lote 100 34.161 vs 62.976 B/op e 241 vs 628 allocs/op. Redução de bytes: 29,73%, 42,82%, 45,75%; redução de allocs: 64,02%, 62,50%, 61,62%.
+- `Syncer.QueryLibrary`, 5.000 títulos, página 48: primeira página 0,305 ms; página profunda (offset 4.952) 0,458 ms. Testa a cadeia count → IDs ordenados → hidratação.
+- São medições sintéticas, aquecidas, em runner Linux; não são latência do Windows/Moku Test, cache frio, renderização ou banco real do usuário. O caminho integrado de aplicação ainda precisa de rodada no Moku Test.
+- Sem mudança Moku nesta etapa; não há justificativa para outra otimização especulativa nos contadores antes da medição integrada. Próxima tarefa: fechar cross-compile do PR, depois recolher perfil real em cache frio/quente, CPU/RAM, nitidez do zoom e seek Single/Double/RTL/offset. Sem Setup, sem migrações ou alterações aos dados do Suwayomi.
