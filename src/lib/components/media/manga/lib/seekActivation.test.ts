@@ -29,8 +29,7 @@ test("an unrelated pointer cannot finish the active seek gesture", () => {
 test("a cancelled gesture can clear its pending click guard", () => {
   const guard = new SeekActivationGuard();
   guard.beginPointer(7);
-  assert.equal(guard.finishPointer(7), true);
-  guard.clearClickPending();
+  assert.equal(guard.finishPointer(7, false), true);
 
   assert.equal(guard.consumeClick(), false);
 });
@@ -76,5 +75,13 @@ test("pointer click suppression remains active across a later event-loop turn", 
 
   await new Promise<void>(resolve => setTimeout(resolve, 0));
   assert.equal(guard.consumeClick(), true);
+  assert.equal(guard.consumeClick(), false);
+});
+
+test("a pointer cancel does not suppress the next independent mouse click", () => {
+  const guard = new SeekActivationGuard();
+  guard.beginPointer(21);
+
+  assert.equal(guard.finishPointer(21, false), true);
   assert.equal(guard.consumeClick(), false);
 });

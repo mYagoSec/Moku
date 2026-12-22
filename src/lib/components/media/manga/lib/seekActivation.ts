@@ -13,9 +13,12 @@ export class SeekActivationGuard {
     this.clickPending = true;
   }
 
-  finishPointer(pointerId: number): boolean {
+  finishPointer(pointerId: number, expectClick = true): boolean {
     if (this.activePointerId !== pointerId) return false;
     this.activePointerId = null;
+    // pointercancel does not generate the native click that a completed press does.
+    // Clear the guard so it cannot swallow the next independent user click.
+    if (!expectClick) this.clickPending = false;
     return true;
   }
 

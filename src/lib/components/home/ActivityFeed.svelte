@@ -6,6 +6,7 @@
   import { libraryState } from '#lib/state/library.svelte.ts'
   import { seriesState } from '#lib/state/series.svelte.ts'
   import { resolveActivityFeedCover } from '#lib/components/home/activityFeedCover.ts'
+  import { firstUniqueMangaSessions } from '#lib/components/home/activityFeedEntries.ts'
   import { settingsState } from '#lib/state/settings.svelte.ts'
   import type { ReadSession } from '#lib/types/history.ts'
   import { t } from '#lib/i18n/index.svelte.ts'
@@ -20,11 +21,7 @@
     onopenlibrary: () => void
   } = $props()
 
-  const entries = $derived(
-    historyState.sessions
-      .filter((s, i, arr) => arr.findIndex(x => x.mangaId === s.mangaId) === i)
-      .slice(0, 5)
-  )
+  const entries = $derived(firstUniqueMangaSessions(historyState.sessions, 5))
 
   // History stores the cover as it looked when the session was recorded. Resolve
   // the live library cover/override so Recent Activity follows later cover changes.
