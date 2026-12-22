@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { orderKeywordResultGroups, orderKeywordSources } from "./keywordRanking.ts";
+import { countKeywordResults, orderKeywordResultGroups, orderKeywordSources } from "./keywordRanking.ts";
 
 type Group = {
   id: string;
@@ -46,3 +46,14 @@ test("ordering does not mutate the source array", () => {
   assert.deepEqual(groups.map((group) => group.id), original);
 });
 
+
+test("counts keyword results across source rails without deduplicating source discoveries", () => {
+  const groups = [
+    { mangas: [{ id: "same" }, { id: "a" }] },
+    { mangas: [{ id: "same" }, { id: "b" }] },
+    { mangas: [] },
+  ];
+
+  assert.equal(countKeywordResults(groups), 4);
+  assert.equal(countKeywordResults([]), 0);
+});

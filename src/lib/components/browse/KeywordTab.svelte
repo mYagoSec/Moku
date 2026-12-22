@@ -10,7 +10,7 @@
   import ExtensionIcon          from "#lib/components/extensions/ExtensionIcon.svelte";
   import type { Manga, Source } from "#lib/types/index.ts";
   import { toBrowseManga } from "#lib/components/browse/lib/searchFilter.ts";
-  import { orderKeywordResultGroups, orderKeywordSources, rankSearchResultsByTitle } from "#lib/components/browse/lib/keywordRanking.ts";
+  import { countKeywordResults, orderKeywordResultGroups, orderKeywordSources, rankSearchResultsByTitle } from "#lib/components/browse/lib/keywordRanking.ts";
   import { recordSearchHistory } from "#lib/core/searchHistory.ts";
   import { readPopularViewSnapshot, savePopularViewSnapshot, clearPopularViewSnapshot, canRestorePopularScrollTop } from "#lib/components/browse/lib/searchTabSessions.ts";
   import {
@@ -547,7 +547,7 @@
   const kw_searchingParts = $derived(tSplit("browse.keyword.searchingSources", "count", { count: kw_visibleCount }));
 
   // Keep each extension's matches separate. Duplicate titles across sources are valid discoveries.
-  const kw_flatResults = $derived(kw_results.flatMap((row) => row.mangas));
+  const kw_resultCount = $derived(countKeywordResults(kw_results));
   const kw_hasUnrenderedResults = $derived(kw_results.some((row) => row.mangas.length > kw_renderCount));
   const kw_renderedGroups = $derived.by(() => {
     const groups = orderKeywordResultGroups(kw_results);
@@ -847,7 +847,7 @@
   </div>
 {:else if kw_results.length > 0}
   <div class="searchHeader">
-    <span class="searchLabel">{t("browse.keyword.resultsFor", { count: kw_flatResults.length, query: kw_localQuery.trim() })}</span>
+    <span class="searchLabel">{t("browse.keyword.resultsFor", { count: kw_resultCount, query: kw_localQuery.trim() })}</span>
     <button
       class="sourceVisibilityToggle"
       type="button"

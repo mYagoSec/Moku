@@ -125,3 +125,11 @@ export function orderKeywordResultGroups<T extends {
     .sort((a, b) => a.category - b.category || a.index - b.index)
     .map(({ group }) => group);
 }
+
+
+/** Count results without allocating a flattened copy of all source rows. */
+export function countKeywordResults<T extends { mangas: readonly unknown[] }>(
+  groups: readonly T[],
+): number {
+  return groups.reduce((total, group) => total + group.mangas.length, 0);
+}
