@@ -1246,3 +1246,13 @@ Implementado e validado por CI; validação manual agregada no Windows pendente.
 - O cabeçalho da Busca Global usava `flatMap` para materializar uma lista completa de todos os resultados, embora só consultasse `.length`. Moku commit `5a0e9c2d35a1cbaa950d39b3c60f2b5cdb70caad` substitui isso por `countKeywordResults`, que soma comprimentos por fonte e evita a alocação de um array temporário com todos os cards a cada atualização.
 - O helper mantém resultados repetidos por fontes distintas no total. Testes cobrem grupos vazios e duplicatas entre fontes. Action #647 / run `50950720428`: **success integral**.
 - Não atribuir ganho quantificado de CPU/RAM ao ajuste sem benchmark/profiler; a alteração é uma redução objetiva de alocação e mantém o total visível inalterado.
+
+## 30. Home e leitor — reduzir trabalho do histórico e limpar seek cancelado (21/12/2026)
+
+**Implementado e aprovado pelo CI; validação visual/interativa no Windows pendente.**
+
+- Recent Activity escolhia cinco obras distintas por meio de `filter + findIndex`, repetindo a busca pelo início do histórico para cada sessão. Moku commit `e5f3be8538a4623774ba82a5da7b1793136958a9` substitui por `firstUniqueMangaSessions`, uma passagem com `Set`, preservando a primeira sessão de cada obra e interrompendo assim que reúne cinco. Testes cobrem limite, ordem, lista vazia e imutabilidade. Não altera os dados do histórico nem a resolução da capa.
+- O leitor tinha um caso de interação: após `pointercancel`, `clickPending` podia ficar ativo apesar de não haver click nativo a consumir, suprimindo o próximo clique legítimo. Moku commit `e5f3be8538a4623774ba82a5da7b1793136958a9` adiciona a distinção entre pointerup e cancel; commit `e310f700774b1052a7c7c370b928604818a37b91` conecta o estado real do `ReaderProgressBar`. Novo teste garante que pointercancel não suprime o clique seguinte.
+- Action Moku run `50957174275` no commit `e310f70`: **success integral** — diagnósticos Svelte/TypeScript, traduções, unit tests e build de produção.
+- Limite importante: o bug P0 de seleção/mapeamento errado no seek Single/Double **continua aberto**. Esta correção resolve somente a proteção após cancelamento do gesto. Testar alvos 20/33, 28, 34/46, clique/arraste e RTL no Moku Test; não declarar o destino corrigido com base nesta CI.
+- Nenhum Setup ou benchmark foi criado nesta etapa; validação integrada e comparação equivalente de desempenho continuam necessárias.

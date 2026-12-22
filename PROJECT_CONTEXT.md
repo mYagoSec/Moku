@@ -1659,3 +1659,23 @@ Este marco fecha uma parte do fluxo de migração de uma obra individual. Não r
 - Moku commit `5a0e9c2d35a1cbaa950d39b3c60f2b5cdb70caad` — `perf(search): count results without flattening rows` — substitui a alocação por `countKeywordResults`, uma soma direta das quantidades por fonte. O total exibido preserva a regra de contar resultados repetidos de fontes diferentes como descobertas distintas.
 - Teste novo cobre fontes com resultados duplicados entre si e grupos vazios; nenhum resultado é filtrado ou removido. Moku Action #647 / run `50950720428`: **completed/success**, incluindo diagnósticos, traduções, testes unitários e build de produção.
 - A alteração só elimina a cópia temporária usada pela contagem; não muda dados, paginação, ordenação, snapshots ou a apresentação dos cards. Nenhuma medição de CPU/RAM foi atribuída a esse ajuste isolado.
+
+## 66. Home — seleção linear da atividade recente e cancelamento correto do seek (21/12/2026)
+
+### Home / Recent Activity
+
+- A lista Recent Activity exibe até cinco obras diferentes, mas selecionava a primeira sessão de cada obra com `filter((s, i, arr) => arr.findIndex(...) === i).slice(0, 5)`. Isso executava uma nova busca pelo histórico para cada sessão e podia percorrer o histórico inteiro repetidamente, embora a UI só precisasse de cinco obras.
+- Moku commit `e5f3be8538a4623774ba82a5da7b1793136958a9` extrai `firstUniqueMangaSessions`: uma única passagem com `Set`, mantém a primeira sessão de cada manga na ordem mais recente recebida e para assim que encontra o limite de cinco. A contagem deixa de ser O(n²) em históricos longos e fica O(n) no pior caso, podendo encerrar antes ao encontrar cinco títulos diferentes.
+- Os testes cobrem ordem/primeira ocorrência, limite, lista vazia, limite zero e ausência de mutação do histórico. Este ajuste otimiza a seleção das entradas; não substitui a validação visual de capas em Recent Activity nem altera sessões, histórico, IDs ou progresso.
+
+### Leitor / evento de pointercancel
+
+- A auditoria encontrou que `SeekActivationGuard.finishPointer` encerrava o pointer ativo mas preservava `clickPending` em todos os casos. O evento `pointercancel` não gera o click nativo que a proteção espera consumir; assim, o próximo clique físico independente podia ser descartado como se fosse o click tardio do gesto anterior.
+- Moku commit `e5f3be8538a4623774ba82a5da7b1793136958a9` permite informar se um click nativo ainda é esperado. Moku commit `e310f700774b1052a7c7c370b928604818a37b91` conecta o argumento ao `commit` do `ReaderProgressBar`: pointerup preserva a proteção do click subsequente; pointercancel limpa o estado pendente.
+- Teste novo verifica que um gesto cancelado não suprime o próximo click independente; os casos anteriores de pointerup, teclado e ponteiro não correspondente continuam cobertos.
+
+### CI e limites
+
+- Moku Action #? / run `50957174275` no commit `e310f700774b1052a7c7c370b928604818a37b91`: **completed/success** — Svelte/TypeScript, checagem de traduções, testes unitários e build frontend de produção.
+- Esta correção não resolve o P0 separado de mapeamento do destino no seek Single/Double. Permanecem obrigatórios os testes de alvos 20/33, 28 e 34/46; clique e arraste; RTL; escalas/larguras diferentes; e a confirmação do nome/ID do capítulo aberto. Não atribuir a causa dos saltos à seleção por capítulos nem alterar geometria sem reprodução.
+- ActivityHeatmap, Recent Activity, restauração de Popular, migração real e desempenho da Busca Global ainda precisam de validação agregada no Moku Test. Nenhum Setup foi criado; nenhum dado original do Suwayomi foi tocado.
