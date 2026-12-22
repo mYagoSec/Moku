@@ -5,6 +5,8 @@ import {
   POPULAR_INITIAL_RENDER_COUNT,
   POPULAR_COVER_HIGH_PRIORITY_COUNT,
   popularCoverPriority,
+  KEYWORD_COVER_HIGH_PRIORITY_COUNT,
+  keywordCoverPriority,
   KEYWORD_GROUP_RENDER_PAGE,
   KEYWORD_SEARCH_DEBOUNCE_MS,
   nextKeywordRenderCount,
@@ -80,5 +82,19 @@ test("limits high-priority Popular cover requests to the first eight cards", () 
   }
   for (const index of [8, 9, 47, 48, 49, -1, Number.NaN, 1.5]) {
     assert.equal(popularCoverPriority(index), 0, "index " + index + " should use normal priority");
+  }
+});
+
+test("limits high-priority keyword cover requests to eight cards across all source rails", () => {
+  assert.equal(KEYWORD_COVER_HIGH_PRIORITY_COUNT, 8);
+  const sourceRails = Array.from({ length: 20 }, () => Array.from({ length: 6 }, (_, index) => index));
+  const priorities = sourceRails.flatMap((rail, sourceIndex) =>
+    rail.map((_, railIndex) => keywordCoverPriority(sourceIndex * rail.length + railIndex)),
+  );
+
+  assert.equal(priorities.filter((priority) => priority > 0).length, KEYWORD_COVER_HIGH_PRIORITY_COUNT);
+  assert.deepEqual(priorities.slice(0, 10), [1, 1, 1, 1, 1, 1, 1, 1, 0, 0]);
+  for (const index of [-1, Number.NaN, 1.5, 120]) {
+    assert.equal(keywordCoverPriority(index), 0, "index " + index + " should use normal priority");
   }
 });

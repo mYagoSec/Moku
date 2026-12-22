@@ -14,6 +14,13 @@ export function popularCoverPriority(index: number): number {
   return Number.isInteger(index) && index >= 0 && index < POPULAR_COVER_HIGH_PRIORITY_COUNT ? 1 : 0;
 }
 
+/** Keep keyword high-priority cover requests bounded across every source rail. */
+export const KEYWORD_COVER_HIGH_PRIORITY_COUNT = 8;
+
+export function keywordCoverPriority(index: number): number {
+  return Number.isInteger(index) && index >= 0 && index < KEYWORD_COVER_HIGH_PRIORITY_COUNT ? 1 : 0;
+}
+
 /** Start with a compact rail while preserving searches the user already expanded. */
 export function initialKeywordRenderCount(savedCount?: number | null): number {
   const normalizedSavedCount = Number.isFinite(savedCount)

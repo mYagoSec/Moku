@@ -23,7 +23,7 @@
   import { filterEnabledSources, setSourceEnabled } from "#lib/components/browse/lib/sourceParticipation.ts";
   import { t, tSplit } from "#lib/i18n/index.svelte.ts";
   import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/performance/performanceMetrics.ts";
-  import { KEYWORD_GROUP_RENDER_PAGE, KEYWORD_SEARCH_DEBOUNCE_MS, POPULAR_INITIAL_RENDER_COUNT, initialKeywordRenderCount, nextKeywordRenderCount, runKeywordTasks } from "#lib/components/browse/lib/keywordSearchPolicy.ts";
+  import { KEYWORD_GROUP_RENDER_PAGE, KEYWORD_SEARCH_DEBOUNCE_MS, POPULAR_INITIAL_RENDER_COUNT, initialKeywordRenderCount, keywordCoverPriority, nextKeywordRenderCount, runKeywordTasks } from "#lib/components/browse/lib/keywordSearchPolicy.ts";
   import { horizontalRailScrollLeft, shouldShowKeywordSource, shouldStartHorizontalRailDrag, shouldShowPopularLoadingSkeleton, summarizeKeywordSourceStates, type HorizontalRailPointerState } from "#lib/components/browse/lib/searchRails.ts";
 
   interface Props {
@@ -547,14 +547,17 @@
   const kw_flatResults = $derived(kw_results.flatMap((row) => row.mangas));
   const kw_hasUnrenderedResults = $derived(kw_results.some((row) => row.mangas.length > kw_renderCount));
   const kw_renderedGroups = $derived.by(() => {
-    const groups = orderKeywordResultGroups(kw_results.map((row) => ({
-      ...row,
-      rendered: row.mangas.slice(0, kw_renderCount).map((m, index) => ({
-        ...m,
-        _priority: index < 12 ? 12 - index : 0,
-      })),
-    })));
-    return groups.filter((row) => shouldShowKeywordSource(kw_showOnlyResults, row.mangas.length, row.loading, row.error));
+    const groups = orderKeywordResultGroups(kw_results);
+    let coverIndex = 0;
+    return groups
+      .map((row) => ({
+        ...row,
+        rendered: row.mangas.slice(0, kw_renderCount).map((m) => ({
+          ...m,
+          _priority: keywordCoverPriority(coverIndex++),
+        })),
+      }))
+      .filter((row) => shouldShowKeywordSource(kw_showOnlyResults, row.mangas.length, row.loading, row.error));
   });
   // Keep source order stable while restoring Popular after detail navigation.
   const pop_renderedResults = $derived(popularResults.slice(0, pop_renderCount));
