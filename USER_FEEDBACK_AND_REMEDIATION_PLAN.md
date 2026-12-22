@@ -1362,5 +1362,16 @@ Implementado e validado por CI; validação manual agregada no Windows pendente.
 - O Tsunagu expõe `Media.chaptersSyncedAt: Time` diretamente do modelo/linha existente, sem resolver com nova SQL, DataLoader, coluna ou migration. O teste `TestToMediaIncludesChaptersSyncedAt` cobre o mapper do servidor.
 - Moku lista o novo campo e usa comparador próprio, com datas inválidas/ausentes seguras. Para Tsunagu anterior ao campo, a consulta detecta erro de validação GraphQL, remove o campo e repete a listagem, preservando compatibilidade retroativa.
 - Moku commit `a6cd8cd8af4c8de2a6f179713b2c77f887c88177`, CI #51045912407 **success** integral. Tsunagu: implementação `327b822e5ae7a4d1ca6cd85b9da49b159afcbf66`, reparo do arquivo de teste `232ba99d2f0178adcd9bdd5653dd45b5daaf5dd0`; PR #51046285274 **success** integral (backend, cross-compile e sandbox). O teste de cancelamento concorrente já existente falhou uma vez no Push #51046267567 por corrida no próprio teste; seu job backend foi reexecutado.
-- Commit Tsunagu `d36114981b365452e13a18d7a5e2c324cf016203` estabiliza o teste segurando o segundo item até a asserção sobre `Running`. Push #51048080795 e PR #51048090304 tinham sandbox verde, mas build/vet/test ainda em execução no último check; não marcar como integralmente validado antes do resultado.
+- Commit Tsunagu `d36114981b365452e13a18d7a5e2c324cf016203` estabiliza o teste segurando o segundo item até a asserção sobre `Running`. Push `51048080795` e PR `51048090304`: **ambos concluíram success**, incluindo backend build/vet/test, cross-compile e Gradle/sandbox.
 - Corrige semântica funcional de ordenação, sem alegação de ganho de velocidade medido. Sem migration, alteração dos dados do Suwayomi ou Setup.
+
+
+## 41. Biblioteca — consolidar downloadCount com as métricas de capítulo (22/12/2026)
+
+**Implementado no Tsunagu; backend build/vet/test e sandbox passaram nos dois workflows, cross-compile ainda em execução na última consulta.**
+
+- Antes, o DataLoader `ChapterMetricsByMedia` resolvia capítulo total, não lidos e bookmarks em uma SQL, enquanto `DownloadedCountByMedia` executava outra SQL por lote para conferir os arquivos locais. O resolver de `downloadedCount` agora usa o DataLoader compartilhado; a query retorna as quatro métricas em uma única leitura agrupada.
+- A contagem continua incluindo capítulos de fontes alternativas quando há download concluído e caminho local registrado; múltiplas linhas de download para um capítulo contam uma vez; registros sem caminho em páginas manga, conteúdo de novel ou streams anime não contam. Os outros contadores mantêm seus filtros e semânticas anteriores.
+- `TestLibraryChapterMetricsMatchExistingQueries` compara o novo contador com a consulta anterior e cobre os casos de fonte alternativa, arquivo presente/ausente e linha duplicada. Commit Tsunagu `af93f621409f547d1bdb2945f0b8a928ee7047d4`; Push `51050895450` e PR `51050905695` ainda precisam encerrar cross-compile para que o CI seja registrado como integralmente verde.
+- A redução de duas para uma consultas por lote é objetiva; latência de ponta a ponta continua sem medição. Próximo passo é observar os tempos reais dos loaders e `library_sql_perf` em cache frio/quente antes de outra otimização.
+- Sem mudança no frontend Moku, schema GraphQL público, migrations, bancos/dados do Suwayomi ou Setup. PR #1 do Tsunagu continua draft e sem merge.
