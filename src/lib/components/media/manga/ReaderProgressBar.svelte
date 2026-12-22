@@ -2,7 +2,7 @@
   import { ArrowLeft, ArrowRight } from "phosphor-svelte";
   import { onDestroy }             from "svelte";
   import type { Chapter }          from "#lib/types/index.ts";
-  import { canCommitSeek, resolveSeekReleaseSlot, SeekActivationGuard } from "#lib/components/media/manga/lib/seekActivation.ts";
+  import { canCommitSeek, consumePointerGeneratedClick, resolveSeekReleaseSlot, SeekActivationGuard } from "#lib/components/media/manga/lib/seekActivation.ts";
 
   interface Props {
     style:        string;
@@ -49,6 +49,22 @@
   const shownPage = $derived(dragging && hoverSlot != null ? hoverSlot : sliderPage);
 
   const seekActivation = new SeekActivationGuard();
+  let nativeClickCapture: ((event: MouseEvent) => void) | null = null;
+
+  function armNativeClickCapture() {
+    if (nativeClickCapture) window.removeEventListener("click", nativeClickCapture, true);
+    nativeClickCapture = (event: MouseEvent) => {
+      if (event.detail <= 0) return;
+      const listener = nativeClickCapture;
+      nativeClickCapture = null;
+      if (listener) window.removeEventListener("click", listener, true);
+      if (consumePointerGeneratedClick(seekActivation, event.detail)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    };
+    window.addEventListener("click", nativeClickCapture, true);
+  }
 
   function onSegDown(e: PointerEvent, slot: number) {
     if (e.button !== 0 || !e.isPrimary) return;
@@ -71,13 +87,16 @@
   // cannot run a second seek against the still-updating slider state.
   // Keyboard activation has no pointer-down and continues through this handler.
   function onSegClick(e: MouseEvent, slot: number) {
-    if (e.detail > 0 && seekActivation.consumeClick()) return;
+    if (consumePointerGeneratedClick(seekActivation, e.detail)) return;
     if (dragging || slot === sliderPage) return;
     onJumpToPage(slot);
   }
 
   function finishPointer(e: PointerEvent, commit: boolean, releasedSlot: number | null) {
     if (!dragging || !seekActivation.finishPointer(e.pointerId, commit)) return;
+    // A drag across sibling segments can dispatch click to their common ancestor,
+    // so capture and suppress that one native click before it reaches any control.
+    if (commit) armNativeClickCapture();
     const target = resolveSeekReleaseSlot(releasedSlot, hoverSlot);
     const contextKey = gestureContextKey;
     gestureContextKey = null;
@@ -113,6 +132,8 @@
 
   onDestroy(() => {
     dragging = false;
+    if (nativeClickCapture) window.removeEventListener("click", nativeClickCapture, true);
+    nativeClickCapture = null;
     seekActivation.reset();
   });
 </script>

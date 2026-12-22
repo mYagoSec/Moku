@@ -47,3 +47,8 @@ export function canCommitSeek(
 ): boolean {
   return !loading && startedContext !== null && startedContext === currentContext;
 }
+
+/** Consume the native click generated after pointer-up, regardless of its eventual DOM target. */
+export function consumePointerGeneratedClick(guard: SeekActivationGuard, clickDetail: number): boolean {
+  return clickDetail > 0 && guard.consumeClick();
+}

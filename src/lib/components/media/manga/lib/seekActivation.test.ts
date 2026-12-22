@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canCommitSeek, resolveSeekReleaseSlot, SeekActivationGuard } from "#lib/components/media/manga/lib/seekActivation.ts";
+import { canCommitSeek, consumePointerGeneratedClick, resolveSeekReleaseSlot, SeekActivationGuard } from "#lib/components/media/manga/lib/seekActivation.ts";
 
 test("the native click after pointer-up is consumed instead of seeking twice", () => {
   const guard = new SeekActivationGuard();
@@ -84,4 +84,25 @@ test("a pointer cancel does not suppress the next independent mouse click", () =
 
   assert.equal(guard.finishPointer(21, false), true);
   assert.equal(guard.consumeClick(), false);
+});
+
+
+test("a pointer-generated click can be consumed at the window when drag release targets the track", () => {
+  const guard = new SeekActivationGuard();
+  guard.beginPointer(31);
+  assert.equal(guard.finishPointer(31), true);
+
+  // A click between sibling segments may target their common track ancestor,
+  // bypassing the segment's own onclick handler.
+  assert.equal(consumePointerGeneratedClick(guard, 1), true);
+  assert.equal(consumePointerGeneratedClick(guard, 1), false);
+});
+
+test("keyboard clicks do not consume a pending pointer-generated click guard", () => {
+  const guard = new SeekActivationGuard();
+  guard.beginPointer(32);
+  assert.equal(guard.finishPointer(32), true);
+
+  assert.equal(consumePointerGeneratedClick(guard, 0), false);
+  assert.equal(consumePointerGeneratedClick(guard, 1), true);
 });
