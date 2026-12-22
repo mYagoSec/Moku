@@ -4,6 +4,7 @@
   import type { PeelGeometry } from "#lib/components/media/manga/lib/pagePeel.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
   import { getCachedAspect, spreadLayout } from "#lib/components/media/manga/lib/pageLoader.ts";
+  import { zoomPanOffset } from "#lib/components/media/manga/lib/zoomHelpers.ts";
 
   export interface SpreadFlip {
     fromRight:  boolean;
@@ -111,7 +112,7 @@
 
 <div
   class="inspect-wrap"
-  style={`transform:scale(${zoom}) translate(${readerState.inspectPanX / zoom}px,${readerState.inspectPanY / zoom}px)`}
+  style={`zoom:${zoom};transform:translate(${zoomPanOffset(readerState.inspectPanX, zoom)}px,${zoomPanOffset(readerState.inspectPanY, zoom)}px)`}
 >
   {#if pageGroups.length}
     <div
@@ -248,7 +249,7 @@
     align-items: center;
     justify-content: center;
     width: 100%;
-    transform-origin: center center;
+    /* Layout zoom repaints page rasters at the requested size; transform is reserved for pan. */
     will-change: transform;
   }
 

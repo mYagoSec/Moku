@@ -2,6 +2,7 @@
   import { readerState } from "#lib/state/mangaReader.svelte.ts";
   import type { PeelGeometry } from "#lib/components/media/manga/lib/pagePeel.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
+  import { zoomPanOffset } from "#lib/components/media/manga/lib/zoomHelpers.ts";
 
   interface Props {
     imgCls:       string;
@@ -17,7 +18,7 @@
 
 <div
   class="inspect-wrap"
-  style={`transform:scale(${zoom}) translate(${readerState.inspectPanX / zoom}px,${readerState.inspectPanY / zoom}px)`}
+  style={`zoom:${zoom};transform:translate(${zoomPanOffset(readerState.inspectPanX, zoom)}px,${zoomPanOffset(readerState.inspectPanY, zoom)}px)`}
 >
   {#if src}
     <div
@@ -96,7 +97,8 @@
 {/snippet}
 
 <style>
-  .inspect-wrap { display: flex; align-items: center; justify-content: center; transform-origin: center center; will-change: transform; }
+  /* Layout zoom repaints the source image at its final size; transform is reserved for pan. */
+  .inspect-wrap { display: flex; align-items: center; justify-content: center; will-change: transform; }
 
   .peel-stack { position: relative; display: flex; align-items: center; justify-content: center; background: var(--bg-void); }
   .peel-stack.peeling { overflow: hidden; }
