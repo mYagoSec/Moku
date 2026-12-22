@@ -16,6 +16,8 @@ export interface KeywordSearchSnapshot {
   showAdvanced: boolean;
   selectedLangs: string[];
   renderCount: number;
+  /** Per-source rail expansion; renderCount remains the fallback for older snapshots. */
+  renderCounts?: [string, number][];
   scrollTop: number;
 }
 
@@ -31,6 +33,7 @@ function cloneSnapshot(snapshot: KeywordSearchSnapshot): KeywordSearchSnapshot {
   return {
     ...snapshot,
     selectedLangs: [...snapshot.selectedLangs],
+    renderCounts: snapshot.renderCounts?.map(([sourceId, count]) => [sourceId, count]),
     results: snapshot.results.map((row) => ({ ...row, mangas: [...row.mangas] })),
   };
 }

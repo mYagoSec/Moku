@@ -169,9 +169,13 @@
   let kw_observer: IntersectionObserver | null = null;
 
   const RENDER_PAGE = 36;
-  let kw_renderCount = $state(initialKeywordRenderCount(restoredKeywordSearch?.renderCount));
-  let kw_renderSentinel: HTMLDivElement | undefined = $state();
-  let kw_renderObserver: IntersectionObserver | null = null;
+  const restoredKeywordRenderCounts = restoredKeywordSearch?.renderCounts
+    ? Object.fromEntries(restoredKeywordSearch.renderCounts)
+    : Object.fromEntries((restoredKeywordSearch?.results ?? []).map((row) => [
+        row.source.id,
+        initialKeywordRenderCount(restoredKeywordSearch?.renderCount),
+      ]));
+  let kw_renderCounts = $state<Record<string, number>>(restoredKeywordRenderCounts);
 
   let pop_renderCount = $state(restoredPopularView?.renderCount ?? POPULAR_INITIAL_RENDER_COUNT);
   let pop_renderSentinel: HTMLDivElement | undefined = $state();
@@ -411,7 +415,7 @@
     };
 
     kw_results = visible.map((src) => ({ source: src, mangas: [], loading: true, error: null, page: 1, hasMore: false }));
-    kw_renderCount = KEYWORD_GROUP_RENDER_PAGE;
+    kw_renderCounts = {};
     const idxOf = new Map(visible.map((src, i) => [src.id, i]));
 
     await runKeywordTasks(visible, async (src) => {
@@ -548,14 +552,16 @@
 
   // Keep each extension's matches separate. Duplicate titles across sources are valid discoveries.
   const kw_resultCount = $derived(countKeywordResults(kw_results));
-  const kw_hasUnrenderedResults = $derived(kw_results.some((row) => row.mangas.length > kw_renderCount));
+  function kwRenderCount(sourceId: string): number {
+    return initialKeywordRenderCount(kw_renderCounts[sourceId] ?? KEYWORD_GROUP_RENDER_PAGE);
+  }
   const kw_renderedGroups = $derived.by(() => {
     const groups = orderKeywordResultGroups(kw_results);
     let coverIndex = 0;
     return groups
       .map((row) => ({
         ...row,
-        rendered: row.mangas.slice(0, kw_renderCount).map((m) => ({
+        rendered: row.mangas.slice(0, kwRenderCount(row.source.id)).map((m) => ({
           ...m,
           _priority: keywordCoverPriority(coverIndex++),
         })),
@@ -580,18 +586,47 @@
     return () => kw_observer?.disconnect();
   });
 
-  $effect(() => {
-    kw_renderObserver?.disconnect();
-    if (!kw_renderSentinel) return;
-    kw_renderObserver = new IntersectionObserver((entries) => {
-      if (!entries[0]?.isIntersecting) return;
-      const maxPerSource = Math.max(0, ...kw_results.map((row) => row.mangas.length));
-      const nextCount = nextKeywordRenderCount(kw_renderCount, maxPerSource);
-      if (nextCount > kw_renderCount) kw_renderCount = nextCount;
-    }, { rootMargin: "1600px" });
-    kw_renderObserver.observe(kw_renderSentinel);
-    return () => kw_renderObserver?.disconnect();
-  });
+  function observeKeywordGroup(node: HTMLElement, initial: {
+    sourceId: string;
+    renderCount: number;
+    availableCount: number;
+  }) {
+    let current = initial;
+    let observer: IntersectionObserver | null = null;
+
+    const observe = () => {
+      observer?.disconnect();
+      if (typeof IntersectionObserver === "undefined") return;
+      const root = node.parentElement;
+      observer = new IntersectionObserver((entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer?.disconnect();
+        observer = null;
+
+        const currentCount = kwRenderCount(current.sourceId);
+        const nextCount = nextKeywordRenderCount(currentCount, current.availableCount);
+        if (nextCount > currentCount) {
+          kw_renderCounts = { ...kw_renderCounts, [current.sourceId]: nextCount };
+        }
+      }, { root, rootMargin: "0px 240px 0px 0px" });
+      observer.observe(node);
+    };
+
+    observe();
+    return {
+      update(next: typeof initial) {
+        const changed = next.sourceId !== current.sourceId ||
+          next.renderCount !== current.renderCount ||
+          next.availableCount !== current.availableCount;
+        current = next;
+        if (changed) observe();
+      },
+      destroy() {
+        observer?.disconnect();
+        observer = null;
+      },
+    };
+  }
 
   $effect(() => {
     const element = pop_resultsEl;
@@ -640,7 +675,8 @@
         results: kw_results,
         showAdvanced: kw_showAdvanced,
         selectedLangs: [...kw_selectedLangs],
-        renderCount: kw_renderCount,
+        renderCount: Math.max(KEYWORD_GROUP_RENDER_PAGE, ...Object.values(kw_renderCounts)),
+        renderCounts: kw_results.map((row) => [row.source.id, kwRenderCount(row.source.id)] as [string, number]),
         scrollTop: kw_resultsEl?.scrollTop ?? 0,
       }, snapshotScope);
     } else {
@@ -658,7 +694,6 @@
     }
     kw_abortCtrl?.abort();
     kw_observer?.disconnect();
-    kw_renderObserver?.disconnect();
     pop_renderObserver?.disconnect();
     if (kw_debounceTimer) clearTimeout(kw_debounceTimer);
   });
@@ -920,6 +955,17 @@
                   </div>
                 </button>
               {/each}
+              {#if group.mangas.length > kwRenderCount(group.source.id)}
+                <div
+                  class="sourceRailSentinel"
+                  aria-hidden="true"
+                  use:observeKeywordGroup={{
+                    sourceId: group.source.id,
+                    renderCount: kwRenderCount(group.source.id),
+                    availableCount: group.mangas.length,
+                  }}
+                ></div>
+              {/if}
             </div>
           {/if}
           {#if group.error}
@@ -938,9 +984,6 @@
         <div class="searchGridLoading">
           {#each Array(6) as _, i (i)}<div class="skCard"><div class="skeleton skCover"></div></div>{/each}
         </div>
-      {/if}
-      {#if kw_hasUnrenderedResults}
-        <div bind:this={kw_renderSentinel} class="kw-sentinel" aria-hidden="true"></div>
       {/if}
       <div bind:this={kw_sentinel} class="kw-sentinel" aria-hidden="true"></div>
     </div>
@@ -973,6 +1016,7 @@
 
 <style>
   .kw-sentinel   { grid-column: 1 / -1; height: 1px; }
+  .sourceRailSentinel { flex: 0 0 1px; width: 1px; min-width: 1px; height: 1px; align-self: center; pointer-events: none; }
   .keywordBar    { padding: var(--sp-3) var(--sp-4) var(--sp-2); flex-shrink: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
   .migration-search-banner { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: 8px 10px; border: 1px solid var(--accent-dim); border-radius: var(--radius-md); background: var(--accent-muted); }
   .migration-search-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }

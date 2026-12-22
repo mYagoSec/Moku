@@ -108,3 +108,20 @@ test("does not preserve an empty query or a partially typed query", () => {
   saveKeywordSearchSnapshot({ ...sample(), localQuery: "Narut" });
   assert.equal(readKeywordSearchSnapshot("Naruto"), null);
 });
+
+test("preserves independent expansion counts for each source rail", () => {
+  const snapshot = {
+    ...sample(),
+    renderCounts: [["source-a", 18], ["source-b", 12]] as [string, number][],
+  };
+  saveKeywordSearchSnapshot(snapshot, "per-source-render");
+
+  const restored = readKeywordSearchSnapshot("Naruto", "per-source-render");
+  assert.deepEqual(restored?.renderCounts, [["source-a", 18], ["source-b", 12]]);
+
+  restored?.renderCounts?.push(["source-c", 24]);
+  assert.deepEqual(
+    readKeywordSearchSnapshot("Naruto", "per-source-render")?.renderCounts,
+    [["source-a", 18], ["source-b", 12]],
+  );
+});
