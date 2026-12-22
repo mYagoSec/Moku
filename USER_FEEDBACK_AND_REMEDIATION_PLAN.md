@@ -1355,7 +1355,7 @@ Implementado e validado por CI; validação manual agregada no Windows pendente.
 
 ## 40. Biblioteca — ordenar por última sincronização, sem confundir com data de publicação (22/12/2026)
 
-**Implementado no Moku e Tsunagu; o CI completo do último commit do Tsunagu ainda está em execução.**
+**Implementado no Moku e Tsunagu e validado pelo CI integral do commit Tsunagu `d36114981b365452e13a18d7a5e2c324cf016203`.**
 
 - O critério `latestFetched` agora usa `chaptersSyncedAt` do Tsunagu, isto é, a última sincronização bem-sucedida da lista de capítulos, já persistida em `media.chapters_synced_at`. O cliente mapeia para `Manga.chaptersLastFetchedAt` e ordena por esse timestamp.
 - O critério `latestUploaded` permanece usando `latestChapter.uploadedAt`, a data de publicação informada pela fonte. Não reutilizar essa data como data de obtenção.
@@ -1375,3 +1375,5 @@ Implementado e validado por CI; validação manual agregada no Windows pendente.
 - `TestLibraryChapterMetricsMatchExistingQueries` compara o novo contador com a consulta anterior e cobre os casos de fonte alternativa, arquivo presente/ausente e linha duplicada. Commit Tsunagu `af93f621409f547d1bdb2945f0b8a928ee7047d4`; Push `51050895450` e PR `51050905695` ainda precisam encerrar cross-compile para que o CI seja registrado como integralmente verde.
 - A redução de duas para uma consultas por lote é objetiva; latência de ponta a ponta continua sem medição. Próximo passo é observar os tempos reais dos loaders e `library_sql_perf` em cache frio/quente antes de outra otimização.
 - Sem mudança no frontend Moku, schema GraphQL público, migrations, bancos/dados do Suwayomi ou Setup. PR #1 do Tsunagu continua draft e sem merge.
+
+- Moku documentação atualizada no commit `8ebc657e602179b8be32948ad8d9c27e7cb7de05`; Action `51051991093`: **success integral**, incluindo diagnósticos, traduções, testes unitários e build de produção. O Tsunagu recebeu atualização documental separada no commit `3986718931bfe838184d222916558e6057983ed8`; sua validação PR `51052009218` ainda estava executando backend e Gradle na última consulta.
