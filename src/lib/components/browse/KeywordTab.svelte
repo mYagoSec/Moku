@@ -694,7 +694,7 @@
     <div class="migration-search-banner" role="status">
       <div class="migration-search-copy">
         <strong>{t("shared.migrate.searchingForMigration", { title: migrationSourceTitle })}</strong>
-        <span>{t("shared.migrate.globalSearchLanguages", { languages: availableLangs.map(langBadge).join(" · ") })} · {t("shared.migrate.currentSourceChapters", { count: migrationSourceChapterCount })}</span>
+        <span>{t("shared.migrate.globalSearchLanguages", { languages: availableLangs.map(langBadge).join(" · ") })}{migrationSourceChapterCount > 0 ? ` · ${t("shared.migrate.currentSourceChapters", { count: migrationSourceChapterCount })}` : ""}</span>
       </div>
       <button type="button" onclick={onCancelMigration}>{t("shared.migrate.cancelMigration")}</button>
     </div>

@@ -1979,7 +1979,12 @@
       "bookmarkPartialTitle": "Some bookmarks were left on the original title",
       "bookmarkPartialBody": "Moved {{moved}} bookmarks; {{remaining}} could not be matched for {{title}} and were preserved instead of deleted.",
       "otherSnapshotTitle": "Another migration review is still saved",
-      "otherSnapshotBody": "Open the source group belonging to the saved migration and finish its recovery before starting a different batch. This protects its exact destinations and bookmark snapshots."
+      "otherSnapshotBody": "Open the source group belonging to the saved migration and finish its recovery before starting a different batch. This protects its exact destinations and bookmark snapshots.",
+      "searchGlobally": "Open Global Search",
+      "searchMissingGlobally": "Search missing titles globally",
+      "batchProgress": "Title {{current}} of {{total}}",
+      "skipGlobalTitle": "Skip title",
+      "reviewGlobalMatches": "Review matches"
     }
   },
   "browse": {

@@ -88,3 +88,8 @@ export function migrationSearchScope(identity: {
     identity.sourceEntryId,
   ].map((part) => encodeURIComponent(part)).join(":");
 }
+
+/** A stable snapshot key for each original title in a source-library batch migration. */
+export function batchMigrationSearchScope(sourceId: string, mediaId: string): string {
+  return ["migration-batch", sourceId, mediaId].map(part => encodeURIComponent(part)).join(":");
+}

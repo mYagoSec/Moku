@@ -1,4 +1,5 @@
 import type { Manga, Chapter }                      from '#lib/types/index.ts'
+import type { SourceMigrationDraft } from '#lib/components/extensions/lib/sourceMigrationDraft.ts'
 import type { BookmarkEntry } from '#lib/types/history.ts'
 import type { MangaPrefs } from '#lib/types/settings.ts'
 import { DEFAULT_MANGA_PREFS }                            from '#lib/types/settings.ts'
@@ -54,6 +55,26 @@ export interface MigrationSearchSession {
   resultsScrollTop: number;
   target: { mediaId: string; extensionId: string; sourceEntryId: string; title: string; coverUrl?: string | null } | null;
   sourceChapterCount?: number;
+}
+
+export interface BatchMigrationSearchTitle {
+  id: string;
+  title: string;
+  thumbnailUrl: string;
+  contentType?: string | null;
+}
+
+/** In-memory handoff between source-library batch review and Global Search. */
+export interface BatchMigrationSearchSession {
+  stage: "search" | "return";
+  sourceId: string;
+  sourceName: string;
+  sourceIconUrl: string;
+  packageName: string;
+  contentType?: string | null;
+  manga: BatchMigrationSearchTitle[];
+  currentIndex: number;
+  draft: SourceMigrationDraft;
 }
 
 // Old links and bookmarks name a title as "extension:sourceId"; the server knows its media id.
@@ -114,6 +135,7 @@ class SeriesStore {
   activeChapter       = $state<Chapter | null>(null)
   bookmarks           = $state<BookmarkEntry[]>([])
   migrationSession    = $state<MigrationSearchSession | null>(null)
+  batchMigrationSearchSession = $state<BatchMigrationSearchSession | null>(null)
 
   #resume      = $state<Map<string, ResumePoint>>(new Map())
   #rawChapters = $state<Map<string, Chapter[]>>(new Map())
@@ -355,6 +377,7 @@ class SeriesStore {
     this.previewManga = null
     this.activeChapter = null
     this.migrationSession = null
+    this.batchMigrationSearchSession = null
   }
 
   invalidateChapters(mediaId: string) {

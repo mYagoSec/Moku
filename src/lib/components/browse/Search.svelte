@@ -6,12 +6,17 @@
 import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.ts";
   import { settingsState }      from "#lib/state/settings.svelte.ts";
   import { seriesHref, seriesState } from "#lib/state/series.svelte.ts";
+  import { titleSimilarity } from "#lib/core/titles.ts";
+  import { mergeSourceMigrationCandidates } from "#lib/components/extensions/lib/sourceMigrationCandidates.ts";
+  import { sourceMigrationTaskKey } from "#lib/components/extensions/lib/sourceMigrationDraft.ts";
+  import { baseUrl } from "#lib/server-adapters/tsunagu/gql.ts";
+  import { saveSourceMigrationPersistence } from "#lib/core/persistence/sourceMigration.ts";
   import { toCachedManga, toBrowseManga, toSource, runConcurrent, takeFairSourceTasks, type CachedManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
   import type { Manga, Source } from "#lib/types/index.ts";
   import { normalizeTitle }     from "#lib/core/titles.ts";
   import { POPULAR_SOURCE_BATCH_SIZE, createPopularPageStates, getPopularNextPage, hasPopularPagesRemaining, interleavePopularPreviewResults, interleavePopularResults, recordPopularPageCheckpoint } from "#lib/components/browse/lib/popularPagination.ts";
   import { readPopularResultsSnapshot, savePopularResultsSnapshot, clearPopularResultsSnapshot } from "#lib/components/browse/lib/searchTabSessions.ts";
-  import { clearKeywordSearchSnapshot, migrationSearchScope } from "#lib/components/browse/lib/keywordSearchSession.ts";
+  import { batchMigrationSearchScope, clearKeywordSearchSnapshot, migrationSearchScope } from "#lib/components/browse/lib/keywordSearchSession.ts";
   import { filterEnabledSources, filterSourcesByGlobalLanguages, normalizeGlobalSourceLanguageSettings, orderSourcesByGlobalLanguage } from "#lib/components/browse/lib/sourceParticipation.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
   import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/performance/performanceMetrics.ts";
@@ -38,15 +43,32 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   const migrationSession = $derived(
     seriesState.migrationSession?.mode === "switch" ? seriesState.migrationSession : null
   );
-  const migrationMode = $derived(!!migrationSession && migrationSession.stage !== "confirm");
-  const searchScope = $derived(migrationSession ? migrationSearchScope(migrationSession) : "global");
+  const batchMigrationSession = $derived(
+    seriesState.batchMigrationSearchSession?.stage === "search" ? seriesState.batchMigrationSearchSession : null
+  );
+  const activeBatchTitle = $derived(
+    batchMigrationSession?.manga[batchMigrationSession.currentIndex] ?? null
+  );
+  const migrationMode = $derived(!!batchMigrationSession || (!!migrationSession && migrationSession.stage !== "confirm"));
+  const searchScope = $derived(
+    migrationSession
+      ? migrationSearchScope(migrationSession)
+      : batchMigrationSession && activeBatchTitle
+        ? batchMigrationSearchScope(batchMigrationSession.sourceId, activeBatchTitle.id)
+        : "global"
+  );
   const migrationSourceChapterCount = $derived(
     migrationSession
       ? (migrationSession.sourceChapterCount ?? seriesState.chaptersFor(migrationSession.sourceMediaId).length)
-      : 0
+      : activeBatchTitle
+        ? seriesState.chaptersFor(activeBatchTitle.id).length
+        : 0
   );
+  const migrationSourceTitle = $derived(batchMigrationSession ? activeBatchTitle?.title ?? "" : migrationSession?.query ?? "");
+  const migrationSourceId = $derived(migrationSession?.sourceExtensionId ?? batchMigrationSession?.sourceId ?? null);
 
   function setTab(next: SearchTab) {
+    if (batchMigrationSession && next !== "keyword") return;
     const u = new URL(page.url.href);
     u.searchParams.set("tab", next);
     if (next !== "source") u.searchParams.delete("source");
@@ -73,6 +95,10 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   }
 
   function openKeywordResult(manga: Manga) {
+    if (batchMigrationSession) {
+      void selectBatchMigrationCandidate(manga);
+      return;
+    }
     if (migrationMode && migrationSession && manga.sourceEntryId) {
       const extensionId = manga.extensionId ?? manga.sourceId;
       if (extensionId) {
@@ -92,7 +118,133 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
     void goto(seriesHref(manga), { reset: false });
   }
 
+  function completedBatchTaskKeys(session: NonNullable<typeof seriesState.batchMigrationSearchSession>): string[] {
+    return session.manga.flatMap(item =>
+      session.draft.selectedTargetIds.map(targetId => sourceMigrationTaskKey(item.id, targetId)),
+    );
+  }
+
+  function nextUnreviewedBatchIndex(
+    session: NonNullable<typeof seriesState.batchMigrationSearchSession>,
+    startAt: number,
+  ): number {
+    for (let index = Math.max(0, startAt); index < session.manga.length; index++) {
+      const entry = session.draft.entries.find(item => item.mediaId === session.manga[index].id);
+      if (!entry || (!entry.excluded && !entry.selectedExternalId)) return index;
+    }
+    return session.manga.length;
+  }
+
+  async function persistBatchMigrationDraft(
+    session: NonNullable<typeof seriesState.batchMigrationSearchSession>,
+    draft: NonNullable<typeof seriesState.batchMigrationSearchSession>["draft"],
+  ): Promise<void> {
+    await saveSourceMigrationPersistence(baseUrl(), draft, null);
+  }
+
+  async function returnBatchMigrationToReview() {
+    const session = seriesState.batchMigrationSearchSession;
+    if (!session || session.stage !== "search") return;
+    const draft = {
+      ...session.draft,
+      phase: "review" as const,
+      completedTaskKeys: completedBatchTaskKeys(session),
+    };
+    await persistBatchMigrationDraft(session, draft);
+    seriesState.batchMigrationSearchSession = {
+      ...session,
+      stage: "return",
+      currentIndex: session.manga.length,
+      draft,
+    };
+    await goto("/extensions", { replaceState: true, reset: false });
+  }
+
+  async function advanceBatchMigration(
+    session: NonNullable<typeof seriesState.batchMigrationSearchSession>,
+    draft: NonNullable<typeof seriesState.batchMigrationSearchSession>["draft"],
+    nextIndex: number,
+  ) {
+    const nextSession = {
+      ...session,
+      draft,
+      currentIndex: nextIndex,
+      stage: nextIndex >= session.manga.length ? "return" as const : "search" as const,
+    };
+    await persistBatchMigrationDraft(session, draft);
+    seriesState.batchMigrationSearchSession = nextSession;
+    if (nextSession.stage === "return") {
+      await goto("/extensions", { replaceState: true, reset: false });
+    } else {
+      await goto(`/browse?tab=keyword&q=${encodeURIComponent(nextSession.manga[nextIndex].title)}`, {
+        replaceState: true,
+        reset: false,
+      });
+    }
+  }
+
+  async function skipBatchMigrationTitle() {
+    const session = seriesState.batchMigrationSearchSession;
+    const current = activeBatchTitle;
+    if (!session || session.stage !== "search" || !current) return;
+    const draft = {
+      ...session.draft,
+      phase: "review" as const,
+      completedTaskKeys: completedBatchTaskKeys(session),
+      entries: session.draft.entries.map(entry => entry.mediaId === current.id
+        ? {
+            ...entry,
+            selectedSourceId: null,
+            selectedExternalId: null,
+            manualSelection: false,
+            excluded: true,
+          }
+        : entry),
+    };
+    const nextIndex = nextUnreviewedBatchIndex({ ...session, draft }, session.currentIndex + 1);
+    await advanceBatchMigration(session, draft, nextIndex);
+  }
+
+  async function selectBatchMigrationCandidate(manga: Manga) {
+    const session = seriesState.batchMigrationSearchSession;
+    const current = activeBatchTitle;
+    if (!session || session.stage !== "search" || !current || !manga.sourceEntryId) return;
+    const sourceId = manga.extensionId ?? manga.sourceId;
+    const source = allSources.find(item => item.id === sourceId);
+    if (!source || !session.draft.selectedTargetIds.includes(source.id)) return;
+    const existing = session.draft.entries.find(entry => entry.mediaId === current.id);
+    if (!existing) return;
+
+    const candidate = {
+      manga: { ...manga },
+      similarity: titleSimilarity(current.title, manga.title),
+      source: { ...source },
+    };
+    const options = mergeSourceMigrationCandidates(existing.options, [candidate]);
+    const draft = {
+      ...session.draft,
+      phase: "review" as const,
+      completedTaskKeys: completedBatchTaskKeys(session),
+      entries: session.draft.entries.map(entry => entry.mediaId === current.id
+        ? {
+            ...entry,
+            options,
+            selectedSourceId: source.id,
+            selectedExternalId: manga.sourceEntryId!,
+            manualSelection: true,
+            excluded: false,
+          }
+        : entry),
+    };
+    const nextIndex = nextUnreviewedBatchIndex({ ...session, draft }, session.currentIndex + 1);
+    await advanceBatchMigration(session, draft, nextIndex);
+  }
+
   function cancelMigrationSearch() {
+    if (batchMigrationSession) {
+      void returnBatchMigrationToReview();
+      return;
+    }
     const session = migrationSession;
     if (!session) return;
     seriesState.migrationSession = null;
@@ -135,9 +287,10 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   const allSources = $derived(orderSourcesByGlobalLanguage(
     filterSourcesByGlobalLanguages(
       allSourcesRaw.filter((s) =>
-        (!migrationSession || s.id !== migrationSession.sourceExtensionId) &&
-        (migrationSession?.contentType
-          ? s.contentType === migrationSession.contentType
+        (!migrationSourceId || s.id !== migrationSourceId) &&
+        (!batchMigrationSession || batchMigrationSession.draft.selectedTargetIds.includes(s.id)) &&
+        ((migrationSession?.contentType ?? batchMigrationSession?.contentType)
+          ? s.contentType === (migrationSession?.contentType ?? batchMigrationSession?.contentType)
           : s.contentType !== "ANIME" && (contentTypeFilter === "all" || s.contentType === contentTypeFilter))
       ),
       globalSourceLanguages.enabledExtensionLangs,
@@ -679,13 +832,13 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
         </svg>
         {t("browse.search.tabKeyword")}
       </button>
-      <button class="tab" class:tabActive={urlTab === "tag"} onclick={() => setTab("tag")}>
+      <button class="tab" class:tabActive={urlTab === "tag"} onclick={() => setTab("tag")} disabled={!!batchMigrationSession}>
         <svg width="11" height="11" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
           <path d="M224,104H200l8-48a8,8,0,0,0-15.79-2.67L183.79,104H136l8-48a8,8,0,0,0-15.79-2.67L119.79,104H72a8,8,0,0,0,0,16h45.33L105.6,200H56a8,8,0,0,0,0,16H103l-8,48a8,8,0,0,0,15.79,2.67L119.21,216H168l-8,48a8,8,0,0,0,15.79,2.67L184.21,216H232a8,8,0,0,0,0-16H186.67l11.73-80H224a8,8,0,0,0,0-16Zm-69.33,96H101.6L113.33,120h53.07Z"/>
         </svg>
         {t("browse.search.tabTags")}
       </button>
-      <button class="tab" class:tabActive={urlTab === "source"} onclick={() => setTab("source")}>
+      <button class="tab" class:tabActive={urlTab === "source"} onclick={() => setTab("source")} disabled={!!batchMigrationSession}>
         <svg width="11" height="11" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
           <path d="M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128ZM40,72H216a8,8,0,0,0,0-16H40a8,8,0,0,0,0,16ZM216,184H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Z"/>
         </svg>
@@ -694,7 +847,21 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
     </div>
   </div>
 
+  {#if batchMigrationSession && activeBatchTitle}
+    <div class="batch-migration-toolbar" role="status">
+      <div class="batch-migration-copy">
+        <strong>{t("shared.migrate.searchingForMigration", { title: activeBatchTitle.title })}</strong>
+        <span>{t("extensions.migrate.batchProgress", { current: batchMigrationSession.currentIndex + 1, total: batchMigrationSession.manga.length })}</span>
+      </div>
+      <div class="batch-migration-actions">
+        <button type="button" onclick={skipBatchMigrationTitle}>{t("extensions.migrate.skipGlobalTitle")}</button>
+        <button type="button" class="batch-migration-review" onclick={returnBatchMigrationToReview}>{t("extensions.migrate.reviewGlobalMatches")}</button>
+      </div>
+    </div>
+  {/if}
+
   {#if urlTab === "keyword"}
+    {#key searchScope}
     <KeywordTab
       {allSources}
       {availableLangs}
@@ -713,12 +880,13 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
       onPreview={(m) => { seriesState.previewManga = m }}
       searchScope={searchScope}
       migrationMode={migrationMode}
-      migrationSourceTitle={migrationSession?.query ?? ""}
+      {migrationSourceTitle}
       migrationSourceChapterCount={migrationSourceChapterCount}
       onCancelMigration={cancelMigrationSearch}
       onOpenDetail={openKeywordResult}
       onOpenSource={openSourceSearch}
     />
+    {/key}
   {:else if urlTab === "tag"}
     <TagTab
       {allSources}
@@ -754,6 +922,15 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   .tab-slide-indicator { position: absolute; top: 2px; bottom: 2px; left: 0; border-radius: var(--radius-sm); background: var(--accent-muted); border: 1px solid var(--accent-dim); pointer-events: none; z-index: 0; transition: transform 0.22s cubic-bezier(0.16,1,0.3,1), width 0.22s cubic-bezier(0.16,1,0.3,1); }
   .tab { position: relative; z-index: 1; display: flex; align-items: center; gap: 5px; font-family: var(--font-ui); font-size: var(--text-2xs); letter-spacing: var(--tracking-wide); text-transform: uppercase; padding: 4px 10px; border-radius: var(--radius-sm); color: var(--text-faint); white-space: nowrap; transition: background var(--t-base), color var(--t-base); cursor: pointer; border: 1px solid transparent; }
   .tab:hover { color: var(--text-muted); }
+  .tab:disabled { opacity: 0.42; cursor: not-allowed; }
+  .batch-migration-toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: 9px var(--sp-6); border-bottom: 1px solid var(--border-dim); background: var(--bg-raised); flex-shrink: 0; }
+  .batch-migration-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .batch-migration-copy strong { color: var(--text-primary); font-size: var(--text-xs); font-weight: var(--weight-semibold); }
+  .batch-migration-copy span { color: var(--text-muted); font-size: var(--text-2xs); }
+  .batch-migration-actions { display: flex; gap: var(--sp-2); flex-shrink: 0; }
+  .batch-migration-actions button { padding: 5px 9px; border-radius: var(--radius-md); border: 1px solid var(--border-dim); background: var(--bg-overlay); color: var(--text-muted); font: inherit; font-size: var(--text-2xs); cursor: pointer; }
+  .batch-migration-actions button:hover { color: var(--text-primary); border-color: var(--border-strong); }
+  .batch-migration-actions .batch-migration-review { color: var(--accent-fg); border-color: var(--accent-dim); background: var(--accent-muted); }
   .tabActive { color: var(--accent-fg); background: var(--accent-muted); border-color: var(--accent-dim); }
   .tabs-anims .tabActive { background: transparent; border-color: transparent; }
   .tabActive:hover { color: var(--accent-fg); }

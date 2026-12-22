@@ -30,10 +30,11 @@
     initialJobResume?: SourceMigrationJobResume | null;
     blockedByOtherSnapshot?: boolean;
     onPersistState: (draft: SourceMigrationDraft | null, jobResume: SourceMigrationJobResume | null) => void | Promise<void>;
+    onOpenGlobalSearch?: (draft: SourceMigrationDraft) => void | Promise<void>;
     onClose:       (draft: SourceMigrationDraft | null, jobResume: SourceMigrationJobResume | null) => void;
     onDone:        () => void;
   }
-  let { sourceId, sourceName, sourceIconUrl, contentType = null, manga, initialDraft = null, initialJobResume = null, blockedByOtherSnapshot = false, onPersistState, onClose, onDone }: Props = $props();
+  let { sourceId, sourceName, sourceIconUrl, contentType = null, manga, initialDraft = null, initialJobResume = null, blockedByOtherSnapshot = false, onPersistState, onOpenGlobalSearch, onClose, onDone }: Props = $props();
   const originalSourceId = initialJobResume?.sourceId ?? sourceId;
   const originalSourceName = initialJobResume?.originSourceName ?? sourceName;
   const originalSourceIconUrl = initialJobResume?.originSourceIconUrl ?? sourceIconUrl;
@@ -315,6 +316,41 @@
       ? selectedTargetIds.filter(id => !visibleIds.includes(id))
       : [...new Set([...selectedTargetIds, ...visibleIds])];
     schedulePersistence();
+  }
+
+  async function openGlobalSearch(targets: Source[] = selectedSources) {
+    const uniqueTargets = [...new Map(targets.map(source => [source.id, source])).values()];
+    if (!uniqueTargets.length || blockedByOtherSnapshot || resumeConflict || interruptedJob || reviewDraftForJob) return;
+    const currentDraft = buildDraft();
+    if (!currentDraft) return;
+
+    const targetIds = uniqueTargets.map(source => source.id);
+    const savedByMediaId = new Map(currentDraft.entries.map(entry => [entry.mediaId, entry]));
+    const draft: SourceMigrationDraft = {
+      ...currentDraft,
+      phase: "review",
+      selectedTargetIds: targetIds,
+      // Global Search chooses one candidate at a time. Completing this matrix
+      // prevents the restored review modal from repeating the old batch fan-out.
+      completedTaskKeys: manga.flatMap(item => targetIds.map(targetId => sourceMigrationTaskKey(item.id, targetId))),
+      entries: manga.map(item => savedByMediaId.get(item.id) ?? ({
+        mediaId: item.id,
+        options: [],
+        selectedSourceId: null,
+        selectedExternalId: null,
+        manualSelection: false,
+        excluded: false,
+      })),
+    };
+
+    await Promise.resolve(onPersistState(draft, null));
+    if (onOpenGlobalSearch) await onOpenGlobalSearch(draft);
+    else await startSearch(uniqueTargets, currentDraft);
+  }
+
+  async function searchMissingGlobally() {
+    if (!entries.some(entry => entry.status === "no-match" && !entry.excluded)) return;
+    await openGlobalSearch(targetSources.length ? targetSources : selectedSources);
   }
 
   async function startSearch(targets: Source[], draft: SourceMigrationDraft | null = null) {
@@ -979,8 +1015,8 @@
           </div>
           <div class="source-picker-actions">
             <span>{t("extensions.migrate.selectedSources", { count: selectedSources.length })}</span>
-            <button class="migrate-btn" type="button" onclick={() => startSearch(selectedSources)} disabled={selectedSources.length === 0}>
-              <MagnifyingGlass size={13} weight="bold" /> {t("extensions.migrate.searchSelectedSources")}
+            <button class="migrate-btn" type="button" onclick={() => openGlobalSearch(selectedSources)} disabled={selectedSources.length === 0 || blockedByOtherSnapshot}>
+              <MagnifyingGlass size={13} weight="bold" /> {t("extensions.migrate.searchGlobally")}
             </button>
           </div>
         {/if}
@@ -1151,6 +1187,9 @@
         {#if phase === "review" && searchProgress.done === searchProgress.total}
           <div class="review-actions">
             <button class="back-btn" onclick={changeTargetSources}>{t("extensions.migrate.changeSource")}</button>
+            {#if entries.some(entry => entry.status === "no-match" && !entry.excluded) && !interruptedJob && !reviewDraftForJob}
+              <button class="back-btn" onclick={searchMissingGlobally}>{t("extensions.migrate.searchMissingGlobally")}</button>
+            {/if}
             <button class="migrate-btn" onclick={startMigration} disabled={blockedByOtherSnapshot || resumeConflict || (interruptedJob ? activeReviewedItems.length === 0 : foundCount === 0)}>
               <Swap size={13} weight="bold" />
               {interruptedJob

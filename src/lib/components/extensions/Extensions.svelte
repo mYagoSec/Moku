@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
+  import { page } from "$app/state";
   import { CircleNotch, X, Check, HardDrives, FileArrowUp } from "phosphor-svelte";
   import { tsunagu } from "#lib/server-adapters/tsunagu/index.ts";
   import { platformService } from "#lib/platform-service/index.ts";
@@ -15,6 +16,7 @@
   import { sourceErrorInfo } from "#lib/core/sourceErrors.ts";
   import type { ExtensionHealthRecord } from "#lib/types/settings.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
+  import { seriesState } from "#lib/state/series.svelte.ts";
   import ExtensionFilters       from "#lib/components/extensions/ExtensionFilters.svelte";
   import ExtensionCard          from "#lib/components/extensions/ExtensionCard.svelte";
   import ExtensionSettingsPanel from "#lib/components/extensions/panels/ExtensionSettingsPanel.svelte";
@@ -631,6 +633,16 @@
   });
 
   function focusOnMount(node: HTMLElement) { node.focus(); }
+
+  $effect(() => {
+    const session = seriesState.batchMigrationSearchSession;
+    if (page.url.pathname !== "/extensions" || session?.stage !== "return" || loading || libraryTarget) return;
+    libraryTarget = {
+      pkgName: session.packageName,
+      extensionName: session.sourceName || session.packageName,
+      iconUrl: session.sourceIconUrl || "",
+    };
+  });
 </script>
 
 {#if libraryTarget}

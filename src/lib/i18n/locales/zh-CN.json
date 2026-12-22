@@ -440,7 +440,12 @@
       "titlesInLibrary_one": "书库中有 {{count}} 部作品",
       "titlesInLibrary_other": "书库中有 {{count}} 部作品",
       "toastBody": "已迁移 {{migrated}} 部，{{failed}} 部失败",
-      "toastComplete": "迁移完成"
+      "toastComplete": "迁移完成",
+      "searchGlobally": "打开全局搜索",
+      "searchMissingGlobally": "全局搜索未匹配作品",
+      "batchProgress": "第 {{current}} / {{total}} 部",
+      "skipGlobalTitle": "跳过作品",
+      "reviewGlobalMatches": "检查匹配结果"
     },
     "repos": {
       "alreadyAdded": "仓库已存在",

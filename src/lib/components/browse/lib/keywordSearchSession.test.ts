@@ -1,6 +1,7 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  batchMigrationSearchScope,
   clearKeywordSearchSnapshot,
   migrationSearchScope,
   readKeywordSearchSnapshot,
@@ -57,6 +58,14 @@ test("restores loaded pages, filters and scroll for the same query and scope", (
 });
 
 test("normal and migration searches keep independent snapshots for the same query", () => {
+test("batch migration searches isolate snapshots by source and original title", () => {
+  const first = batchMigrationSearchScope("source-a", "media-1");
+  assert.ok(first.startsWith("migration-batch:"));
+  assert.notEqual(first, batchMigrationSearchScope("source-a", "media-2"));
+  assert.notEqual(first, batchMigrationSearchScope("source-b", "media-1"));
+});
+
+
   const migrationScope = migrationSearchScope({
     sourceMediaId: "media-1",
     sourceExtensionId: "ext:1",

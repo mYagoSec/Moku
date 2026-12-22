@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ArrowLeft, MagnifyingGlass, GearSix, Swap, Funnel, Check, CircleNotch, UploadSimple, PencilSimple, Trash, Plus } from "phosphor-svelte";
+  import { goto } from "$app/navigation";
   import { pressOnKey } from "#lib/core/ui/pressable.ts";
   import Thumbnail           from "#lib/components/shared/manga/Thumbnail.svelte";
   import { resolvedCover }   from "#lib/core/cover/coverResolver.ts";
@@ -326,6 +327,58 @@
     };
   }
 
+  async function openGlobalMigrationSearch(draft: SourceMigrationDraft) {
+    const target = migrateTarget;
+    if (!target || !draft.selectedTargetIds.length) return;
+    const manga = target.manga.map(item => ({
+      id: item.id,
+      title: item.title,
+      thumbnailUrl: item.thumbnailUrl ?? "",
+      contentType: item.contentType ?? target.contentType,
+    }));
+    const savedById = new Map(draft.entries.map(entry => [entry.mediaId, entry]));
+    const index = manga.findIndex(item => {
+      const entry = savedById.get(item.id);
+      return !!entry && !entry.excluded && !entry.selectedExternalId;
+    });
+    const currentIndex = index < 0 ? manga.length : index;
+    const session = {
+      stage: currentIndex >= manga.length ? "return" as const : "search" as const,
+      sourceId: target.sourceId,
+      sourceName: target.sourceName,
+      sourceIconUrl: target.iconUrl,
+      packageName: pkgName,
+      contentType: target.contentType,
+      manga,
+      currentIndex,
+      draft,
+    };
+    seriesState.batchMigrationSearchSession = session;
+    if (session.stage === "return") {
+      await goto("/extensions", { replaceState: true, reset: false });
+      return;
+    }
+    await goto(`/browse?tab=keyword&q=${encodeURIComponent(manga[currentIndex].title)}`, { reset: false });
+  }
+
+  let autoOpeningBatchMigration = false;
+  $effect(() => {
+    const session = seriesState.batchMigrationSearchSession;
+    if (!session || session.stage !== "return" || session.packageName !== pkgName ||
+      loading || migrateTarget || autoOpeningBatchMigration) return;
+    const group = groups.find(item => item.sourceId === session.sourceId);
+    if (!group) return;
+    autoOpeningBatchMigration = true;
+    void openMigrate(group).then(() => {
+      if (seriesState.batchMigrationSearchSession === session) {
+        seriesState.batchMigrationSearchSession = null;
+      }
+    }).catch(error => {
+      autoOpeningBatchMigration = false;
+      console.error("Could not reopen source migration review", error);
+    });
+  });
+
   $effect(() => {
     if (!filterOpen) return;
     function onOutside(e: MouseEvent) {
@@ -613,6 +666,7 @@
     initialJobResume={migrateTarget.blockedByOtherSnapshot ? null : (sourceMigrationResumeGroupMediaIds(migrateJobResume, migrateTarget.sourceId, migrateTarget.manga.map(item => item.id)) ? migrateJobResume : null)}
     blockedByOtherSnapshot={migrateTarget.blockedByOtherSnapshot}
     onPersistState={(draft, jobResume) => persistMigrationStateForTarget(migrateTarget!.sourceId, migrateTarget!.manga.map(item => item.id), draft, jobResume)}
+    onOpenGlobalSearch={openGlobalMigrationSearch}
     onClose={(draft, jobResume) => { void persistMigrationStateForTarget(migrateTarget!.sourceId, migrateTarget!.manga.map(item => item.id), draft, jobResume); migrateTarget = null; }}
     onDone={() => { migrateTarget = null; load(); }}
   />
