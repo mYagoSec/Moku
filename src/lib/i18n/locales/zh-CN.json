@@ -444,7 +444,7 @@
       "searchGlobally": "打开全局搜索",
       "searchMissingGlobally": "全局搜索未匹配作品",
       "batchProgress": "第 {{current}} / {{total}} 部",
-      "skipGlobalTitle": "跳过作品",
+      "skipGlobalTitle": "暂时跳过",
       "reviewGlobalMatches": "检查匹配结果"
     },
     "repos": {

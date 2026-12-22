@@ -57,15 +57,7 @@ test("restores loaded pages, filters and scroll for the same query and scope", (
   assert.equal(restored.scrollTop, 742);
 });
 
-test("normal and migration searches keep independent snapshots for the same query", () => {
-test("batch migration searches isolate snapshots by source and original title", () => {
-  const first = batchMigrationSearchScope("source-a", "media-1");
-  assert.ok(first.startsWith("migration-batch:"));
-  assert.notEqual(first, batchMigrationSearchScope("source-a", "media-2"));
-  assert.notEqual(first, batchMigrationSearchScope("source-b", "media-1"));
-});
-
-
+test("normal and individual migration searches keep independent snapshots", () => {
   const migrationScope = migrationSearchScope({
     sourceMediaId: "media-1",
     sourceExtensionId: "ext:1",
@@ -82,6 +74,13 @@ test("batch migration searches isolate snapshots by source and original title", 
   clearKeywordSearchSnapshot(migrationScope);
   assert.equal(readKeywordSearchSnapshot("Naruto", migrationScope), null);
   assert.equal(readKeywordSearchSnapshot("Naruto", "global")?.results[0].source.id, "normal-source");
+});
+
+test("batch migration searches isolate snapshots by source and original title", () => {
+  const first = batchMigrationSearchScope("source-a", "media-1");
+  assert.ok(first.startsWith("migration-batch:"));
+  assert.notEqual(first, batchMigrationSearchScope("source-a", "media-2"));
+  assert.notEqual(first, batchMigrationSearchScope("source-b", "media-1"));
 });
 
 test("returns defensive copies so a remounted tab cannot mutate the saved snapshot", () => {

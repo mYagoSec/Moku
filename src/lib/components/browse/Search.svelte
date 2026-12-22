@@ -8,8 +8,12 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   import { seriesHref, seriesState } from "#lib/state/series.svelte.ts";
   import { titleSimilarity } from "#lib/core/titles.ts";
   import { mergeSourceMigrationCandidates } from "#lib/components/extensions/lib/sourceMigrationCandidates.ts";
-  import { sourceMigrationTaskKey } from "#lib/components/extensions/lib/sourceMigrationDraft.ts";
-  import { baseUrl } from "#lib/server-adapters/tsunagu/gql.ts";
+  import {
+    completeBatchMigrationTaskKeys,
+    markBatchMigrationSkipped,
+    nextBatchMigrationIndex,
+  } from "#lib/components/extensions/lib/batchMigrationSearch.ts";
+    import { baseUrl } from "#lib/server-adapters/tsunagu/gql.ts";
   import { saveSourceMigrationPersistence } from "#lib/core/persistence/sourceMigration.ts";
   import { toCachedManga, toBrowseManga, toSource, runConcurrent, takeFairSourceTasks, type CachedManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
   import type { Manga, Source } from "#lib/types/index.ts";
@@ -118,23 +122,6 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
     void goto(seriesHref(manga), { reset: false });
   }
 
-  function completedBatchTaskKeys(session: NonNullable<typeof seriesState.batchMigrationSearchSession>): string[] {
-    return session.manga.flatMap(item =>
-      session.draft.selectedTargetIds.map(targetId => sourceMigrationTaskKey(item.id, targetId)),
-    );
-  }
-
-  function nextUnreviewedBatchIndex(
-    session: NonNullable<typeof seriesState.batchMigrationSearchSession>,
-    startAt: number,
-  ): number {
-    for (let index = Math.max(0, startAt); index < session.manga.length; index++) {
-      const entry = session.draft.entries.find(item => item.mediaId === session.manga[index].id);
-      if (!entry || (!entry.excluded && !entry.selectedExternalId)) return index;
-    }
-    return session.manga.length;
-  }
-
   async function persistBatchMigrationDraft(
     draft: NonNullable<typeof seriesState.batchMigrationSearchSession>["draft"],
   ): Promise<void> {
@@ -147,7 +134,10 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
     const draft = {
       ...session.draft,
       phase: "review" as const,
-      completedTaskKeys: completedBatchTaskKeys(session),
+      completedTaskKeys: completeBatchMigrationTaskKeys(
+        session.manga.map(item => item.id),
+        session.draft.selectedTargetIds,
+      ),
     };
     await persistBatchMigrationDraft(draft);
     seriesState.batchMigrationSearchSession = {
@@ -187,20 +177,17 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
     const current = activeBatchTitle;
     if (!session || session.stage !== "search" || !current) return;
     const draft = {
-      ...session.draft,
-      phase: "review" as const,
-      completedTaskKeys: completedBatchTaskKeys(session),
-      entries: session.draft.entries.map(entry => entry.mediaId === current.id
-        ? {
-            ...entry,
-            selectedSourceId: null,
-            selectedExternalId: null,
-            manualSelection: false,
-            excluded: true,
-          }
-        : entry),
+      ...markBatchMigrationSkipped(session.draft, current.id),
+      completedTaskKeys: completeBatchMigrationTaskKeys(
+        session.manga.map(item => item.id),
+        session.draft.selectedTargetIds,
+      ),
     };
-    const nextIndex = nextUnreviewedBatchIndex({ ...session, draft }, session.currentIndex + 1);
+    const nextIndex = nextBatchMigrationIndex(
+      session.manga.map(item => item.id),
+      draft,
+      session.currentIndex + 1,
+    );
     await advanceBatchMigration(session, draft, nextIndex);
   }
 
@@ -223,7 +210,10 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
     const draft = {
       ...session.draft,
       phase: "review" as const,
-      completedTaskKeys: completedBatchTaskKeys(session),
+      completedTaskKeys: completeBatchMigrationTaskKeys(
+        session.manga.map(item => item.id),
+        session.draft.selectedTargetIds,
+      ),
       entries: session.draft.entries.map(entry => entry.mediaId === current.id
         ? {
             ...entry,
@@ -235,7 +225,11 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
           }
         : entry),
     };
-    const nextIndex = nextUnreviewedBatchIndex({ ...session, draft }, session.currentIndex + 1);
+    const nextIndex = nextBatchMigrationIndex(
+      session.manga.map(item => item.id),
+      draft,
+      session.currentIndex + 1,
+    );
     await advanceBatchMigration(session, draft, nextIndex);
   }
 

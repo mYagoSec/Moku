@@ -1983,7 +1983,7 @@
       "searchGlobally": "Open Global Search",
       "searchMissingGlobally": "Search missing titles globally",
       "batchProgress": "Title {{current}} of {{total}}",
-      "skipGlobalTitle": "Skip title",
+      "skipGlobalTitle": "Skip for now",
       "reviewGlobalMatches": "Review matches"
     }
   },
