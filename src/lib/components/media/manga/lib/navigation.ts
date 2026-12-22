@@ -1,4 +1,5 @@
 import { readerState } from "#lib/state/mangaReader.svelte.ts";
+import { resolveStripSeekIndex } from "./seekActivation.ts";
 import { withServerAuth } from "#lib/core/net/serverFetch.ts";
 import type { Chapter } from "#lib/types/index.ts";
 
@@ -163,15 +164,8 @@ export function jumpToPage(
 ) {
   if (style === "longstrip") {
     if (!scrollToFlatIndex || !chunks.length) return;
-    let offset = 0;
-    for (const chunk of chunks) {
-      if (chunk.chapterId === activeChapterId) {
-        scrollToFlatIndex(offset + Math.max(0, page - 1));
-        return;
-      }
-      offset += chunk.urls.length;
-    }
-    scrollToFlatIndex(Math.max(0, page - 1));
+    const targetIndex = resolveStripSeekIndex(page, activeChapterId, chunks);
+    if (targetIndex !== null) scrollToFlatIndex(targetIndex);
     return;
   }
   if (style === "double" && readerState.pageGroups.length) {

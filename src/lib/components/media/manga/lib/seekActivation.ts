@@ -64,3 +64,22 @@ export function resolveSeekSlotTarget(
   const page = pageGroups[slot - 1]?.[0];
   return Number.isInteger(page) && page > 0 ? page : null;
 }
+
+
+/** Resolve a Long Strip page only inside the exact chapter currently under the read line. */
+export function resolveStripSeekIndex(
+  page: number,
+  activeChapterId: string,
+  chunks: readonly { chapterId: string; urls: readonly string[] }[],
+): number | null {
+  if (!Number.isInteger(page) || page < 1 || !activeChapterId) return null;
+
+  let offset = 0;
+  for (const chunk of chunks) {
+    if (chunk.chapterId === activeChapterId) {
+      return page <= chunk.urls.length ? offset + page - 1 : null;
+    }
+    offset += chunk.urls.length;
+  }
+  return null;
+}

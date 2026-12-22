@@ -127,3 +127,32 @@ test("Double mode does not fall back to treating an unavailable slot as a physic
   assert.equal(resolveSeekSlotTarget("double", 0, [[1]]), null);
   assert.equal(resolveSeekSlotTarget("double", 1.5, [[1]]), null);
 });
+
+
+test("Long Strip seek resolves the local page inside the exact visible chapter", () => {
+  const chunks = [
+    { chapterId: "chapter-a", urls: ["a1", "a2", "a3"] },
+    { chapterId: "chapter-b", urls: ["b1", "b2"] },
+    { chapterId: "chapter-c", urls: ["c1", "c2", "c3", "c4"] },
+  ];
+
+  assert.equal(resolveStripSeekIndex(1, "chapter-a", chunks), 0);
+  assert.equal(resolveStripSeekIndex(3, "chapter-a", chunks), 2);
+  assert.equal(resolveStripSeekIndex(1, "chapter-b", chunks), 3);
+  assert.equal(resolveStripSeekIndex(2, "chapter-b", chunks), 4);
+  assert.equal(resolveStripSeekIndex(4, "chapter-c", chunks), 8);
+});
+
+test("Long Strip seek refuses to guess the first chapter when the active chapter is absent", () => {
+  const chunks = [
+    { chapterId: "chapter-a", urls: ["a1", "a2"] },
+    { chapterId: "chapter-c", urls: ["c1", "c2"] },
+  ];
+
+  assert.equal(resolveStripSeekIndex(1, "chapter-b", chunks), null);
+  assert.equal(resolveStripSeekIndex(1, "", chunks), null);
+  assert.equal(resolveStripSeekIndex(0, "chapter-a", chunks), null);
+  assert.equal(resolveStripSeekIndex(1.5, "chapter-a", chunks), null);
+  assert.equal(resolveStripSeekIndex(3, "chapter-a", chunks), null);
+  assert.equal(resolveStripSeekIndex(1, "chapter-c", chunks), 2);
+});
