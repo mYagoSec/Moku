@@ -1451,3 +1451,16 @@ Implementado e validado por CI; validação manual agregada no Windows pendente.
 - Sete testes unitários cobrem limites de janela, clamp nas extremidades, entradas inválidas, prioridade da direção de leitura e independência do primeiro capítulo. Moku Action `51122887201`: **success integral** em Svelte/TypeScript, i18n, testes e build de produção.
 - Ainda é necessário validar na prática no Windows/WebView2 se os flashes/áreas pretas ao alcançar o próximo capítulo diminuíram, observando também CPU/RAM e se o buffer permanece fluido em rolagem rápida. Não afirmar resolvido antes dessa rodada.
 - Este trabalho não corrige nem encerra os P0 de seleção do capítulo 13/36 e do seek da barra (20/33, 28 e 34/46); permanecem independentes. Sem Setup nesta etapa, sem alteração de dados Suwayomi ou banco do usuário.
+
+
+## 47. Leitor — instrumentar seeks e seleção do capítulo sem expor dados da biblioteca (22/12/2026)
+
+**Implementado no Moku; CI integral aprovado; P0 continua aguardando reprodução no Windows.**
+
+- Commit Moku 5031ad1a1e4424dcb26c3894745b3aed6b5312f7 adiciona eventos locais para seeks de barra: layout, input/pointerType, RTL/offset, slot pressionado, slot no pointerup, hover, slot escolhido, página física/índice Long Strip alvo, página anterior/posterior, totais, estado de loading/contexto e outcome. Nenhuma ID de obra/capítulo, título ou URL entra no evento.
+- Chapter Picker registra o índice visível (lista filtrada), índice na lista canônica, item atual, total, chapterNumber e sourceOrder; isso isola se o capítulo errado foi realmente enviado ao método openReader ou se a diferença ocorre depois da seleção.
+- A fila é somente em memória e limitada aos 120 últimos eventos. Copy Measurements inclui a fila e continua habilitado quando só existem eventos do leitor; Clear Measurements apaga tudo. Export schema geral passa a 2; o relatório separado de timings de extensões continua schema 1.
+- O guard reconhece click gerado por mouse/toque via pointerType também quando detail=0, mantendo click de teclado detail zero. Teste de privacidade e limite passou.
+- A primeira Action 51194587358 falhou por expectativa de schema do relatório de extensões alterada em conjunto; a correção está no commit 6d948886cfada83373e427113a17c6554384f0d3. Action final 51194834378: success integral, com Svelte/TypeScript, i18n, testes (fail 0) e build de produção.
+- Próximo teste manual no Moku Test: capturar uma sessão com o relatório Copy Measurements, reproduzindo os alvos 20/33, 28 e 34/46, cliques e arrastes, Single/Double, RTL, offset, zoom e seleção do capítulo 13/36. Comparar releaseSlot, selectedSlot, targetPage, pageAfter e os índices da seleção. Não enviar o log bruto.
+- O P0 não está encerrado: sem reprodução no Windows não se deve alterar a matemática de mapeamento às cegas nem declarar a seleção corrigida. Sem Setup, sem mudança do backend, sem alterações do banco ou da biblioteca original Suwayomi.
