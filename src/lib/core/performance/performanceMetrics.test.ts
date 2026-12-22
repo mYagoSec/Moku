@@ -337,6 +337,81 @@ test("retains safe list-query failure timing when no repositories could be liste
 });
 
 
+
+
+test("exports only allowlisted SQLite, Library and GraphQL timing fields", () => {
+  const reportText = buildBackendPerformanceReport([
+    "2026/12/21 sqlite_tx_perf subsystem=mokusync operation=compact status=success mutex_wait_ms=0 begin_ms=0 body_ms=19191 commit_ms=72 total_ms=19264",
+    "sqlite_tx_perf subsystem=sync operation=syncSourceChapters status=begin_error mutex_wait_ms=0 begin_ms=5000 body_ms=0 commit_ms=0 total_ms=5000 source_id=123456",
+    "sqlite_tx_perf subsystem=titles operation=ForSources status=success mutex_wait_ms=10 begin_ms=20 body_ms=30 commit_ms=40 total_ms=100",
+    "sqlite_tx_perf subsystem=private_table operation=private status=success mutex_wait_ms=0 begin_ms=0 body_ms=0 commit_ms=0 total_ms=0",
+    "sqlite_capture_batch_perf rows=128 ops=64 duration_ms=101 status=success",
+    "sqlite_capture_batch_perf rows=129 ops=64 duration_ms=101 status=success",
+    "library_sql_perf status=success total_ms=17989 count_ms=945 id_page_ms=0 hydrate_ms=17041 total=455 selected=455 returned=455 offset=0 limit=500 sort=added_at filters=1",
+    "library_sql_perf status=success total_ms=12 count_ms=2 id_page_ms=1 hydrate_ms=9 total=455 selected=48 returned=48 offset=0 limit=48 sort=added_at filters=1 title=private",
+    "library_sql_perf status=success total_ms=12 count_ms=2 id_page_ms=1 hydrate_ms=9 total=455 selected=48 returned=48 offset=0 limit=48 sort=private filters=1",
+    "graphql_loader_perf operation=Library loader=LibraryChapterMetricsByMedia keys=455 status=success duration_ms=75",
+    "graphql_loader_perf operation=Library loader=privateSource keys=455 status=success duration_ms=75",
+    "graphql_operation_perf operation=Library duration_ms=18000 status=success errors=0 db_open=16 db_in_use=2 db_idle=14 db_wait_count_window=1 db_wait_ms_window=800",
+    "graphql_operation_perf operation=PrivateTitle duration_ms=18000 status=success errors=0 db_open=16 db_in_use=2 db_idle=14 db_wait_count_window=1 db_wait_ms_window=800",
+    "ordinary backend output sqlite_tx_perf operation=compact",
+  ], "2026-12-22T00:00:00.000Z");
+
+  assert.ok(reportText);
+  const report = JSON.parse(reportText);
+  assert.equal(report.schemaVersion, 2);
+  assert.equal(report.source, "Tsunagu backend performance timings");
+  assert.equal(report.generatedAt, "2026-12-22T00:00:00.000Z");
+  assert.equal(report.eventCount, 8);
+  assert.deepEqual(report.sqliteTransactionEntries, [
+    {
+      subsystem: "mokusync", operation: "compact", status: "success",
+      mutexWaitMs: 0, beginMs: 0, bodyMs: 19191, commitMs: 72, totalMs: 19264,
+    },
+    {
+      subsystem: "sync", operation: "syncSourceChapters", status: "begin_error",
+      mutexWaitMs: 0, beginMs: 5000, bodyMs: 0, commitMs: 0, totalMs: 5000,
+    },
+    {
+      subsystem: "titles", operation: "ForSources", status: "success",
+      mutexWaitMs: 10, beginMs: 20, bodyMs: 30, commitMs: 40, totalMs: 100,
+    },
+  ]);
+  assert.deepEqual(report.sqliteCaptureBatchEntries, [
+    { rows: 128, ops: 64, durationMs: 101, status: "success" },
+  ]);
+  assert.deepEqual(report.libraryQueryEntries, [
+    {
+      status: "success", totalMs: 17989, countMs: 945, idPageMs: 0, hydrateMs: 17041,
+      total: 455, selected: 455, returned: 455, offset: 0, limit: 500, sort: "added_at", filters: 1,
+    },
+    {
+      status: "success", totalMs: 12, countMs: 2, idPageMs: 1, hydrateMs: 9,
+      total: 455, selected: 48, returned: 48, offset: 0, limit: 48, sort: "added_at", filters: 1,
+    },
+  ]);
+  assert.deepEqual(report.graphqlLoaderEntries, [
+    { operation: "Library", loader: "LibraryChapterMetricsByMedia", keys: 455, status: "success", durationMs: 75 },
+  ]);
+  assert.deepEqual(report.graphqlOperationEntries, [
+    {
+      operation: "Library", durationMs: 18000, status: "success", errors: 0,
+      dbOpen: 16, dbInUse: 2, dbIdle: 14, dbWaitCountWindow: 1, dbWaitMsWindow: 800,
+    },
+  ]);
+  assert.equal(reportText.includes("source_id"), false);
+  assert.equal(reportText.includes("123456"), false);
+  assert.equal(reportText.includes("private"), false);
+  assert.equal(reportText.includes("title="), false);
+  assert.equal(reportText.includes("ordinary backend output"), false);
+  assert.equal(reportText.includes("2026/12/21"), false);
+
+  assert.equal(isBackendPerformanceEvent("library_sql_perf status=success total_ms=12 count_ms=2 id_page_ms=1 hydrate_ms=9 total=455 selected=48 returned=48 offset=0 limit=48 sort=added_at filters=1"), true);
+  assert.equal(isBackendPerformanceEvent("sqlite_tx_perf subsystem=mokusync operation=compact status=success mutex_wait_ms=0 begin_ms=0 body_ms=1 commit_ms=0 total_ms=1"), true);
+  assert.equal(isBackendPerformanceEvent("graphql_loader_perf operation=Library loader=LibraryChapterMetricsByMedia keys=12 status=success duration_ms=2"), true);
+  assert.equal(isBackendPerformanceEvent("graphql_operation_perf operation=Library duration_ms=2 status=success errors=0 db_open=1 db_in_use=0 db_idle=1 db_wait_count_window=0 db_wait_ms_window=0"), true);
+});
+
 test("adds only safe GraphQL field paths to generic failure categories", () => {
   const mediaError = Object.assign(new Error("private title, source URL and server message"), {
     name: "GraphQLError",

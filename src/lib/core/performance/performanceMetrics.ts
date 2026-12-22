@@ -454,14 +454,190 @@ function parseRepositorySyncPerformanceEvent(line: string): RepositorySyncPerfor
   return { operation: "repository_sync", stage, durationMs, count, failures, status, concurrency };
 }
 
-/** True only for one of the explicitly supported, sanitized backend timing events. */
+interface SQLiteTransactionPerformanceEntry {
+  subsystem: "mokusync" | "sync" | "titles";
+  operation: "capture" | "compact" | "apply" | "syncSourceChapters" | "ForSources";
+  status: "success" | "begin_error" | "lock_error" | "body_error" | "clock_error" | "commit_error";
+  mutexWaitMs: number;
+  beginMs: number;
+  bodyMs: number;
+  commitMs: number;
+  totalMs: number;
+}
+
+const SQLITE_TX_OPERATIONS: Record<SQLiteTransactionPerformanceEntry["subsystem"], readonly string[]> = {
+  mokusync: ["capture", "compact", "apply"],
+  sync: ["syncSourceChapters"],
+  titles: ["ForSources"],
+};
+const SQLITE_TX_STATUSES = new Set<SQLiteTransactionPerformanceEntry["status"]>([
+  "success", "begin_error", "lock_error", "body_error", "clock_error", "commit_error",
+]);
+
+function parseSQLiteTransactionPerformanceEvent(line: string): SQLiteTransactionPerformanceEntry | null {
+  const match = /(?:^|\s)sqlite_tx_perf subsystem=([a-z_]+) operation=([A-Za-z][A-Za-z0-9_]*) status=([a-z_]+) mutex_wait_ms=(\d{1,12}) begin_ms=(\d{1,12}) body_ms=(\d{1,12}) commit_ms=(\d{1,12}) total_ms=(\d{1,12})(?:\s|$)/.exec(line);
+  if (!match) return null;
+  const [, subsystem, operation, status, mutexText, beginText, bodyText, commitText, totalText] = match;
+  if (!subsystem || !operation || !status || !mutexText || !beginText || !bodyText || !commitText || !totalText) return null;
+  if (!(subsystem in SQLITE_TX_OPERATIONS) ||
+      !SQLITE_TX_OPERATIONS[subsystem as SQLiteTransactionPerformanceEntry["subsystem"]].includes(operation) ||
+      !SQLITE_TX_STATUSES.has(status as SQLiteTransactionPerformanceEntry["status"])) return null;
+  const values = [mutexText, beginText, bodyText, commitText, totalText].map(Number);
+  if (!values.every((value) => Number.isSafeInteger(value) && value >= 0 && value <= 86_400_000)) return null;
+  const [mutexWaitMs, beginMs, bodyMs, commitMs, totalMs] = values;
+  if (mutexWaitMs === undefined || beginMs === undefined || bodyMs === undefined || commitMs === undefined || totalMs === undefined) return null;
+  return {
+    subsystem: subsystem as SQLiteTransactionPerformanceEntry["subsystem"],
+    operation: operation as SQLiteTransactionPerformanceEntry["operation"],
+    status: status as SQLiteTransactionPerformanceEntry["status"],
+    mutexWaitMs, beginMs, bodyMs, commitMs, totalMs,
+  };
+}
+
+interface SQLiteCaptureBatchPerformanceEntry {
+  rows: number;
+  ops: number;
+  durationMs: number;
+  status: "success";
+}
+
+function parseSQLiteCaptureBatchPerformanceEvent(line: string): SQLiteCaptureBatchPerformanceEntry | null {
+  const match = /(?:^|\s)sqlite_capture_batch_perf rows=(\d{1,9}) ops=(\d{1,9}) duration_ms=(\d{1,12}) status=(success)(?:\s|$)/.exec(line);
+  if (!match) return null;
+  const [, rowsText, opsText, durationText] = match;
+  if (!rowsText || !opsText || !durationText) return null;
+  const rows = Number(rowsText), ops = Number(opsText), durationMs = Number(durationText);
+  if (![rows, ops, durationMs].every(Number.isSafeInteger) ||
+      rows < 1 || rows > 128 || ops < 0 || ops > rows || durationMs < 0 || durationMs > 86_400_000) return null;
+  return { rows, ops, durationMs, status: "success" };
+}
+
+interface LibrarySQLPerformanceEntry {
+  status: "success" | "empty" | "count_error" | "id_page_error" | "id_scan_error" | "id_iter_error" | "hydrate_error";
+  totalMs: number;
+  countMs: number;
+  idPageMs: number;
+  hydrateMs: number;
+  total: number;
+  selected: number;
+  returned: number;
+  offset: number;
+  limit: number;
+  sort: "added_at" | "title" | "last_read_at" | "latest_chapter_at" | "unread_count";
+  filters: number;
+}
+
+const LIBRARY_SQL_STATUSES = new Set<LibrarySQLPerformanceEntry["status"]>([
+  "success", "empty", "count_error", "id_page_error", "id_scan_error", "id_iter_error", "hydrate_error",
+]);
+const LIBRARY_SQL_SORTS = new Set<LibrarySQLPerformanceEntry["sort"]>([
+  "added_at", "title", "last_read_at", "latest_chapter_at", "unread_count",
+]);
+
+function parseLibrarySQLPerformanceEvent(line: string): LibrarySQLPerformanceEntry | null {
+  const match = /(?:^|\s)library_sql_perf status=([a-z_]+) total_ms=(\d{1,12}) count_ms=(\d{1,12}) id_page_ms=(\d{1,12}) hydrate_ms=(\d{1,12}) total=(\d{1,9}) selected=(\d{1,9}) returned=(\d{1,9}) offset=(\d{1,9}) limit=(\d{1,5}) sort=([a-z_]+) filters=(\d{1,4})(?:\s|$)/.exec(line);
+  if (!match) return null;
+  const [, status, totalText, countText, idText, hydrateText, rowsText, selectedText, returnedText, offsetText, limitText, sort, filtersText] = match;
+  if (!status || !totalText || !countText || !idText || !hydrateText || !rowsText || !selectedText || !returnedText || !offsetText || !limitText || !sort || !filtersText) return null;
+  if (!LIBRARY_SQL_STATUSES.has(status as LibrarySQLPerformanceEntry["status"]) ||
+      !LIBRARY_SQL_SORTS.has(sort as LibrarySQLPerformanceEntry["sort"])) return null;
+  const values = [totalText, countText, idText, hydrateText, rowsText, selectedText, returnedText, offsetText, limitText, filtersText].map(Number);
+  if (!values.every(Number.isSafeInteger) || values.some((value) => value < 0)) return null;
+  const [totalMs, countMs, idPageMs, hydrateMs, total, selected, returned, offset, limit, filters] = values;
+  if (totalMs === undefined || countMs === undefined || idPageMs === undefined || hydrateMs === undefined ||
+      total === undefined || selected === undefined || returned === undefined || offset === undefined ||
+      limit === undefined || filters === undefined || limit < 1 || limit > 500 || selected > limit ||
+      returned > selected || total > 100_000_000) return null;
+  return {
+    status: status as LibrarySQLPerformanceEntry["status"], totalMs, countMs, idPageMs, hydrateMs,
+    total, selected, returned, offset, limit, sort: sort as LibrarySQLPerformanceEntry["sort"], filters,
+  };
+}
+
+interface GraphQLLoaderPerformanceEntry {
+  operation: "Library" | "OrphanedDownloads" | "Media" | "Chapters" | "SyncChapters";
+  loader: string;
+  keys: number;
+  status: "success" | "error";
+  durationMs: number;
+}
+
+const GRAPHQL_LOADER_OPERATIONS = new Set<GraphQLLoaderPerformanceEntry["operation"]>([
+  "Library", "OrphanedDownloads", "Media", "Chapters", "SyncChapters",
+]);
+const GRAPHQL_LOADERS = new Set([
+  "LibraryChapterMetricsByMedia", "TagsByMedia", "GenresByMedia", "ProgressByMedia",
+  "FoldersByMedia", "NextUnreadByMedia", "LatestChapterByMedia", "ExtensionByID",
+  "ProgressByChapter", "DownloadedPagesByChapter", "DownloadedByChapter.Pages",
+  "DownloadedByChapter.Novels", "DownloadedByChapter.Streams", "TrackLinksByMedia",
+  "DownloadFolderPath", "MetadataLinkByMedia",
+]);
+
+function parseGraphQLLoaderPerformanceEvent(line: string): GraphQLLoaderPerformanceEntry | null {
+  const match = /(?:^|\s)graphql_loader_perf operation=([A-Za-z]+) loader=([A-Za-z][A-Za-z0-9_.]*) keys=(\d{1,9}) status=(success|error) duration_ms=(\d{1,12})(?:\s|$)/.exec(line);
+  if (!match) return null;
+  const [, operation, loader, keysText, status, durationText] = match;
+  if (!operation || !loader || !keysText || !status || !durationText ||
+      !GRAPHQL_LOADER_OPERATIONS.has(operation as GraphQLLoaderPerformanceEntry["operation"]) ||
+      !GRAPHQL_LOADERS.has(loader)) return null;
+  const keys = Number(keysText), durationMs = Number(durationText);
+  if (!Number.isSafeInteger(keys) || keys < 0 || keys > 1_000_000 ||
+      !Number.isSafeInteger(durationMs) || durationMs < 0 || durationMs > 86_400_000) return null;
+  return {
+    operation: operation as GraphQLLoaderPerformanceEntry["operation"],
+    loader, keys, status: status as GraphQLLoaderPerformanceEntry["status"], durationMs,
+  };
+}
+
+interface GraphQLOperationPerformanceEntry {
+  operation: "Library" | "OrphanedDownloads" | "Media" | "Chapters" | "SyncChapters" | "About";
+  durationMs: number;
+  status: "success" | "error";
+  errors: number;
+  dbOpen: number;
+  dbInUse: number;
+  dbIdle: number;
+  dbWaitCountWindow: number;
+  dbWaitMsWindow: number;
+}
+
+const GRAPHQL_PROFILE_OPERATIONS = new Set<GraphQLOperationPerformanceEntry["operation"]>([
+  "Library", "OrphanedDownloads", "Media", "Chapters", "SyncChapters", "About",
+]);
+
+function parseGraphQLOperationPerformanceEvent(line: string): GraphQLOperationPerformanceEntry | null {
+  const match = /(?:^|\s)graphql_operation_perf operation=([A-Za-z]+) duration_ms=(\d{1,12}) status=(success|error) errors=(\d{1,6}) db_open=(\d{1,6}) db_in_use=(\d{1,6}) db_idle=(\d{1,6}) db_wait_count_window=(\d{1,12}) db_wait_ms_window=(\d{1,12})(?:\s|$)/.exec(line);
+  if (!match) return null;
+  const [, operation, durationText, status, errorsText, openText, inUseText, idleText, waitsText, waitMsText] = match;
+  if (!operation || !durationText || !status || !errorsText || !openText || !inUseText || !idleText || !waitsText || !waitMsText ||
+      !GRAPHQL_PROFILE_OPERATIONS.has(operation as GraphQLOperationPerformanceEntry["operation"])) return null;
+  const values = [durationText, errorsText, openText, inUseText, idleText, waitsText, waitMsText].map(Number);
+  if (!values.every(Number.isSafeInteger) || values.some((value) => value < 0)) return null;
+  const [durationMs, errors, dbOpen, dbInUse, dbIdle, dbWaitCountWindow, dbWaitMsWindow] = values;
+  if (durationMs === undefined || errors === undefined || dbOpen === undefined || dbInUse === undefined ||
+      dbIdle === undefined || dbWaitCountWindow === undefined || dbWaitMsWindow === undefined ||
+      dbOpen > 1024 || dbInUse > dbOpen || dbIdle > dbOpen) return null;
+  return {
+    operation: operation as GraphQLOperationPerformanceEntry["operation"],
+    durationMs, status: status as GraphQLOperationPerformanceEntry["status"], errors,
+    dbOpen, dbInUse, dbIdle, dbWaitCountWindow, dbWaitMsWindow,
+  };
+}
+
+/** True only for explicitly allowlisted, numeric backend timing records. */
 export function isBackendPerformanceEvent(line: string): boolean {
-  return isExtensionPerformanceEvent(line) || parseRepositorySyncPerformanceEvent(line) !== null;
+  return isExtensionPerformanceEvent(line) ||
+    parseRepositorySyncPerformanceEvent(line) !== null ||
+    parseSQLiteTransactionPerformanceEvent(line) !== null ||
+    parseSQLiteCaptureBatchPerformanceEvent(line) !== null ||
+    parseLibrarySQLPerformanceEvent(line) !== null ||
+    parseGraphQLLoaderPerformanceEvent(line) !== null ||
+    parseGraphQLOperationPerformanceEvent(line) !== null;
 }
 
 /**
- * Exports only allowlisted extension-install and repository-sync timing fields.
- * Raw log lines, URLs, repository names, package names, paths and server errors are excluded.
+ * Exports only allowlisted extension, repository, SQLite and GraphQL timing fields.
+ * Raw log lines, URLs, IDs, names supplied by sources, paths and error messages are omitted.
  */
 export function buildBackendPerformanceReport(
   lines: readonly string[],
@@ -469,6 +645,11 @@ export function buildBackendPerformanceReport(
 ): string | null {
   const extensionEntries: ExtensionPerformanceEntry[] = [];
   const repositorySyncEntries: RepositorySyncPerformanceEntry[] = [];
+  const sqliteTransactionEntries: SQLiteTransactionPerformanceEntry[] = [];
+  const sqliteCaptureBatchEntries: SQLiteCaptureBatchPerformanceEntry[] = [];
+  const libraryQueryEntries: LibrarySQLPerformanceEntry[] = [];
+  const graphqlLoaderEntries: GraphQLLoaderPerformanceEntry[] = [];
+  const graphqlOperationEntries: GraphQLOperationPerformanceEntry[] = [];
 
   for (const line of lines) {
     const extensionEntry = parseExtensionPerformanceEvent(line);
@@ -477,20 +658,57 @@ export function buildBackendPerformanceReport(
       continue;
     }
     const repositoryEntry = parseRepositorySyncPerformanceEvent(line);
-    if (repositoryEntry) repositorySyncEntries.push(repositoryEntry);
+    if (repositoryEntry) {
+      repositorySyncEntries.push(repositoryEntry);
+      continue;
+    }
+    const sqliteTransactionEntry = parseSQLiteTransactionPerformanceEvent(line);
+    if (sqliteTransactionEntry) {
+      sqliteTransactionEntries.push(sqliteTransactionEntry);
+      continue;
+    }
+    const captureBatchEntry = parseSQLiteCaptureBatchPerformanceEvent(line);
+    if (captureBatchEntry) {
+      sqliteCaptureBatchEntries.push(captureBatchEntry);
+      continue;
+    }
+    const libraryEntry = parseLibrarySQLPerformanceEvent(line);
+    if (libraryEntry) {
+      libraryQueryEntries.push(libraryEntry);
+      continue;
+    }
+    const loaderEntry = parseGraphQLLoaderPerformanceEvent(line);
+    if (loaderEntry) {
+      graphqlLoaderEntries.push(loaderEntry);
+      continue;
+    }
+    const operationEntry = parseGraphQLOperationPerformanceEvent(line);
+    if (operationEntry) graphqlOperationEntries.push(operationEntry);
   }
 
   const recentExtensions = extensionEntries.slice(-MAX_EXTENSION_PERFORMANCE_ENTRIES);
   const recentRepositorySync = repositorySyncEntries.slice(-MAX_REPOSITORY_SYNC_PERFORMANCE_ENTRIES);
-  const eventCount = recentExtensions.length + recentRepositorySync.length;
+  const recentSQLiteTransactions = sqliteTransactionEntries.slice(-400);
+  const recentCaptureBatches = sqliteCaptureBatchEntries.slice(-200);
+  const recentLibraryQueries = libraryQueryEntries.slice(-200);
+  const recentGraphQLLoaders = graphqlLoaderEntries.slice(-400);
+  const recentGraphQLOperations = graphqlOperationEntries.slice(-200);
+  const eventCount = recentExtensions.length + recentRepositorySync.length +
+    recentSQLiteTransactions.length + recentCaptureBatches.length + recentLibraryQueries.length +
+    recentGraphQLLoaders.length + recentGraphQLOperations.length;
   if (eventCount === 0) return null;
 
   return JSON.stringify({
-    schemaVersion: 1,
+    schemaVersion: 2,
     source: "Tsunagu backend performance timings",
     generatedAt,
     eventCount,
     extensionEntries: recentExtensions,
     repositorySyncEntries: recentRepositorySync,
+    sqliteTransactionEntries: recentSQLiteTransactions,
+    sqliteCaptureBatchEntries: recentCaptureBatches,
+    libraryQueryEntries: recentLibraryQueries,
+    graphqlLoaderEntries: recentGraphQLLoaders,
+    graphqlOperationEntries: recentGraphQLOperations,
   }, null, 2);
 }
