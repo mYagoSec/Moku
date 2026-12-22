@@ -49,8 +49,10 @@ export function canCommitSeek(
 }
 
 /** Consume the native click generated after pointer-up, regardless of its eventual DOM target. */
-export function consumePointerGeneratedClick(guard: SeekActivationGuard, clickDetail: number): boolean {
-  return clickDetail > 0 && guard.consumeClick();
+export function consumePointerGeneratedClick(guard: SeekActivationGuard, clickDetail: number, pointerType = ""): boolean {
+  const isPointerClick = clickDetail > 0 || pointerType === "mouse" ||
+    pointerType === "touch" || pointerType === "pen";
+  return isPointerClick && guard.consumeClick();
 }
 
 /** Convert a visible progress-bar slot to a physical page number. */
@@ -82,4 +84,16 @@ export function resolveStripSeekIndex(
     offset += chunk.urls.length;
   }
   return null;
+}
+
+
+export interface ReaderSeekGesture {
+  input: "pointer" | "keyboard";
+  pointerType: "mouse" | "touch" | "pen" | "keyboard" | "unknown";
+  commit: boolean;
+  startSlot: number | null;
+  releaseSlot: number | null;
+  hoveredSlot: number | null;
+  contextValid: boolean;
+  loading: boolean;
 }

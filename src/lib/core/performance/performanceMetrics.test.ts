@@ -12,6 +12,8 @@ import {
   graphQLOperationName,
   graphQLRequestOperationName,
   graphQLFailureCategory,
+  recordReaderSeekDiagnostic,
+  recordReaderChapterSelectionDiagnostic,
   recordGraphQLRequest,
   recordPerformanceSample,
   startGraphQLRequest,
@@ -113,7 +115,7 @@ test("exports a safe, complete performance report without request payloads or in
   );
   const report = JSON.parse(reportText);
 
-  assert.equal(report.schemaVersion, 1);
+  assert.equal(report.schemaVersion, 2);
   assert.equal(report.generatedAt, "2026-12-19T00:00:00.000Z");
   assert.equal(report.totalRequests, 1);
   assert.equal(report.failedRequests, 1);
@@ -229,7 +231,7 @@ test("exports only allowlisted extension timing events and excludes raw log fiel
 
   assert.ok(reportText);
   const report = JSON.parse(reportText);
-  assert.equal(report.schemaVersion, 1);
+  assert.equal(report.schemaVersion, 2);
   assert.equal(report.source, "Tsunagu extension_perf");
   assert.equal(report.generatedAt, "2026-12-19T00:00:00.000Z");
   assert.equal(report.eventCount, 3);
@@ -522,4 +524,62 @@ test("prefers the most informative sanitized path across GraphQL errors", () => 
     graphQLFailureCategory(multiplePaths),
     "REQUEST_ERROR_PATH_media_sources_chapters",
   );
+});
+
+
+test("exports bounded reader seek and chapter selection diagnostics without identifiers", () => {
+  clearPerformanceMetrics();
+  recordReaderSeekDiagnostic({
+    style: "double", input: "pointer", pointerType: "mouse",
+    rtl: true, offset: true, startSlot: 9, releaseSlot: 17, hoveredSlot: 16,
+    selectedSlot: 17, targetPage: 34, targetFlatIndex: null,
+    pageBefore: 20, pageAfter: 34, pageCount: 46, spreadCount: 24,
+    loading: false, contextValid: true, outcome: "applied",
+  });
+  recordReaderChapterSelectionDiagnostic({
+    visibleIndex: 12, listIndex: 12, currentIndex: 0,
+    chapterCount: 36, chapterNumber: 13, sourceOrder: 12,
+  });
+
+  const reportText = buildPerformanceMetricsReport(
+    getPerformanceMetricsSnapshot(160, 80),
+    "2026-12-22T00:00:00.000Z",
+  );
+  const report = JSON.parse(reportText);
+  assert.equal(report.readerInteractions.length, 2);
+  assert.equal(report.readerInteractions[0].kind, "chapter_selection");
+  assert.equal(report.readerInteractions[0].visibleIndex, 12);
+  assert.equal(report.readerInteractions[0].chapterCount, 36);
+  assert.equal(report.readerInteractions[1].kind, "seek");
+  assert.equal(report.readerInteractions[1].startSlot, 9);
+  assert.equal(report.readerInteractions[1].releaseSlot, 17);
+  assert.equal(report.readerInteractions[1].targetPage, 34);
+  assert.equal(report.readerInteractions[1].pageAfter, 34);
+  assert.equal(reportText.includes("chapterId"), false);
+  assert.equal(reportText.includes("mediaId"), false);
+  assert.equal(reportText.includes("source_id"), false);
+  assert.equal(reportText.includes("PrivateTitle"), false);
+});
+
+test("reader interaction diagnostics are bounded and cleared with performance measurements", () => {
+  clearPerformanceMetrics();
+  for (let index = 0; index < 130; index++) {
+    recordReaderSeekDiagnostic({
+      style: "single", input: "pointer", pointerType: "mouse",
+      rtl: false, offset: false, startSlot: index + 1, releaseSlot: index + 1,
+      hoveredSlot: index + 1, selectedSlot: index + 1, targetPage: index + 1,
+      targetFlatIndex: null, pageBefore: index, pageAfter: index + 1,
+      pageCount: 200, spreadCount: 0, loading: false, contextValid: true,
+      outcome: "applied",
+    });
+  }
+  let snapshot = getPerformanceMetricsSnapshot();
+  assert.equal(snapshot.readerInteractions.length, 120);
+  assert.equal(snapshot.readerInteractions[0].kind, "seek");
+  if (snapshot.readerInteractions[0].kind === "seek") {
+    assert.equal(snapshot.readerInteractions[0].selectedSlot, 130);
+  }
+  clearPerformanceMetrics();
+  snapshot = getPerformanceMetricsSnapshot();
+  assert.equal(snapshot.readerInteractions.length, 0);
 });

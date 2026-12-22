@@ -156,3 +156,12 @@ test("Long Strip seek refuses to guess the first chapter when the active chapter
   assert.equal(resolveStripSeekIndex(3, "chapter-a", chunks), null);
   assert.equal(resolveStripSeekIndex(1, "chapter-c", chunks), 2);
 });
+
+
+test("a zero-detail touch click is consumed while a zero-detail keyboard click is preserved", () => {
+  const guard = new SeekActivationGuard();
+  guard.beginPointer(43);
+  assert.equal(guard.finishPointer(43), true);
+  assert.equal(consumePointerGeneratedClick(guard, 0, "touch"), true);
+  assert.equal(consumePointerGeneratedClick(guard, 0, ""), false);
+});

@@ -7,7 +7,7 @@
   interface Props {
     chapters:  Chapter[];
     currentId: string | null;
-    onSelect:  (ch: Chapter) => void;
+    onSelect:  (ch: Chapter, visibleIndex: number) => void;
     onClose?:  () => void;
   }
 
@@ -71,7 +71,7 @@
   {/if}
 
   <div class="list" bind:this={listEl} role="listbox" aria-label={t("media.chapterPicker.label")}>
-    {#each filtered as ch (ch.id)}
+    {#each filtered as ch, visibleIndex (ch.id)}
       <button
         type="button"
         class="row"
@@ -80,7 +80,7 @@
         role="option"
         aria-selected={ch.id === currentId}
         data-ch={ch.id}
-        onclick={() => onSelect(ch)}
+        onclick={() => onSelect(ch, visibleIndex)}
       >
         <span class="num">{chNum(ch.chapterNumber)}</span>
         <span class="name">{ch.name}</span>

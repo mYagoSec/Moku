@@ -228,12 +228,12 @@
         </div>
         <div class="s-btn-row">
           <button class="s-btn-icon" onclick={refreshActivityMetrics} title={t('common.refresh')}>↺</button>
-          <button class="s-btn" onclick={copyPerformanceReport} disabled={activitySnapshot.samples.length === 0 && activitySnapshot.totalRequests === 0}>
+          <button class="s-btn" onclick={copyPerformanceReport} disabled={activitySnapshot.samples.length === 0 && activitySnapshot.totalRequests === 0 && activitySnapshot.readerInteractions.length === 0}>
             {#if exportState === 'copied'}<Check size={13} />{t('settings.performance.measurementsCopied')}
             {:else if exportState === 'error'}<WarningCircle size={13} />{t('settings.performance.measurementsCopyFailed')}
             {:else}<ClipboardText size={13} />{t('settings.performance.copyMeasurements')}{/if}
           </button>
-          <button class="s-btn" onclick={clearActivityMetrics} disabled={activitySnapshot.samples.length === 0 && activitySnapshot.totalRequests === 0}>{t('settings.performance.clearMeasurements')}</button>
+          <button class="s-btn" onclick={clearActivityMetrics} disabled={activitySnapshot.samples.length === 0 && activitySnapshot.totalRequests === 0 && activitySnapshot.readerInteractions.length === 0}>{t('settings.performance.clearMeasurements')}</button>
         </div>
       </div>
 

@@ -6,7 +6,8 @@
   import { app, appState }                 from "#lib/state/app.svelte.ts";
   import { DEFAULT_KEYBINDS }              from "#lib/core/keybinds/defaultBinds.ts";
   import { fetchPages, resolveUrl, preloadImage, measureAspect, measureNear, getCachedAspect, buildPageGroups } from "#lib/components/media/manga/lib/pageLoader.ts";
-import { resolveSeekSlotTarget } from "#lib/components/media/manga/lib/seekActivation.ts";
+  import { resolveSeekSlotTarget, resolveStripSeekIndex, type ReaderSeekGesture } from "#lib/components/media/manga/lib/seekActivation.ts";
+  import { recordReaderSeekDiagnostic } from "#lib/core/performance/performanceMetrics.ts";
   import { cancelMeasureQueue }    from "#lib/core/cache/pageCache.ts";
   import { createReaderKeyHandlers }                         from "#lib/components/media/manga/lib/readerKeybinds.ts";
   import { getTapZoneAction }                                 from "#lib/components/media/manga/lib/tapZones.ts";
@@ -398,10 +399,55 @@ import { resolveSeekSlotTarget } from "#lib/components/media/manga/lib/seekActiv
     );
   }
 
-  function jumpSlot(slot: number) {
-    const page = resolveSeekSlotTarget(style, slot, readerState.pageGroups);
-    if (page === null) return;
-    primedJump(page);
+  function handleProgressSeek(slot: number | null, gesture: ReaderSeekGesture) {
+    const pageBefore = readerState.pageNumber;
+    const pageCount = style === "longstrip" ? visibleChunkLastPage : lastPage;
+    const selectedSlot = slot !== null && Number.isInteger(slot) && slot > 0 ? slot : null;
+    const slotValid = selectedSlot !== null && selectedSlot <= sliderMax;
+    const targetPage = slotValid && selectedSlot !== null
+      ? resolveSeekSlotTarget(style, selectedSlot, readerState.pageGroups)
+      : null;
+    const chunks = pageViewRef?.getStripChunks() ?? [];
+    const activeChapterId = visibleChapterId ?? readerState.activeChapter?.id ?? "";
+    const targetFlatIndex = style === "longstrip" && targetPage !== null
+      ? resolveStripSeekIndex(targetPage, activeChapterId, chunks)
+      : null;
+
+    let outcome: import("#lib/core/performance/performanceMetrics.ts").ReaderSeekOutcome;
+    if (!gesture.commit) outcome = "cancelled";
+    else if (gesture.loading || readerState.loading) outcome = "loading";
+    else if (!gesture.contextValid) outcome = "stale_context";
+    else if (selectedSlot === null) outcome = "no_target";
+    else if (!slotValid || targetPage === null || targetPage > pageCount) outcome = "invalid_slot";
+    else if (selectedSlot === sliderPage) outcome = "same_slot";
+    else if (style === "longstrip" && targetFlatIndex === null) outcome = "invalid_strip_target";
+    else {
+      primedJump(targetPage);
+      outcome = style === "longstrip" || readerState.pageNumber === targetPage
+        ? "applied"
+        : "mapping_mismatch";
+    }
+
+    recordReaderSeekDiagnostic({
+      style: style as "single" | "double" | "longstrip",
+      input: gesture.input,
+      pointerType: gesture.pointerType,
+      rtl,
+      offset: effectiveReaderSettings.offsetDoubleSpreads ?? false,
+      startSlot: gesture.startSlot,
+      releaseSlot: gesture.releaseSlot,
+      hoveredSlot: gesture.hoveredSlot,
+      selectedSlot,
+      targetPage,
+      targetFlatIndex,
+      pageBefore,
+      pageAfter: readerState.pageNumber,
+      pageCount,
+      spreadCount: readerState.pageGroups.length,
+      loading: gesture.loading || readerState.loading,
+      contextValid: gesture.contextValid,
+      outcome,
+    });
   }
 
   const playPeel = (dir: 1 | -1) => pageViewRef?.playPeel(dir) ?? Promise.resolve(false);
@@ -946,7 +992,7 @@ import { resolveSeekSlotTarget } from "#lib/components/media/manga/lib/seekActiv
       {barPosition}
       onGoPrev={goPrev}
       onGoNext={goNext}
-      onJumpToPage={jumpSlot}
+      onSeek={handleProgressSeek}
     />
   {/snippet}
 
@@ -962,7 +1008,7 @@ import { resolveSeekSlotTarget } from "#lib/components/media/manga/lib/seekActiv
       {barPosition}
       onGoPrev={goPrev}
       onGoNext={goNext}
-      onJumpToPage={jumpSlot}
+      onSeek={handleProgressSeek}
     />
   {/if}
 

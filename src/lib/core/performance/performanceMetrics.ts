@@ -25,11 +25,53 @@ export interface GraphQLRequestSummary {
   lastDurationMs: number;
 }
 
+export type ReaderSeekStyle = "single" | "double" | "longstrip";
+export type ReaderSeekOutcome =
+  | "applied" | "cancelled" | "loading" | "stale_context" | "no_target"
+  | "invalid_slot" | "invalid_strip_target" | "same_slot" | "mapping_mismatch";
+
+export interface ReaderSeekDiagnostic {
+  kind: "seek";
+  style: ReaderSeekStyle;
+  input: "pointer" | "keyboard";
+  pointerType: "mouse" | "touch" | "pen" | "keyboard" | "unknown";
+  rtl: boolean;
+  offset: boolean;
+  startSlot: number | null;
+  releaseSlot: number | null;
+  hoveredSlot: number | null;
+  selectedSlot: number | null;
+  targetPage: number | null;
+  targetFlatIndex: number | null;
+  pageBefore: number;
+  pageAfter: number;
+  pageCount: number;
+  spreadCount: number;
+  loading: boolean;
+  contextValid: boolean;
+  outcome: ReaderSeekOutcome;
+  recordedAt: number;
+}
+
+export interface ReaderChapterSelectionDiagnostic {
+  kind: "chapter_selection";
+  visibleIndex: number | null;
+  listIndex: number | null;
+  currentIndex: number | null;
+  chapterCount: number;
+  chapterNumber: number | null;
+  sourceOrder: number | null;
+  recordedAt: number;
+}
+
+export type ReaderInteractionDiagnostic = ReaderSeekDiagnostic | ReaderChapterSelectionDiagnostic;
+
 export interface PerformanceMetricsSnapshot {
   totalRequests: number;
   failedRequests: number;
   operations: GraphQLRequestSummary[];
   samples: PerformanceSample[];
+  readerInteractions: ReaderInteractionDiagnostic[];
 }
 
 type MutableRequestSummary = Omit<GraphQLRequestSummary, "averageDurationMs">;
@@ -58,6 +100,8 @@ const EXTENSION_PERFORMANCE_STAGES: Record<string, readonly string[]> = {
 };
 const EXTENSION_PERFORMANCE_STATUSES = new Set(["success", "error", "cache_hit", "downloaded"]);
 const samples: PerformanceSample[] = [];
+const readerInteractions: ReaderInteractionDiagnostic[] = [];
+const MAX_READER_INTERACTIONS = 120;
 const requests = new Map<string, MutableRequestSummary>();
 let nextSampleId = 1;
 let totalRequests = 0;
@@ -314,7 +358,7 @@ export function buildPerformanceMetricsReport(
   generatedAt = new Date().toISOString(),
 ): string {
   return JSON.stringify({
-    schemaVersion: 1,
+    schemaVersion: 2,
     generatedAt,
     totalRequests: snapshot.totalRequests,
     failedRequests: snapshot.failedRequests,
@@ -333,6 +377,7 @@ export function buildPerformanceMetricsReport(
       status: sample.status,
       recordedAt: sample.recordedAt,
     })),
+    readerInteractions: snapshot.readerInteractions.slice(-MAX_READER_INTERACTIONS),
   }, null, 2);
 }
 
@@ -403,13 +448,73 @@ export function getPerformanceMetricsSnapshot(
     failedRequests,
     operations,
     samples: samples.slice(-Math.max(0, sampleLimit)).reverse().map((sample) => ({ ...sample })),
+    readerInteractions: readerInteractions.slice(-MAX_READER_INTERACTIONS).reverse().map((entry) => ({ ...entry })),
   };
 }
 
 /** Clears only the in-memory performance history, not application caches. */
+function boundedInteger(value: number | null, minimum = 0, maximum = 1_000_000): number | null {
+  return value !== null && Number.isSafeInteger(value) && value >= minimum && value <= maximum ? value : null;
+}
+
+function boundedFiniteNumber(value: number | null, minimum = 0, maximum = 1_000_000): number | null {
+  return value !== null && Number.isFinite(value) && value >= minimum && value <= maximum ? value : null;
+}
+
+/** Stores allowlisted local reader diagnostics without chapter/media identifiers or text. */
+export function recordReaderSeekDiagnostic(entry: Omit<ReaderSeekDiagnostic, "kind" | "recordedAt">): void {
+  const styles = new Set<ReaderSeekStyle>(["single", "double", "longstrip"]);
+  const inputs = new Set(["pointer", "keyboard"]);
+  const pointerTypes = new Set(["mouse", "touch", "pen", "keyboard", "unknown"]);
+  const outcomes = new Set<ReaderSeekOutcome>([
+    "applied", "cancelled", "loading", "stale_context", "no_target",
+    "invalid_slot", "invalid_strip_target", "same_slot", "mapping_mismatch",
+  ]);
+  if (!styles.has(entry.style) || !inputs.has(entry.input) ||
+      !pointerTypes.has(entry.pointerType) || !outcomes.has(entry.outcome)) return;
+
+  readerInteractions.push({
+    kind: "seek", style: entry.style, input: entry.input, pointerType: entry.pointerType,
+    rtl: entry.rtl === true, offset: entry.offset === true,
+    startSlot: boundedInteger(entry.startSlot, 1),
+    releaseSlot: boundedInteger(entry.releaseSlot, 1),
+    hoveredSlot: boundedInteger(entry.hoveredSlot, 1),
+    selectedSlot: boundedInteger(entry.selectedSlot, 1),
+    targetPage: boundedInteger(entry.targetPage, 1),
+    targetFlatIndex: boundedInteger(entry.targetFlatIndex),
+    pageBefore: boundedInteger(entry.pageBefore) ?? 0,
+    pageAfter: boundedInteger(entry.pageAfter) ?? 0,
+    pageCount: boundedInteger(entry.pageCount) ?? 0,
+    spreadCount: boundedInteger(entry.spreadCount) ?? 0,
+    loading: entry.loading === true, contextValid: entry.contextValid === true,
+    outcome: entry.outcome, recordedAt: Date.now(),
+  });
+  if (readerInteractions.length > MAX_READER_INTERACTIONS) {
+    readerInteractions.splice(0, readerInteractions.length - MAX_READER_INTERACTIONS);
+  }
+}
+
+/** Records only row positions and numeric ordering metadata, never chapter IDs or names. */
+export function recordReaderChapterSelectionDiagnostic(entry: Omit<ReaderChapterSelectionDiagnostic, "kind" | "recordedAt">): void {
+  readerInteractions.push({
+    kind: "chapter_selection",
+    visibleIndex: boundedInteger(entry.visibleIndex),
+    listIndex: boundedInteger(entry.listIndex),
+    currentIndex: boundedInteger(entry.currentIndex),
+    chapterCount: boundedInteger(entry.chapterCount) ?? 0,
+    chapterNumber: boundedFiniteNumber(entry.chapterNumber),
+    sourceOrder: boundedInteger(entry.sourceOrder),
+    recordedAt: Date.now(),
+  });
+  if (readerInteractions.length > MAX_READER_INTERACTIONS) {
+    readerInteractions.splice(0, readerInteractions.length - MAX_READER_INTERACTIONS);
+  }
+}
+
 export function clearPerformanceMetrics(): void {
   performanceGeneration++;
   samples.length = 0;
+  readerInteractions.length = 0;
   requests.clear();
   totalRequests = 0;
   failedRequests = 0;

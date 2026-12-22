@@ -19,6 +19,7 @@
   import BookmarkList          from "#lib/components/shared/manga/BookmarkList.svelte";
   import { seriesState }       from "#lib/state/series.svelte.ts";
   import { t }                 from "#lib/i18n/index.svelte.ts";
+  import { recordReaderChapterSelectionDiagnostic } from "#lib/core/performance/performanceMetrics.ts";
 
   interface Props {
     displayChapter:       Chapter | null;
@@ -166,7 +167,16 @@
     readerState.chapterPickerOpen = true;
   }
 
-  function pickChapter(ch: Chapter) {
+  function pickChapter(ch: Chapter, visibleIndex: number) {
+    const chapters = readerState.activeChapterList;
+    recordReaderChapterSelectionDiagnostic({
+      visibleIndex,
+      listIndex: chapters.findIndex(item => item.id === ch.id),
+      currentIndex: chapters.findIndex(item => item.id === displayChapter?.id),
+      chapterCount: chapters.length,
+      chapterNumber: Number.isFinite(ch.chapterNumber) ? ch.chapterNumber : null,
+      sourceOrder: typeof ch.sourceOrder === "number" && Number.isSafeInteger(ch.sourceOrder) ? ch.sourceOrder : null,
+    });
     readerState.chapterPickerOpen = false;
     if (ch.id === displayChapter?.id) return;
     readerState.openReader(ch);
