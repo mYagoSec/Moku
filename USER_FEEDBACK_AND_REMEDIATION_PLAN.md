@@ -1411,3 +1411,17 @@ Implementado e validado por CI; validação manual agregada no Windows pendente.
 - `Syncer.QueryLibrary`, 5.000 títulos, página 48: primeira página 0,305 ms; página profunda (offset 4.952) 0,458 ms. Testa a cadeia count → IDs ordenados → hidratação.
 - São medições sintéticas, aquecidas, em runner Linux; não são latência do Windows/Moku Test, cache frio, renderização ou banco real do usuário. O caminho integrado de aplicação ainda precisa de rodada no Moku Test.
 - Sem mudança Moku nesta etapa; não há justificativa para outra otimização especulativa nos contadores antes da medição integrada. Próxima tarefa: recolher perfil real no Moku Test em cache frio/quente, CPU/RAM, nitidez do zoom e seek Single/Double/RTL/offset. Sem Setup, sem migrações ou alterações aos dados do Suwayomi.
+
+
+## 44. Moku/Tsunagu — regressão de lentidão da Biblioteca por contenção SQLite e diagnóstico seguro (22/12/2026)
+
+**Correção Tsunagu implementada e CI integral verde; exportação Moku de métricas também implementada e CI verde.**
+
+- Evidência real em captura de log do Moku Test: primeira listagem de 455 títulos = 17.989 ms, hydrate = 17.041 ms; repetição = 257 ms, hydrate = 12 ms. Na janela da primeira consulta, `mokusync compact` registrou 19.264 ms de transação (body 19.191 ms). Houve três ocorrências `SQLITE_BUSY` no mesmo período. Tratar como correlação forte de contenção, não causalidade provada apenas pelo log.
+- Tsunagu commit `49e70b0d3adf844c17927fb579df59631a9eb52c`: migration `0038` acrescenta índice parcial `idx_sync_ops_remove_origin_seq` para `sync_ops` com `type='remove'`; testes verificam no planner SQLite que consultas de compactação inicial e por cursor o usam em presença de 10.000 ops normais e 70 tombstones.
+- Capture de rotina agora processa até 128 linhas sujas por transação e libera o lock por 5 ms entre lotes; `Apply` continua capturando a fila completa na transação, para preservar a ordem CRDT. A compactação do runner fica adiada até o primeiro intervalo de manutenção (10 min). Testes para batches, compaction e agendamento incluídos.
+- Push `51072823829` e PR `51072837941`: success integral, backend build/vet/test, cross-compile e Gradle/sandbox. O pacote mokusync passou.
+- Moku commit `d69d5f7e0ba2161a7a5e8db1a7eaace475a5e3c9`: `buildBackendPerformanceReport` passa a incluir SQLite tx/capture, Library SQL, GraphQL loader e GraphQL operation sob allowlists; inclui apenas campos numéricos e nomes técnicos permitidos e omite IDs/caminhos/URLs/títulos/mensagens. Schema de exportação 2. Teste novo de privacidade/sanitização aprovado.
+- Moku Action `51074118878`: success integral (Svelte/TypeScript, traduções, unit tests, build de produção); saída confirmou `exports only allowlisted SQLite, Library and GraphQL timing fields` aprovado.
+- Próxima etapa: usar o novo **Copy Performance Diagnostics** em uma sessão integrada Moku Test atualizada, coletando a primeira carga e repetição, comparando hydrate/list query, transações Moku Sync e eventuais busy/batch logs. Não concluir que a lentidão foi resolvida apenas pelo CI ou pelos índices sintéticos; confirmar no Windows e com a biblioteca do usuário. Não compartilhar log bruto sem revisão.
+- Sem Setup/instalador, sem alteração de dados Suwayomi e sem merge do PR. Seek e nitidez pós-zoom continuam como tarefas P0 do leitor independentes desta regressão SQLite.
