@@ -1300,3 +1300,15 @@ Implementado e validado por CI; validação manual agregada no Windows pendente.
 - A defesa é localizada ao Long Strip; não fecha o bug P0 de seek relatado nos modos Single/Double nem substitui o teste Windows dos alvos 20/33, 28 e 34/46, com clique/arraste, RTL, offset, zoom e larguras diferentes.
 - Sem alteração no backend Tsunagu, sem Setup, sem mudanças no banco/biblioteca/backups originais do Suwayomi.
 
+
+
+## 35. Biblioteca — compartilhar a agregação dos contadores de capítulos no backend (22/12/2026)
+
+**Implementado no Tsunagu e aprovado pelos dois workflows de CI; medição integrada de latência ainda pendente.**
+
+- Os campos `chapterCount`, `unreadCount` e `bookmarkedCount` da Biblioteca agora compartilham o DataLoader `ChapterMetricsByMedia` e a consulta SQL agrupada `LibraryChapterMetricsByMediaIDs`. Os três totais são derivados da mesma consulta em lote para as mídias solicitadas, em vez de três agregações independentes.
+- A implementação mantém as semânticas anteriores: contagem total de capítulos em fontes ativas; não lidos com deduplicação de números positivos e reconhecimento de leitura concluída por ID ou número; contagem de bookmarks apenas nas fontes ativas. Capítulos sem número/zero continuam tratados individualmente e fontes alternativas não ativas ficam de fora. `downloadedCount` não foi unido porque verifica arquivos presentes no armazenamento.
+- O teste novo compara o DataLoader compartilhado com os métodos antigos em uma fixture com duplicatas, número NULL/zero, capítulo concluído, bookmark, fonte alternativa e obra vazia. Resultado esperado para a obra principal: 5 capítulos, 3 não lidos e 1 marcado.
+- Tsunagu HEAD funcional/testado: `85be852366cb195d7df3f2bc7ae9e309aa213cf6`. Push Action `51016127890` e PR Action `51016139060` concluíram **success**; backend build/vet/test, cross-compile e sandbox/Gradle passaram em ambos.
+- A consolidação reduz o número de agregações SQL para esses três campos, mas **não há ainda medição de redução de tempo**. Na próxima captura integrada, conferir `graphql_loader_perf` para `LibraryChapterMetricsByMedia` e comparar a Biblioteca em perfis equivalentes, sem misturar cache frio e quente.
+- Nenhuma mudança de código no Moku, nenhum Setup gerado e nenhum dado original do Suwayomi alterado neste marco.
