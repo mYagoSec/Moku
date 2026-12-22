@@ -1561,3 +1561,28 @@ Este marco fecha uma parte do fluxo de migração de uma obra individual. Não r
 - O seletor de capítulos agora evita rolar ancestrais; isso não comprova que a seleção errada de capítulo relatada no teste #28 foi causada por `scrollIntoView`. Ainda é necessário testar a linha 13 de 36, a região da 28 e confirmar que o item mostrado é exatamente o capítulo aberto.
 - **Seek geral permanece aberto:** a alteração não mexe na geometria de ReaderProgressBar nem no mapeamento de spreads. Os alvos de página 20/33, 28 e 34/46 em Single/Double ainda precisam de reprodução/validação manual; não declarar resolvido por esta mudança.
 - Nenhum Setup foi gerado; nenhum dado original do Suwayomi foi tocado.
+
+
+## 61. Migração em lote — descoberta de candidatos pela Busca Global (21/12/2026)
+
+### Implementação
+
+- A auditoria confirmou que a migração individual já reaproveitava a Busca Global, mas `SourceMigrateModal.svelte` ainda fazia a própria busca em matriz título × fonte. O fluxo em lote foi integrado à aba Keyword da rota `/browse?tab=keyword`, sem criar um segundo mecanismo de busca.
+- A pessoa escolhe as fontes de destino no modal existente; a Busca Global passa a trabalhar uma obra da biblioteca por vez, respeitando o conjunto de fontes escolhido, o tipo de conteúdo e a participação/idiomas configurados para a busca global.
+- Ao escolher um resultado, o candidato e sua similaridade são gravados no mesmo `SourceMigrationDraft` já usado pela revisão. A navegação avança para a próxima obra ainda sem destino; é possível pular uma obra ou retornar à revisão antes de terminar.
+- Cada título usa um namespace de snapshot próprio, evitando misturar resultados, filtros e posição de rolagem entre obras com consultas iguais. A revisão reabre o modal da extensão e reconstrói as escolhas salvas.
+- A matriz de tarefas já fica marcada como concluída nesse fluxo, para que a restauração da revisão não dispare novamente a busca antiga título × fonte. O fluxo de execução da migração no servidor, a retomada de jobs, snapshots de capítulos e transferência de progresso/bookmarks continuam no modal existente.
+- O estado é salvo pela persistência de migração já existente, vinculada à URL do servidor. Não foi alterado o backend Tsunagu, o formato de backup, a base original do Suwayomi ou dados da biblioteca original.
+
+### Commits, CI e limites
+
+- Moku commit `1fe1470af53bf5b011fe50cff132ba6f9b8b8793` — `feat(migration): use Global Search for batch candidates`.
+- Moku commit `13bbf48c32c2639a94276e0044e5371559fed0a3` — `fix(migration): streamline Global Search review controls`; simplifica os controles de retorno e remove a ação redundante.
+- Moku Action #637 / run `50947615584`, no primeiro commit: **completed/success** — diagnósticos Svelte/TypeScript, checagem de traduções, testes unitários e build frontend de produção.
+- Moku Action #638 / run `50947811994`, no HEAD final `13bbf48`: **completed/success** — testes unitários e build frontend de produção também concluíram; o job integral passou.
+- Não foi gerado Setup. A alteração ainda precisa de validação funcional no Moku Test: migrar um grupo com várias obras, escolher destinos pela Busca Global, conferir fontes/idiomas habilitados, selecionar candidatos, pular uma obra, retornar à revisão, reabrir a pesquisa de itens sem correspondência e confirmar que escolhas e filtros não se misturam.
+- Antes de executar uma migração real, validar em perfil de teste/backup: progresso, favoritos/bookmarks, capítulos especiais e retomada após fechar/reabrir. A conclusão do CI não substitui essa rodada manual; nenhum dado original do Suwayomi foi alterado nesta etapa.
+
+### Próxima ação
+
+- Fazer a rodada agregada de migração em lote no Moku Test e verificar persistência/retomada sem consultas duplicadas. Depois, continuar as pendências P0 de navegação/seek Single e Double, zoom visual e desempenho da biblioteca/pesquisa, sem presumir que os testes automatizados validaram comportamento visual ou dados reais.
