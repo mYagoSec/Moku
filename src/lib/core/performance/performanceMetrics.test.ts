@@ -342,10 +342,10 @@ test("retains safe list-query failure timing when no repositories could be liste
 test("exports only allowlisted SQLite, Library and GraphQL timing fields", () => {
   const reportText = buildBackendPerformanceReport([
     "2026/12/21 sqlite_tx_perf subsystem=mokusync operation=compact status=success mutex_wait_ms=0 begin_ms=0 body_ms=19191 commit_ms=72 total_ms=19264",
-    "sqlite_tx_perf subsystem=sync operation=syncSourceChapters status=begin_error mutex_wait_ms=0 begin_ms=5000 body_ms=0 commit_ms=0 total_ms=5000 source_id=123456",
-    "sqlite_tx_perf subsystem=titles operation=ForSources status=success mutex_wait_ms=10 begin_ms=20 body_ms=30 commit_ms=40 total_ms=100",
+    "sqlite_tx_perf subsystem=sync operation=syncSourceChapters source_id=123456 summaries=64 status=begin_error begin_ms=5000 body_ms=0 commit_ms=0 total_ms=5000",
+    "sqlite_tx_perf subsystem=titles operation=ForSources status=success begin_ms=20 body_ms=30 commit_ms=40 total_ms=100",
     "sqlite_tx_perf subsystem=private_table operation=private status=success mutex_wait_ms=0 begin_ms=0 body_ms=0 commit_ms=0 total_ms=0",
-    "sqlite_capture_batch_perf rows=128 ops=64 duration_ms=101 status=success",
+    "sqlite_capture_batch_perf rows=128 ops=160 duration_ms=101 status=success",
     "sqlite_capture_batch_perf rows=129 ops=64 duration_ms=101 status=success",
     "library_sql_perf status=success total_ms=17989 count_ms=945 id_page_ms=0 hydrate_ms=17041 total=455 selected=455 returned=455 offset=0 limit=500 sort=added_at filters=1",
     "library_sql_perf status=success total_ms=12 count_ms=2 id_page_ms=1 hydrate_ms=9 total=455 selected=48 returned=48 offset=0 limit=48 sort=added_at filters=1 title=private",
@@ -366,19 +366,19 @@ test("exports only allowlisted SQLite, Library and GraphQL timing fields", () =>
   assert.deepEqual(report.sqliteTransactionEntries, [
     {
       subsystem: "mokusync", operation: "compact", status: "success",
-      mutexWaitMs: 0, beginMs: 0, bodyMs: 19191, commitMs: 72, totalMs: 19264,
+      mutexWaitMs: 0, summaryCount: null, beginMs: 0, bodyMs: 19191, commitMs: 72, totalMs: 19264,
     },
     {
       subsystem: "sync", operation: "syncSourceChapters", status: "begin_error",
-      mutexWaitMs: 0, beginMs: 5000, bodyMs: 0, commitMs: 0, totalMs: 5000,
+      mutexWaitMs: null, summaryCount: 64, beginMs: 5000, bodyMs: 0, commitMs: 0, totalMs: 5000,
     },
     {
       subsystem: "titles", operation: "ForSources", status: "success",
-      mutexWaitMs: 10, beginMs: 20, bodyMs: 30, commitMs: 40, totalMs: 100,
+      mutexWaitMs: null, summaryCount: null, beginMs: 20, bodyMs: 30, commitMs: 40, totalMs: 100,
     },
   ]);
   assert.deepEqual(report.sqliteCaptureBatchEntries, [
-    { rows: 128, ops: 64, durationMs: 101, status: "success" },
+    { rows: 128, ops: 160, durationMs: 101, status: "success" },
   ]);
   assert.deepEqual(report.libraryQueryEntries, [
     {
@@ -410,6 +410,54 @@ test("exports only allowlisted SQLite, Library and GraphQL timing fields", () =>
   assert.equal(isBackendPerformanceEvent("sqlite_tx_perf subsystem=mokusync operation=compact status=success mutex_wait_ms=0 begin_ms=0 body_ms=1 commit_ms=0 total_ms=1"), true);
   assert.equal(isBackendPerformanceEvent("graphql_loader_perf operation=Library loader=LibraryChapterMetricsByMedia keys=12 status=success duration_ms=2"), true);
   assert.equal(isBackendPerformanceEvent("graphql_operation_perf operation=Library duration_ms=2 status=success errors=0 db_open=1 db_in_use=0 db_idle=1 db_wait_count_window=0 db_wait_ms_window=0"), true);
+});
+
+
+
+test("accepts real SQLite subsystem formats and only schema-backed GraphQL field timings", () => {
+  const reportText = buildBackendPerformanceReport([
+    "sqlite_tx_perf subsystem=sync operation=syncSourceChapters source_id=380 summaries=1213 status=success begin_ms=0 body_ms=160 commit_ms=1 total_ms=161",
+    "sqlite_tx_perf subsystem=titles operation=ForSources status=success begin_ms=0 body_ms=9 commit_ms=99 total_ms=108",
+    "sqlite_tx_perf subsystem=mokusync operation=compact status=success mutex_wait_ms=7 begin_ms=2 body_ms=300 commit_ms=4 total_ms=313",
+    "sqlite_capture_batch_perf rows=128 ops=170 duration_ms=121 status=success",
+    "graphql_field_perf operation=Library field=Media.chapterCount calls=455 total_ms=900 max_ms=255 failures=0",
+    "graphql_field_perf operation=Library field=Media.PrivateSeriesTitle_987 calls=1 total_ms=900 max_ms=900 failures=0",
+    "graphql_field_perf operation=PrivateOperation field=Media.chapterCount calls=1 total_ms=900 max_ms=900 failures=0",
+  ], "2026-12-22T00:00:00.000Z");
+
+  assert.ok(reportText);
+  const report = JSON.parse(reportText);
+  assert.equal(report.schemaVersion, 2);
+  assert.equal(report.eventCount, 5);
+  assert.deepEqual(report.sqliteTransactionEntries, [
+    {
+      subsystem: "sync", operation: "syncSourceChapters", status: "success",
+      mutexWaitMs: null, summaryCount: 1213, beginMs: 0, bodyMs: 160, commitMs: 1, totalMs: 161,
+    },
+    {
+      subsystem: "titles", operation: "ForSources", status: "success",
+      mutexWaitMs: null, summaryCount: null, beginMs: 0, bodyMs: 9, commitMs: 99, totalMs: 108,
+    },
+    {
+      subsystem: "mokusync", operation: "compact", status: "success",
+      mutexWaitMs: 7, summaryCount: null, beginMs: 2, bodyMs: 300, commitMs: 4, totalMs: 313,
+    },
+  ]);
+  assert.deepEqual(report.sqliteCaptureBatchEntries, [
+    { rows: 128, ops: 170, durationMs: 121, status: "success" },
+  ]);
+  assert.deepEqual(report.graphqlFieldEntries, [
+    {
+      operation: "Library", field: "Media.chapterCount", calls: 455,
+      totalMs: 900, maxMs: 255, failures: 0,
+    },
+  ]);
+  assert.equal(reportText.includes("source_id"), false);
+  assert.equal(reportText.includes("380"), false);
+  assert.equal(reportText.includes("PrivateSeriesTitle"), false);
+  assert.equal(reportText.includes("PrivateOperation"), false);
+  assert.equal(isBackendPerformanceEvent("graphql_field_perf operation=Library field=Media.chapterCount calls=1 total_ms=300 max_ms=300 failures=0"), true);
+  assert.equal(isBackendPerformanceEvent("graphql_field_perf operation=Library field=Media.PrivateAlias calls=1 total_ms=300 max_ms=300 failures=0"), false);
 });
 
 test("adds only safe GraphQL field paths to generic failure categories", () => {

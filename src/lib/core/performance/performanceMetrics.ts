@@ -458,7 +458,8 @@ interface SQLiteTransactionPerformanceEntry {
   subsystem: "mokusync" | "sync" | "titles";
   operation: "capture" | "compact" | "apply" | "syncSourceChapters" | "ForSources";
   status: "success" | "begin_error" | "lock_error" | "body_error" | "clock_error" | "commit_error";
-  mutexWaitMs: number;
+  mutexWaitMs: number | null;
+  summaryCount: number | null;
   beginMs: number;
   bodyMs: number;
   commitMs: number;
@@ -474,23 +475,39 @@ const SQLITE_TX_STATUSES = new Set<SQLiteTransactionPerformanceEntry["status"]>(
   "success", "begin_error", "lock_error", "body_error", "clock_error", "commit_error",
 ]);
 
+function readSQLiteTimingField(line: string, field: string): number | null {
+  const match = new RegExp("(?:^|\\s)" + field + "=(\\d{1,12})(?:\\s|$)").exec(line);
+  if (!match?.[1]) return null;
+  const value = Number(match[1]);
+  return Number.isSafeInteger(value) && value >= 0 && value <= 86_400_000 ? value : null;
+}
+
 function parseSQLiteTransactionPerformanceEvent(line: string): SQLiteTransactionPerformanceEntry | null {
-  const match = /(?:^|\s)sqlite_tx_perf subsystem=([a-z_]+) operation=([A-Za-z][A-Za-z0-9_]*) status=([a-z_]+) mutex_wait_ms=(\d{1,12}) begin_ms=(\d{1,12}) body_ms=(\d{1,12}) commit_ms=(\d{1,12}) total_ms=(\d{1,12})(?:\s|$)/.exec(line);
-  if (!match) return null;
-  const [, subsystem, operation, status, mutexText, beginText, bodyText, commitText, totalText] = match;
-  if (!subsystem || !operation || !status || !mutexText || !beginText || !bodyText || !commitText || !totalText) return null;
-  if (!(subsystem in SQLITE_TX_OPERATIONS) ||
-      !SQLITE_TX_OPERATIONS[subsystem as SQLiteTransactionPerformanceEntry["subsystem"]].includes(operation) ||
-      !SQLITE_TX_STATUSES.has(status as SQLiteTransactionPerformanceEntry["status"])) return null;
-  const values = [mutexText, beginText, bodyText, commitText, totalText].map(Number);
-  if (!values.every((value) => Number.isSafeInteger(value) && value >= 0 && value <= 86_400_000)) return null;
-  const [mutexWaitMs, beginMs, bodyMs, commitMs, totalMs] = values;
-  if (mutexWaitMs === undefined || beginMs === undefined || bodyMs === undefined || commitMs === undefined || totalMs === undefined) return null;
+  const header = /(?:^|\s)sqlite_tx_perf subsystem=([a-z_]+) operation=([A-Za-z][A-Za-z0-9_]*)(?:\s|$)/.exec(line);
+  if (!header) return null;
+  const [, subsystem, operation] = header;
+  if (!subsystem || !operation || !(subsystem in SQLITE_TX_OPERATIONS) ||
+      !SQLITE_TX_OPERATIONS[subsystem as SQLiteTransactionPerformanceEntry["subsystem"]].includes(operation)) return null;
+
+  // These subsystems emit different shapes. Chapter sync includes source_id/summaries
+  // before status; title hydration has no mutex wait; Moku Sync includes mutex_wait_ms.
+  // Only allowlisted numeric timings are exported, never source IDs or arbitrary fields.
+  const statusMatch = /(?:^|\s)status=([a-z_]+)(?:\s|$)/.exec(line);
+  if (!statusMatch?.[1] || !SQLITE_TX_STATUSES.has(statusMatch[1] as SQLiteTransactionPerformanceEntry["status"])) return null;
+
+  const beginMs = readSQLiteTimingField(line, "begin_ms");
+  const bodyMs = readSQLiteTimingField(line, "body_ms");
+  const commitMs = readSQLiteTimingField(line, "commit_ms");
+  const totalMs = readSQLiteTimingField(line, "total_ms");
+  if (beginMs === null || bodyMs === null || commitMs === null || totalMs === null) return null;
+
   return {
     subsystem: subsystem as SQLiteTransactionPerformanceEntry["subsystem"],
     operation: operation as SQLiteTransactionPerformanceEntry["operation"],
-    status: status as SQLiteTransactionPerformanceEntry["status"],
-    mutexWaitMs, beginMs, bodyMs, commitMs, totalMs,
+    status: statusMatch[1] as SQLiteTransactionPerformanceEntry["status"],
+    mutexWaitMs: readSQLiteTimingField(line, "mutex_wait_ms"),
+    summaryCount: readSQLiteTimingField(line, "summaries"),
+    beginMs, bodyMs, commitMs, totalMs,
   };
 }
 
@@ -508,7 +525,7 @@ function parseSQLiteCaptureBatchPerformanceEvent(line: string): SQLiteCaptureBat
   if (!rowsText || !opsText || !durationText) return null;
   const rows = Number(rowsText), ops = Number(opsText), durationMs = Number(durationText);
   if (![rows, ops, durationMs].every(Number.isSafeInteger) ||
-      rows < 1 || rows > 128 || ops < 0 || ops > rows || durationMs < 0 || durationMs > 86_400_000) return null;
+      rows < 1 || rows > 128 || ops < 0 || ops > 1_000_000 || durationMs < 0 || durationMs > 86_400_000) return null;
   return { rows, ops, durationMs, status: "success" };
 }
 
@@ -624,6 +641,45 @@ function parseGraphQLOperationPerformanceEvent(line: string): GraphQLOperationPe
   };
 }
 
+interface GraphQLFieldPerformanceEntry {
+  operation: "Library" | "OrphanedDownloads" | "Media" | "Chapters" | "SyncChapters" | "About";
+  field: string;
+  calls: number;
+  totalMs: number;
+  maxMs: number;
+  failures: number;
+}
+
+const GRAPHQL_FIELD_NAMES = new Set([
+  "Query.library", "Query.media", "Query.chapter", "Query.chapters", "Query.about",
+  "MediaPage.items", "MediaPage.total", "MediaPage.hasMore",
+  "Media.chapters", "Media.chapterCount", "Media.unreadCount", "Media.downloadedCount",
+  "Media.bookmarkedCount", "Media.nextUnreadChapter", "Media.latestChapter",
+  "Media.readingProgress", "Media.tags", "Media.genres", "Media.folders", "Media.trackLinks",
+  "Media.metadata", "Media.source", "Media.downloadFolderPath",
+  "Chapter.readingProgress", "Chapter.completed", "Chapter.downloaded", "Chapter.download",
+  "Chapter.pages", "Chapter.pageCount", "Chapter.videoStream",
+]);
+
+function parseGraphQLFieldPerformanceEvent(line: string): GraphQLFieldPerformanceEntry | null {
+  const match = /(?:^|\s)graphql_field_perf operation=([A-Za-z]+) field=([A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*) calls=(\d{1,9}) total_ms=(\d{1,12}) max_ms=(\d{1,12}) failures=(\d{1,9})(?:\s|$)/.exec(line);
+  if (!match) return null;
+  const [, operation, field, callsText, totalText, maxText, failuresText] = match;
+  if (!operation || !field || !callsText || !totalText || !maxText || !failuresText ||
+      !GRAPHQL_PROFILE_OPERATIONS.has(operation as GraphQLFieldPerformanceEntry["operation"]) ||
+      !GRAPHQL_FIELD_NAMES.has(field)) return null;
+  const values = [callsText, totalText, maxText, failuresText].map(Number);
+  if (!values.every(Number.isSafeInteger) || values.some((value) => value < 0)) return null;
+  const [calls, totalMs, maxMs, failures] = values;
+  if (calls === undefined || totalMs === undefined || maxMs === undefined || failures === undefined ||
+      calls < 1 || calls > 1_000_000 || failures > calls || maxMs > totalMs ||
+      totalMs > 86_400_000 || maxMs > 86_400_000) return null;
+  return {
+    operation: operation as GraphQLFieldPerformanceEntry["operation"],
+    field, calls, totalMs, maxMs, failures,
+  };
+}
+
 /** True only for explicitly allowlisted, numeric backend timing records. */
 export function isBackendPerformanceEvent(line: string): boolean {
   return isExtensionPerformanceEvent(line) ||
@@ -632,7 +688,8 @@ export function isBackendPerformanceEvent(line: string): boolean {
     parseSQLiteCaptureBatchPerformanceEvent(line) !== null ||
     parseLibrarySQLPerformanceEvent(line) !== null ||
     parseGraphQLLoaderPerformanceEvent(line) !== null ||
-    parseGraphQLOperationPerformanceEvent(line) !== null;
+    parseGraphQLOperationPerformanceEvent(line) !== null ||
+    parseGraphQLFieldPerformanceEvent(line) !== null;
 }
 
 /**
@@ -650,6 +707,7 @@ export function buildBackendPerformanceReport(
   const libraryQueryEntries: LibrarySQLPerformanceEntry[] = [];
   const graphqlLoaderEntries: GraphQLLoaderPerformanceEntry[] = [];
   const graphqlOperationEntries: GraphQLOperationPerformanceEntry[] = [];
+  const graphqlFieldEntries: GraphQLFieldPerformanceEntry[] = [];
 
   for (const line of lines) {
     const extensionEntry = parseExtensionPerformanceEvent(line);
@@ -683,7 +741,9 @@ export function buildBackendPerformanceReport(
       continue;
     }
     const operationEntry = parseGraphQLOperationPerformanceEvent(line);
-    if (operationEntry) graphqlOperationEntries.push(operationEntry);
+    if (operationEntry) { graphqlOperationEntries.push(operationEntry); continue; }
+    const fieldEntry = parseGraphQLFieldPerformanceEvent(line);
+    if (fieldEntry) graphqlFieldEntries.push(fieldEntry);
   }
 
   const recentExtensions = extensionEntries.slice(-MAX_EXTENSION_PERFORMANCE_ENTRIES);
@@ -693,9 +753,10 @@ export function buildBackendPerformanceReport(
   const recentLibraryQueries = libraryQueryEntries.slice(-200);
   const recentGraphQLLoaders = graphqlLoaderEntries.slice(-400);
   const recentGraphQLOperations = graphqlOperationEntries.slice(-200);
+  const recentGraphQLFields = graphqlFieldEntries.slice(-400);
   const eventCount = recentExtensions.length + recentRepositorySync.length +
     recentSQLiteTransactions.length + recentCaptureBatches.length + recentLibraryQueries.length +
-    recentGraphQLLoaders.length + recentGraphQLOperations.length;
+    recentGraphQLLoaders.length + recentGraphQLOperations.length + recentGraphQLFields.length;
   if (eventCount === 0) return null;
 
   return JSON.stringify({
@@ -710,5 +771,6 @@ export function buildBackendPerformanceReport(
     libraryQueryEntries: recentLibraryQueries,
     graphqlLoaderEntries: recentGraphQLLoaders,
     graphqlOperationEntries: recentGraphQLOperations,
+    graphqlFieldEntries: recentGraphQLFields,
   }, null, 2);
 }
