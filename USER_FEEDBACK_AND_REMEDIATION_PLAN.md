@@ -1334,3 +1334,20 @@ Implementado e validado por CI; validação manual agregada no Windows pendente.
 - As seleções anteriores acionavam os DataLoaders `GenresByMedia`, `TagsByMedia` e `ExtensionByID`; retirá-las evita três consultas SQL em lote por operação de listagem. O número de consultas foi reduzido por construção e CI validou o cliente, mas ainda não há medição de latência ponta a ponta nem benchmark do perfil integrado.
 - Código final Moku `8effa335e120944dde3168b30bcbf4add013f254`. CI: Actions `51040807080`, `51041134981` e `51041697812` em **success**; o último passou em Svelte/TypeScript, traduções, testes unitários e build frontend.
 - Sem mudança no schema público, banco, migrações, Setup ou dados originais do Suwayomi.
+
+
+## 38. Biblioteca — reduzir payload de texto longo nas listagens (22/12/2026)
+
+**Implementado no Moku e aprovado pelo CI integral; ganho de latência ainda não medido.**
+
+- A listagem e os downloads órfãos usavam a seleção comum `LIST_ITEM_FIELDS`, que transferia `description`, `author` e `artist` para cada item. A auditoria de `Library.svelte`, `LibraryGrid.svelte` e `TrackerPanel.svelte` confirmou que esses campos não são usados nessas telas; foram removidos da seleção da listagem.
+- `LibraryEntry` agora declara esses textos como opcionais, mantendo compatibilidade com respostas mais completas. `mapEntryToManga` continua copiando os valores quando existem; consultas de detalhe continuam pedindo os três campos. Teste unitário cobre item de listagem sem esses detalhes.
+- Moku commit `f73b06fb04cac3d4738c322653b88d225c20c6a9`; Action `51043656031` concluiu **success** em diagnósticos Svelte/TypeScript, traduções, testes unitários e build de produção.
+- Reduz transferência de payload e parsing de textos longos, mas não remove loader/consulta SQL, e ainda não há benchmark de tempo. Sem alteração no Tsunagu, banco, Setup ou dados originais do Suwayomi.
+
+## 39. Biblioteca — investigar semântica de “Mais recente obtido”
+
+**Pendente de decisão/implementação; não alterar sem separar data de obtenção e data de publicação.**
+
+- O comparador `latestFetched` lê `Manga.latestFetchedChapter?.uploadDate`, mas o mapper da listagem não popula esse objeto; apenas mapeia `Media.latestChapter` para `latestUploadedChapter`. O SQL de `LatestChapterByMediaIDs` escolhe o capítulo de maior número/source order, enquanto `RecentChapter.foundAt` representa quando o servidor viu um capítulo pela primeira vez.
+- O campo `foundAt` não existe em `Chapter` e não está disponível na seleção da Biblioteca. A ordenação `latestFetched` portanto não recebe hoje um valor específico via caminho normal da lista. Não copiar o mesmo valor de `latestUploadedChapter`; decidir se o significado correto é `first_seen_at`/outro timestamp de obtenção e expor um dado próprio, preservando `latestUploaded`.
