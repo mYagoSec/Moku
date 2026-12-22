@@ -1204,3 +1204,18 @@ Implementado e validado por CI; validação manual agregada no Windows pendente.
 - Validação manual pendente no Moku Test: grupo com múltiplas obras, seleção em diversas fontes/idiomas, resultado e capítulos do candidato, títulos sem correspondência, pular/retomar revisão, reabertura após encerrar o app e persistência do rascunho. Depois, executar somente em perfil/backup de teste e conferir leitura, bookmarks e capítulos especiais transferidos. Não gerar Setup antes de acumular validações funcionais relevantes.
 - Nenhum dado original do Suwayomi foi lido para alteração ou modificado; não houve mudança de banco, formato de backup ou serviço backend.
 
+
+
+## 26. Migração em lote — corrigir semântica de “pular” (21/12/2026)
+
+**Corrigido e aprovado pelo CI; validação interativa agregada no Moku Test pendente.**
+
+- A auditoria do fluxo integrado identificou que o botão antigo **Skip title** marcava a obra com `excluded: true`, o que equivalia a excluir a obra permanentemente da migração. Isso não correspondia à ação “pular” temporariamente.
+- Moku commit `3b73ffe0d676cfcd75dac221305cd67ed9475dae` altera o rótulo para **Skip for now** e mantém a obra elegível: sem candidato escolhido, `excluded: false`, no mesmo `SourceMigrationDraft`. O fluxo avança para a próxima obra e permite que **Search missing titles globally** pesquise novamente a obra pulada.
+- A geração das chaves da matriz de tarefas, a busca do próximo índice e a transição de pulo foram extraídas para `batchMigrationSearch.ts`. Os novos testes conferem chaves compatíveis com `sourceMigrationTaskKey`, avanço sem repetir títulos correspondidos/excluídos, elegibilidade após pular, preservação dos outros itens e limites de índice.
+- A estrutura de `keywordSearchSession.test.ts` também foi normalizada para manter os testes de migração individual e de lote no nível superior.
+- Moku Action #641 / run `50948899089`, no commit `3b73ffe`: **completed/success** — Svelte/TypeScript, traduções, testes e build de produção.
+- Tsunagu não teve alteração de código; o Action #663 / run `50947996140` permanece em execução no cross-compile de backend. Build/vet/test e Gradle concluíram success.
+- Validação manual pendente: pular uma obra, terminar a sequência, retornar à revisão e pesquisar os títulos ausentes; conferir que a obra pulada volta à fila, enquanto uma exclusão explícita continua excluída. Testar também reabertura do rascunho e preservação das correspondências já escolhidas, usando perfil isolado.
+- Nenhum Setup foi gerado; não houve alteração nos dados originais do Suwayomi.
+
