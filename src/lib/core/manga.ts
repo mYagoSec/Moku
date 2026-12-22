@@ -25,7 +25,7 @@ export function mapEntryToManga(entry: LibraryEntry): Manga {
     latestUploadedChapter: entry.latestChapter
       ? { id: '', chapterNumber: entry.latestChapter.number ?? 0, uploadDate: entry.latestChapter.uploadedAt ?? undefined }
       : null,
-    extensionId:        entry.extensionId,
+    extensionId:        entry.extensionId ?? undefined,
     sourceEntryId:      entry.externalId,
     sourceName:         entry.sourceName ?? entry.extensionName ?? null,
     extensionRemovedAt: entry.extensionRemovedAt,

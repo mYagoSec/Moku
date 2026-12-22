@@ -60,6 +60,6 @@ test("defaults unrequested list genres and tags to empty arrays", () => {
 test("maps the library row without fetching nested extension details", () => {
   const manga = mapEntryToManga(entry("2026-12-22T10:00:00.000Z"));
 
-  assert.equal(manga.extensionId, null);
+  assert.equal(manga.extensionId, undefined);
   assert.equal(manga.source, undefined);
 });
