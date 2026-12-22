@@ -1516,7 +1516,7 @@ O snapshot completo está em `PROJECT_READINESS_MATRIX.md`, sincronizado nos for
 ### Estado da validação e regra de Setup
 
 - Últimos commits funcionais auditados: Moku `d22636be0c6ed8b44f5500da9187976a34b393ad`; Tsunagu `c81a7ff33978f5cd4e411b987af1dfed696bde8f`. Os commits seguintes deste levantamento são documentais.
-- Moku Action documental `51201899618` e Tsunagu Action de PR `51201902073` estavam em andamento na última consulta; não declarar aprovação antes do resultado final. As execuções anteriores `51199802020` e `51199822591` concluíram success.
+- Moku Action de código `51197684434` e Tsunagu Action de PR `51199822591` concluíram success no baseline funcional. A Action documental Moku `51201899618` foi cancelada após novos pushes; Tsunagu `51201902073` continuava em andamento no head documental anterior `5397e8f8`, não no SHA documental atual. Os commits finais deste levantamento alteram somente documentação; não usar um CI de SHA anterior como validação do SHA atual.
 - Moku não tem PR aberta. Tsunagu PR #1 continua draft, base main, head `5397e8f8ae3b23c02f838dab3892156f825495f9`, sem merge.
 - A última build manual conhecida é Moku Test #28, anterior às mudanças mais recentes. Não gerar Setup agora; acumular o fechamento dos bloqueios P0 e preparar uma rodada agregada isolada quando houver um candidato funcional substancial.
 - Nenhum código funcional, instalação normal, banco do usuário ou dado original do Suwayomi foi alterado neste levantamento.
