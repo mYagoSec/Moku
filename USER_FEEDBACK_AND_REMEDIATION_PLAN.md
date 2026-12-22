@@ -1490,3 +1490,32 @@ Implementado e validado por CI; validação manual agregada no Windows pendente.
 - Para separação real: planejar chave composta por repositório + packageName (e source ID), mutações e consultas endereçadas por essa identidade, cache/artefatos namespaced e runtime ID de sandbox independente do nome interno declarado no APK/JAR. Testar dois índices com mesmo packageName, source ID e external ID, tanto com binários idênticos quanto diferentes; verificar instalação, busca, popular, leitura, atualização, remoção, backup, restore e Moku Sync. Não basta adicionar filtro visual.
 - Não adicionar o segundo repositório como workaround até existir a separação. Não sobrescrever nem escolher automaticamente outra origem quando há colisão.
 - Próxima execução: implementar primeiro o snapshot de repositório na fonte e a apresentação na janela/Biblioteca, sem alegar recuperar origens perdidas; deixar a refatoração multi-repositório planejada como marco maior e independente. Nenhuma mudança nos dados do usuário/Suwayomi, sem build ou instalador nesta investigação.
+
+
+## 50. Levantamento geral de prontidão e prioridades (22/12/2026)
+
+O snapshot completo está em `PROJECT_READINESS_MATRIX.md`, sincronizado nos forks Moku e Tsunagu. Ele separa estado de código, CI, validação integrada no Windows e trabalho ainda planejado; não publica percentual artificial de conclusão.
+
+### Bloqueios P0 que continuam abertos
+
+- Leitor: diagnóstico local de seek e Chapter Picker está implementado e passou no CI, mas ainda falta reproduzir e fechar no Windows os casos 20/33, 28, 34/46 e seleção 13/36; validar Single/Double, RTL, offset, zoom, clique/arraste e troca de capítulo.
+- Biblioteca: melhorias de SQL, contadores, payload, DataLoaders e instrumentação foram implementadas; benchmarks sintéticos passaram. Falta medir a build atual em cache frio/quente e confirmar a experiência real de primeira carga, repetição, hidratação, SQLite/GraphQL e CPU/RAM.
+- Startup/sandbox: separar readiness da API e carregamento de extensões e confirmar a primeira inicialização do conjunto atual no Windows, sem exigir retry manual.
+- Busca Global/Popular: validar progressividade, muitas fontes, paginação, snapshots, retorno da ficha/scroll e o caso ainda sem causa comprovada “No chapters in local library”.
+- Fontes/FlareSolverr/capas: validar Managed/External e fontes Cloudflare no Windows, reaproveitando serviço externo válido sem encerrar processo que o Moku não possui.
+- Backup: executar round-trip em cópia e comparar campos essenciais; a auditoria e a importação 453/453 com capas confirmadas não substituem comparação de histórico, posição, bookmarks, trackers e preferências.
+
+### Frente P1 aprovada — identidade independente por repositório
+
+- Extensões com packageName diferentes podem coexistir; a colisão de mesmo packageName ainda é tratada por uma identidade global e uma segunda publicação pode ser ignorada. Não instruir o usuário a adicionar o segundo repositório como workaround.
+- A meta multi-repositório deve cobrir banco/índices, variantes, media_sources, GraphQL, mutações, catálogo/agrupamento Moku, nomes de artefatos/cache e registry/IDs do sandbox.
+- Antes de migrations, desenhar um ADR único que cubra identidade composta e proveniência da obra. Snapshot histórico deve ser preenchido só por relação verificável; registros sem origem recuperável devem permanecer “não registrada”.
+- A matriz de regressão inclui duas fontes com packageName/sourceId/externalId iguais, APKs idênticos e diferentes, extensões exclusivas por índice e os fluxos de instalar, atualizar, remover, pesquisar, popular, ler, backup/restore e sync.
+- Esforço alto e transversal; não há estimativa honesta em horas antes do ADR. É viável e aprovado, mas não é filtro visual nem correção pequena.
+
+### Estado da validação e regra de Setup
+
+- Moku head documental `18805563e5d4784e0c6d41fc447c890745faefd1`: Action `51199802020` success integral. Nenhuma PR aberta.
+- Tsunagu head `87cf222401fc20e3ec209cd43c97ad1ed14ab7c8`: Action de PR `51199822591` success em backend build/vet/test, cross-compile e Gradle/sandbox; PR #1 continua draft, base main, sem merge.
+- A última build manual conhecida é Moku Test #28, anterior às mudanças mais recentes. Não gerar Setup agora; acumular o fechamento dos bloqueios P0 e preparar uma rodada agregada isolada quando houver um candidato funcional substancial.
+- Nenhum código funcional, instalação normal, banco do usuário ou dado original do Suwayomi foi alterado neste levantamento.
