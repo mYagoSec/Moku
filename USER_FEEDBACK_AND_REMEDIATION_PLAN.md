@@ -1155,3 +1155,17 @@ Implementado e validado por CI; validação manual agregada no Windows pendente.
 - Action #631 (run `50929395445`) falhou por tipo DOM `Element` vs `HTMLElement`; corrigido em `911951b`.
 - Action #632 (run `50929550031`) **success**: Svelte/TypeScript, i18n, unit tests e production build.
 - Escopo preciso: corrige a referência de alinhamento do Long Strip. Não comprova nem resolve automaticamente os saltos Single/Double descritos pelo usuário. O teste desses modos permanece P0 e requer validação agregada no Windows. Nenhum Setup foi gerado.
+
+## 23. FlareSolverr sempre pronto no Moku Desktop — 21/12/2026
+
+**Implementação funcional realizada; CI do último commit em andamento no último checkpoint; validação manual agregada no Windows pendente.**
+
+- Tsunagu commit `bda2be43b560dc7a3b6c848665389814d9a66a83` adiciona `ApplyConfigWithAlwaysReady`. A configuração normal `ApplyConfig` preserva o Managed sob demanda. O launcher Moku já passava `MOKU_AUTO_FLARESOLVERR=1`, agora interpretada como política always-ready durante a sessão Desktop.
+- O serviço é instalado/iniciado e verificado de forma assíncrona, sem bloquear o backend nem a prontidão da UI. Durante a sessão, o supervisor mantém o servidor HTTP disponível e verifica a saúde periodicamente. Os requests de resolução continuam sob demanda; o requisito não significa manter um browser Chrome/Selenium aberto em idle.
+- O manager tenta reutilizar uma instância FlareSolverr local válida por `/health` e versão antes de exigir a cópia empacotada. Não baixa outra cópia, não adota PID e não encerra a instância externa. Porta ocupada por serviço não verificável continua sendo conflito conservador. No shutdown, só encerra um processo filho que ele próprio iniciou.
+- A versão exibida para uma instância externa é a versão real anunciada pelo serviço, mesmo quando a cópia local está instalada.
+- Tsunagu commit `3acbacdf318bc32e9ffecf194023e49453365535` reforça dois casos de teste: reuso sem instalação local e preservação da versão externa com cópia empacotada presente.
+- Moku commit `6d3eeefb7372689212f1fb9d17f64933c0b52a9a` corrige o comentário no launcher; a flag original permanece sem mudança.
+- CI: Tsunagu PR Action #660 terminou **success** na implementação inicial. Para o HEAD atual `3acbacd`, Actions #661 (push) e #662 (PR): sandbox/Gradle **success** em ambas; backend `build / vet / test` ainda em execução no último checkpoint; cross-compile pendente. Moku Action #633 / run `50934419012` terminou **success**.
+- Requisito manual: abrir Moku Test e confirmar estado Running antes de navegar; testar resolução de desafio real; repetir com FlareSolverr externo na 8191; fechar o Moku e verificar que a instância externa não foi encerrada. Testar também quando não há serviço externo para confirmar instalação/início gerenciado. Não considerar o recurso universalmente validado até esta rodada.
+- Nenhum Setup foi criado; nenhum dado original do Suwayomi foi tocado.

@@ -1505,3 +1505,31 @@ Este marco fecha uma parte do fluxo de migração de uma obra individual. Não r
 
 ### Próxima ação
 - Na próxima rodada manual agregada: testar seeks Long Strip (incluindo páginas curtas e altas), confirmar estabilidade após imagens carregarem, e testar os mesmos alvos no modo Single/Double. Se Single/Double ainda saltar, coletar uma reprodução precisa do estilo, RTL, número mostrado/resultado e tipo de gesto antes de mudar a geometria.
+
+## 59. FlareSolverr Managed sempre pronto no Moku Desktop (21/12/2026)
+
+### Problema e comportamento esperado
+
+- A flag `MOKU_AUTO_FLARESOLVERR=1` já era passada pelo launcher Windows do Moku, e Tsunagu promovia o modo `disabled` para `managed` quando apropriado. Entretanto, o supervisor antigo continuava aguardando o primeiro desafio Cloudflare para instalar/iniciar o serviço e encerrava o processo gerenciado depois de dois minutos sem uso. Isso deixava a primeira busca exposta ao tempo de instalação e readiness.
+- O log histórico também mostrou a porta local 8191 já ocupada por outra instância FlareSolverr. O requisito é reutilizar uma instância externa válida sem adotar seu PID ou encerrá-la; uma porta ocupada por serviço não verificável continua sendo conflito, não autorização para assumir ou matar o processo.
+- “Sempre pronto” significa manter o servidor HTTP do FlareSolverr disponível durante a sessão Moku. Não significa manter Chrome/Selenium ou uma sessão de browser rodando continuamente em idle. A resolução de cada desafio continua acontecendo sob demanda, e nem todo anti-bot/captcha é garantidamente resolvido.
+
+### Implementação
+
+- Tsunagu commit `bda2be43b560dc7a3b6c848665389814d9a66a83` — `feat(flaresolverr): keep desktop solver ready during session`.
+- Foi adicionado `ApplyConfigWithAlwaysReady(mode, externalURL, keepReady)`. O caminho comum `ApplyConfig` continua chamando a variante com `false`, preservando o Managed sob demanda para servidores independentes. O Moku Desktop opta pelo modo sempre pronto usando as flags existentes `MOKU_AUTO_FLARESOLVERR=1` e `MOKU_KEEP_FLARESOLVERR_ACTIVE=1`.
+- No Desktop, o supervisor começa em background ao configurar Managed. Instalação, preflight, inicialização e health-check não bloqueiam a prontidão do servidor/interface. O serviço é mantido durante a sessão e revalidado periodicamente; a política de idle stop permanece no caminho Managed tradicional, mas não é aplicada ao Desktop always-ready.
+- Antes de exigir uma instalação empacotada, o manager verifica a instância local existente por `/health` e pelo endpoint raiz que anuncia versão. Uma instância válida é reutilizada sem download, sem adoção de PID e sem encerramento no shutdown. Se a porta estiver ocupada mas a identidade não puder ser verificada, o erro é reportado e nenhum processo externo é alterado.
+- O estado do serviço preserva a versão anunciada pela instância externa, mesmo quando também existe uma cópia empacotada instalada. O painel de Server Settings já consulta o estado do solver periodicamente e apresenta estados como Downloading, Starting, Running e Error; não foi necessário introduzir polling novo na interface.
+- Tsunagu commit `3acbacdf318bc32e9ffecf194023e49453365535` fortalece os testes: comprova reutilização de serviço local sem instalação empacotada e comprova que a versão externa real não é substituída pela versão pinned da cópia local.
+- Moku commit `6d3eeefb7372689212f1fb9d17f64933c0b52a9a` atualiza o comentário do launcher para descrever corretamente o serviço pronto durante a sessão e o trabalho de browser sob demanda. O launcher já passava `MOKU_AUTO_FLARESOLVERR=1`; nenhum novo ajuste de configuração do usuário é necessário.
+
+### Testes, CI e limites
+
+- Foram acrescentados `TestAlwaysReadyManagedSupervisorStartsAtStartupAndStaysReadyWithoutDemand` e `TestAlwaysReadyManagedStartupReusesExternalLocalFlareSolverr`; a cobertura de status verifica a versão externa com uma instalação empacotada presente.
+- Tsunagu PR Action #660 concluiu **success** nos dois jobs (sandbox/Gradle e backend, incluindo cross-compile) para a implementação inicial `bda2be4`.
+- Para o commit de cobertura atual `3acbacd`, Actions #661 (push, run `50934412033`) e #662 (PR, run `50934418529`): no último checkpoint, sandbox/Gradle **success** nos dois; backend `build / vet / test` ainda em execução; cross-compile pendente. Não marcar o CI integral deste HEAD como verde até ambos os workflows terminarem.
+- Moku Action #633 / run `50934419012`, no commit `6d3eeef`: **success** (checagem frontend, testes e build estático de produção).
+- A PR #1 do Tsunagu permanece aberta como draft, base `main`, head `work/windows-desktop`; não houve merge nem alteração de `main`/upstream.
+- Ainda falta validação manual agregada no Windows com Moku Test: confirmar que o estado chega a Running antes da primeira navegação; testar uma fonte que acione Cloudflare; repetir com uma instância externa válida já aberta na porta 8191; fechar o Moku e confirmar que apenas o processo iniciado pelo próprio manager é encerrado e que o processo externo permanece ativo. O estado Running confirma prontidão do serviço, não sucesso universal contra todos os desafios.
+- Nenhum Setup foi gerado. Nenhum perfil/dado do Moku Test ou dado original do Suwayomi foi alterado nesta etapa.
