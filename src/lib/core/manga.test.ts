@@ -63,3 +63,16 @@ test("maps the library row without fetching nested extension details", () => {
   assert.equal(manga.extensionId, undefined);
   assert.equal(manga.source, undefined);
 });
+
+
+test("maps list entries when long-form detail text was not requested", () => {
+  const item = entry("2026-12-22T10:00:00.000Z");
+  delete item.description;
+  delete item.author;
+  delete item.artist;
+
+  const manga = mapEntryToManga(item);
+  assert.equal(manga.description, undefined);
+  assert.equal(manga.author, undefined);
+  assert.equal(manga.artist, undefined);
+});

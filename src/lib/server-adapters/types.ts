@@ -44,10 +44,10 @@ export interface LibraryEntry {
 	hasCoverOverride?: boolean
 	downloadFolderPath?: string | null
 	inLibrary: boolean
-	description: string | null
+	description?: string | null
 	status: string | null
-	author: string | null
-	artist: string | null
+	author?: string | null
+	artist?: string | null
 	extensionRemovedAt: string | null
 	addedAt: string | null
 	unreadCount: number

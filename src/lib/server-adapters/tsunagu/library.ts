@@ -49,7 +49,7 @@ const METADATA_FIELDS = `mediaId provider providerId url coverUrl malId malUrl c
 
 const LIST_ITEM_FIELDS = `
 	id extensionId extensionName externalId contentType title inLibrary
-	thumbnailUrl description status author artist extensionRemovedAt addedAt sourceName
+	thumbnailUrl status extensionRemovedAt addedAt sourceName
 	unreadCount bookmarkCount: bookmarkedCount downloadCount: downloadedCount chapterCount downloadFolderPath
 	latestChapter { number uploadedAt }
 	metadata { coverUrl }
@@ -72,7 +72,8 @@ export const library = {
 
 	/**
 	 * Lightweight rows for extension counts and catalogs. Keep detail fields out:
-	 * LIST_ITEM_FIELDS includes resolvers that these screens never display.
+	 * LIST_ITEM_FIELDS deliberately omits synopsis, author and artist text because
+	 * library cards do not display them; detail queries still fetch them on demand.
 	 */
 	extensionLibrary(contentType?: ContentType): Promise<ExtensionLibraryEntry[]> {
 		return allLibraryPages<ExtensionLibraryEntry>(
