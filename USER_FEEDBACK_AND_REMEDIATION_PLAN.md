@@ -1268,3 +1268,15 @@ Implementado e validado por CI; validação manual agregada no Windows pendente.
 - Moku Action #654 / run `50959474961`: **success integral** — Svelte/TypeScript, traduções, unit tests e build de produção.
 - Isso reduz o número de objetos preparados por atualização para o tamanho da janela visível; não é uma medição de CPU/RAM nem prova ganho perceptível sem uma sessão equivalente no Moku Test. Próximo teste: busca Popular com muitas fontes, expansão vertical, retorno de ficha, ordem e capas; coletar profiler frio/quente.
 - Sem Setup, sem mudança do backend Tsunagu e sem tocar nos dados originais do Suwayomi.
+
+
+## 32. Biblioteca — menu completo de pastas e New Folder sem sinal duplicado (21/12/2026)
+
+**Implementado e aprovado pelo CI integral; validação visual/interativa no Windows pendente.**
+
+- Removido o limite de quatro pastas no menu contextual da obra e removido o submenu `More folders N`. Todas as pastas visíveis agora ficam no mesmo menu e seguem a ordem salva da Biblioteca. Quando a obra pertence à pasta que está aberta, `Remove from [folder]` aparece primeiro; as demais mantêm sua ordem relativa.
+- O helper testável `orderLibraryContextFolders` cobre a pasta atual na primeira posição, preservação da ordem das restantes, ausência de pasta ativa/ID obsoleto e ausência de mutação da lista original.
+- O `ContextMenu` tem opção de rolagem interna para os menus da Biblioteca, calcula altura máxima de acordo com viewport e zoom, reposiciona após limitar a altura e permite nomes longos sem truncamento.
+- O seletor de pastas mostrava `+` no texto `New Folder` além do ícone `Plus`. A chave `series.actions.newFolder` foi corrigida em inglês e chinês para manter somente o ícone.
+- Moku commit `8619b9391f060ce7f3e59d82bb257492ae1ab3d5`; Moku Action #656 / run `50960315549`: **success integral** — Svelte/TypeScript, traduções, unit tests e build de produção.
+- Validar no Moku Test: menu com mais pastas que a altura disponível, scroll interno, último item clicável, mouse/teclado, retorno/fechamento; confirmar pasta ativa em primeiro, restantes na ordem visual salva e apenas um símbolo de + em New Folder. Sem Setup, sem modificação do backend Tsunagu e sem alteração dos dados originais do Suwayomi.

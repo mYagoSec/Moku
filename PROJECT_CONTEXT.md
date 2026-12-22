@@ -1689,3 +1689,13 @@ Este marco fecha uma parte do fluxo de migração de uma obra individual. Não r
 - Testes novos usam uma coleção de 3.000 itens e verificam o limite renderizado, a ordem, as oito prioridades altas, a prioridade normal dos demais, a ausência de mutação da lista original e limites vazios/inválidos.
 - Moku Action #654 / run `50959474961`: **completed/success** — diagnósticos Svelte/TypeScript, checagem de traduções, testes unitários e build frontend de produção.
 - Nenhuma alteração no backend Tsunagu, nas fontes, no banco, no cache, na biblioteca ou nos dados originais do Suwayomi. Nenhum Setup foi gerado. A validação integrada no Windows e a medição equivalente de CPU/RAM continuam pendentes; não declarar ganho quantitativo sem profiler.
+
+
+## 68. Biblioteca — menu completo de pastas, rolagem interna e ação New Folder sem + duplicado (21/12/2026)
+
+- O menu contextual da obra limitava as pastas às quatro mais frequentes e escondia as demais num submenu `More folders N`. Agora passa todas as `libraryState.visibleFolders` diretamente ao menu, seguindo a ordem salva que a Biblioteca já usa (pasta padrão, ordem fixada e `sortOrder`). Se a obra pertence à pasta atualmente aberta, essa pasta aparece primeiro e mantém o rótulo de remoção `Remove from [folder]`; as demais preservam a ordem entre si.
+- Moku commit `8619b9391f060ce7f3e59d82bb257492ae1ab3d5` extrai `orderLibraryContextFolders`, remove o limite de quatro e adiciona testes para pasta ativa no topo, preservação da ordem das demais, IDs ausentes e ausência de mutação da lista de entrada.
+- O `ContextMenu` recebe a opção `scrollable` nas superfícies da Biblioteca. Calcula uma altura máxima com base na viewport e no zoom, posiciona após aplicar o limite e mantém a rolagem dentro do próprio menu. Nomes extensos podem quebrar linha em vez de ficarem truncados ou empurrarem o menu para fora da tela.
+- A ação `New Folder` já tinha ícone `Plus`, mas a tradução `series.actions.newFolder` também começava com `+`. O texto foi corrigido em inglês e chinês; permanece um único sinal visual.
+- Moku Action #656 / run `50960315549`: **completed/success** — diagnósticos Svelte/TypeScript, checagem de traduções, testes unitários e build frontend de produção.
+- A alteração não modifica estrutura de pastas, associações, membership, frequência, ordem persistida, dados do servidor ou a biblioteca. É somente apresentação/ordenação do menu. Validação visual e navegação por mouse/teclado no Moku Test ainda pendentes; nenhum Setup foi gerado e nenhum dado original do Suwayomi foi tocado.
