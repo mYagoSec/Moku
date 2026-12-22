@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { LibraryEntry } from "#lib/server-adapters/types.ts";
 import { mapEntryToManga } from "#lib/core/manga.ts";
 
-function entry(addedAt: string): LibraryEntry {
+function entry(addedAt: string | null): LibraryEntry {
   return {
     id: "media-1",
     extensionId: null,
@@ -38,6 +38,7 @@ test("maps the library addedAt timestamp to milliseconds for date-added sorting"
   assert.ok((later.addedAt ?? 0) > (earlier.addedAt ?? 0));
 });
 
-test("omits an invalid addedAt timestamp instead of sorting it as NaN", () => {
+test("omits invalid or absent addedAt timestamps instead of sorting them as NaN", () => {
   assert.equal(mapEntryToManga(entry("not-a-date")).addedAt, undefined);
+  assert.equal(mapEntryToManga(entry(null)).addedAt, undefined);
 });

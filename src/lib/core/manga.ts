@@ -2,7 +2,7 @@ import type { Manga } from '#lib/types/index.ts'
 import type { LibraryEntry } from '#lib/server-adapters/types.ts'
 
 export function mapEntryToManga(entry: LibraryEntry): Manga {
-  const addedAt = Date.parse(entry.addedAt)
+  const addedAt = entry.addedAt ? Date.parse(entry.addedAt) : Number.NaN
 
   return {
     id:                 entry.id,

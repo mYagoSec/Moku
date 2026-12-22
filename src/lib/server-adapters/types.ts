@@ -6,7 +6,7 @@ export interface Repository {
 	indexUrl: string
 	name: string | null
 	contentType: ContentType
-	addedAt: string
+	addedAt: string | null
 	lastSyncedAt: string | null
 }
 
