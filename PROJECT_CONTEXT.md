@@ -1796,7 +1796,7 @@ Este marco fecha uma parte do fluxo de migração de uma obra individual. Não r
 
 ## 78. Biblioteca — pré-agrupar leituras concluídas no cálculo de não lidos (22/12/2026)
 
-**Implementado no Tsunagu; validação funcional de backend e sandbox aprovada, compilação cruzada ainda em execução na última conferência.**
+**Implementado no Tsunagu; CI integral de push e PR concluído com sucesso.**
 
 - A consulta `LibraryChapterMetricsByMediaIDs` ainda calculava `unreadCount` com uma subconsulta `NOT EXISTS` correlacionada para cada capítulo da obra. A subconsulta procurava capítulos do mesmo título/fonte com leitura concluída e o mesmo número, repetindo a varredura para capítulos duplicados/scanlators.
 - Tsunagu commit `e14ad75495657ba524333a583838228bca22a473` cria `completed_chapters` para selecionar em lote os capítulos concluídos das mídias-alvo e fontes ativas. `completed_numbers` agrupa uma vez os números positivos por mídia/fonte; a agregação principal usa `LEFT JOIN` para aplicar a regra sem reler todas as linhas para cada capítulo. Capítulos sem número, zero ou negativos continuam sendo reconhecidos individualmente pelo ID; fontes alternativas não marcam a leitura da fonte ativa.
