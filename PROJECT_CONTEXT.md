@@ -1652,3 +1652,10 @@ Este marco fecha uma parte do fluxo de migração de uma obra individual. Não r
 
 - A CI valida tipos, lógica pura, snapshot e build, mas não substitui teste de interação/scroll no Moku Test. Validar trilhos curtos e longos, arraste com mouse, roda/trackpad e touch; conferir que rolar uma fonte não expande outras, que a próxima leva entra perto do fim horizontal e que voltar da ficha restaura o nível de expansão e o scroll.
 - Verificar também a busca com muitas fontes e comparar fluidez/uso de memória em uma sessão equivalente. Não declarar ganho medido de CPU/RAM sem profiler ou Session Performance comparável. Nenhum Setup foi gerado nesta etapa.
+
+## 65. Busca Global — contar resultados sem criar array achatado (21/12/2026)
+
+- A UI precisava apenas do total de resultados para o texto do cabeçalho, mas calculava esse número com `kw_results.flatMap(row => row.mangas)`. Isso criava uma nova lista de referências para todos os resultados sempre que uma fonte atualizava ou uma nova página era incorporada.
+- Moku commit `5a0e9c2d35a1cbaa950d39b3c60f2b5cdb70caad` — `perf(search): count results without flattening rows` — substitui a alocação por `countKeywordResults`, uma soma direta das quantidades por fonte. O total exibido preserva a regra de contar resultados repetidos de fontes diferentes como descobertas distintas.
+- Teste novo cobre fontes com resultados duplicados entre si e grupos vazios; nenhum resultado é filtrado ou removido. Moku Action #647 / run `50950720428`: **completed/success**, incluindo diagnósticos, traduções, testes unitários e build de produção.
+- A alteração só elimina a cópia temporária usada pela contagem; não muda dados, paginação, ordenação, snapshots ou a apresentação dos cards. Nenhuma medição de CPU/RAM foi atribuída a esse ajuste isolado.

@@ -1240,3 +1240,9 @@ Implementado e validado por CI; validação manual agregada no Windows pendente.
 - Action #648 / run `50951023024` no commit `095c882`: **success integral**, incluindo diagnósticos, traduções, testes unitários e build de produção.
 - Teste de campo ainda necessário em Moku Test: arrastar/rolar horizontalmente cada trilho, confirmar expansão isolada por fonte, funcionamento do sentinel de paginação vertical e restauração de scroll/contagens ao abrir uma obra e retornar. Fazer comparação equivalente de CPU/RAM; não declarar ganho medido antes de coletar profiler.
 - Sem Setup, sem mudança do backend Tsunagu e sem tocar dados originais do Suwayomi.
+
+## 29. Busca Global — eliminar cópia temporária ao contar resultados (21/12/2026)
+
+- O cabeçalho da Busca Global usava `flatMap` para materializar uma lista completa de todos os resultados, embora só consultasse `.length`. Moku commit `5a0e9c2d35a1cbaa950d39b3c60f2b5cdb70caad` substitui isso por `countKeywordResults`, que soma comprimentos por fonte e evita a alocação de um array temporário com todos os cards a cada atualização.
+- O helper mantém resultados repetidos por fontes distintas no total. Testes cobrem grupos vazios e duplicatas entre fontes. Action #647 / run `50950720428`: **success integral**.
+- Não atribuir ganho quantificado de CPU/RAM ao ajuste sem benchmark/profiler; a alteração é uma redução objetiva de alocação e mantém o total visível inalterado.
