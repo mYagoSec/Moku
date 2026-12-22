@@ -282,7 +282,7 @@ test("exports only allowlisted repository sync timings and strips unrelated log 
 
   assert.ok(reportText);
   const report = JSON.parse(reportText);
-  assert.equal(report.schemaVersion, 1);
+  assert.equal(report.schemaVersion, 2);
   assert.equal(report.source, "Tsunagu backend performance timings");
   assert.equal(report.generatedAt, "2026-12-19T00:00:00.000Z");
   assert.equal(report.eventCount, 10);
