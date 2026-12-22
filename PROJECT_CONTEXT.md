@@ -1586,3 +1586,26 @@ Este marco fecha uma parte do fluxo de migração de uma obra individual. Não r
 ### Próxima ação
 
 - Fazer a rodada agregada de migração em lote no Moku Test e verificar persistência/retomada sem consultas duplicadas. Depois, continuar as pendências P0 de navegação/seek Single e Double, zoom visual e desempenho da biblioteca/pesquisa, sem presumir que os testes automatizados validaram comportamento visual ou dados reais.
+
+
+## 62. Migração em lote — “Pular por enquanto” preserva a elegibilidade (21/12/2026)
+
+### Correção
+
+- A revisão do fluxo recém-integrado encontrou uma diferença semântica: a ação apresentada como “Skip title” setava `excluded: true` no `SourceMigrationDraft`. Isso transformava um simples pulo da busca atual em exclusão definitiva da obra da migração.
+- O botão agora se chama **“Skip for now”**. O item mantém `excluded: false`, não recebe destino e continua no rascunho como pendente; o fluxo apenas avança para a próxima obra da sequência. Depois, a ação **Search missing titles globally** pode pesquisar novamente esse título.
+- A decisão de índice seguinte, a geração das chaves da matriz de tarefas e a transição de “pular por enquanto” foram extraídas para `batchMigrationSearch.ts`, sem dependências de UI. Os helpers usam o mesmo `sourceMigrationTaskKey` do mecanismo de migração.
+- A revisão também corrigiu a estrutura de `keywordSearchSession.test.ts`: o teste de isolamento por lote ficou como teste de nível superior, não aninhado dentro do teste de migração individual.
+
+### Commit e CI
+
+- Moku commit `3b73ffe0d676cfcd75dac221305cd67ed9475dae` — `fix(migration): keep skipped titles eligible for later search`.
+- Foram adicionados `batchMigrationSearch.ts` e `batchMigrationSearch.test.ts`, com testes para identidade das chaves, avanço que ignora correspondidos/excluídos, reentrada do título pulado na busca seguinte, preservação dos demais itens e limites do índice.
+- Moku Action #641 / run `50948899089`, no commit `3b73ffe`: **completed/success** — diagnósticos Svelte/TypeScript, traduções, testes unitários e build frontend de produção.
+- Tsunagu não recebeu mudança de código. O Action documental #663 / run `50947996140` continua em execução na etapa backend cross-compile; backend build/vet/test e sandbox Gradle já concluíram success na última consulta.
+
+### Limites e próxima validação
+
+- A CI prova a correção da lógica isolada, mas ainda não substitui validação de interação no Moku Test. Na rodada agregada, pular uma obra, terminar o restante, retornar à revisão e usar **Search missing titles globally**; confirmar que a obra pulada volta a ser pesquisável, enquanto obras explicitamente excluídas permanecem fora da fila.
+- Confirmar também que os resultados escolhidos antes do pulo permanecem associados aos IDs originais e que fechar/reabrir o aplicativo recupera o rascunho. Não executar migração real em biblioteca original durante a primeira validação.
+- Nenhum Setup foi gerado. Nenhum dado original do Suwayomi, banco, backup ou estado de leitura foi alterado.
