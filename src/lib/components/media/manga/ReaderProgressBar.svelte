@@ -77,7 +77,7 @@
   }
 
   function finishPointer(e: PointerEvent, commit: boolean, releasedSlot: number | null) {
-    if (!dragging || !seekActivation.finishPointer(e.pointerId)) return;
+    if (!dragging || !seekActivation.finishPointer(e.pointerId, commit)) return;
     const target = resolveSeekReleaseSlot(releasedSlot, hoverSlot);
     const contextKey = gestureContextKey;
     gestureContextKey = null;
