@@ -17,6 +17,7 @@ import { goto }                                       from '$app/navigation'
 import { t }                                          from '#lib/i18n/index.svelte.ts'
 import { recordPerformanceSample, startPerformanceSpan } from '#lib/core/performance/performanceMetrics.ts'
 import { shouldSyncRemoteChapterInventory, type ChapterSyncMode } from '#lib/core/seriesChapterSync.ts'
+import { sameChapterLoadRequest, type ChapterLoadRequest } from '#lib/core/chapterLoadRequest.ts'
 import { readingProgressFromChapters } from '#lib/core/chapterProgress.ts'
 import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourceChapterStats.ts'
 import { selectSeriesCacheEvictions } from '#lib/core/seriesCache.ts'
@@ -143,6 +144,7 @@ class SeriesStore {
   #lastUsed    = new Map<string, number>()
   #cacheClock  = 0
   #abortCtrls  = new Map<string, AbortController>()
+  #chapterLoads = new Map<string, { request: ChapterLoadRequest; promise: Promise<boolean> }>()
   #loading     = $state<Set<string>>(new Set())
   #errors      = $state<Map<string, string>>(new Map())
 
@@ -183,12 +185,33 @@ class SeriesStore {
     syncMode: ChapterSyncMode = 'never',
     chaptersSyncedAt?: string | null,
   ): Promise<boolean> {
+    const request: ChapterLoadRequest = { force, syncMode, chaptersSyncedAt }
+    const pending = this.#chapterLoads.get(mediaId)
+    if (pending && sameChapterLoadRequest(pending.request, request)) {
+      return pending.promise
+    }
+
     if (!force && this.#isFresh(mediaId)
       && !shouldSyncRemoteChapterInventory(syncMode, this.chaptersFor(mediaId).length, chaptersSyncedAt)) {
       recordPerformanceSample('series.chapter_inventory', 0, 'cache_hit')
       return false
     }
 
+    const promise = this.#loadChaptersNow(mediaId, syncMode, chaptersSyncedAt)
+    const current = { request, promise }
+    this.#chapterLoads.set(mediaId, current)
+    try {
+      return await promise
+    } finally {
+      if (this.#chapterLoads.get(mediaId) === current) this.#chapterLoads.delete(mediaId)
+    }
+  }
+
+  async #loadChaptersNow(
+    mediaId: string,
+    syncMode: ChapterSyncMode,
+    chaptersSyncedAt?: string | null,
+  ): Promise<boolean> {
     let loadedFromBackend = false
     const finishMeasurement = startPerformanceSpan('series.chapter_inventory')
     let measurementStatus: 'success' | 'error' | 'cancelled' | 'partial' = 'success'
@@ -366,6 +389,7 @@ class SeriesStore {
   reset() {
     for (const c of this.#abortCtrls.values()) c.abort()
     this.#abortCtrls.clear()
+    this.#chapterLoads.clear()
     this.#rawChapters = new Map()
     this.#fetchedAt.clear()
     this.#lastUsed.clear()
