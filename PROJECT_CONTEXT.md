@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT.md — Moku + Tsunagu (contexto ativo)
 
-**Revisado em:** 21/12/2026  
+**Revisado em:** 22/12/2026  
 **Objetivo deste arquivo:** ponto de entrada curto e autoritativo para continuar o desenvolvimento. Leia este arquivo e o README do repositório antes de trabalhar. O histórico detalhado foi preservado integralmente em [PROJECT_CONTEXT_ARCHIVE_2026-12-20.md](PROJECT_CONTEXT_ARCHIVE_2026-12-20.md); consulte-o somente quando precisar recuperar uma decisão, implementação ou teste histórico específico.
 
 ## 1. Objetivo e requisito central de qualidade
@@ -1718,3 +1718,14 @@ Este marco fecha uma parte do fluxo de migração de uma obra individual. Não r
 - As duas correções resolvem a captura do click gerado pelo navegador e removem a conversão insegura quando os grupos Double ainda não estão disponíveis. **Não declarar resolvido o P0 dos saltos relatados pelo usuário** (alvos 20/33, 28 e 34/46) antes da rodada no Moku Test.
 - Ainda é obrigatório testar click e arraste, primeiro/meio/último slot, Single e Double, offset ligado/desligado, RTL, zoom e larguras diferentes; após cada ação confirmar o número físico e o capítulo exibidos. Se algum alvo ainda divergir, coletar a reprodução exata para continuar o rastreamento.
 - Nenhum Setup foi gerado, nenhuma alteração foi feita no backend Tsunagu e nenhum dado original do Suwayomi foi tocado.
+
+## 70. Leitor — impedir fallback de seek para outro capítulo no Long Strip (22/12/2026)
+
+- A auditoria de `navigation.jumpToPage` encontrou um fallback perigoso: quando `activeChapterId` não correspondia a nenhum chunk carregado, o Long Strip tratava a página local como índice da primeira parte da tira. Isso podia levar a outra página/capítulo quando a identidade ativa estivesse stale ou incompleta.
+- Moku commit `87296d2453ff665cd7afbb1d49fff6a31566f419` extrai `resolveStripSeekIndex`: só calcula o índice achatado quando o ID do capítulo corresponde exatamente e a página é inteira e está dentro do número de páginas daquele chunk. Capítulo ausente/vazio ou página inválida/fora do limite retorna `null`; `jumpToPage` não rola a tira nem escolhe outro chunk por fallback.
+- Moku commit `f0b00090d740450b006984a593c323cd488e9511` corrige o import do helper no arquivo de teste após a primeira execução do CI apontar o símbolo não importado.
+- Testes cobrem primeira/última página em vários chunks, offset acumulado, capítulo ausente, ID vazio, página zero/fracionária e página acima do limite.
+- Moku Action run `51005372551` (commit `87296d2`) falhou no `svelte-check` pelo import ausente no teste. Após a correção, run `51005541903` no HEAD `f0b0009`: **completed/success** — Svelte/TypeScript diagnostics, interface translation checks, unit tests e production frontend build.
+- **Limite:** defesa adicional para identidade/alvo stale no Long Strip; não prova que explica todos os saltos originais do seek em Single/Double/Long Strip (20/33, 28 e 34/46). A validação interativa no Moku Test continua obrigatória.
+- Nenhum código do Tsunagu foi alterado neste bloco. Sem Setup/instalador e sem tocar nos dados originais do Suwayomi.
+
