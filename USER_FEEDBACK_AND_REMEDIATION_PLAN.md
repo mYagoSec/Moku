@@ -1,7 +1,7 @@
 # Moku Test #18 — plano ativo de correção de desempenho e regressões
 
-**Atualizado:** 21/12/2026  
-**Status:** As correções Moku já implementadas permanecem no código; nesta rodada o Moku recebeu atualização de documentação/plano, sem mudança de fonte. O Tsunagu registra também falhas rápidas de resolvers GraphQL (`Query.about` incluído), pelo commit `7ba1490`. Moku Actions `50735415041`: **success**. Tsunagu push `50734326441` e PR final `50735429054`: **success completos** (backend build/vet/test, cross-compile e Gradle). A mudança é diagnóstica, não um ganho de desempenho medido. A captura integrada Windows continua necessária; sem Setup #19.
+**Atualizado:** 22/12/2026  
+**Status:** O Moku recebeu uma proteção adicional para não redirecionar um seek Long Strip a outro capítulo quando o ID visível não corresponde a um chunk carregado. Commits `87296d2` e `f0b0009`; a primeira Action falhou por import ausente no teste e a execução final `51005541903` concluiu **success** em diagnósticos Svelte/TypeScript, traduções, testes unitários e build frontend de produção. O Tsunagu não recebeu mudança de código; PR #1 continua aberta como draft, base `main`. A validação manual no Windows permanece pendente; sem Setup e sem alteração dos dados originais do Suwayomi.
 **Build testada:** Moku Test 0.16.0, Moku `b948c977f148bce04a0f2dc08c7d0ddd7d712595`, Tsunagu `4b38a4907a0f15e7301f18a18dd349b326761e9a`.
 
 > O histórico do plano anterior, incluindo feedbacks, implementações, commits e validações dos testes anteriores, foi preservado integralmente em [USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md](USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md). Este arquivo contém somente o problema ativo do teste #18. O estado geral, as regras permanentes e o baseline completo estão no [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
@@ -1291,3 +1291,12 @@ Implementado e validado por CI; validação manual agregada no Windows pendente.
 - A função de construção de grupos foi extraída e corrigida para não inventar uma segunda página em capítulo de uma página com offset ativado. Testes cobrem 0–128 páginas nos dois modos, garantindo cobertura completa, ordem e ausência de índices fantasmas, além de slot → página. Action #659 / run `51002300161`: **success integral**.
 - **O P0 original não está fechado.** Ainda devem ser reproduzidos no Moku Test os alvos 20/33, 28 e 34/46; click e arraste; Single/Double; offset; RTL; zoom e larguras. Confirmar depois de cada gesto o número físico da página e o capítulo efetivamente aberto. Se houver divergência, preservar o resultado exato e seguir investigando, sem compensar com cliques extras.
 - Nenhum Setup ou benchmark foi criado; nenhuma mudança no backend Tsunagu ou nos dados originais do Suwayomi.
+
+## 34. Leitor — Long Strip não deve adivinhar o chunk de destino (22/12/2026)
+
+- A inspeção de `jumpToPage` encontrou que, quando `activeChapterId` não aparecia em `chunks`, o código usava `page - 1` desde o índice zero. Como esse é o espaço achatado de todos os capítulos carregados, um ID stale/ausente podia fazer um número de página local selecionar o primeiro chunk, sem relação com o capítulo sob a linha de leitura.
+- Moku commit `87296d2453ff665cd7afbb1d49fff6a31566f419` adiciona `resolveStripSeekIndex`. A função valida página inteira positiva, ID não vazio, correspondência exata de capítulo e limite de páginas do chunk; retorna o índice global só depois de somar os chunks anteriores. `navigation.jumpToPage` agora não faz nada quando o alvo não pode ser resolvido, em vez de adivinhar o primeiro capítulo.
+- Os testes cobrem mapeamento em três chunks e recusa para ID ausente/vazio, página zero, fracionária e fora do intervalo. O CI inicial `51005372551` detectou apenas o import faltante no teste; Moku commit `f0b00090d740450b006984a593c323cd488e9511` corrigiu. Action `51005541903`: **success** integral em diagnósticos Svelte/TypeScript, traduções, testes unitários e build frontend de produção.
+- A defesa é localizada ao Long Strip; não fecha o bug P0 de seek relatado nos modos Single/Double nem substitui o teste Windows dos alvos 20/33, 28 e 34/46, com clique/arraste, RTL, offset, zoom e larguras diferentes.
+- Sem alteração no backend Tsunagu, sem Setup, sem mudanças no banco/biblioteca/backups originais do Suwayomi.
+
