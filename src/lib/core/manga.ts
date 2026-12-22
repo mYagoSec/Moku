@@ -19,6 +19,7 @@ export function mapEntryToManga(entry: LibraryEntry): Manga {
     genre:              entry.genres,
     tags:               entry.tags,
     unreadCount:        entry.unreadCount,
+    bookmarkCount:      entry.bookmarkCount,
     downloadCount:      entry.downloadCount,
     chapters:           entry.chapterCount != null ? { totalCount: entry.chapterCount } : undefined,
     latestUploadedChapter: entry.latestChapter

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { LibraryEntry } from "#lib/server-adapters/types.ts";
 import { mapEntryToManga } from "#lib/core/manga.ts";
 
-function entry(addedAt: string | null): LibraryEntry {
+function entry(addedAt: string | null, bookmarkCount = 0): LibraryEntry {
   return {
     id: "media-1",
     extensionId: null,
@@ -20,6 +20,7 @@ function entry(addedAt: string | null): LibraryEntry {
     extensionRemovedAt: null,
     addedAt,
     unreadCount: 0,
+    bookmarkCount,
     downloadCount: 0,
     source: null,
     readingProgress: [],
@@ -41,4 +42,11 @@ test("maps the library addedAt timestamp to milliseconds for date-added sorting"
 test("omits invalid or absent addedAt timestamps instead of sorting them as NaN", () => {
   assert.equal(mapEntryToManga(entry("not-a-date")).addedAt, undefined);
   assert.equal(mapEntryToManga(entry(null)).addedAt, undefined);
+});
+
+
+test("maps bookmarked chapter count for the library bookmarked filter", () => {
+  const manga = mapEntryToManga(entry("2026-12-22T10:00:00.000Z", 3));
+
+  assert.equal(manga.bookmarkCount, 3);
 });

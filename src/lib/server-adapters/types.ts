@@ -51,6 +51,7 @@ export interface LibraryEntry {
 	extensionRemovedAt: string | null
 	addedAt: string | null
 	unreadCount: number
+	bookmarkCount?: number
 	downloadCount: number
 	chapterCount?: number
 	latestChapter?: { number: number | null; uploadedAt: string | null } | null

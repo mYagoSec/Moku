@@ -50,7 +50,7 @@ const METADATA_FIELDS = `mediaId provider providerId url coverUrl malId malUrl c
 const LIST_ITEM_FIELDS = `
 	id extensionId extensionName externalId contentType title inLibrary
 	thumbnailUrl description status author artist extensionRemovedAt addedAt sourceName
-	unreadCount downloadCount: downloadedCount chapterCount downloadFolderPath
+	unreadCount bookmarkCount: bookmarkedCount downloadCount: downloadedCount chapterCount downloadFolderPath
 	latestChapter { number uploadedAt }
 	genres tags
 	metadata { coverUrl }
