@@ -52,3 +52,15 @@ export function canCommitSeek(
 export function consumePointerGeneratedClick(guard: SeekActivationGuard, clickDetail: number): boolean {
   return clickDetail > 0 && guard.consumeClick();
 }
+
+/** Convert a visible progress-bar slot to a physical page number. */
+export function resolveSeekSlotTarget(
+  style: string,
+  slot: number,
+  pageGroups: readonly (readonly number[])[],
+): number | null {
+  if (!Number.isInteger(slot) || slot < 1) return null;
+  if (style !== "double") return slot;
+  const page = pageGroups[slot - 1]?.[0];
+  return Number.isInteger(page) && page > 0 ? page : null;
+}

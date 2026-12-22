@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canCommitSeek, consumePointerGeneratedClick, resolveSeekReleaseSlot, SeekActivationGuard } from "#lib/components/media/manga/lib/seekActivation.ts";
+import { canCommitSeek, consumePointerGeneratedClick, resolveSeekReleaseSlot, resolveSeekSlotTarget, SeekActivationGuard } from "#lib/components/media/manga/lib/seekActivation.ts";
 
 test("the native click after pointer-up is consumed instead of seeking twice", () => {
   const guard = new SeekActivationGuard();
@@ -105,4 +105,25 @@ test("keyboard clicks do not consume a pending pointer-generated click guard", (
 
   assert.equal(consumePointerGeneratedClick(guard, 0), false);
   assert.equal(consumePointerGeneratedClick(guard, 1), true);
+});
+
+
+test("Single and Long Strip slots map directly to their chapter-local physical page", () => {
+  assert.equal(resolveSeekSlotTarget("single", 20, []), 20);
+  assert.equal(resolveSeekSlotTarget("longstrip", 28, []), 28);
+});
+
+test("Double slots resolve to the first physical page in the matching spread", () => {
+  const groups = [[1], [2, 3], [4, 5], [6, 7]];
+  assert.equal(resolveSeekSlotTarget("double", 1, groups), 1);
+  assert.equal(resolveSeekSlotTarget("double", 2, groups), 2);
+  assert.equal(resolveSeekSlotTarget("double", 3, groups), 4);
+  assert.equal(resolveSeekSlotTarget("double", 4, groups), 6);
+});
+
+test("Double mode does not fall back to treating an unavailable slot as a physical page", () => {
+  assert.equal(resolveSeekSlotTarget("double", 13, []), null);
+  assert.equal(resolveSeekSlotTarget("double", 5, [[1], [2, 3]]), null);
+  assert.equal(resolveSeekSlotTarget("double", 0, [[1]]), null);
+  assert.equal(resolveSeekSlotTarget("double", 1.5, [[1]]), null);
 });

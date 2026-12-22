@@ -6,6 +6,7 @@
   import { app, appState }                 from "#lib/state/app.svelte.ts";
   import { DEFAULT_KEYBINDS }              from "#lib/core/keybinds/defaultBinds.ts";
   import { fetchPages, resolveUrl, preloadImage, measureAspect, measureNear, getCachedAspect, buildPageGroups } from "#lib/components/media/manga/lib/pageLoader.ts";
+import { resolveSeekSlotTarget } from "#lib/components/media/manga/lib/seekActivation.ts";
   import { cancelMeasureQueue }    from "#lib/core/cache/pageCache.ts";
   import { createReaderKeyHandlers }                         from "#lib/components/media/manga/lib/readerKeybinds.ts";
   import { getTapZoneAction }                                 from "#lib/components/media/manga/lib/tapZones.ts";
@@ -179,7 +180,7 @@
   });
 
   const sliderMax = $derived.by(() => {
-    if (style === "double" && readerState.pageGroups.length) return readerState.pageGroups.length;
+    if (style === "double") return readerState.pageGroups.length;
     if (style === "longstrip") return visibleChunkLastPage || 1;
     return lastPage || 1;
   });
@@ -398,9 +399,8 @@
   }
 
   function jumpSlot(slot: number) {
-    const page = style === "double" && readerState.pageGroups[slot - 1]
-      ? readerState.pageGroups[slot - 1][0]
-      : slot;
+    const page = resolveSeekSlotTarget(style, slot, readerState.pageGroups);
+    if (page === null) return;
     primedJump(page);
   }
 
