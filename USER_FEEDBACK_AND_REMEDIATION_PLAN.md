@@ -1381,7 +1381,7 @@ Implementado e validado por CI; validação manual agregada no Windows pendente.
 
 ## 42. Biblioteca — reduzir varreduras repetidas no cálculo de não lidos (22/12/2026)
 
-**Implementado no Tsunagu; CI parcial verde e compilação cruzada ainda em execução na última conferência.**
+**Implementado no Tsunagu; CI integral de push e PR concluído com sucesso.**
 
 - A `LibraryChapterMetricsByMediaIDs` tinha uma `NOT EXISTS` correlacionada para cada capítulo, consultando o mesmo conjunto de capítulos/conclusões repetidamente para deduplicar números positivos. O Tsunagu commit `e14ad75495657ba524333a583838228bca22a473` cria a CTE `completed_chapters` uma vez e a CTE `completed_numbers` agrupada por mídia/fonte/número. O agregado usa joins em vez de repetir a subconsulta por capítulo.
 - Semântica preservada: uma conclusão de número positivo marca as duplicatas daquele número na mesma fonte; NULL/zero/negativo continuam sendo contados por ID; a leitura em fonte alternativa não marca a fonte ativa; capítulo total, bookmarks e downloads mantêm contagem/regras anteriores.
@@ -1389,4 +1389,4 @@ Implementado e validado por CI; validação manual agregada no Windows pendente.
 - A consulta SQL fonte e o arquivo gerado foram atualizados juntos; não há mudança de schema, migration, API GraphQL, cache ou dados. Validação SQLite sintética com 10 datasets aleatórios confirmou igualdade exata antigo/novo. Microbenchmark sintético do agregado de leitura (12 × 300 capítulos) ficou em ~113–160 ms antigo vs. ~4–5,5 ms novo; **não equivale ao profiler do Moku/Tsunagu em uso real**.
 - Tsunagu Push Action `51063406387` e PR Action `51063420967` concluíram **success integral**: backend `build / vet / test`, `cross-compile` e Gradle/sandbox passaram nos dois eventos. Todos os jobs e etapas terminaram sem falhas.
 - Sem mudança funcional Moku neste bloco. A Biblioteca Moku já publica o primário antes das consultas auxiliares e as contagens de extensões compartilham snapshot e rodam em paralelo; o gargalo restante precisa de captura real para ser escolhido. O seek P0 continua pendente de reprodução no Windows; não considerar corrigido por inspeção estática.
-- Nenhum Setup/instalador, nenhuma mudança no banco do usuário ou nos dados originais do Suwayomi. Próximo passo: confirmar o `cross-compile` nos dois workflows e medir `graphql_loader_perf`/`library_sql_perf` em perfil integrado de cache frio/quente.
+- Nenhum Setup/instalador, nenhuma mudança no banco do usuário ou nos dados originais do Suwayomi. Próximo passo: medir `graphql_loader_perf`/`library_sql_perf` em perfil integrado equivalente, separando cache frio e quente, para confirmar a melhoria na consulta real da Biblioteca.
