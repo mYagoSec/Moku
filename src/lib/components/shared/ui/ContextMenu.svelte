@@ -20,14 +20,16 @@
     x:       number;
     y:       number;
     items:   MenuEntry[];
+    scrollable?: boolean;
     onClose: () => void;
   }
 
-  let { x, y, items, onClose }: Props = $props();
+  let { x, y, items, scrollable = false, onClose }: Props = $props();
 
   let focused  = $state(-1);
   let el       = $state<HTMLDivElement | undefined>(undefined);
   let measured = $state(false);
+  let maxMenuHeight = $state(0);
   let pos      = $state({ left: 0, top: 0 });
   let subOpen  = $state(-1);
   let subEls   = $state<(HTMLDivElement | null)[]>([]);
@@ -55,18 +57,35 @@
 
   $effect(() => {
     if (!el) return;
-    const zoom  = getZoom();
-    const vw    = window.innerWidth  / zoom;
-    const vh    = window.innerHeight / zoom;
-    const sx    = x / zoom;
-    const sy    = y / zoom;
-    const menuW = el.offsetWidth;
-    const menuH = el.offsetHeight;
-    pos = {
-      left: Math.max(4, sx + menuW > vw ? sx - menuW : sx),
-      top:  Math.max(4, sy + menuH > vh ? sy - menuH : sy),
+    let frame = 0;
+
+    const updatePosition = () => {
+      const zoom = getZoom();
+      const vw = window.innerWidth / zoom;
+      const vh = window.innerHeight / zoom;
+      const sx = x / zoom;
+      const sy = y / zoom;
+      maxMenuHeight = Math.max(80, vh - 8);
+
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (!el) return;
+        const menuW = el.offsetWidth;
+        const menuH = el.offsetHeight;
+        pos = {
+          left: Math.max(4, sx + menuW > vw ? sx - menuW : sx),
+          top: Math.max(4, sy + menuH > vh ? sy - menuH : sy),
+        };
+        measured = true;
+      });
     };
-    measured = true;
+
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", updatePosition);
+    };
   });
 
   $effect(() => {
@@ -234,8 +253,8 @@
   });
 </script>
 
-<div bind:this={el} use:portal class="menu" role="menu" tabindex="-1"
-  style="left:{pos.left}px;top:{pos.top}px;visibility:{measured ? 'visible' : 'hidden'}"
+<div bind:this={el} use:portal class="menu" class:scrollable role="menu" tabindex="-1"
+  style="left:{pos.left}px;top:{pos.top}px;visibility:{measured ? 'visible' : 'hidden'};--context-menu-max-height:{maxMenuHeight}px"
   oncontextmenu={(e) => e.preventDefault()}>
   {#each items as item, i}
     {#if "separator" in item}
@@ -314,6 +333,18 @@
     box-shadow: 0 0 0 1px rgba(0,0,0,0.08), 0 4px 12px rgba(0,0,0,0.35), 0 16px 40px rgba(0,0,0,0.25);
     animation: scaleIn 0.1s ease both; transform-origin: top left;
   }
+  .menu.scrollable {
+    max-height: var(--context-menu-max-height, calc(100vh - 8px));
+    max-width: min(360px, calc(100vw - 16px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+  .menu.scrollable .label { min-width: 0; overflow-wrap: anywhere; }
+  .menu.scrollable::-webkit-scrollbar { width: 7px; }
+  .menu.scrollable::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 7px; }
+
   .item-wrap { position: relative; }
   .submenu {
     position: absolute;

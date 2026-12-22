@@ -17,7 +17,7 @@
   import type { Manga } from '#lib/types/index.ts'
   import type { Folder } from '#lib/server-adapters/types.ts'
   import {
-    Books, Folder as FolderIcon, FolderSimple, FolderSimplePlus,
+    Books, Folder as FolderIcon, FolderSimplePlus,
     Trash, CheckSquare, ArrowSquareOut, ArrowsClockwise,
     PencilSimple, Star, Eye, EyeSlash,
   } from 'phosphor-svelte'
@@ -25,8 +25,8 @@
   import { t } from '#lib/i18n/index.svelte.ts'
   import { reportBulkFailures, errorMessage } from '#lib/core/runBulk.ts'
   import { resolveDefaultLibraryTab } from '#lib/core/libraryDefaultFolder.ts'
+import { orderLibraryContextFolders } from '#lib/core/libraryFolderMenu.ts'
 
-  const CTX_FOLDER_CAP = 4
   const SEARCH_DEBOUNCE_MS = 150
 
   let tabsEl: HTMLDivElement = $state() as HTMLDivElement
@@ -210,14 +210,14 @@
   }
 
   function buildCtxItems(m: Manga): MenuEntry[] {
-    const sorted   = [...libraryState.visibleFolders].sort(
-      (a, b) => (libraryState.folderFrecency[b.id] ?? 0) - (libraryState.folderFrecency[a.id] ?? 0)
-    )
-    const pinned   = sorted.slice(0, CTX_FOLDER_CAP)
-    const overflow = sorted.slice(CTX_FOLDER_CAP)
+    const assignedFolderIds = new Set(foldersOf(m.id).map(folder => folder.id))
+    const currentFolderId = assignedFolderIds.has(libraryState.tab) ? libraryState.tab : null
+    // visibleFolders already follows the saved tab order (default, pinned, then sortOrder).
+    // Keep the active folder first so its action remains an obvious "Remove from…" entry.
+    const orderedFolders = orderLibraryContextFolders(libraryState.visibleFolders, currentFolderId)
 
     const makeFolderEntry = (folder: Folder): MenuEntry => {
-      const inFolder = (libraryState.folderMangaMap.get(folder.id) ?? []).some(x => x.id === m.id)
+      const inFolder = assignedFolderIds.has(folder.id)
       return { label: inFolder ? t('library.menu.removeFromFolder', { folder: folder.name }) : folder.name, icon: FolderIcon, onClick: () => toggleMangaFolder(m, folder) }
     }
 
@@ -234,8 +234,7 @@
         disabled: !(m.downloadCount && m.downloadCount > 0), onClick: () => doDeleteDownloads(m) },
       { separator: true },
       { label: t('library.menu.select'), icon: CheckSquare, onClick: () => libraryState.enterSelect(m.id) },
-      ...(pinned.length ? [{ separator: true } as MenuEntry, ...pinned.map(makeFolderEntry)] : []),
-      ...(overflow.length ? [{ label: t('library.menu.moreFolders', { count: overflow.length }), icon: FolderSimple, onClick: () => {}, children: overflow.map(makeFolderEntry) } as MenuEntry] : []),
+      ...(orderedFolders.length ? [{ separator: true } as MenuEntry, ...orderedFolders.map(makeFolderEntry)] : []),
       { separator: true },
       { label: t('library.menu.newFolder'), icon: FolderSimplePlus, onClick: () => createAndAssign(m) },
     ]
@@ -460,13 +459,13 @@
 </div>
 
 {#if ctx}
-  <ContextMenu x={ctx.x} y={ctx.y} items={buildCtxItems(ctx.manga)} onClose={() => ctx = null} />
+  <ContextMenu x={ctx.x} y={ctx.y} items={buildCtxItems(ctx.manga)} scrollable onClose={() => ctx = null} />
 {/if}
 {#if emptyCtx}
-  <ContextMenu x={emptyCtx.x} y={emptyCtx.y} items={buildEmptyCtx()} onClose={() => emptyCtx = null} />
+  <ContextMenu x={emptyCtx.x} y={emptyCtx.y} items={buildEmptyCtx()} scrollable onClose={() => emptyCtx = null} />
 {/if}
 {#if tabCtx}
-  <ContextMenu x={tabCtx.x} y={tabCtx.y} items={buildTabCtxItems(tabCtx.id)} onClose={() => tabCtx = null} />
+  <ContextMenu x={tabCtx.x} y={tabCtx.y} items={buildTabCtxItems(tabCtx.id)} scrollable onClose={() => tabCtx = null} />
 {/if}
 
 <style>

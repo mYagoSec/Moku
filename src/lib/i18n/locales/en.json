@@ -1376,7 +1376,7 @@
       "openFolder": "Open manga folder",
       "noFolders": "No folders yet",
       "folderNamePlaceholder": "Folder name…",
-      "newFolder": "+ New folder",
+      "newFolder": "New folder",
       "downloadOptions": "Download options",
       "downloadedOfTotal": "{{downloaded}} / {{total}} downloaded",
       "fromChapter": "From Ch.{{number}}",

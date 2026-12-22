@@ -1147,7 +1147,7 @@
       "markSelectedRead": "标记所选为已读",
       "markSelectedUnread": "标记所选为未读",
       "newCount": "{{count}} 章新",
-      "newFolder": "+ 新建文件夹",
+      "newFolder": "新建文件夹",
       "nextN": "后续 {{count}} 章",
       "noFolders": "暂无文件夹",
       "noMatch": "无匹配",
