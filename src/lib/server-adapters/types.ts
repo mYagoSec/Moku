@@ -6,7 +6,7 @@ export interface Repository {
 	indexUrl: string
 	name: string | null
 	contentType: ContentType
-	addedAt: string | null
+	addedAt: string
 	lastSyncedAt: string | null
 }
 
@@ -49,7 +49,7 @@ export interface LibraryEntry {
 	author: string | null
 	artist: string | null
 	extensionRemovedAt: string | null
-	addedAt: string
+	addedAt: string | null
 	unreadCount: number
 	downloadCount: number
 	chapterCount?: number
