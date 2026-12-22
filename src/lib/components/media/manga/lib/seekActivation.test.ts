@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canCommitSeek, consumePointerGeneratedClick, resolveSeekReleaseSlot, resolveSeekSlotTarget, SeekActivationGuard } from "#lib/components/media/manga/lib/seekActivation.ts";
+import { canCommitSeek, consumePointerGeneratedClick, resolveSeekReleaseSlot, resolveSeekSlotTarget, resolveStripSeekIndex, SeekActivationGuard } from "#lib/components/media/manga/lib/seekActivation.ts";
 
 test("the native click after pointer-up is consumed instead of seeking twice", () => {
   const guard = new SeekActivationGuard();
