@@ -1528,8 +1528,36 @@ Este marco fecha uma parte do fluxo de migração de uma obra individual. Não r
 
 - Foram acrescentados `TestAlwaysReadyManagedSupervisorStartsAtStartupAndStaysReadyWithoutDemand` e `TestAlwaysReadyManagedStartupReusesExternalLocalFlareSolverr`; a cobertura de status verifica a versão externa com uma instalação empacotada presente.
 - Tsunagu PR Action #660 concluiu **success** nos dois jobs (sandbox/Gradle e backend, incluindo cross-compile) para a implementação inicial `bda2be4`.
-- Para o commit de cobertura atual `3acbacd`, Actions #661 (push, run `50934412033`) e #662 (PR, run `50934418529`): no último checkpoint, sandbox/Gradle **success** nos dois; backend `build / vet / test` ainda em execução; cross-compile pendente. Não marcar o CI integral deste HEAD como verde até ambos os workflows terminarem.
+- Para o commit de cobertura `3acbacd`, Actions #661 (push, run `50934412033`) e #662 (PR, run `50934418529`) concluíram **success completos** nos dois jobs: sandbox/Gradle e backend (build, vet, testes e cross-compile). O CI integral desta implementação está verde.
 - Moku Action #633 / run `50934419012`, no commit `6d3eeef`: **success** (checagem frontend, testes e build estático de produção).
 - A PR #1 do Tsunagu permanece aberta como draft, base `main`, head `work/windows-desktop`; não houve merge nem alteração de `main`/upstream.
 - Ainda falta validação manual agregada no Windows com Moku Test: confirmar que o estado chega a Running antes da primeira navegação; testar uma fonte que acione Cloudflare; repetir com uma instância externa válida já aberta na porta 8191; fechar o Moku e confirmar que apenas o processo iniciado pelo próprio manager é encerrado e que o processo externo permanece ativo. O estado Running confirma prontidão do serviço, não sucesso universal contra todos os desafios.
 - Nenhum Setup foi gerado. Nenhum perfil/dado do Moku Test ou dado original do Suwayomi foi alterado nesta etapa.
+
+## 60. Leitor — nitidez do zoom paginado e rolagem contida no seletor (21/12/2026)
+
+### Auditoria e hipótese de renderização
+
+- SingleViewer e DoubleViewer aplicavam `transform: scale(zoom)` ao wrapper da página, com `will-change: transform`; Long Strip já usa CSS `zoom` no conteúdo da imagem. O uso do transform cria uma camada composta que pode ampliar o raster já pintado no tamanho anterior. Isso é uma hipótese técnica fundamentada na diferença do pipeline entre os estilos, não uma comprovação visual da causa no Windows.
+- A alteração padroniza Single/Double com zoom de layout no wrapper. O transform permanece apenas para pan. O deslocamento é dividido pelo fator de zoom para manter o mesmo movimento visual na tela.
+- Nenhum URL, byte de imagem original, cache de imagens, carregamento, decodificação ou download foi alterado.
+
+### Implementação
+
+- Moku commit `100d919865b7906c13622a4327461f388594afe7` — `fix(reader): repaint paged images at zoomed layout size`.
+- `SingleViewer.svelte` e `DoubleViewer.svelte` usam agora `zoom:${zoom}` no wrapper e `transform:translate(...)` somente para pan.
+- O cálculo puro `zoomPanOffset` conserva a translação em pixels visuais e protege valores inválidos. Após a primeira falha do CI, foi isolado em `readerZoomLayout.ts`, sem importar o estado do leitor. Os dois viewers e o teste importam o mesmo módulo sem dependências.
+- Moku commit `43ae4556d3e5f0ce0670dbef23ef5486589b7122` — `fix(reader): isolate pure zoom layout helper for tests`.
+- Foram adicionados testes para pan positivo/negativo, offsets fracionários e zoom inválido.
+- No ChapterPicker, a rolagem inicial do item selecionado usava `scrollIntoView({block:"center"})`, que pode ajustar também ancestrais scrolláveis. O seletor agora calcula o offset central e escreve apenas em `listEl.scrollTop`. `.list` é seu próprio offset parent; menu/leitor/página externa não são alvos de rolagem.
+- Moku commit `7c459fa44a700516b0097847c7861e90e4e779ec` — `fix(reader): keep chapter picker auto-scroll inside its list`. Os testes cobrem centralização, limites superior/inferior, lista curta e valores fracionários/inválidos.
+
+### CI, falhas e limites
+
+- Moku Action #634 / run `50943801423`, no commit `100d919`: diagnósticos Svelte/TypeScript e traduções passaram; 336/337 testes passaram. O único erro foi o Node ESM ao carregar `zoomHelpers.test.ts`: o teste importava `zoomHelpers.ts`, que puxa `mangaReader.svelte.ts` e a cadeia `server-adapters/tsunagu/meta`. O teste falhou ao carregar dependências, antes de executar as asserções da matemática de pan.
+- A correção foi separar a função sem dependências em `readerZoomLayout.ts`; não se alterou o cálculo para mascarar a falha. Moku Action #635 / run `50944304824`, no commit `43ae455`: diagnósticos, traduções e testes concluíram success; o run foi cancelado durante o build de produção quando chegou o commit seguinte, portanto não conta como validação integral.
+- Moku Action #636 / run `50944418849`, no HEAD `7c459fa`: **completed/success** — diagnósticos Svelte/TypeScript, traduções, testes unitários e build frontend de produção.
+- Não houve validação visual/manual no Windows nesta etapa. A hipótese de nitidez ainda precisa ser confirmada em Moku Test, inclusive em 90%, 100%, 110%, 125% e 150%, ida/volta para 100%, zoom com cursor, pan, modos Single/Double, Fit Width/Height/Screen/Original e comparação com Long Strip.
+- O seletor de capítulos agora evita rolar ancestrais; isso não comprova que a seleção errada de capítulo relatada no teste #28 foi causada por `scrollIntoView`. Ainda é necessário testar a linha 13 de 36, a região da 28 e confirmar que o item mostrado é exatamente o capítulo aberto.
+- **Seek geral permanece aberto:** a alteração não mexe na geometria de ReaderProgressBar nem no mapeamento de spreads. Os alvos de página 20/33, 28 e 34/46 em Single/Double ainda precisam de reprodução/validação manual; não declarar resolvido por esta mudança.
+- Nenhum Setup foi gerado; nenhum dado original do Suwayomi foi tocado.

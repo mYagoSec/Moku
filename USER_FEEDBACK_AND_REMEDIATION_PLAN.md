@@ -1158,7 +1158,7 @@ Implementado e validado por CI; validação manual agregada no Windows pendente.
 
 ## 23. FlareSolverr sempre pronto no Moku Desktop — 21/12/2026
 
-**Implementação funcional realizada; CI do último commit em andamento no último checkpoint; validação manual agregada no Windows pendente.**
+**Implementação funcional e CI integral aprovados; validação manual agregada no Windows pendente.**
 
 - Tsunagu commit `bda2be43b560dc7a3b6c848665389814d9a66a83` adiciona `ApplyConfigWithAlwaysReady`. A configuração normal `ApplyConfig` preserva o Managed sob demanda. O launcher Moku já passava `MOKU_AUTO_FLARESOLVERR=1`, agora interpretada como política always-ready durante a sessão Desktop.
 - O serviço é instalado/iniciado e verificado de forma assíncrona, sem bloquear o backend nem a prontidão da UI. Durante a sessão, o supervisor mantém o servidor HTTP disponível e verifica a saúde periodicamente. Os requests de resolução continuam sob demanda; o requisito não significa manter um browser Chrome/Selenium aberto em idle.
@@ -1166,6 +1166,24 @@ Implementado e validado por CI; validação manual agregada no Windows pendente.
 - A versão exibida para uma instância externa é a versão real anunciada pelo serviço, mesmo quando a cópia local está instalada.
 - Tsunagu commit `3acbacdf318bc32e9ffecf194023e49453365535` reforça dois casos de teste: reuso sem instalação local e preservação da versão externa com cópia empacotada presente.
 - Moku commit `6d3eeefb7372689212f1fb9d17f64933c0b52a9a` corrige o comentário no launcher; a flag original permanece sem mudança.
-- CI: Tsunagu PR Action #660 terminou **success** na implementação inicial. Para o HEAD atual `3acbacd`, Actions #661 (push) e #662 (PR): sandbox/Gradle **success** em ambas; backend `build / vet / test` ainda em execução no último checkpoint; cross-compile pendente. Moku Action #633 / run `50934419012` terminou **success**.
+- CI: Tsunagu PR Action #660 e Actions #661 (push, run `50934412033`) e #662 (PR, run `50934418529`) concluíram **success completos**, incluindo backend build/vet/test, cross-compile e sandbox/Gradle. Moku Action #633 / run `50934419012` terminou **success**.
 - Requisito manual: abrir Moku Test e confirmar estado Running antes de navegar; testar resolução de desafio real; repetir com FlareSolverr externo na 8191; fechar o Moku e verificar que a instância externa não foi encerrada. Testar também quando não há serviço externo para confirmar instalação/início gerenciado. Não considerar o recurso universalmente validado até esta rodada.
 - Nenhum Setup foi criado; nenhum dado original do Suwayomi foi tocado.
+
+## 24. Leitor — zoom paginado e rolagem interna do seletor de capítulos (21/12/2026)
+
+**Implementado e aprovado pelo CI; inspeção visual e validação de navegação no Windows pendentes.**
+
+### Nitidez Single/Double
+- Moku commit `100d919865b7906c13622a4327461f388594afe7` muda SingleViewer e DoubleViewer de `transform:scale(zoom)` para CSS `zoom` de layout no wrapper, mantendo o transform só para pan. Long Strip já usava zoom de layout na imagem.
+- O objetivo é solicitar uma pintura do raster no tamanho final, em vez de ampliar apenas uma camada previamente composta. É uma hipótese técnica com base na diferença de implementação; não afirmar ganho visual antes de comparar no Moku Test.
+- Moku commit `43ae4556d3e5f0ce0670dbef23ef5486589b7122` separa `zoomPanOffset` em `readerZoomLayout.ts` sem imports do estado do leitor. A primeira versão do teste importava `zoomHelpers.ts` e puxava uma cadeia do backend; Actions #634 mostrou 336/337 testes verdes e falha de carregamento de módulo no único teste novo. O cálculo foi isolado, e não mascarado.
+- Moku Action #635 / run `50944304824` concluiu diagnósticos, i18n e testes com success; foi cancelado durante o build de produção após novo push, portanto não é a aprovação final.
+- Moku commit `7c459fa44a700516b0097847c7861e90e4e779ec` adiciona a rolagem inicial do ChapterPicker calculada diretamente em `listEl.scrollTop`, sem `scrollIntoView` nos ancestrais; helper e testes cobrem centralização, limites, lista curta e geometria inválida.
+- Moku Action #636 / run `50944418849` no HEAD `7c459fa`: **success completo** — Svelte/TypeScript, traduções, testes e build frontend estático de produção.
+
+### Limites e rodada manual obrigatória
+- O ajuste de zoom não altera o cache nem os bytes das páginas originais. Validar em Moku Test resolução visual de texto/retículas e nitidez em 90%, 100%, 110%, 125% e 150%, zoom in/out, retorno a 100%, pan e centralização sob cursor, Fit Width/Height/Screen/Original em Single e Double. Comparar com Long Strip. A nitidez não foi validada visualmente ainda.
+- O scroll do seletor agora fica confinado à lista, mas não há prova de que `scrollIntoView` tenha causado o relato de capítulo errado. Testar a seleção do capítulo 13 em uma obra de 36 e a região do capítulo 28; conferir nome/ID aberto. Não alterar sort/identidade de capítulos sem reprodução.
+- **Seek de páginas Single/Double segue pendente:** testar alvos 20/33, 28 e 34/46, clique e arraste, RTL e ambos os estilos. A auditoria estática não encontrou divergência óbvia entre o slot físico, `pageGroups` e `jumpToPage`; não aplicar mudança geométrica especulativa.
+- Nenhum Setup foi gerado. Agrupar a validação no Windows com os demais P0; nenhum dado original do Suwayomi foi tocado.
