@@ -6,6 +6,7 @@
   import { alignElementToReadLine } from "#lib/components/media/manga/lib/scrollHandler.ts";
   import { revokeBlobUrl }     from "#lib/core/cache/imageCache.ts";
   import { t }                 from "#lib/i18n/index.svelte.ts";
+  import { getStripLoadWindow, stripPageLoadPriority } from "#lib/components/media/manga/lib/stripLoadWindow.ts";
   import { resolveWithRetry, PAGE_RETRY_DELAYS } from "#lib/components/media/manga/lib/pageRetry.ts";
 
   export interface StripPage {
@@ -28,8 +29,7 @@
 
   const { containerEl, flatPages, imgCls, effectiveWidth, pageGap, resolveUrl, barPosition }: Props = $props();
 
-  const LOAD_RADIUS   = 5;
-  const UNLOAD_RADIUS = 10;
+
 
   // Loaded index to its page url, so eviction never reads a url from a strip that has since changed.
   let _loaded = new Map<number, string>();
@@ -69,9 +69,33 @@
     if (!page) return;
     _loaded.set(idx, page.url);
     const loaded = _loaded;
-    const priority = (page.localIndex < 8 && page.chapterId === flatPages[0]?.chapterId) ? 8 - page.localIndex : 0;
+    // Prioritize the current read line and the pages ahead of it, regardless of chapter.
+    // A newly appended chapter must receive the same look-ahead priority as the first one.
+    const priority = stripPageLoadPriority(idx, centerIdx);
     const current = () => loaded === _loaded && _loaded.get(idx) === page.url;
-    resolveWithRetry(resolveUrl, page.url, priority, () => !current())
+    const resolveAndDecode = async (url: string, requestPriority?: number): Promise<string> => {
+      const src = await resolveUrl(url, requestPriority);
+      try {
+        if (!src) throw new Error("Page image source is empty");
+        const image = new Image();
+        image.decoding = "async";
+        image.src = src;
+        if (typeof image.decode === "function") {
+          await image.decode();
+        } else {
+          await new Promise<void>((resolve, reject) => {
+            image.onload = () => resolve();
+            image.onerror = () => reject(new Error("Page image could not be decoded"));
+          });
+        }
+        return src;
+      } catch (error) {
+        clearResolvedUrl(url);
+        revokeBlobUrl(url);
+        throw error;
+      }
+    };
+    resolveWithRetry(resolveAndDecode, page.url, priority, () => !current())
       .then(src => {
         if (!src) return;
         if (current()) resolved[idx] = src;
@@ -131,14 +155,11 @@
 
   // Touches only loaded pages and the window, so cost stays flat however many chapters are appended.
   function recalcWindow(center: number) {
-    const lo      = Math.max(0, center - LOAD_RADIUS);
-    const hi      = Math.min(flatPages.length - 1, center + LOAD_RADIUS);
-    const evictLo = center - UNLOAD_RADIUS;
-    const evictHi = center + UNLOAD_RADIUS;
+    const range = getStripLoadWindow(center, flatPages.length);
     for (const i of [..._loaded.keys()]) {
-      if (i < evictLo || i > evictHi || i >= flatPages.length) unloadPage(i);
+      if (i < range.unloadStart || i > range.unloadEnd || i >= flatPages.length) unloadPage(i);
     }
-    for (let i = lo; i <= hi; i++) loadPage(i);
+    for (let i = range.loadStart; i <= range.loadEnd; i++) loadPage(i);
   }
 
   function scheduleRecalc(center: number) {
