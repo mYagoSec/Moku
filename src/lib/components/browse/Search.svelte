@@ -24,7 +24,6 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   import { filterEnabledSources, filterSourcesByGlobalLanguages, normalizeGlobalSourceLanguageSettings, orderSourcesByGlobalLanguage } from "#lib/components/browse/lib/sourceParticipation.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
   import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/performance/performanceMetrics.ts";
-  import { popularCoverPriority } from "#lib/components/browse/lib/keywordSearchPolicy.ts";
   import { createActivityGate } from "#lib/components/browse/lib/activityGate.ts";
 
   import KeywordTab from "#lib/components/browse/KeywordTab.svelte";
@@ -348,7 +347,6 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
 
   const POPULAR_CEILING = 3000;
 
-  const popular_results = $derived(popular_raw.map((m, i) => ({ ...m, _priority: popularCoverPriority(i) })));
 
   function popular_push(incoming: Manga[]) {
     const remaining = POPULAR_CEILING - popular_raw.length;
@@ -860,7 +858,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
       {hasMultipleLangs}
       {loadingSources}
       {pendingPrefill}
-      popularResults={popular_results}
+      popularResults={popular_raw}
       popularLoading={popular_loading}
       popularExhausted={popular_exhausted}
       onPopularLoadMore={popularLoadMore}

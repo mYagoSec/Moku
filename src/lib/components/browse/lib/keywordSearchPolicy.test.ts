@@ -10,6 +10,7 @@ import {
   KEYWORD_GROUP_RENDER_PAGE,
   KEYWORD_SEARCH_DEBOUNCE_MS,
   nextKeywordRenderCount,
+  renderPopularResults,
 } from "#lib/components/browse/lib/keywordSearchPolicy.ts";
 
 test("renders enough Popular cards for a wide desktop viewport without eagerly rendering the full result set", () => {
@@ -97,4 +98,35 @@ test("limits high-priority keyword cover requests to eight cards across all sour
   for (const index of [-1, Number.NaN, 1.5, 120]) {
     assert.equal(keywordCoverPriority(index), 0, "index " + index + " should use normal priority");
   }
+});
+
+
+test("prepares image priority only for Popular cards inside the render window", () => {
+  const results = Array.from({ length: 3000 }, (_, index) => ({
+    id: `popular-${index}`,
+    title: `Title ${index}`,
+  }));
+
+  const rendered = renderPopularResults(results, 48);
+
+  assert.equal(rendered.length, 48);
+  assert.deepEqual(
+    rendered.map((manga) => manga.id),
+    results.slice(0, 48).map((manga) => manga.id),
+  );
+  assert.deepEqual(
+    rendered.slice(0, POPULAR_COVER_HIGH_PRIORITY_COUNT).map((manga) => manga._priority),
+    Array(POPULAR_COVER_HIGH_PRIORITY_COUNT).fill(1),
+  );
+  assert.ok(rendered.slice(POPULAR_COVER_HIGH_PRIORITY_COUNT).every((manga) => manga._priority === 0));
+  assert.equal("_priority" in results[0], false);
+  assert.notEqual(rendered[0], results[0]);
+});
+
+test("Popular card preparation safely handles invalid and empty render limits", () => {
+  const results = [{ id: "one" }, { id: "two" }];
+  assert.deepEqual(renderPopularResults(results, 0), []);
+  assert.deepEqual(renderPopularResults(results, Number.NaN), []);
+  assert.deepEqual(renderPopularResults(results, -3), []);
+  assert.equal(renderPopularResults(results, 1.9).length, 1);
 });

@@ -14,6 +14,18 @@ export function popularCoverPriority(index: number): number {
   return Number.isInteger(index) && index >= 0 && index < POPULAR_COVER_HIGH_PRIORITY_COUNT ? 1 : 0;
 }
 
+/** Attach image priority only after limiting Popular to cards mounted by the UI. */
+export function renderPopularResults<T extends object>(
+  results: readonly T[],
+  renderCount: number,
+): Array<T & { _priority: number }> {
+  const limit = Number.isFinite(renderCount) ? Math.max(0, Math.floor(renderCount)) : 0;
+  return results.slice(0, limit).map((manga, index) => ({
+    ...manga,
+    _priority: popularCoverPriority(index),
+  }));
+}
+
 /** Keep keyword high-priority cover requests bounded across every source rail. */
 export const KEYWORD_COVER_HIGH_PRIORITY_COUNT = 8;
 

@@ -23,7 +23,7 @@
   import { filterEnabledSources, setSourceEnabled } from "#lib/components/browse/lib/sourceParticipation.ts";
   import { t, tSplit } from "#lib/i18n/index.svelte.ts";
   import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/performance/performanceMetrics.ts";
-  import { KEYWORD_GROUP_RENDER_PAGE, KEYWORD_SEARCH_DEBOUNCE_MS, POPULAR_INITIAL_RENDER_COUNT, initialKeywordRenderCount, keywordCoverPriority, nextKeywordRenderCount, runKeywordTasks } from "#lib/components/browse/lib/keywordSearchPolicy.ts";
+  import { KEYWORD_GROUP_RENDER_PAGE, KEYWORD_SEARCH_DEBOUNCE_MS, POPULAR_INITIAL_RENDER_COUNT, initialKeywordRenderCount, keywordCoverPriority, nextKeywordRenderCount, popularCoverPriority, renderPopularResults, runKeywordTasks } from "#lib/components/browse/lib/keywordSearchPolicy.ts";
   import { horizontalRailScrollLeft, shouldShowKeywordSource, shouldStartHorizontalRailDrag, shouldShowPopularLoadingSkeleton, summarizeKeywordSourceStates, type HorizontalRailPointerState } from "#lib/components/browse/lib/searchRails.ts";
 
   interface Props {
@@ -32,7 +32,7 @@
     hasMultipleLangs:  boolean;
     loadingSources:    boolean;
     pendingPrefill:    string;
-    popularResults:    (Manga & { _priority: number })[];
+    popularResults:    Manga[];
     popularLoading:    boolean;
     popularExhausted:  boolean;
     onPopularLoadMore: () => void;
@@ -569,7 +569,7 @@
       .filter((row) => shouldShowKeywordSource(kw_showOnlyResults, row.mangas.length, row.loading, row.error));
   });
   // Keep source order stable while restoring Popular after detail navigation.
-  const pop_renderedResults = $derived(popularResults.slice(0, pop_renderCount));
+  const pop_renderedResults = $derived(renderPopularResults(popularResults, pop_renderCount));
 
   $effect(() => {
     kw_observer?.disconnect();
