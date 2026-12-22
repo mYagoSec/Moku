@@ -1631,3 +1631,24 @@ Este marco fecha uma parte do fluxo de migração de uma obra individual. Não r
 
 - O CI confirma compilação e lógica testada, mas não mede ganho real de CPU/RAM nem substitui a rolagem longa no Moku Test. Na próxima rodada Windows, validar uma busca com muitas fontes habilitadas, conferir que somente oito cards recebem prioridade alta no conjunto inteiro e observar que o carregamento de páginas seguintes mantém no máximo quatro requisições concorrentes.
 - Comparar cache frio/quente e fluidez ao percorrer vários trilhos; não alegar redução medida de memória sem capturar a mesma sessão/profiler antes e depois. Nenhum Setup foi gerado nesta etapa.
+
+## 64. Busca Global — expansão incremental independente por fonte (21/12/2026)
+
+### Correção de renderização
+
+- A auditoria identificou que a renderização progressiva usava um único sentinel no fim da lista vertical. Ao entrar na margem de interseção, o componente aumentava o mesmo `renderCount` para todos os resultados de todas as fontes, acrescentando seis cards por fonte no mesmo passo. Com muitas extensões, uma única expansão podia montar centenas de componentes, thumbnails e listeners mesmo que a pessoa estivesse consultando apenas um trilho horizontal.
+- Moku commit `095c882fe4cfe3cd881f993100a72ebe7340c76e` — `perf(search): expand result rails independently` — substitui o contador global por contadores independentes, identificados pelo ID da fonte. Cada trilho horizontal recebe seu próprio sentinel no fim dos cards já renderizados; o próximo grupo de seis só é montado quando esse sentinel se aproxima do fim visível daquele trilho. A observação usa o próprio `sourceGroupGrid` como root, com margem de pré-carregamento horizontal de 240 px.
+- A paginação remota continua separada: o sentinel vertical da página ainda chama `kwLoadMore`, que carrega a próxima página das fontes pelo pool limitado a quatro tarefas. A alteração afeta somente quantos resultados já recebidos são montados no DOM; não corta resultados, não muda consultas, filtros, ordem, relevância ou concorrência de rede.
+- O snapshot da Busca Global agora guarda `renderCounts` por source ID, preservando o nível de expansão de cada trilho ao abrir uma ficha e voltar. Snapshots antigos sem esse campo continuam usando o `renderCount` legado como fallback. Os contadores expandidos continuam limitados ao número de resultados disponíveis em cada fonte.
+
+### Testes e CI
+
+- Foi adicionado teste de snapshot para conferir persistência independente de contagem por fonte e que a cópia restaurada não consegue alterar o snapshot salvo.
+- Os helpers de contagem e expansão incremental mantêm testes próprios; o teste de ordenação e contagem da Busca Global continua preservando descobertas duplicadas de fontes diferentes.
+- Moku Action #648 / run `50951023024` no commit `095c882`: **completed/success** — diagnósticos Svelte/TypeScript, checagem de traduções, testes unitários e build frontend de produção.
+- Nenhum código do backend Tsunagu, banco, cache de biblioteca ou dado original do Suwayomi foi alterado neste marco.
+
+### Limites e validação manual
+
+- A CI valida tipos, lógica pura, snapshot e build, mas não substitui teste de interação/scroll no Moku Test. Validar trilhos curtos e longos, arraste com mouse, roda/trackpad e touch; conferir que rolar uma fonte não expande outras, que a próxima leva entra perto do fim horizontal e que voltar da ficha restaura o nível de expansão e o scroll.
+- Verificar também a busca com muitas fontes e comparar fluidez/uso de memória em uma sessão equivalente. Não declarar ganho medido de CPU/RAM sem profiler ou Session Performance comparável. Nenhum Setup foi gerado nesta etapa.

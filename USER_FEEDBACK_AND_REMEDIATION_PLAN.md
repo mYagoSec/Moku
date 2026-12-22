@@ -1229,3 +1229,14 @@ Implementado e validado por CI; validação manual agregada no Windows pendente.
 - Action #645 / run `50949950480` no commit `2d4a779`: **success integral**, incluindo diagnósticos, traduções, testes e build de produção.
 - Validação de campo ainda necessária: em Moku Test, executar uma busca com muitas fontes, rolar por várias páginas, conferir prioridade das capas e observar a concorrência durante carregamento incremental. Não declarar melhora medida de CPU/RAM sem profiler/sessão equivalente.
 - Sem Setup, sem alterações no Tsunagu backend e sem tocar dados originais do Suwayomi.
+
+## 28. Busca Global — expansão de cards por trilho de fonte (21/12/2026)
+
+**Implementado no Moku Desktop; CI integral verde; validação de interação/desempenho no Windows pendente.**
+
+- O sentinel global de renderização fazia cada aproximação do fim vertical expandir seis cards em todas as fontes de uma vez. Isso podia criar uma onda de componentes e imagens distante dos trilhos que estavam sendo consultados. Moku commit `095c882fe4cfe3cd881f993100a72ebe7340c76e` remove o contador compartilhado e usa contagem independente por source ID.
+- Cada trilho horizontal agora tem sentinel próprio, observado contra o próprio `sourceGroupGrid`, com 240 px de margem à direita. Ao chegar perto do fim daquele trilho, apenas a fonte correspondente expande mais seis resultados. O sentinel vertical da página segue responsável pela busca da próxima página remota; não houve corte de resultados nem redução arbitrária de fontes.
+- O snapshot preserva a contagem de expansão por fonte para a navegação de abrir ficha/voltar; snapshots anteriores continuam compatíveis pelo campo legado `renderCount`. Teste novo cobre persistência e cópia defensiva dos contadores por source ID.
+- Action #648 / run `50951023024` no commit `095c882`: **success integral**, incluindo diagnósticos, traduções, testes unitários e build de produção.
+- Teste de campo ainda necessário em Moku Test: arrastar/rolar horizontalmente cada trilho, confirmar expansão isolada por fonte, funcionamento do sentinel de paginação vertical e restauração de scroll/contagens ao abrir uma obra e retornar. Fazer comparação equivalente de CPU/RAM; não declarar ganho medido antes de coletar profiler.
+- Sem Setup, sem mudança do backend Tsunagu e sem tocar dados originais do Suwayomi.
