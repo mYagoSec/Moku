@@ -2,7 +2,7 @@
   import { readerState } from "#lib/state/mangaReader.svelte.ts";
   import type { PeelGeometry } from "#lib/components/media/manga/lib/pagePeel.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
-  import { zoomPanOffset } from "#lib/components/media/manga/lib/zoomHelpers.ts";
+  import { zoomPanOffset } from "../lib/readerZoomLayout.ts";
 
   interface Props {
     imgCls:       string;

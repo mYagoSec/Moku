@@ -4,7 +4,7 @@
   import type { PeelGeometry } from "#lib/components/media/manga/lib/pagePeel.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
   import { getCachedAspect, spreadLayout } from "#lib/components/media/manga/lib/pageLoader.ts";
-  import { zoomPanOffset } from "#lib/components/media/manga/lib/zoomHelpers.ts";
+  import { zoomPanOffset } from "../lib/readerZoomLayout.ts";
 
   export interface SpreadFlip {
     fromRight:  boolean;

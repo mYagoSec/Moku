@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { zoomPanOffset } from "#lib/components/media/manga/lib/zoomHelpers.ts";
+import { zoomPanOffset } from "./readerZoomLayout.ts";
 
 test("zoomPanOffset preserves the requested on-screen pan with layout zoom", () => {
   assert.equal(zoomPanOffset(12.5, 1.25), 10);
