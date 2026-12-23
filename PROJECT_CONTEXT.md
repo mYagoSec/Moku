@@ -2313,3 +2313,26 @@ A tabela extensions ainda mantém UNIQUE(package_name). Antes de criar a migrati
 ### Limite
 
 A identidade composta de extensão ainda não está liberada; a unicidade global de packageName permanece. supportedSyncCapabilities() continua vazio. Não houve Setup, merge ou uso de banco real/Suwayomi como laboratório.
+
+
+## 101. Restore de backup por repository_key canônica (23/12/2026)
+
+### Implementação
+
+- backend/internal/backup/restore.go guarda em restore_media_ext o packageName junto da repository_key da extensão referenciada pelo título.
+- Ao copiar os repositórios do dispositivo atual, o restore reintroduz repositórios do backup apenas quando sua chave canônica ainda não existe; o insert preserva repository_key e archived_at.
+- Extensões do backup são associadas ao repositório pelo repository_key, não pelo index_url literal. Uma URL com userinfo, host em caixa diferente, porta padrão ou fragmento diferente não cria um segundo repositório se a chave canônica é igual.
+- O remapeamento de media.extension_id prioriza (repository_key, packageName). Para compatibilidade com backups legados e a unicidade global ainda existente, pode reutilizar a única extensão com aquele packageName mesmo se o repositório local for diferente. Quando houver mais de uma correspondência e nenhuma chave canônica igual, a subconsulta não seleciona arbitrariamente uma extensão.
+- Credenciais/URL atuais do dispositivo são preservadas quando ele já possui o repositório canônico; também preserva ID local/estado de uma extensão já instalada.
+- Fixtures antigos pcDatabase/phoneDatabase agora preenchem repository_key explicitamente. O teste de restore entre dispositivos verifica que nenhum repositório termina com chave NULL.
+- Novo teste TestRestoreReusesCanonicalRepositoryIdentityInsteadOfURLLiteral usa URLs canonicamente equivalentes, mas textualmente diferentes, e prova: uma única repository row; mesmo ID local do destino; URL/credenciais atuais mantidos; extensão instalada do dispositivo mantida; título do backup reanexado à extensão local; foreign_key_check limpo.
+
+### CI final
+
+- Tsunagu HEAD 9ca8a7de6114d9273a47c00f697c13e98f2b2dcf.
+- Push Action 51372554537 e PR Action 51372567750 concluíram success em backend build/vet/test, sandbox Gradle e cross-compile.
+- O bloco anterior de restore, commit fbe3600, também passou push 51372163646 e PR 51372180267 integralmente; falha intermediária do commit a743bb2 foi apenas import repository não usado e removido em fbe3600.
+
+### Limite para a futura migration composta
+
+O restore está pronto para 0041, mas mantém temporariamente NOT EXISTS por packageName para respeitar a constraint global atual. Ao introduzir (repository_id, package_name) em 0042, o insert de extensão do restore precisa mudar para testar a ausência dentro do repositório exato e continuar preservando a regra de que backup legado sem repository_key não pode selecionar package ambíguo.
