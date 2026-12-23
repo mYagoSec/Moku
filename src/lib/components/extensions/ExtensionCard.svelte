@@ -18,6 +18,7 @@
 
   interface Props {
     base:         string;
+    groupKey:     string;
     primary:      Extension;
     variants:     Extension[];
     expanded:     boolean;
@@ -30,13 +31,13 @@
     checkingHealthIds: Set<string>;
     healthScanRunning: boolean;
     onCheckHealth: (extension: Extension) => void;
-    onToggle:     (base: string) => void;
-    onMutate:     (pkgName: string, op: "install" | "update" | "uninstall") => void;
-    onLibrary:    (pkgName: string, extensionName: string, iconUrl: string) => void;
-    onSettings:   (pkgName: string, extensionName: string, iconUrl: string) => void;
+    onToggle:     (groupKey: string) => void;
+    onMutate:     (extensionId: string, op: "install" | "update" | "uninstall") => void;
+    onLibrary:    (extensionId: string, extensionName: string, iconUrl: string) => void;
+    onSettings:   (extensionId: string, extensionName: string, iconUrl: string) => void;
   }
 
-  let { base, primary, variants, expanded, working, anims, sources, libraryCount, preferenceAssessments, healthRecords, checkingHealthIds, healthScanRunning, onCheckHealth, onToggle, onMutate, onLibrary, onSettings }: Props = $props();
+  let { base, groupKey, primary, variants, expanded, working, anims, sources, libraryCount, preferenceAssessments, healthRecords, checkingHealthIds, healthScanRunning, onCheckHealth, onToggle, onMutate, onLibrary, onSettings }: Props = $props();
 
   const clickable = $derived(primary.installed);
 
@@ -79,7 +80,7 @@
           <button type="button" class="credential-setup-action"
             title={t("extensions.card.configure")}
             aria-label={t("extensions.card.configure")}
-            onclick={(event) => { event.stopPropagation(); onSettings(primary.packageName, base, primary.iconUrl ?? ""); }}>
+            onclick={(event) => { event.stopPropagation(); onSettings(primary.id, base, primary.iconUrl ?? ""); }}>
             <GearSix size={11} weight="bold" />
             <span>{t("extensions.card.configure")}</span>
           </button>
@@ -111,23 +112,23 @@
         {/if}
       </button>
     {/if}
-    {#if working.has(primary.packageName)}
+    {#if working.has(primary.id)}
       <CircleNotch size={14} weight="light" class="anim-spin" style="color:var(--text-faint)" />
     {:else if primary.needsUpdate}
       <div class="row-actions">
-        <button class="action-btn"     onclick={(e) => { e.stopPropagation(); onMutate(primary.packageName, "update"); }}>{t("common.update")}</button>
-        <button class="action-btn-dim" onclick={(e) => { e.stopPropagation(); onMutate(primary.packageName, "uninstall"); }}>{t("common.remove")}</button>
+        <button class="action-btn"     onclick={(e) => { e.stopPropagation(); onMutate(primary.id, "update"); }}>{t("common.update")}</button>
+        <button class="action-btn-dim" onclick={(e) => { e.stopPropagation(); onMutate(primary.id, "uninstall"); }}>{t("common.remove")}</button>
       </div>
     {:else if primary.installed}
       <div class="row-actions">
-        <button class="action-btn-dim" onclick={(e) => { e.stopPropagation(); onMutate(primary.packageName, "uninstall"); }}>{t("common.remove")}</button>
+        <button class="action-btn-dim" onclick={(e) => { e.stopPropagation(); onMutate(primary.id, "uninstall"); }}>{t("common.remove")}</button>
       </div>
     {:else}
-      <button class="action-btn" onclick={() => onMutate(primary.packageName, "install")}>{t("common.install")}</button>
+      <button class="action-btn" onclick={() => onMutate(primary.id, "install")}>{t("common.install")}</button>
     {/if}
 
     {#if hasVariants}
-      <button class="expand-btn" onclick={(e) => { e.stopPropagation(); onToggle(base); }} title={t("extensions.card.languages", { count: variants.length + 1 })}>
+      <button class="expand-btn" onclick={(e) => { e.stopPropagation(); onToggle(groupKey); }} title={t("extensions.card.languages", { count: variants.length + 1 })}>
         {#if expanded}<CaretDown size={12} weight="light" />{:else}<CaretRight size={12} weight="light" />{/if}
         <span class="expand-count">{variants.length + 1}</span>
       </button>
@@ -135,7 +136,7 @@
   {/snippet}
 
   {#if clickable}
-    <div class="row row-clickable" role="button" tabindex="0" onclick={() => onLibrary(primary.packageName, base, primary.iconUrl ?? '')} onkeydown={pressOnKey}>
+    <div class="row row-clickable" role="button" tabindex="0" onclick={() => onLibrary(primary.id, base, primary.iconUrl ?? '')} onkeydown={pressOnKey}>
       {@render rowBody()}
     </div>
   {:else}
@@ -170,14 +171,14 @@
           {#if v.packageName !== primary.packageName}
             {#if v.needsUpdate}<span class="update-badge-small">↑</span>{/if}
             <div class="variant-actions">
-              {#if working.has(v.packageName)}
+              {#if working.has(v.id)}
                 <CircleNotch size={14} weight="light" class="anim-spin" style="color:var(--text-faint)" />
               {:else if v.needsUpdate}
-                <button class="action-btn" onclick={() => onMutate(v.packageName, "update")}>{t("common.update")}</button>
+                <button class="action-btn" onclick={() => onMutate(v.id, "update")}>{t("common.update")}</button>
               {:else if v.installed}
-                <button class="action-btn-dim" onclick={() => onMutate(v.packageName, "uninstall")}>{t("common.remove")}</button>
+                <button class="action-btn-dim" onclick={() => onMutate(v.id, "uninstall")}>{t("common.remove")}</button>
               {:else}
-                <button class="action-btn" onclick={() => onMutate(v.packageName, "install")}>{t("common.install")}</button>
+                <button class="action-btn" onclick={() => onMutate(v.id, "install")}>{t("common.install")}</button>
               {/if}
             </div>
           {/if}
