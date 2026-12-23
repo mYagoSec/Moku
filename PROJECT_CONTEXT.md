@@ -1966,3 +1966,60 @@ Este marco fecha uma parte do fluxo de migração de uma obra individual. Não r
 - Foram adicionados no Tsunagu: `backend/internal/repository/identity.go` + `identity_test.go` (chave repository:v1 baseada em SHA-256 da URL canonicalizada; scheme/host/default port normalizados, userinfo/fragment excluídos, path/query preservados) e `sandbox/src/test/kotlin/tsunagu/loader/ChildFirstURLClassLoaderTest.kt` (duas definições compiladas com mesmo FQCN em classloaders distintos).
 - Commits de prova: `518a51ee`, `8ba9f241`, `abe12eb9`. Actions push `51213081647` e PR `51213086101` ainda estavam em andamento na última consulta; somente marcar sucesso depois do término.
 - Sem migration, sem alterar schema, ExtensionRegistry, GraphQL, banco do usuário ou dados Suwayomi. O teste de classloader ainda não prova coexistência de ponta a ponta no registry; essa validação virá quando runtime_id for integrado.
+
+
+## 90. Moku/Tsunagu — proveniência de fontes importadas, colisões de Source ID e proteção do Sync (23/12/2026)
+
+### Estado GitHub no início deste marco
+
+- **Moku:** fork `mYagoSec/Moku`, branch `work/windows-desktop`, HEAD funcional `188854b3fb381d28ec5eef2d3c22b44b96ce57c9`, 880 commits à frente e 0 atrás do `main` do próprio fork. Push Action `51225033468` no mesmo SHA: **completed/success** (Svelte/TypeScript, traduções, testes unitários e build estático de produção). Nenhuma PR aberta. Nenhum código Moku foi alterado neste marco.
+- **Tsunagu:** fork `mYagoSec/Tsunagu`, branch `work/windows-desktop`, HEAD `03f3e292c4a3ebda1fe28c28751a1373f80fdf51`, 749 commits à frente e 0 atrás do `main` do próprio fork. PR #1 continua **open/draft**, base `main`, head `work/windows-desktop`, sem merge. A PR é de histórico/validação; não mesclar.
+- Os dois `PROJECT_CONTEXT.md` estavam byte a byte idênticos antes desta atualização. Manter a mesma regra em todos os próximos marcos.
+
+### Tsunagu — causa corrigida na migration 0040
+
+- O teste `TestUnavailableImportedVariantWithoutPackageIsNotGuessed` evidenciou que a migration 0036 mantinha um trigger de INSERT que associava uma fonte importada com `package_name = ''` apenas pelo número de `legacy_source_id`. A correção posterior do trigger de UPDATE não removia esse caminho de INSERT.
+- Nova migration `backend/internal/db/migrations/0040_require_source_package_provenance.sql` substitui os quatro triggers relevantes de relink. A associação automática agora exige `NEW.package_name != ''`, igualdade exata com `media_sources.package_name`, mesmo `legacy_source_id` e condições de conflito/extension_id compatíveis. A migration é aditiva e substitui triggers em bancos que já aplicaram a migration 0039.
+- Teste `TestExtensionInstallDoesNotGuessPackageLessImportedSource` cobre o caso em que a extensão é instalada depois da entrada importada sem proveniência: o ID numérico coincidente não preenche `extension_id` nem `package_name` e o estado indisponível permanece.
+- A migration **não desfaz automaticamente associações históricas já feitas por triggers antigos**. Quando a proveniência foi perdida, não há evidência suficiente para escolher o repositório correto. Não executar detach/backfill heurístico; eventual reparação deve ser explícita, auditável e apoiada por evidência externa.
+
+### Tsunagu — importação .tachibk segura e idempotente
+
+- `backend/internal/backup/import.go` agora procura primeiro um registro de origem indisponível já importado por `legacy_source_id + external_id`. Se ele já existe sem package/repositório, a nova importação reutiliza o mesmo título/fonte e preserva capítulos/metadados/data, sem adotar a extensão que apareceu depois com o mesmo número.
+- Se não há órfão anterior, a resolução inicial por Source ID só usa um candidato único. `importSetup` remove IDs repetidos do mapa resolvível; não escolhe arbitrariamente a última extensão quando dois repositórios publicam o mesmo Source ID.
+- `TestImportDBInBatches` foi atualizado para criar candidatos duplicados, importar a fonte, instalar uma terceira extensão com o mesmo ID, e provar que a fonte sem origem do backup permanece desassociada. A reimportação deve continuar idempotente e não criar outra obra.
+- Limite conhecido e intencional: `.tachibk` não carrega repository_key/package provenance. Um backup antigo com somente o número Mihon não autoriza atribuir a obra a um repositório. O registro é preservado e fica sem atribuição; a UI/fluxo futuro deve oferecer recuperação explícita quando houver evidência.
+
+### Tsunagu — defesa adicional na resposta do Sync
+
+- `backend/internal/mokusync/exchange.go`: após validar a identidade do peer que respondeu e antes de aplicar/transacionar `resp.Ops`, `syncWith` chama `requireLocalSyncCapabilities(resp.Ops)`. Um peer antigo, com defeito ou incompatível não pode induzir esta build a persistir chaves repository-aware que ela ainda não implementa.
+- `TestSyncWithRejectsUnsupportedV2OperationsReturnedByPeer` faz um peer falso devolver uma operação com prefixo v2 e verifica `ErrPeerUpgradeRequired`, ausência da operação em `sync_ops` e ausência de avanço em `sync_peers`.
+- Negociação/capability permanece deliberadamente **não anunciada**: `supportedSyncCapabilities()` ainda retorna lista vazia enquanto o codec, projeções e todos os caminhos de leitura/escrita v2 não estiverem implementados. O preflight/guard é uma barreira de integridade, não significa que Sync v2 esteja pronto ou habilitado.
+- As provas de identidade de repositório e classloaders existem, e o registry JVM já possui testes de isolamento por runtime ID, mas isso não substitui a implementação ponta a ponta nem libera migrations estruturais.
+
+### Commits desta execução no Tsunagu
+
+- `972b68ae49990a9ffec24946cc8b2ee64006b5e4` — migration 0040 com verificação da proveniência por package.
+- `d6aaf4b2c6840837df256d649b842086bb1747ca` — teste de instalação tardia da extensão sem vínculo por ID numérico.
+- `969e64c35e32d7db1a9ef7666cc26766aad4519e` — rejeitar operações v2 recebidas antes de aplicar no Sync.
+- `1dfda7a73f0e95e0f5f76388b75a212eb6309596` — teste de resposta incompatível do peer no Sync.
+- `baf8ee9ccf9e6a08b166be63b3f504d56429c453` — reimportar órfãos sem adoção por pacote posterior.
+- `176004f4ab9b13fae922aca090f3efe4b131e704` — impedir escolha arbitrária quando Source IDs colidem.
+- `02ce8fa8be324b8fae19911b82e2e82c63081806` — atualizar o teste de reimportação para proveniência desconhecida.
+- `fd4dcbea7a324eef2d2b145259a18f8399135891` — corrigir o literal do sync key no teste.
+- `03f3e292c4a3ebda1fe28c28751a1373f80fdf51` — cobrir dois candidatos com o mesmo Source ID.
+- Todos foram enviados apenas a `mYagoSec/Tsunagu` em `work/windows-desktop`. Nenhuma alteração foi enviada a `main` ou a repositórios originais.
+
+### Validação automatizada e manual
+
+- Os Actions finais no HEAD `03f3e292c4a3ebda1fe28c28751a1373f80fdf51` foram iniciados: push `51297772811` e PR `51297785140`. Na última consulta, os jobs backend e sandbox ainda estavam **in_progress**; não declarar CI verde antes da conclusão de ambos. Os runs anteriores em SHAs intermediários falharam no teste antigo `TestImportDBInBatches`, que esperava exatamente o vínculo automático por Source ID agora removido. Logs também mostraram erros transitórios de autenticação/rate limit do FlakeHub cache, mas a falha de backend identificada foi a expectativa de importação obsoleta.
+- Moku permanece validado pelo push Action `51225033468` no HEAD `188854b`; este marco não altera o código Moku.
+- Continuam abertos os P0 que precisam de validação no Windows: seek nos casos 20/33, 28 e 34/46; seleção do capítulo 13/36; Single/Double, RTL, offset e zoom; benchmark real de Biblioteca em cache frio/quente; startup/readiness; Busca Global/Popular e round-trip de backup. CI não substitui essa rodada integrada.
+- Não foi gerado Setup/instalador. Nenhum banco do usuário, instalação normal, backup original ou dado Suwayomi foi consultado/modificado por esta execução.
+
+### Próxima tarefa
+
+1. Fechar backend + sandbox do Tsunagu no HEAD atual e corrigir qualquer regressão reportada antes de novos recursos.
+2. Atualizar os handoffs com o resultado final real do CI.
+3. Prosseguir na arquitetura multi-repositório somente em blocos completos e com os gates da ADR-0001: codec/projeções de Sync v2 com negociação bidirecional; teste de registry/JVM com mesmo packageName em runtime IDs isolados; depois desenho/migration SQLite em bancos sintéticos, com contagem/FK/rollback.
+4. Projetar um procedimento explícito e auditável para recuperar fontes .tachibk sem proveniência; nunca adivinhar repositório pelo Source ID isolado.
