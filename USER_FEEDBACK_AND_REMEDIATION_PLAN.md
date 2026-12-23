@@ -1546,3 +1546,20 @@ Documento completo: `docs/adr/0001-repository-scoped-extension-identity.md`, id�
 5. Implementar backend/API/sandbox, Moku UI e Sync em blocos testáveis, terminando com a matriz completa de instalação, update, uninstall, archive/re-add, busca, leitura, backup e sync.
 
 **Nenhuma migration ou alteração funcional foi feita ao registrar a ADR.** A próxima unidade de trabalho será a prova técnica de Sync e de classloader, não a migration.
+
+
+## 52. Prova técnica inicial — identidade e classloaders (22/12/2026)
+
+### Implementado no Tsunagu, ainda aguardando CI
+
+- `backend/internal/repository/identity.go`: helper puro `RepositoryIdentityKey`, derivado de SHA-256 com prefixo v1. Canonicaliza scheme/host, remove porta padrão, userinfo e fragmento; preserva path/query para não fundir índices diferentes. Sideload tem namespace fixa `local:sideload:v1`.
+- `backend/internal/repository/identity_test.go`: testes para equivalência de URL, tokens/path distintos, entradas inválidas e namespace Sideload.
+- `sandbox/src/test/kotlin/tsunagu/loader/ChildFirstURLClassLoaderTest.kt`: cria duas definições da mesma classe em diretórios distintos; verifica isolamento dos classloaders já criados pelo ExtensionLoader.
+- Commits: `518a51ee`, `8ba9f241`, `abe12eb9`. Actions push `51213081647` e PR `51213086101` em andamento na última consulta.
+
+### Constatações da auditoria
+
+- Pairing e exchange v1 não negociam capabilities. O endpoint `/api/sync/v1/peer/hello` já existe, mas só retorna node. Plano: hello anunciar features; HTTPPeer validar antes de enviar; ExchangeRequest indicar capacidades; Engine.Serve recusar operações v2 para peers antigos. Isso preserva sync v1 sem exigir novo pairing, enquanto não houver dados v2.
+- ExtensionLoader já cria um ChildFirstURLClassLoader próprio por artefato. ExtensionRegistry ainda usa packageName para os quatro mapas centrais e para indexar os arquivos; é ali que runtime_id precisa ser integrado. O teste adicionado prova o classloader isolado, não a coexistência completa no registry.
+
+**Sem migration, mudança de schema ou alteração funcional do registry.** Próximo passo após CI: implementar preflight/capabilities de Sync e preparar teste do registry por runtime_id antes de qualquer migration.
