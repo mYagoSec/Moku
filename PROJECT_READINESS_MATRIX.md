@@ -223,3 +223,16 @@ Sem Setup/instalador nesta atualização. Nenhum dado do usuário ou original do
 
 ### Próxima etapa
 Fechar Actions do Tsunagu no SHA c9634aa. Depois, desenhar/testar rebuild SQLite em bancos sintéticos: repositories(repository_key, archived_at), extensions(runtime_id, UNIQUE(repository_id, package_name)), extension_source_variants(repository_key), media_sources(repository_key nullable + repository_name snapshot). Backfill SHA-256 via migrador Go, sem inferir provenance desconhecida. Preservar IDs/FKs/row counts; validar foreign_key_check, rollback e reexecução de startup. Só então atualizar sqlc/serviços/GraphQL/registry/cache e integrar Sync V2; capability permanece desativada. Moku UI entra após backend e migration estarem completos.
+
+## Atualização de CI e ADR — 23/12/2026
+
+- ADR-0001 recebeu a seção 14 no commit Tsunagu `c3b0ef9da8a3754059e0300f479323798ae3e9cf`; contém os gates já aprovados e o desenho/limites do rebuild SQLite sintético. Nenhuma migration foi criada.
+- Tsunagu PR run `51306934181` tentativa 1 no código `c9634aa`: backend build/vet/test success + cross-compile success; sandbox falhou ao resolver Kotlin Gradle plugin BOM por Maven Central HTTP 429. Job sandbox `158495893702` reenviado individualmente; retry `158500607639` está em gradle test in_progress.
+- Tsunagu push run `51306920321`: Gradle success; backend build/vet/test success; cross-compile in_progress. O CI do candidato atual ainda não está completo enquanto push cross-compile e PR sandbox retry não terminarem.
+- SHA intermediário `7a874cd` push run `51306834019` completed/success. Moku HEAD documental `6c03726` Action `51307610163` completed/success incluindo production frontend build.
+- Tsunagu HEAD documental `c3b0ef9`; PR #1 open/draft, sem merge. Nenhuma alteração em main/upstream, nenhum Setup e nenhum dado Suwayomi original modificado.
+- Contexto e readiness matrix permanecem idênticos byte a byte nos dois forks.
+
+### Próxima tarefa
+
+Fechar o retry Gradle `158500607639` e o cross-compile push `51306920321`. Se Maven retornar novo HTTP 429, registrar infra bloqueada sem editar código. Só então avançar para migration SQLite em bancos sintéticos; capability Sync V2 permanece vazia até todas as projeções e negociação bidirecional completas.
