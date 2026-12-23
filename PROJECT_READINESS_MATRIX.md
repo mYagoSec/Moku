@@ -361,3 +361,26 @@ Sem Setup, sem migration adicional e sem dados reais do usuário/Suwayomi usados
 ### Próxima unidade de trabalho
 
 Implementar provenance repository_key em extension_source_variants e media_sources, com relink/update/remove/preferência por chave composta; depois ajustar titles.Key/aliases e Sync/restore v2 mantendo chaves v1 históricas. Não remover a constraint global nem ativar Sync V2 antes desse bloco integrado.
+
+
+
+## Atualização — ownership das variantes e projeção de fontes (23/12/2026)
+
+| Área | Estado | Evidência / limite |
+|---|---|---|
+| Projeção de fontes | Protegida | Só mostra variante quando extension ID e package coincidem; fallback detached exige package único e variante do mesmo proprietário. |
+| Leituras por Extension ID | Protegidas | List/Get variant e disponibilidade verificam ownership por package; variantes inconsistentes não são apresentadas nem alteradas. |
+| Escrita de variantes | Protegida | Upsert valida ExtensionID/package na própria instrução SQL e retorna erro tipado sem gravar se o proprietário divergir. |
+| Mutação/lookup legado | Fail-closed | Package ambíguo não escolhe uma variante nem apaga/indisponibiliza variantes de repositórios diferentes. |
+| CI do HEAD a6212fd | Parcialmente verde | Push 51405398131 e PR 51405408492: backend build/vet/test e Gradle success; cross-compile in_progress na última consulta. |
+| Duplicidade real de package | Pendente | UNIQUE(package_name) e PK de variants por package/source ainda estão no schema; sem suporte multi-repo habilitado. |
+
+### Próximos gates
+
+1. Aguardar sucesso de cross-compile no push e na PR do HEAD a6212fd.
+2. Adicionar repository_key persistida às variantes e fontes, com provenance nullable quando desconhecida, e substituir triggers/queries por identidade composta.
+3. Preservar chaves de título/aliases v1; implementar SourceKey v2 sem reescrever dados históricos por inferência.
+4. Alinhar backup/restore, GraphQL, upserts e runtime_id antes de remover a unicidade global.
+5. Só depois criar migration/rebuild composto e exercitar tudo em bancos SQLite sintéticos; manter Sync V2 desabilitado até negociação bidirecional e read/write/projection completos.
+
+Sem Setup, sem merge, sem migration aplicada a banco real e sem alterações aos dados originais do Suwayomi.

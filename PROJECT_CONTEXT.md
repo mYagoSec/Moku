@@ -2336,3 +2336,38 @@ A identidade composta de extensão ainda não está liberada; a unicidade global
 ### Limite para a futura migration composta
 
 O restore está pronto para 0041, mas mantém temporariamente NOT EXISTS por packageName para respeitar a constraint global atual. Ao introduzir (repository_id, package_name) em 0042, o insert de extensão do restore precisa mudar para testar a ausência dentro do repositório exato e continuar preservando a regra de que backup legado sem repository_key não pode selecionar package ambíguo.
+
+
+
+## 102. Proteção de ownership em variantes e projeção de fontes (23/12/2026)
+
+### Mudanças no Tsunagu
+
+- `ListSourcesOfTitles` agora só associa metadados de variante quando o package da fonte coincide com o package da extensão apontada. O fallback para uma fonte histórica sem `extension_id` só pode escolher uma variante quando existe exatamente uma extensão com aquele package e a variante pertence à mesma linha. Package ambíguo ou provenance inconsistente não empresta ícone/idioma de outro repositório e não duplica a linha da fonte.
+- `ListExtensionSourceVariants`, `GetExtensionSourceVariantByExtensionID` e a atualização de disponibilidade por ID exigem que o `extension_id` e o `package_name` da variante correspondam à extensão proprietária.
+- O lookup e as mutações legadas por package/source continuam recusando seleção ou alteração quando existem múltiplas extensões com o mesmo package. O teste sintético verifica que ambas as variantes permanecem intactas.
+- `UpsertExtensionSourceVariant` agora faz a validação de proprietário na própria instrução `INSERT ... SELECT`. Quando um Extension ID informado não pertence ao package da variante, não grava linha e retorna `ErrExtensionSourceVariantOwnerMismatch`; o caminho válido continua em uma única instrução SQL.
+- Os testes do rebuild sintético cobrem package incorreto com ID local existente, fallback de fonte sem provenance ambígua, leituras por ID, mutations legadas ambíguas e rejeição de escrita com proprietário incompatível.
+
+Commits Tsunagu: `986c73cc`, `7fac09a4`, `558a4374` e `a6212fde`.
+
+### CI e estado exato
+
+- HEAD de código validado: `a6212fded9244b92cdf14319cef5eee819d8879f`.
+- Push Action `51405398131`: backend build/vet/test success e sandbox Gradle success; cross-compile ainda in_progress na última consulta.
+- PR Action `51405408492`: backend build/vet/test success e sandbox Gradle success; cross-compile ainda in_progress na última consulta.
+- Portanto o conjunto Go/Gradle passou, mas o CI completo do HEAD ainda não pode ser marcado como verde até ambos os cross-compiles terminarem.
+
+### Limites mantidos
+
+- `extensions` ainda conserva `UNIQUE(package_name)`; `extension_source_variants` ainda conserva a chave antiga por package/source. As mudanças acima são proteções de compatibilidade e não habilitam duplicatas em produção.
+- Nenhuma migration 0042 foi criada/aplicada. `supportedSyncCapabilities()` continua vazio, sem transmissão Sync V2.
+- Nenhum Setup foi emitido, nenhum merge ocorreu e nenhum banco real ou dado original do Suwayomi foi usado como laboratório.
+
+### Próximos gates
+
+1. Concluir e registrar cross-compile push/PR do HEAD `a6212fd`.
+2. Persistir `repository_key` em `extension_source_variants` e `media_sources`, mantendo NULL quando a origem não puder ser demonstrada; converter relink/update/remove/preferência para a chave composta.
+3. Adaptar títulos, aliases e restore mantendo a identidade V1 histórica e adicionando identidade V2 sem inferir origem em backups antigos ambíguos.
+4. Trocar os upserts para conflito composto e integrar `runtime_id` a arquivos, cache, locks, RPC e ExtensionRegistry.
+5. Só depois preparar o rebuild/migration composto em SQLite sintético e validar row counts, FK, rollback, startup repetido, archive/re-add e install/update/uninstall.
