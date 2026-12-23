@@ -2371,3 +2371,16 @@ Commits Tsunagu: `986c73cc`, `7fac09a4`, `558a4374` e `a6212fde`.
 3. Adaptar títulos, aliases e restore mantendo a identidade V1 histórica e adicionando identidade V2 sem inferir origem em backups antigos ambíguos.
 4. Trocar os upserts para conflito composto e integrar `runtime_id` a arquivos, cache, locks, RPC e ExtensionRegistry.
 5. Só depois preparar o rebuild/migration composto em SQLite sintético e validar row counts, FK, rollback, startup repetido, archive/re-add e install/update/uninstall.
+
+
+
+## 103. Fechamento de CI — ownership das variantes (23/12/2026)
+
+Esta seção substitui o status parcial de cross-compile registrado na seção 102.
+
+- Tsunagu código HEAD `a6212fded9244b92cdf14319cef5eee819d8879f`: Push Action `51405398131` e PR Action `51405408492` concluíram success.
+- Os dois fluxos passaram backend `go build ./...`, `go vet ./...`, `go test ./...`, sandbox Gradle e cross-compile Windows amd64/arm64, macOS amd64/arm64 e Linux amd64/arm64.
+- O PR #1 continua open/draft, base `main`, sem merge. O branch recebeu depois apenas atualização documental; nenhum código funcional foi alterado após o HEAD validado.
+- Moku permanece sem mudanças funcionais neste marco; o Action documental do milestone anterior `51374762109` passou.
+
+A proteção de projeção, leitura e escrita de variantes agora tem CI completo verde. Permanecem inalterados os gates: `UNIQUE(package_name)` ainda é global, variantes ainda não persistem repository_key no schema de produção, runtime_id ainda não é end-to-end, nenhuma migration 0042/Setup foi criada e `supportedSyncCapabilities()` segue vazio. Nenhum banco real ou dado original do Suwayomi foi usado.

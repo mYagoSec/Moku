@@ -384,3 +384,23 @@ Implementar provenance repository_key em extension_source_variants e media_sourc
 5. Só depois criar migration/rebuild composto e exercitar tudo em bancos SQLite sintéticos; manter Sync V2 desabilitado até negociação bidirecional e read/write/projection completos.
 
 Sem Setup, sem merge, sem migration aplicada a banco real e sem alterações aos dados originais do Suwayomi.
+
+
+
+## Atualização — CI completo da proteção de ownership (23/12/2026)
+
+| Área | Estado final | Evidência / limite |
+|---|---|---|
+| Projection e fallback de variantes | Implementado, CI verde | Fallback detached só funciona com package único e variante do mesmo proprietário; mismatch ID/package não fornece metadados nem duplica fontes. |
+| Variantes por Extension ID | Implementado, CI verde | List/Get/Mark verificam ID e package do proprietário. |
+| Upsert de variante | Implementado, CI verde | Uma única instrução INSERT...SELECT rejeita ID/package incompatível sem gravar; erro tipado. |
+| Mutação/lookup legado | Fail-closed e CI verde | Package ambíguo não é selecionado, apagado ou marcado indisponível por API package-only. |
+| CI Tsunagu HEAD de código a6212fd | Verde completo em push e PR | Actions 51405398131 e 51405408492 success: backend build/vet/test, Gradle e cross-compile Windows/macOS/Linux (amd64/arm64). |
+| Schema de identidade composta | Pendente | UNIQUE(package_name) e PK global de variants permanecem; não habilita duplicatas em produção. |
+| Sync V2 / runtime_id end-to-end | Pendente/desabilitado | Capability vazia; runtime_id ainda não integrado em artefatos, cache, locks, RPC e ExtensionRegistry. |
+
+### Próximo bloco
+
+Persistir repository_key em extension_source_variants e media_sources e adaptar relink/update/remove/preferência, títulos/aliases v1+v2, restore e runtime_id. Só depois criar o rebuild 0042 em banco SQLite sintético e validar colisões, rollback, row counts, FKs, install/update/uninstall, restore e archive/re-add.
+
+Nenhum Setup, merge ou migration aplicada a banco real; nenhum dado do usuário/Suwayomi foi alterado.
