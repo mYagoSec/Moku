@@ -97,3 +97,28 @@ A coexistência independente de repositórios é um critério adicional para dec
 ## Regra de progresso
 
 Não publicar percentual de conclusão até existir uma lista fechada e ponderada de requisitos com evidência de implementação e validação. A cada item, registrar separadamente: escopo, estado de código, testes automatizados, validação integrada, evidência e bloqueios. A proporção de tarefas concluídas não substitui a gravidade dos bloqueios restantes.
+
+
+## ADR-0001 — decisão detalhada e gates antes da migration
+
+A direção arquitetural completa está em `docs/adr/0001-repository-scoped-extension-identity.md`, idêntica nos dois forks. Decisões principais:
+
+- `repository_key` = SHA-256 versionado da URL do índice canonicalizada, independente do ID SQLite local e do nome editável. URL-espelho/path diferente fica deliberadamente separado; tokens em query distintos produzem chaves diferentes.
+- `extensions` passa de UNIQUE(packageName) para UNIQUE(repository_id, packageName). A linha recebe runtime_id UUID local; Extension ID do GraphQL endereça as mutações. O packageName declarado pelo APK não muda.
+- `extension_source_variants` e `media_sources` passam a incluir repository_key; a origem da fonte não depende da FK para uma extensão instalada. repository_key NULL representa histórico sem prova, não deve ser preenchido por heurística.
+- Remover repositório vira archive/soft delete, sem mover extensão para Sideloaded nem apagar a origem. Re-adicionar a mesma repository_key reativa o registro.
+- O sandbox, arquivos, cache, locks e preferências serão namespaced por identidade local/composta. API por packageName fica apenas como compatibilidade quando houver correspondência única; colisões retornam erro.
+- Moku Sync exige codec v2 de chaves source/chapter, mantém chaves de títulos existentes v1 e exige negociação de capacidade para não mandar operações v2 a peers antigos.
+- A migration é bloqueada até passar as provas técnicas de (a) handshake/capabilities do Sync e (b) dois classloaders JVM com mesmo packageName. Depois, migration controlada com rebuilds e foreign_key_check.
+- Backups .tachibk não contêm repository_key; importação ambígua permanece sem origem até associação explícita. Backfill de banco só usa relação extension→repository verificável.
+
+### Gates de engenharia
+
+1. Helpers puros de URL/key/codec v2 + testes determinísticos.
+2. Spike isolado de handshake Sync e classloader; sem migration.
+3. Migration SQLite com bancos sintéticos derivados dos schemas anteriores, comparação de contagens/referências e rollback em falha.
+4. Backend/API/runtime isolados.
+5. Moku UI e proveniência.
+6. Sync v2, backup e testes com dois repositórios reais de teste.
+
+A tarefa continua de porte alto e transversal. Não iniciar migration ou Setup antes dos gates 1 e 2.
