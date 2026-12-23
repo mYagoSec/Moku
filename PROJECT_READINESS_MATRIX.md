@@ -192,3 +192,18 @@ Sem Setup/instalador nesta atualização. Nenhum dado do usuário ou original do
 - Push Action `51298546586` do SHA funcional: sandbox success; backend `build / vet / test` in_progress; cross-compile pendente. PR Action `51298557341` (SHA funcional) e PR Action `51298716089` (HEAD documental) in_progress. Resultado geral Tsunagu ainda pendente; erro de variável duplicada do SHA anterior corrigido em `d04a396c`.
 - `PROJECT_CONTEXT.md` e `PROJECT_READINESS_MATRIX.md` foram verificados byte a byte idênticos entre Moku e Tsunagu. Seus próximos updates devem permanecer sincronizados.
 - Próxima ação: fechar backend e cross-compile no Tsunagu; depois registrar o resultado final. Não considerar os gates multi-repositório ou a release candidata encerrados apenas com o sandbox verde.
+
+
+## Atualização — sequência de correções do importador e CI atual (23/12/2026)
+
+- `7cc45e1c`: filtro para `extension_id IS NULL`.
+- `46299639`: filtro completo para `extension_id IS NULL AND package_name = ''`; entradas com pacote conhecido e removidas não são tratadas como placeholders.
+- `91461a68`: aviso de fonte indisponível movido para o ramo que realmente cria um placeholder; caminho normal de extensão conhecida não emite aviso.
+- `4317434c`: teste afirma explicitamente que `Title 0` mantém pacote `com.example.test` e extension ID válido.
+- `d1772d9c`: corrigido typo no SQL do teste, restaurando `extension_removed_at`; mantém variável local `relinkedRemoved`.
+- As falhas em SHAs anteriores foram: (1) avisos falsos de fontes conhecidas devido ao append fora do `else`; (2) nome de coluna SQL incorreto devido à substituição ampla de variável. A correção mais recente trata ambos; aguarda confirmação do CI.
+- Para candidato Tsunagu `d1772d9c8553ea3e16aeafbf8044b80d06f54d1d`: push Action `51300776140` e PR Action `51300786534`. Na última consulta, backend `build / vet / test` e sandbox `gradle test` em execução; cross-compile pendente. Não marcar aprovado antes dos três gates.
+- Moku HEAD `c2262817de53ff7ee7a2557ad4eb5cfd0736d21e`, 886 ahead / 0 behind; Action `51299257344` success. Sem mudanças funcionais Moku nesta sessão.
+- Tsunagu HEAD `d1772d9c8553ea3e16aeafbf8044b80d06f54d1d`, 761 ahead / 0 behind; PR #1 open/draft e não mesclada.
+- Nenhum instalador emitido; nenhum dado original de Suwayomi modificado.
+- Próxima tarefa: terminar os Actions `51300776140` e `51300786534`; se passarem, registrar CI e continuar Sync V2 completo/isolamento JVM antes de qualquer migration estrutural. Manter recuperação de backups sem provenance explícita e auditável.
