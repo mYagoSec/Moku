@@ -2149,3 +2149,33 @@ Este marco fecha uma parte do fluxo de migração de uma obra individual. Não r
 2. Se o sandbox rerun voltar a falhar apenas com HTTP 429, registrar bloqueio de infraestrutura; não alterar código. O push do mesmo SHA já passou no Gradle e o backend da PR passou também.
 3. Depois do CI de c9634aa, iniciar apenas em bancos sintéticos o rebuild controlado previsto na seção 14 da ADR-0001. Ainda não alterar bancos reais, não habilitar `supportedSyncCapabilities()` e não emitir Setup.
 4. Manter a PR #1 draft até backend, migration, registry, API, Moku e matriz integral de aceitação estarem concluídos.
+
+## 96. Identidade por repositório — protótipo sintético de SQLite e cache Moku (23/12/2026)
+
+### Prova de reconstrução SQLite no Tsunagu — somente testes
+
+- O teste backend/internal/db/repository_identity_v2_migration_test.go parte do schema real até 0040_require_source_package_provenance.sql e executa um rebuild sintético por migrateRebuild, sem registrar migration de produção.
+- O fixture cobre a identidade composta de extensions (repository_id, package_name), variantes (repository_key, package_name, source_id) com provenance nullable, fonte de obra com repository snapshot, runtime IDs locais distintos, colisões de URL canonicalizada com rollback, e preservação de row counts/FKs.
+- Gatilhos prototipados no teste cobrem relink/removal/reinstall e atualização da variante preferida com escopo por repository_key. Dois repositórios com packageName e Source ID iguais não devem afetar as fontes um do outro.
+- A prova mantém repository_key NULL para fontes sem relação verificável, package divergente ou extensão remota transferida para Sideloaded sem evidência recuperável. Apenas sideload explícito (namespace local + APK URL vazio) recebe a chave reservada.
+- HEAD Tsunagu 299135499f45db10993c295baddb6e5a9ef49d0e; push Action 51351670441 e PR Action 51351680963 concluíram success: backend build/vet/test, sandbox Gradle e cross-compile. PR #1 permanece open/draft, base main, sem merge.
+
+**Limite:** isto é uma prova de teste, não uma migration funcional. O código de produção, sqlc, serviços, GraphQL, triggers migrados, archive/re-add e runtime_id end-to-end ainda não foram alterados. Não aplicar em banco do usuário.
+
+### Correção de identidade do cache instalado no Moku
+
+- src/lib/core/installedExtensionsCache.ts atualiza/remove entradas por ID local da extensão, usando o ID base antes do sufixo @sourceId; packageName não é mais a chave do cache.
+- Instalar/atualizar substitui somente o grupo de variantes da linha local selecionada; desinstalar remove somente as variantes daquela linha. Duas linhas de repositórios diferentes com mesmo packageName permanecem independentes.
+- Extensions.svelte:updateAll() deduplica por ID base e executa no máximo uma atualização por linha local, mesmo com múltiplos idiomas.
+- Testes cobrem packageName duplicado entre repositórios e múltiplas variantes de uma linha.
+- HEAD Moku f01871439c2faa6c1ce53d38798a67234e1cdc70; Action 51352920487 completed/success em diagnósticos Svelte/TypeScript, traduções, unit tests e build de produção.
+
+### Bloqueios antes de criar a migration de produção
+
+1. Trocar wrappers legados por packageName (lookup, attach, resolve, install/update/uninstall e GraphQL) por resolução exatamente única; resultado ambíguo deve ser erro explícito. As mutações modernas continuam endereçadas por Extension ID.
+2. Alterar DeleteRepository para arquivar sem mover extensões instaladas para Sideloaded, sem remover extensões/variantes e sem perder provenance; AddRepository precisa canonicalizar/reutilizar a repository_key e reativar o registro arquivado.
+3. Atualizar UpsertExtension para conflito (repository_id, package_name), consultas de media_sources, variantes e triggers de relink para (repository_key, package_name, source_id, external_id) conforme a entidade.
+4. Integrar runtime_id a registry, artefatos, cache, locks e RPC; o cache de catálogo Moku agora usa o ID local, mas isso não substitui a namespacing completa de runtime/arquivos.
+5. Só então registrar a migration especial de rebuild, gerar UUID e SHA-256 pelo migrador Go, executar preflight de colisões, validar IDs/índices/triggers/row counts/FKs e reexecução de startup em bancos sintéticos antigos.
+
+supportedSyncCapabilities() permanece vazio; não houve migration de produção, Setup, merge ou acesso/alteração a dados originais do Suwayomi.
