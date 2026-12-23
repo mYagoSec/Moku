@@ -131,3 +131,45 @@ A tarefa continua de porte alto e transversal. Não iniciar migration ou Setup a
 - Auditoria confirmou que `ExtensionLoader.load` já cria um ChildFirstURLClassLoader por artefato; maps e `loadAll` do ExtensionRegistry ainda colidem por packageName.
 - Moku Sync não negocia capabilities atualmente. A direção definida é hello público anunciar features, HTTPPeer fazer preflight e ExchangeRequest declarar capabilities; Engine.Serve deve bloquear resposta com v2 para chamador sem suporte. Os peers antigos continuam sincronizando dados v1 quando não existem operações v2; nenhuma operação v2 pode ser enviada/aplicada sem negociação.
 - Actions Tsunagu push `51213081647` e PR `51213086101` estavam em andamento na última consulta. Não considerar helper/testes aprovados até CI de backend e sandbox concluir success.
+
+
+## Atualização de estado — 23/12/2026
+
+### Git / Actions
+
+| Repositório | HEAD funcional observado | Comparação com main do fork | Actions no SHA observado | Estado da PR |
+|---|---|---:|---|---|
+| Moku | `188854b3fb381d28ec5eef2d3c22b44b96ce57c9` | 880 ahead / 0 behind | Push `51225033468`: completed/success | Nenhuma PR aberta |
+| Tsunagu | `03f3e292c4a3ebda1fe28c28751a1373f80fdf51` | 749 ahead / 0 behind | Push `51297772811` e PR `51297785140`: em execução na última consulta | PR #1 open/draft, base main, head work/windows-desktop |
+
+Esta tabela é uma fotografia da consulta de 23/12/2026; confirmar sempre o SHA exato antes de tratar o status como atual. A PR #1 não está autorizada a merge.
+
+### Progresso verificável desde o snapshot de 22/12
+
+| Área | Estado atualizado | Limite / gate restante |
+|---|---|---|
+| Proveniência de fontes .tachibk | Migration 0040 substitui os triggers inseguros que associavam package-less rows só por Source ID. Teste cobre extensão instalada depois da importação. | Não recupera proveniência já descartada nem desassocia linhas históricas já ligadas; exige procedimento de reparação explícito e baseado em evidência. |
+| Importação .tachibk | Reimportação procura e reutiliza órfão pré-existente, preservando a obra e evitando duplicação; Source IDs ambíguos não elegem arbitrariamente um candidato. | Backup antigo não tem repository_key/package. Entradas sem proveniência continuam sem repositório atribuído. |
+| Sync | Cliente agora valida operações recebidas antes de aplicar; teste verifica que uma resposta v2 incompatível não grava operações nem avanço do peer. | Capability continua vazia/desabilitada até codec v2 e projeções completas. Guardas não significam Sync v2 pronto. |
+| Identity/runtime | Helpers RepositoryIdentityKey e prova ChildFirst classloader já existentes; registry tem testes por runtime ID. | Não equivale a coexistência multi-repositório ponta a ponta nem libera migrations. |
+| Moku UI/lifecycle | Moku HEAD funcional usa IDs locais nas mutações e escopo de agrupamentos por repositório; Action no HEAD informado está verde. | Não houve nova validação manual integrada desta sessão. |
+
+### P0 continuam abertos
+
+- Leitor no Windows: seek 20/33, 28 e 34/46; seleção do capítulo 13/36; combinações Single/Double, RTL, offset, zoom e filtro. Requer captura local sanitizada e validação no Moku Test.
+- Biblioteca: medir cache frio/quente, primeira carga e repetições no Windows, com tempo, CPU/RAM, contenção SQLite/GraphQL; benchmark unitário não substitui uso real.
+- Startup/readiness do servidor e sandbox na primeira inicialização; confirmar que não exige Retry manual.
+- Busca Global/Popular: progressividade, paginação, retorno à ficha/scroll e caso “No chapters in local library”.
+- Managed/External FlareSolverr, fontes Cloudflare e capas no Windows.
+- Backup round-trip em cópia, comparando capítulos, progresso, bookmarks, tracker, categorias, preferências e datas.
+- Nenhuma instalação normal ou dado original do Suwayomi pode ser usado como laboratório. Setup só depois de um conjunto funcional substancial e CI verde.
+
+### Próximos gates multi-repositório
+
+1. Fechar Actions no SHA atual do Tsunagu; atualizar esta matriz e o PROJECT_CONTEXT com o resultado real.
+2. Implementar codec e projeções repository-aware em todos os caminhos de Sync, com negociação bidirecional e compatibilidade explícita. Até lá, manter `supportedSyncCapabilities()` vazio.
+3. Fortalecer o teste real do registry/sandbox com mesmo packageName em runtime IDs diferentes, incluindo instalação, leitura, unload/update e arquivos/cache isolados.
+4. Só depois desenhar e testar migrations SQLite em bancos sintéticos derivados de schemas reais: preservar IDs/FKs, verificar `foreign_key_check`, contagens, rollback e upgrades repetidos.
+5. Definir associação explícita e auditável para backups antigos sem proveniência. Nunca escolher repositório por Source ID sozinho.
+
+Sem Setup/instalador nesta atualização. Nenhum dado do usuário ou original do Suwayomi foi alterado.
