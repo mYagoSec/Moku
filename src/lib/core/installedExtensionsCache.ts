@@ -1,7 +1,12 @@
 export type InstalledExtensionMutation = "install" | "update" | "uninstall";
 
 export interface InstalledExtensionRecord {
-  packageName: string;
+  /** GraphQL extension ID: local row ID, optionally suffixed with @sourceId for a language variant. */
+  id: string;
+}
+
+export function extensionRowID(extensionID: string): string {
+  return extensionID.split("@", 1)[0];
 }
 
 export function applyInstalledExtensionChange<T extends InstalledExtensionRecord>(
@@ -9,15 +14,24 @@ export function applyInstalledExtensionChange<T extends InstalledExtensionRecord
   changed: T,
   operation: InstalledExtensionMutation,
 ): T[] {
+  const changedRowID = extensionRowID(changed.id);
+  if (!changedRowID) return [...current];
+
   if (operation === "uninstall") {
-    return current.filter((extension) => extension.packageName !== changed.packageName);
+    // Removing one local extension row removes its language variants, not another
+    // repository's extension that happens to declare the same package name.
+    return current.filter((extension) => extensionRowID(extension.id) !== changedRowID);
   }
 
-  const index = current.findIndex((extension) => extension.packageName === changed.packageName);
-  if (index < 0) return [...current, changed];
+  const firstIndex = current.findIndex((extension) => extensionRowID(extension.id) === changedRowID);
+  if (firstIndex < 0) return [...current, changed];
 
-  const next = [...current];
-  next[index] = changed;
+  // Mutation resolvers return the canonical extension row, while the installed
+  // catalog may contain one item per language variant (rowID@sourceID). Replace
+  // that row's variant group with the confirmed canonical result. The caller's
+  // normal refresh repopulates the current variants after the mutation.
+  const next = current.filter((extension) => extensionRowID(extension.id) !== changedRowID);
+  next.splice(Math.min(firstIndex, next.length), 0, changed);
   return next;
 }
 
