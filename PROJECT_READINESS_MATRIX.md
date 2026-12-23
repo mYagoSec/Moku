@@ -270,3 +270,27 @@ Nenhum Setup, migration de produção, merge ou acesso/alteração a dados origi
 | Tsunagu — migration de produção | Pendente | ON CONFLICT(package_name), AddRepository, DeleteRepository, archive listing, queries/triggers e runtime_id end-to-end ainda precisam ser adaptados. |
 
 Próxima etapa: alterar em conjunto os serviços/queries de repositório e extensão para repository_key + archive/re-add; só depois registrar a migration de rebuild. Não ativar Sync V2 nem usar banco real como laboratório.
+
+
+## Atualização de estado — identidade persistente e archive (23/12/2026)
+
+| Área | Estado atual | Evidência / limite |
+|---|---|---|
+| Tsunagu 0041_repository_identity_foundation.sql | Código committed; CI do HEAD pendente | Adiciona repository_key/archived_at; migrador Go calcula hash com o helper runtime e faz preflight/rollback de colisões canônicas. Push 51362977615 e PR 51362992638 estavam queued no HEAD 06715ef. |
+| AddRepository / re-add | Implementado no branch | Reutiliza a mesma linha por repository_key, inclusive após archive; URL/credenciais podem ser atualizados sem trocar identidade. |
+| DeleteRepository | Implementado como archive no branch | Não move para Sideloaded, não deleta, não marca fontes removidas; Sideloaded é protegido contra archive. |
+| Catálogo de repositórios/extensões | Queries ajustadas | Repositórios e catálogo ativo filtram archived_at; installed extensions continuam disponíveis para manter instalações arquivadas funcionando. |
+| Legacy package lookup | Protegido | Helper retorna erro tipado em caso de múltiplas linhas; query SQLC direta não escolhe arbitrariamente. |
+| Dois packageName iguais em repositórios | Ainda não habilitado no banco | UNIQUE(package_name) continua no schema atual. O próximo rebuild precisa migrar para UNIQUE(repository_id, package_name). |
+| Sync V2 | Desabilitado | supportedSyncCapabilities() continua vazio; sem transmissão de chaves v2. |
+| Moku cache instalado | CI verde no marco anterior | Usa ID local + agrupamento de variantes, não packageName; updateAll deduplica por linha. |
+
+### Próximos gates
+
+1. Obter CI verde para o HEAD 06715ef (backend, Gradle e cross-compile) e corrigir qualquer regressão.
+2. Rebuild sintético de extensions/variants/media_sources para chaves compostas, runtime_id e proveniência nullable.
+3. Adaptar ON CONFLICT, triggers, relink, queries, GraphQL, archive/re-add e preferências ao novo esquema sem lookup ambíguo.
+4. Namespacing do runtime por runtime_id (JAR/APK, cache mutável, locks, RPC e registry).
+5. Integrar a migração final, Moku e Sync V2 somente após as provas acima e negociação completa.
+
+Nenhuma mudança foi mesclada; PR #1 permanece draft, base main. Nenhum Setup foi produzido ou dado de biblioteca do usuário/Suwayomi foi alterado.
