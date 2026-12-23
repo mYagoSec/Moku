@@ -1563,3 +1563,21 @@ Documento completo: `docs/adr/0001-repository-scoped-extension-identity.md`, id�
 - ExtensionLoader já cria um ChildFirstURLClassLoader próprio por artefato. ExtensionRegistry ainda usa packageName para os quatro mapas centrais e para indexar os arquivos; é ali que runtime_id precisa ser integrado. O teste adicionado prova o classloader isolado, não a coexistência completa no registry.
 
 **Sem migration, mudança de schema ou alteração funcional do registry.** Próximo passo após CI: implementar preflight/capabilities de Sync e preparar teste do registry por runtime_id antes de qualquer migration.
+
+
+## 53. Correção do cache de extensões instaladas para identidade multi-repositório (23/12/2026)
+
+### Problema confirmado
+
+O cache compartilhado de extensões instaladas aplicava install/update/uninstall usando packageName como chave. Com a identidade multi-repositório aprovada, duas extensões de repositórios diferentes podem declarar o mesmo packageName; nesse cenário a mutação de uma linha poderia substituir ou remover a outra. O catálogo também pode expor várias variantes de idioma com IDs no formato rowID@sourceId, e Atualizar tudo podia repetir a operação para a mesma extensão.
+
+### Correção implementada
+
+- O cache usa o ID local da extensão como identidade. O helper extensionRowID remove apenas o sufixo de variante @sourceId.
+- Install/update substituem o conjunto de variantes apenas da linha selecionada; uninstall remove somente essa linha. Outra linha com packageName idêntico permanece intocada.
+- Atualizar tudo agrupa por ID base e atualiza uma vez por extensão local.
+- Testes cobrem duas linhas de repositórios diferentes com packageName igual e múltiplas variantes pertencentes à mesma linha.
+
+Commits no fork Moku/work/windows-desktop: e95497808c0dbe257c0e2457f2230f428561478d, 1facc0aabb46282d3c79249955d2cc57a06bba7e e f01871439c2faa6c1ce53d38798a67234e1cdc70. CI final do HEAD f018714 (Action 51352920487) passou em diagnósticos Svelte/TypeScript, traduções, unit tests e build de produção.
+
+**Escopo:** correção limitada ao cache do catálogo instalado e ao processamento de Atualizar tudo. Não habilita nem conclui a identidade multi-repositório end-to-end; consultas, GraphQL, backend, artefatos, runtime_id e proveniência ainda seguem os gates do ADR-0001. Nenhum Setup ou dado do usuário foi alterado.
