@@ -2179,3 +2179,33 @@ Este marco fecha uma parte do fluxo de migração de uma obra individual. Não r
 5. Só então registrar a migration especial de rebuild, gerar UUID e SHA-256 pelo migrador Go, executar preflight de colisões, validar IDs/índices/triggers/row counts/FKs e reexecução de startup em bancos sintéticos antigos.
 
 supportedSyncCapabilities() permanece vazio; não houve migration de produção, Setup, merge ou acesso/alteração a dados originais do Suwayomi.
+
+## 97. Lookup legado por packageName e política de arquivamento — continuidade (23/12/2026)
+
+### Lookup legado seguro no Tsunagu
+
+- Foi criado o helper compartilhado ResolveUniqueExtensionByPackageName em backend/internal/sync/sync.go. Ele consulta no mesmo snapshot SQLite até duas IDs locais por packageName e só carrega a extensão quando existe exatamente uma correspondência.
+- Zero correspondências mantém sql.ErrNoRows; duas ou mais retornam ErrAmbiguousExtensionPackageName com orientação explícita para usar Extension ID. O texto não afirma uma quantidade exata de colisões, pois a consulta limita a amostra a duas linhas.
+- Os cinco wrappers do Syncer que ainda recebem packageName (InstallExtension, UninstallExtension, UpdateExtension, ResolveMedia e ResolveMediaForSource), AttachSource e o fallback legado do GraphQL agora usam essa resolução única. Os caminhos por ID seguem diretos.
+- O helper é testado para ausência, correspondência única, ambiguidade e ID local inválido. Um teste SQLite com schema sintético sem UNIQUE(package_name) insere duas linhas do mesmo package em dois repository_id e confirma que o lookup legado falha explicitamente; a correspondência única continua funcionando.
+- O fallback GraphQL chama o helper compartilhado com Resolver.DB/Queries e não depende de Resolver.Sy existir. Isso corrige um panic observado em teste GraphQL que constrói Resolver mínimo.
+
+### Política de arquivamento validada no fixture
+
+- O teste sintético de rebuild agora mantém uma extensão instalada no repository_id original após archived_at ser preenchido; verifica que installed/jar_path, media_sources.extension_id, extension_source_variants e a linha repositories continuam presentes.
+- O teste não chama o serviço real de DeleteRepository. O código de produção ainda precisa substituir transferência para Sideloaded e delete físico por archive; esse comportamento não está implementado até a migration/queries compatíveis.
+
+### HEAD e CI observados
+
+- Tsunagu HEAD: 50ec91d71ef3ca736d237938ef94868518a1d91c.
+- Push Action 51356424019 e PR Action 51356432221: backend build/vet/test success e sandbox Gradle success; cross-compile ainda in_progress na última checagem. Não marcar como CI totalmente verde até os dois jobs concluírem.
+- Falhas intermediárias foram diagnosticadas: 8e389b0 tinha um escape literal inválido no import do teste; 6fe3fb9 corrigiu o import e revelou que o fallback GraphQL dependia de Syncer não presente em um teste isolado. O helper compartilhado foi aplicado no HEAD atual e o passo backend passou nos dois fluxos.
+
+### Próximos bloqueios
+
+- As queries UpsertExtension e UpsertSideloadedExtension ainda usam ON CONFLICT(package_name), incompatível com remoção da unicidade global.
+- AddRepository ainda encontra por URL bruta e não reativa um repositório arquivado por repository_key canônica.
+- DeleteRepository real ainda move instalações para Sideloaded, marca fontes removidas e apaga o repositório; precisa virar archive sem alterar ownership.
+- ListRepositories/SyncAllRepositories, consultas de variantes e fontes e triggers ainda precisam filtrar archived_at e usar repository_key.
+- runtime_id não foi integrado ao caminho completo de artefatos/RPC/registry.
+- Nenhuma migration de produção foi criada ou registrada; supportedSyncCapabilities() continua vazio.
