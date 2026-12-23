@@ -345,3 +345,19 @@ Não criar Setup nem ativar a capability até todos os gates desta matriz passar
 6. Integrar Sync V2 e UI apenas depois de tudo acima e da negociação bidirecional com peers antigos/novos.
 
 Sem Setup, sem migration adicional e sem dados reais do usuário/Suwayomi usados como laboratório.
+
+
+## Atualização — restore de backup por identidade canônica (23/12/2026)
+
+| Área | Estado | Evidência / limite |
+|---|---|---|
+| Restore de repositories | Implementado e CI verde | Insere/recupera por repository_key, preserva credenciais/URL atuais e evita duplicação por variação textual de URL. |
+| Restore de extensions/media | Implementado para schema 0041 | Mapeia backup por repository_key + packageName; extensão instalada local é preservada; fallback legado por packageName só quando único. |
+| Restore de títulos | Testado | Título do backup recebe extension_id local correto; foreign_key_check limpo. |
+| Integridade das repository keys | Testada | Fixtures e restauração existente exigem zero repositórios com repository_key NULL. |
+| CI Tsunagu HEAD 9ca8a7d | Verde em push e PR | Actions 51372554537 e 51372567750 success em backend, Gradle e cross-compile. |
+| Restore pós-0042 | Gate futuro | Ao remover UNIQUE(package_name), mudar insert para conflito composto por repository_id/packageName e manter fallback ambíguo sem atribuição. |
+
+### Próxima unidade de trabalho
+
+Implementar provenance repository_key em extension_source_variants e media_sources, com relink/update/remove/preferência por chave composta; depois ajustar titles.Key/aliases e Sync/restore v2 mantendo chaves v1 históricas. Não remover a constraint global nem ativar Sync V2 antes desse bloco integrado.
