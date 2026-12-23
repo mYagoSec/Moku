@@ -2276,3 +2276,40 @@ A 0041 continua sendo apenas a fundação de repository_key/archived_at. A unici
 7. Moku já isola o cache do catálogo por ID local e agrupa variantes por linha, mas a UI ainda depende dos dados que o backend expõe. Não habilitar fluxos de duplicidade até GraphQL, backup/restore e sync de fontes estarem alinhados.
 
 supportedSyncCapabilities() continua vazio. Nenhuma alteração em dados do usuário/Suwayomi, nenhum Setup e nenhum merge foram feitos.
+
+
+## 100. Fechamento da fundação de repository_key e proteção de sync (23/12/2026)
+
+### CI final
+
+- Tsunagu HEAD de código 0d701909b4d75724296bf5322462416e26d1f9d4.
+- Push Action 51366282556 concluída success em backend build/vet/test, sandbox Gradle e cross-compile.
+- PR Action 51366288851 concluída success nos mesmos três gates.
+- PR #1 permanece aberta/draft, base main, sem merge.
+- O erro intermediário de timeout em TestSyncAllRepositoriesFetchesIndexesConcurrentlyAndPreservesOrder foi um deadlock introduzido pela aquisição do mesmo repositoryAddMu em duas camadas. O commit 0d70190 centraliza a aquisição em applyRepoIndexForSnapshot; a mesma suíte voltou a passar em push e PR.
+- A falha intermediária do teste de reativação foi corrigida para exigir o novo index_url/credenciais após canonical re-add, mantendo repository_key e ID local.
+
+### Estado atual de archive/re-add e sync
+
+- 0041_repository_identity_foundation.sql persiste repository_key e archived_at; o migrador especial calcula hashes em Go, detecta colisões canônicas sem merge automático e reverte toda a operação em erro.
+- ensureRepository cria, encontra e reativa pela chave estável; canonical re-add mantém o ID e persiste o URL atualizado.
+- DeleteRepository arquiva e não move instalações, não apaga a linha e não desassocia fontes. Sideloaded não pode ser arquivado.
+- applyRepoIndexForSnapshot valida repository ativo e URL do snapshot sob o mesmo mutex que serializa archive/re-add. Respostas de fetch realizadas antes de archive ou de mudança de credenciais são descartadas.
+- SyncAllRepositories continua fazendo fetch HTTP paralelo e aplica os resultados na ordem original.
+- O rebuild sintético também protege a distinção entre remota transferida para Sideloaded (APK URL mantida; provenance desconhecida) e sideload explícito (APK URL vazio; chave local).
+
+### Bloqueios para habilitar duplicatas de packageName
+
+A tabela extensions ainda mantém UNIQUE(package_name). Antes de criar a migration de rebuild e remover essa unicidade, os seguintes fluxos precisam receber identidade composta, testes e compatibilidade:
+
+1. Variantes: extension_source_variants e sqlcgen/extension_source_variants.go ainda persistem/consultam packageName + sourceId. O novo contrato precisa incorporar repository_key; PersistExtensionVariants deve preservar provenance NULL quando não demonstrável.
+2. Obras/fontes: media_sources precisa de repository_key nullable e repository_name snapshot. GetMediaSourceByIdentity e os fallbacks de titles.Store ainda usam packageName + externalId + legacy_source_id.
+3. Chaves locais/v1: titles.Key, SplitKey, media_sync_aliases e sync_key ainda usam packageName + externalID. Preservar valores e aliases v1 já emitidos; não reescrevê-los por inferência. Definir a representação v2 separadamente.
+4. Backup/restore: backup/restore.go atualmente guarda restore_media_ext apenas com packageName, reanexa extensões e atualiza media.extension_id por packageName, e restaura repos pelo index_url literal. O novo mapeamento deve usar repository_key + packageName e deixar extension_id sem atribuição quando um backup legado não fornece proveniência e há ambiguidade.
+5. Upserts/queries: UpsertExtension e UpsertSideloadedExtension ainda usam ON CONFLICT(package_name); GetExtensionSourceVariant ainda recebe packageName + sourceId. Adaptar conflitos, queries e triggers de relink/preferência/remoção de forma coordenada.
+6. Runtime: runtimeExtensionBaseID e sandboxExtensionID continuam emitindo ext-{database ID}; runtime_id UUID existe apenas no protótipo sintético. Integrar UUID a nomes de artefatos, cache, locks, RPC e ExtensionRegistry antes de aceitar duas extensões de mesmo package.
+7. UI: o cache Moku já opera por ID local e Update All deduplica variantes, mas a interface depende de GraphQL e do backend para apresentar/operar proveniência completa.
+
+### Limite
+
+A identidade composta de extensão ainda não está liberada; a unicidade global de packageName permanece. supportedSyncCapabilities() continua vazio. Não houve Setup, merge ou uso de banco real/Suwayomi como laboratório.
