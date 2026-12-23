@@ -2384,3 +2384,78 @@ Esta seção substitui o status parcial de cross-compile registrado na seção 1
 - Moku permanece sem mudanças funcionais neste marco; o Action documental do milestone anterior `51374762109` passou.
 
 A proteção de projeção, leitura e escrita de variantes agora tem CI completo verde. Permanecem inalterados os gates: `UNIQUE(package_name)` ainda é global, variantes ainda não persistem repository_key no schema de produção, runtime_id ainda não é end-to-end, nenhuma migration 0042/Setup foi criada e `supportedSyncCapabilities()` segue vazio. Nenhum banco real ou dado original do Suwayomi foi usado.
+
+
+## 104. Proveniência de repositório em fontes e variantes (23/12/2026)
+
+Este marco implementa a primeira camada de proveniência por repositório no **Tsunagu**. O Moku não recebeu alteração funcional neste bloco; os dois contextos continuam compartilhados e idênticos.
+
+### Commits e arquivos
+
+Branch de código do Tsunagu: `work/windows-desktop`.
+
+- `f331d02866fbf15cd73756ff479aac0f623ef7f8` — `feat(db): persist repository provenance for source variants`.
+- `bdb3024b1d40fc67966ebb23edf203c2722553f0` — endurece os lookups, a projeção e os triggers contra associação entre repositórios diferentes.
+- `be2cc5a70c495ca5da68fcb81267c8620c4da458` — evita escrita extra em atualizações normais e corrige fixtures do banco sintético.
+- `d0387d5705f7d457f1505135257b118af4f7c057` — qualifica todas as colunas dos lookups após o JOIN de repositório.
+
+Arquivos alterados:
+- `backend/internal/db/migrations/0042_source_repository_provenance.sql` (novo).
+- `backend/internal/db/repository_source_provenance_test.go` (novo).
+- `backend/internal/db/queries/media_sources.sql`.
+- `backend/internal/db/sqlcgen/media_sources.sql.go`.
+- `backend/internal/db/sqlcgen/extension_source_variants.go`.
+
+### O que a etapa entrega
+
+- A migration 0042 adiciona `repository_key` às variantes e às fontes de obras e `repository_name` às fontes.
+- O backfill só associa uma origem quando extension ID, package name e proprietário atual demonstram a relação. Fontes detached, package-less ou com proprietário incompatível continuam sem chave.
+- Uma extensão remota movida para Sideloaded e ainda contendo APK URL não é reclassificada como se tivesse nascido local. Sideload explícito sem APK pode usar a identidade Sideloaded já conhecida.
+- Triggers de instalação, atualização, remoção e relink preservam a proveniência conhecida. Fontes sem chave ainda podem ser recuperadas quando a identidade do package é única; uma chave conhecida de outro repositório bloqueia o relink.
+- Lookups por extension ID/identidade e a projeção da Biblioteca deixam de aceitar metadados de uma variante cujo repositório não corresponde à fonte. O fallback legado sem chave só é aceito quando ambas as pontas não têm proveniência e a identidade permanece inequívoca.
+- SQL de consulta e arquivo gerado usam as mesmas 18 colunas explicitamente qualificadas; não foi necessário alterar o shape do modelo `MediaSource`.
+- Índices dão suporte aos novos filtros. Os triggers de proveniência de `media_sources` só fazem a escrita de snapshot quando a chave ainda é NULL, evitando uma segunda escrita em atualizações usuais da fonte.
+- O upsert customizado de variantes deriva a chave a partir do proprietário validado e falha fechado diante de conflito de proveniência.
+
+### Limites preservados
+
+Esta **não** é ainda a migration de identidade composta. Permanecem intencionais:
+- `UNIQUE(package_name)` global em extensions.
+- A chave primária histórica `(package_name, source_id)` em variants.
+- Compatibilidade de identidade V1 nos dados e backups antigos.
+- `supportedSyncCapabilities()` vazio; Sync V2 não é anunciado nem habilitado.
+- `runtime_id` ainda não integrado de ponta a ponta em artefatos, cache, locks, RPC e ExtensionRegistry.
+
+Nenhuma unicidade global foi removida e nenhum banco real ou dado original do Suwayomi foi aberto ou alterado.
+
+### Teste e CI
+
+O novo teste `TestRepositorySourceProvenanceMigrationBackfillsOnlyVerifiableOwners` parte de um SQLite sintético migrado até 0040. Ele verifica backfill seguro/inseguro, Sideload explícito, extensão remota movida, recuperação de fonte legada sem chave, bloqueio de snapshot estrangeiro, isolamento dos metadados da Biblioteca e aplicação idempotente da 0042.
+
+Iterações de CI anteriores expuseram:
+1. fixture que tentava duplicar variantes padrão já criadas por trigger e trigger que fazia uma escrita adicional em atualização comum;
+2. colunas não qualificadas que ficaram ambíguas depois de adicionar o JOIN de repositories.
+
+Esses problemas foram corrigidos nos commits seguintes. No último snapshot verificado deste handoff, no HEAD `d0387d5705f7d457f1505135257b118af4f7c057`:
+- Push Action `51420172078`: sandbox success; backend `build / vet / test` ainda in progress.
+- PR Action `51420188130`: sandbox success; backend `build / vet / test` ainda in progress.
+- O passo de cross-compile (Windows/macOS/Linux, amd64/arm64) ainda não havia começado, pois depende do término do job backend.
+
+**Não considerar o CI completo verde ainda.** Ao retomar, consultar os dois Actions acima e confirmar build, vet, testes e cross-compile antes de avançar a migration de identidade composta.
+
+### Estado do Moku e PR
+
+- Moku permanece sem alteração funcional neste marco; HEAD de código observado: `d07971d17f4cb6b5e1003b8602d852b183322e20`. Push Action `51407290180` estava success.
+- Tsunagu permanece no fork `mYagoSec/Tsunagu`, branch `work/windows-desktop`; HEAD de código observado: `d0387d5705f7d457f1505135257b118af4f7c057`.
+- PR #1 continua open/draft, base `main`, sem merge.
+- Nenhum Setup/instalador foi criado.
+
+### Próxima sequência técnica
+
+1. Fechar e registrar os Actions de push e PR do HEAD `d0387d5`.
+2. Adaptar backup export/import/restore para transportar `repository_key` e snapshot de nome quando demonstráveis, preservando identidade V1 e sem adivinhar origem de backups antigos ambíguos.
+3. Adaptar títulos, fontes e aliases para identidade V1 + V2 sem perder leitura dos registros históricos.
+4. Só então desenhar a migration de identidade composta em SQLite sintético: colisões de package e source ID, rebuild de índices/constraints, contagem de linhas, FKs, rollback, segunda inicialização, archive/re-add, install/update/uninstall e restore.
+5. Integrar `runtime_id` de ponta a ponta em artefatos, cache, locks, RPC e ExtensionRegistry. Só depois reavaliar a capability de Sync V2.
+
+Não aplicar o rebuild composto a banco real nem habilitar duplicatas de package antes desses gates.

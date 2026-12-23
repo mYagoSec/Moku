@@ -404,3 +404,28 @@ Sem Setup, sem merge, sem migration aplicada a banco real e sem alterações aos
 Persistir repository_key em extension_source_variants e media_sources e adaptar relink/update/remove/preferência, títulos/aliases v1+v2, restore e runtime_id. Só depois criar o rebuild 0042 em banco SQLite sintético e validar colisões, rollback, row counts, FKs, install/update/uninstall, restore e archive/re-add.
 
 Nenhum Setup, merge ou migration aplicada a banco real; nenhum dado do usuário/Suwayomi foi alterado.
+
+
+## Atualização — proveniência inicial por repositório (23/12/2026)
+
+| Área | Estado | Evidência / limite |
+|---|---|---|
+| Migration aditiva 0042 | Implementada no Tsunagu; CI backend pendente no snapshot atual | Persiste `repository_key` em variants/media_sources e `repository_name` nas fontes; backfill somente por owner verificável. |
+| Relink e remoção | Implementado, aguardando CI completo | Triggers preservam a origem conhecida e bloqueiam associação quando a chave armazenada diverge. |
+| Lookups e projeção da Biblioteca | Implementados, aguardando CI completo | Lookups e metadados de variante respeitam repository_key; fonte legada sem chave só usa fallback com package único. |
+| Hot path de atualização de fonte | Implementado | Triggers de snapshot executam apenas quando a fonte ainda não tem repository_key, evitando escrita adicional em updates comuns. |
+| Fixtures/teste de migration | Implementados | Teste usa SQLite sintético a partir de 0040; cobre backfill seguro, Sideload, detached, conflito de owner, restore de fonte legada e idempotência. |
+| Tsunagu Actions no HEAD d0387d5 | Parcial, não declarar verde | Push 51420172078 e PR 51420188130: sandbox success em ambos; backend build/vet/test in progress; cross-compile ainda pendente. |
+| Moku código | Sem alteração funcional neste marco | HEAD d07971d; Action 51407290180 success. |
+| Identidade composta | Pendente | `UNIQUE(package_name)` e PK global de variants permanecem; nenhuma duplicata de package habilitada. |
+| Backup/restore V1 + V2 | Pendente | Próximo bloco: transportar repository_key quando conhecida e manter legado ambíguo sem inferência. |
+| runtime_id / Sync V2 | Pendente/desabilitado | runtime_id não é end-to-end; `supportedSyncCapabilities()` continua vazio. |
+
+### Próximo bloco
+
+1. Confirmar o término dos Actions 51420172078 e 51420188130, incluindo cross-compile.
+2. Adaptar backup export/import/restore e aliases para proveniência V1 + V2 sem perda dos backups antigos.
+3. Preparar e testar o rebuild de identidade composta somente em SQLite sintético.
+4. Integrar runtime_id em artefatos/cache/locks/RPC/ExtensionRegistry; manter Sync V2 desabilitado até a validação completa.
+
+Nenhum Setup foi gerado, nenhuma migration foi aplicada a banco real e nenhum dado original do Suwayomi foi alterado.
