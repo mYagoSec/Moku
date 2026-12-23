@@ -488,7 +488,14 @@
   }
 
   async function updateAll() {
-    const pending = pendingUpdates;
+    // Installed catalog may expose one row per language variant; an APK update is
+    // per local extension row, not per Source ID or package name.
+    const pendingByRow = new Map<string, Extension>();
+    for (const extension of pendingUpdates) {
+      const rowID = extensionRowID(extension.id);
+      if (!pendingByRow.has(rowID)) pendingByRow.set(rowID, extension);
+    }
+    const pending = [...pendingByRow.values()];
     if (!pending.length || updatingAll) return;
     updatingAll = true;
     let updated = 0;
