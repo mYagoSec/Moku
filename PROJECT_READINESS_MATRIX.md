@@ -122,3 +122,12 @@ A direção arquitetural completa está em `docs/adr/0001-repository-scoped-exte
 6. Sync v2, backup e testes com dois repositórios reais de teste.
 
 A tarefa continua de porte alto e transversal. Não iniciar migration ou Setup antes dos gates 1 e 2.
+
+
+## Provas iniciais — identidade e compatibilidade de runtime
+
+- Helper puro `RepositoryIdentityKey` e testes foram adicionados em `backend/internal/repository/identity.go` e `identity_test.go`. Testam equivalência após normalização de scheme/host/porta padrão/userinfo/fragment, preservação de path/query, rejeição de URLs inválidas e formato SHA-256 versionado. A chave de Sideload é explicitamente `local:sideload:v1`.
+- Prova JVM adicionada em `sandbox/src/test/kotlin/tsunagu/loader/ChildFirstURLClassLoaderTest.kt`: compila duas classes de mesmo FQCN e verifica que loaders separados retornam implementações/valores distintos. Isso valida a base de isolamento; não substitui teste do ExtensionRegistry por runtime_id.
+- Auditoria confirmou que `ExtensionLoader.load` já cria um ChildFirstURLClassLoader por artefato; maps e `loadAll` do ExtensionRegistry ainda colidem por packageName.
+- Moku Sync não negocia capabilities atualmente. A direção definida é hello público anunciar features, HTTPPeer fazer preflight e ExchangeRequest declarar capabilities; Engine.Serve deve bloquear resposta com v2 para chamador sem suporte. Os peers antigos continuam sincronizando dados v1 quando não existem operações v2; nenhuma operação v2 pode ser enviada/aplicada sem negociação.
+- Actions Tsunagu push `51213081647` e PR `51213086101` estavam em andamento na última consulta. Não considerar helper/testes aprovados até CI de backend e sandbox concluir success.
