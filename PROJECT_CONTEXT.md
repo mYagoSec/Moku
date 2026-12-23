@@ -2594,3 +2594,63 @@ Backups Mihon antigos sem package ou origem verificável continuam sendo importa
 5. Em paralelo, continuar os P0 do Moku para prontidão real: corrigir os bloqueios do leitor e da Biblioteca e medir desempenho no perfil isolado do Windows, sem tocar no banco do usuário.
 
 Velocidade, responsividade, preservação de dados e compatibilidade continuam sendo requisitos permanentes; não liberar duplicatas de package nem anunciar Sync V2 antes de concluir essas etapas.
+
+## Atualização — runtime IDs no backend/sandbox e preservação de sideload legado (23/12/2026)
+
+### Identidade que já está implementada
+
+Esta auditoria atualiza e substitui as constatações antigas da seção 52 que diziam que o ExtensionRegistry ainda usava packageName como chave central.
+
+- O backend endereça instalações por ID local de linha (ext-<rowID>), com @<sourceID> para variante. As rotas GraphQL usam os helpers runtimeExtensionID/runtimeExtensionBaseID; operações novas no Syncer têm caminhos por Extension ID.
+- ExtensionRegistry mantém extensions, pendingFiles, loadLocks e accessGates por runtime ID, não pelo nome declarado no APK.
+- A fronteira gRPC recebe o runtime ID; o Extension.id retornado pelo sandbox é esse ID local, enquanto Extension.name mantém o packageName declarado.
+- Arquivos novos são gravados sob nomes derivados do runtime ID. NovelPluginLoader usa o nome do artefato como namespace de PluginStorage, e caches/locks do sandbox recebem o runtime ID.
+- Esses IDs são locais ao banco/dispositivo (ext-<rowID>), não UUIDs globais nem identidade de sincronização. Não confundir esse avanço com conclusão da identidade composta.
+
+### Defeito de migração legado corrigido
+
+O carregamento inicial ainda migrava arquivos antigos sideload-<nanos>.js para <plugin id>.js. Quando o destino já existia, o código apagava o arquivo legado. Isso podia descartar um artefato se o packageName declarado coincidisse com o nome de um runtime-ID já instalado.
+
+O commit f80ba843f75bd1d867e0dd086258585ed54cf05f corrige o comportamento:
+
+- Se o destino não existe, a migração histórica continua renomeando o arquivo.
+- Se o destino já existe, o arquivo antigo é preservado com seu nome sideload-<nanos>.js e indexado por esse ID legado. Nenhum dos dois artefatos é sobrescrito ou excluído.
+- O teste legacySideloadMigrationPreservesFilesWhenDeclaredIdCollidesWithRuntimeId verifica os dois caminhos: preservação do arquivo em colisão e migração normal quando o nome está livre.
+
+Limite da solução: preservar o artefato não cria, por si só, uma associação confiável entre o nome antigo sideload-<nanos> e a linha de extensão do banco. A reconciliação de arquivos legados com Extension IDs precisa de um vínculo explícito/inequívoco; não inferir por nome quando há colisão.
+
+### Cobertura de isolamento já existente
+
+sandbox/src/test/kotlin/tsunagu/registry/ExtensionRegistryTest.kt já cobre:
+- duas instalações com packageName igual sob runtime IDs distintos;
+- carregamento de artefatos byte-idênticos com instâncias e classloaders independentes;
+- update/uninstall de um runtime sem encerrar o outro;
+- e, agora, colisão de um arquivo legado com um artefato nomeado por runtime ID.
+
+backend/internal/sync/runtime_extension_id_test.go e testes GraphQL cobrem a construção de IDs locais por linha/variante. A unicidade global do banco ainda impede duas linhas com packageName repetido até a migration composta ser concluída.
+
+### Estado real da negociação de Sync
+
+A seção 52 também estava desatualizada ao dizer que Hello só retornava node e que a prova de capability ainda faltava. O protocolo já tem:
+- GET /api/sync/v1/peer/hello, com node, nome, protocolVersion e capabilities;
+- HTTPPeer.Hello compatível com peers legados que respondem somente {"node":"..."};
+- preflight antes de enviar operações V2 e validação local antes de aplicar resposta recebida;
+- rejeição no servidor de operações V2 incompatíveis, inclusive operações de saída que o peer não declarou suportar.
+
+Os testes dessa proteção estão em backend/internal/mokusync/http_test.go (Hello novo/legado, preflight, respostas V2, guard local e HTTP 409). supportedSyncCapabilities() permanece vazio: nenhuma capability de identidade V2 é anunciada e nenhuma operação V2 é emitida. O handshake está testado; a integração de captura/projeção V2 ainda não foi concluída.
+
+### CI e estado
+
+- Push Action 51467217727: success no commit f80ba843.
+- PR Action 51467228436: success no commit f80ba843.
+- Backend go build ./..., go vet ./..., go test ./...; sandbox gradle test; cross-compile Windows/macOS/Linux amd64/arm64: tudo verde nos dois eventos.
+- Moku funcional não mudou neste marco; a mudança de código está no Tsunagu sandbox. Nenhum banco/perfil do usuário foi acessado ou alterado.
+
+### Limites e próxima sequência
+
+- UNIQUE(package_name) global e a PK histórica de extension_source_variants(package_name, source_id) continuam inalteradas.
+- IDs ext-<rowID> resolvem isolamento local no backend/registry, mas ainda não substituem uma identidade composta estável entre dispositivos.
+- Arquivos sideload antigos preservados em colisão ainda exigem reconciliação explícita com a linha local.
+- Sync V2 permanece desabilitado até capture/serve/project, migration e matriz de regressão passarem.
+
+Próximos gates: (1) desenhar/testar a reconciliação de artefatos legados sem inferência perigosa; (2) concluir identidade composta no banco em SQLite sintético, cobrindo duplicatas, FKs, rollback, archive/re-add e restore; (3) integrar repository_key/runtime identity em capture/serve/project; (4) só então anunciar capability V2. Em paralelo, manter os P0 do leitor/Biblioteca e desempenho Windows como gates separados.

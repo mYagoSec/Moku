@@ -1581,3 +1581,56 @@ O cache compartilhado de extensões instaladas aplicava install/update/uninstall
 Commits no fork Moku/work/windows-desktop: e95497808c0dbe257c0e2457f2230f428561478d, 1facc0aabb46282d3c79249955d2cc57a06bba7e e f01871439c2faa6c1ce53d38798a67234e1cdc70. CI final do HEAD f018714 (Action 51352920487) passou em diagnósticos Svelte/TypeScript, traduções, unit tests e build de produção.
 
 **Escopo:** correção limitada ao cache do catálogo instalado e ao processamento de Atualizar tudo. Não habilita nem conclui a identidade multi-repositório end-to-end; consultas, GraphQL, backend, artefatos, runtime_id e proveniência ainda seguem os gates do ADR-0001. Nenhum Setup ou dado do usuário foi alterado.
+
+## 54. Runtime IDs no sandbox e preservação de arquivos JS legados (23/12/2026)
+
+### Atualização importante da auditoria anterior
+
+A seção 52 foi escrita antes da camada recente de runtime IDs. No HEAD atual do Tsunagu, o ExtensionRegistry já não usa packageName como chave central: extensions, pendingFiles, loadLocks e accessGates são indexados por runtime ID. O backend envia IDs locais ext-<rowID> e variantes @sourceID; o sandbox retorna o ID local em Extension.id e mantém o packageName em Extension.name.
+
+A identidade local já está coberta por testes de:
+- dois runtimes com packageName igual;
+- artefatos byte-idênticos com classloaders separados;
+- update/uninstall isolado;
+- runtime ID e variante no backend/GraphQL.
+
+Isso não conclui a identidade multi-repositório: ext-<rowID> é local ao dispositivo, não UUID estável, e o banco ainda mantém UNIQUE(package_name) global.
+
+### Problema legado encontrado
+
+ExtensionRegistry.renameSideload migrava arquivos sideload-<nanos>.js para o ID declarado pelo plugin. Se o arquivo de destino já existisse, a versão anterior apagava o arquivo legado. Isso violava a preservação de dados quando o nome declarado coincidia com o nome de um artefato runtime.
+
+### Correção e teste
+
+No Tsunagu work/windows-desktop, commit f80ba843f75bd1d867e0dd086258585ed54cf05f:
+- migra o arquivo legado quando o destino está livre;
+- em colisão, preserva o arquivo com seu basename antigo e o indexa pelo ID legado;
+- não sobrescreve nem exclui o artefato runtime existente.
+
+O teste legacySideloadMigrationPreservesFilesWhenDeclaredIdCollidesWithRuntimeId prova a preservação da colisão e a migração do caso sem conflito.
+
+Atenção: manter o artefato não reconcilia automaticamente o basename legado com a linha correspondente do banco. Essa associação continua pendente e deve usar uma chave explícita/inequívoca.
+
+### Sync capability protocol já implementado
+
+A prova de Hello/capabilities descrita na seção 51/52 também avançou:
+- endpoint público de metadados /api/sync/v1/peer/hello fornece node/name/protocolVersion/capabilities;
+- o cliente tolera peers antigos que retornam apenas node;
+- o envio de operações V2 consulta capabilities; o servidor bloqueia entrada e saída incompatíveis; uma resposta V2 inesperada não é aplicada;
+- testes estão em backend/internal/mokusync/http_test.go.
+
+A capability repository-source-identity-v2 continua deliberadamente não anunciada: supportedSyncCapabilities() retorna lista vazia, porque capture/serve/project e a identidade composta ainda não estão completos. Sync V2 permanece desabilitado.
+
+### CI
+
+- Push Action 51467217727: success no SHA f80ba843.
+- PR Action 51467228436: success no SHA f80ba843.
+- Backend build/vet/test, Gradle e cross-compile Windows/macOS/Linux amd64/arm64 passaram nos dois eventos.
+- Nenhum Setup, migration real ou modificação no perfil/banco do usuário ocorreu.
+
+### Próximos gates
+
+1. Desenhar a reconciliação dos arquivos JS legados com row IDs, sem associar por nome quando houver ambiguidade.
+2. Completar a migration de unicidade composta e as projeções V2 em SQLite sintético.
+3. Integrar repository_key/identidade composta a capture/serve/project; só então reavaliar advertisement da capability.
+4. Manter o leitor/Biblioteca/desempenho Windows do Moku como gates P0 independentes.

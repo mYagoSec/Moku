@@ -477,3 +477,28 @@ Nenhum instalador foi criado, nenhum banco real foi migrado e nenhum dado origin
 4. Manter os P0 do Moku (leitor/Biblioteca/desempenho Windows) como gates separados de prontidão do aplicativo.
 
 Nenhum Setup foi gerado, nenhum banco real foi migrado e nenhum dado do Suwayomi foi alterado.
+
+## Atualização — runtime ID do sandbox e migração segura de plugins legados (23/12/2026)
+
+| Área | Estado | Evidência / limite |
+|---|---|---|
+| Backend/GraphQL runtime IDs | Parcial implementado | IDs locais ext-<rowID> e sufixo @sourceID; caminhos por Extension ID no Syncer e GraphQL. Não são UUIDs globais. |
+| ExtensionRegistry | Runtime-ID keyed e testado | Maps de extensões/arquivos/locks/gates usam runtime ID; packageName fica como metadado do artefato. |
+| Isolamento de classloader/cache | Testado | Duas instalações com packageName igual têm instâncias/classloaders independentes; storage do plugin usa o basename do artefato como namespace. |
+| Colisão de sideload legado | Corrigida no Tsunagu | Commit f80ba84 preserva sideload-*.js quando o nome declarado colide com um arquivo runtime; sem apagar/substituir. |
+| Reconciliação de arquivos legados | Pendente | Arquivo preservado pelo nome antigo ainda precisa de vínculo explícito com Extension ID; não inferir por packageName em conflito. |
+| Preflight Sync V2 | Implementado/testado, desabilitado | Hello/capabilities, compatibilidade com Hello legado e guards antes de enviar/aplicar V2; supportedSyncCapabilities() continua vazio. |
+| Identidade composta no SQLite | Pendente | UNIQUE(package_name) e PK global de variants continuam; duplicatas de package ainda não são permitidas. |
+
+### Evidência de CI
+
+Push Action 51467217727 e PR Action 51467228436, ambos success no commit f80ba843: backend build/vet/test, Gradle e seis cross-compiles Windows/macOS/Linux (amd64/arm64).
+
+### Próximo bloco
+
+1. Projetar a reconciliação segura de arquivos sideload-*.js antigos com linhas locais do banco, preservando os casos ambíguos.
+2. Preparar e testar a migration composta em SQLite sintético, mantendo IDs/FKs e cobrindo duplicatas, archive/re-add, restore e rollback.
+3. Integrar repository_key/identidade composta em capture/serve/project; só então considerar Sync V2.
+4. Continuar os gates P0 separados do Moku: leitor, Biblioteca e medição de desempenho no Windows.
+
+Nenhum Setup foi gerado, nenhuma migration real foi aplicada e nenhum dado original do Suwayomi foi alterado.
