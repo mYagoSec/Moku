@@ -319,3 +319,29 @@ Nenhuma mudança foi mesclada; PR #1 permanece draft, base main. Nenhum Setup fo
 6. Provar duplicatas em dois repositórios no banco sintético, com instalação/update/uninstall, archive/re-add, restore, lookup/attach, busca, leitura, capítulos, fontes e sync de peers antigos/novos.
 
 Não criar Setup nem ativar a capability até todos os gates desta matriz passarem.
+
+
+## Atualização — CI final do archive/sync e bloqueios para identidade composta (23/12/2026)
+
+| Área | Estado | Evidência / limite |
+|---|---|---|
+| Tsunagu 0041 repository identity/archive | Implementado e CI verde | Push 51366282556 e PR 51366288851 concluídos success em backend, Gradle e cross-compile. |
+| Canonical re-add/credenciais | Implementado e CI verde | Mantém repository_key/ID local e atualiza index_url; teste de URL canônica atualizado. |
+| Stale index guard | Implementado e CI verde | Archive e mudança de URL durante fetch invalidam a resposta antiga; check e writes serializados num lock único. |
+| SyncAllRepositories | CI verde | HTTP fetch continua concorrente; aplica em ordem; deadlock de mutex duplicado corrigido. |
+| Moku cache de extensões | CI verde no HEAD 58e5efa | Cache por ID local e Update All por linha base, independente de packageName e variantes. |
+| Extensões duplicadas entre repositórios | Pendente | UNIQUE(package_name) ainda existe na tabela extensions. |
+| Títulos/aliases/backup/restore | Pendente | titles.Key, media_sync_aliases, restore_media_ext e links de fontes precisam identidade composta com preservação v1. |
+| runtime_id end-to-end | Pendente | ext-{database ID} ainda é usado no backend; UUID só está no protótipo sintético. |
+| Sync V2 | Desabilitado | supportedSyncCapabilities() permanece vazio. |
+
+### Sequência necessária para o rebuild composto
+
+1. Desenhar Source identity local/v2, mantendo sync_key e aliases v1 sem conversão retroativa inferida.
+2. Alterar queries/serviços de extension_source_variants e media_sources para repository_key.
+3. Atualizar titles/store, titles/remote, Moku Sync e backup/restore com fallback seguro para backups antigos sem repository_key.
+4. Adaptar UpsertExtension/Sideloaded, triggers, GraphQL, queries e IDs do sandbox para repository_id + packageName e runtime_id.
+5. Só então implementar a migration de rebuild para extensions/variants/media_sources; validar bancos sintéticos, rollback, row counts, FK, archive/re-add, install/update/uninstall e restore.
+6. Integrar Sync V2 e UI apenas depois de tudo acima e da negociação bidirecional com peers antigos/novos.
+
+Sem Setup, sem migration adicional e sem dados reais do usuário/Suwayomi usados como laboratório.
