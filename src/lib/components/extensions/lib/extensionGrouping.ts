@@ -6,6 +6,7 @@ export function baseName(name: string): string {
 }
 
 export interface ExtensionGroup {
+  key: string;
   base: string;
   primary: Extension;
   variants: Extension[];
@@ -19,11 +20,12 @@ export function groupExtensions(
   const visible = orderSourcesByGlobalLanguage(extensions, languageOrder);
   const map = new Map<string, Extension[]>();
   for (const ext of visible) {
-    const key = `${ext.contentType}::${baseName(ext.name)}`;
+    const key = `${ext.repositoryId}::${ext.contentType}::${baseName(ext.name)}`;
     if (!map.has(key)) map.set(key, []);
     map.get(key)!.push(ext);
   }
-  return Array.from(map.values()).map((all) => ({
+  return Array.from(map.entries()).map(([key, all]) => ({
+    key,
     base: baseName(all[0].name),
     primary: all[0],
     variants: all.slice(1),
