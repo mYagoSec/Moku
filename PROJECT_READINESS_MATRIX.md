@@ -207,3 +207,19 @@ Sem Setup/instalador nesta atualização. Nenhum dado do usuário ou original do
 - Tsunagu HEAD `d1772d9c8553ea3e16aeafbf8044b80d06f54d1d`, 761 ahead / 0 behind; PR #1 open/draft e não mesclada.
 - Nenhum instalador emitido; nenhum dado original de Suwayomi modificado.
 - Próxima tarefa: terminar os Actions `51300776140` e `51300786534`; se passarem, registrar CI e continuar Sync V2 completo/isolamento JVM antes de qualquer migration estrutural. Manter recuperação de backups sem provenance explícita e auditável.
+
+## Progresso — identidade V2 e provas arquiteturais (23/12/2026)
+
+- Codec V2 puro criado/testado: source key = repository_key + packageName + Source ID + external ID; chapter key = source key + chapter external ID. Canonical JSON/Base64 URL-safe. Ainda não integrado aos caminhos capture/project; `supportedSyncCapabilities()` permanece vazio.
+- Handshake/capabilities comprovados por testes HTTP: hello versão/capabilities, hello legado, preflight do cliente, proteção do servidor, resposta V2 incompatível. Tsunagu push `51305778566` e PR `51305787142` no SHA `c8c409f`: backend, Gradle e cross-compile success.
+- Registry JVM: artefatos byte-identical com mesmo packageName em runtime IDs separados; update/uninstall de um não afeta o outro. Push `51305306371` e PR `51305316389` no SHA `1f6f61a`: backend, Gradle e cross-compile success.
+- Helper preparatório `sourceIdentityForMediaSourceV2` só deriva quando extension_id→repository_id→index_url é verificável e packageName coincide. Fontes detached permanecem sem identidade; Sideloaded exige index_url local:sideload + apk_url vazio; extensão movida com apk_url legado permanece desconhecida.
+- Testes de provenance incluem duas URLs distintas com mesmo Source ID/external ID e verificam repository keys diferentes. O schema ainda possui UNIQUE(package_name) global; a colisão real de packageName entre repositórios será testada depois do rebuild.
+- Commits recentes Tsunagu: `1f6f61a`, `c43b5fe`, `a03d2b0`, `133fbd0`, `c8c409f`, `2d0d356`, `4ae01d4` (fixture com prioridade duplicada), `5daad09` (dois fixtures com prioridade duplicada), `7a874cd` (corrige prioridades para 1), `c9634aa` (prova repository URL distinto).
+- CI verde: SHA 1f6f61a push/PR (`51305306371`, `51305316389`); SHA c8c409f push/PR (`51305778566`, `51305787142`). Base import d1772d9 também verde.
+- SHA atual Tsunagu `c9634aa62ccbe26e919160f79ce600ae195b6985`: push `51306920321` e PR `51306934181`; na última consulta backend e sandbox in_progress, cross-compile pendente. PR #1 segue open/draft, sem merge; branch 773 ahead / 0 behind.
+- Moku sem mudanças funcionais; HEAD documental e67b6f2, Action 51301158994 success, 888 ahead / 0 behind, sem PR aberta.
+- Nenhum instalador produzido; nenhum dado do Suwayomi alterado.
+
+### Próxima etapa
+Fechar Actions do Tsunagu no SHA c9634aa. Depois, desenhar/testar rebuild SQLite em bancos sintéticos: repositories(repository_key, archived_at), extensions(runtime_id, UNIQUE(repository_id, package_name)), extension_source_variants(repository_key), media_sources(repository_key nullable + repository_name snapshot). Backfill SHA-256 via migrador Go, sem inferir provenance desconhecida. Preservar IDs/FKs/row counts; validar foreign_key_check, rollback e reexecução de startup. Só então atualizar sqlc/serviços/GraphQL/registry/cache e integrar Sync V2; capability permanece desativada. Moku UI entra após backend e migration estarem completos.
