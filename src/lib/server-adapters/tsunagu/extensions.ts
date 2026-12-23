@@ -68,34 +68,34 @@ export const extensions = {
 		return normExts(data.installedExtensions)
 	},
 
-	async installExtension(packageName: string): Promise<Extension> {
+	async installExtension(extensionId: string): Promise<Extension> {
 		const data = await gql<{ installExtension: Extension }>(
-			`mutation InstallExtension($packageName: String!) {
-				installExtension(packageName: $packageName) { ${EXT_FIELDS} }
+			`mutation InstallExtension($extensionId: String!) {
+				installExtension(packageName: $extensionId) { ${EXT_FIELDS} }
 			}`,
-			{ packageName },
+			{ extensionId },
 			baseUrl()
 		)
 		return normExt(data.installExtension)
 	},
 
-	async uninstallExtension(packageName: string): Promise<Extension> {
+	async uninstallExtension(extensionId: string): Promise<Extension> {
 		const data = await gql<{ uninstallExtension: Extension }>(
-			`mutation UninstallExtension($packageName: String!) {
-				uninstallExtension(packageName: $packageName) { ${EXT_FIELDS} }
+			`mutation UninstallExtension($extensionId: String!) {
+				uninstallExtension(packageName: $extensionId) { ${EXT_FIELDS} }
 			}`,
-			{ packageName },
+			{ extensionId },
 			baseUrl()
 		)
 		return normExt(data.uninstallExtension)
 	},
 
-	async updateExtension(packageName: string): Promise<Extension> {
+	async updateExtension(extensionId: string): Promise<Extension> {
 		const data = await gql<{ updateExtension: Extension }>(
-			`mutation UpdateExtension($packageName: String!) {
-				updateExtension(packageName: $packageName) { ${EXT_FIELDS} }
+			`mutation UpdateExtension($extensionId: String!) {
+				updateExtension(packageName: $extensionId) { ${EXT_FIELDS} }
 			}`,
-			{ packageName },
+			{ extensionId },
 			baseUrl()
 		)
 		return normExt(data.updateExtension)
