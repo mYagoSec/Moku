@@ -2131,3 +2131,21 @@ Este marco fecha uma parte do fluxo de migração de uma obra individual. Não r
 4. Rebuild deve preservar IDs, índices, triggers, row counts e FKs; testar foreign_key_check, rollback, startup repetido e bases anteriores. Nunca usar a base real do usuário como laboratório.
 5. Depois, atualizar sqlc, serviços/GraphQL, registry/cache e somente então integrar capture/project de Sync V2. Manter supportedSyncCapabilities vazio até todas as projeções e negociação bidirecional estarem completas.
 6. Moku fica para etapa posterior de catálogo/ações por Extension ID, mantendo os P0 de leitura/Biblioteca/backup sem marcar validação manual como concluída.
+
+## 95. Fechamento do gate CI c9634aa e ADR-0001 atualizado (23/12/2026)
+
+- ADR-0001 atualizado no Tsunagu pelo commit `c3b0ef9da8a3754059e0300f479323798ae3e9cf`, seção 14: documenta provas aprovadas de codec/handshake/registry, limites da resolução de provenance e gate de rebuild SQLite sintético. Não houve migration funcional.
+- Run PR `51306934181`, tentativa 1, no código `c9634aa`: backend build/vet/test success e cross-compile success; Gradle falhou antes da execução dos testes por rate limit externo. O log mostra Maven Central HTTP 429 ao resolver `kotlin-gradle-plugins-bom:2.4.21`, além de 429 no GitHub Actions cache e falha de autenticação/cache FlakeHub. Não foi uma asserção de teste ou compilação do código.
+- Job sandbox que falhou (`158495893702`) foi reenviado isoladamente depois que o run pai terminou; a tentativa 2 está ativa sob o mesmo run `51306934181`, novo job `158500607639`, etapa `gradle test` in_progress na última consulta.
+- Run push `51306920321` no mesmo SHA: sandbox Gradle success e backend build/vet/test success; cross-compile continua in_progress. A validação completa push continua pendente até esse step concluir.
+- O push do SHA intermediário `7a874cd1144ad0c3945be3e379e930f4473c279a` (`51306834019`) terminou success em todos os jobs; confirma a correção dos fixtures detached, mas o SHA candidato atual continua sendo `c9634aa`.
+- Moku HEAD documental `6c03726d838bcea48fd41f35c43f7d2843ed66fd`; Action `51307610163` completed/success (Svelte/TypeScript, traduções, unit tests e build de produção). Nenhuma mudança funcional Moku.
+- HEAD documental Tsunagu é `c3b0ef9da8a3754059e0300f479323798ae3e9cf`; PR #1 permanece open/draft, base main, sem merge. As cópias `PROJECT_CONTEXT.md` e `PROJECT_READINESS_MATRIX.md` seguem byte a byte sincronizadas entre Moku/Tsunagu.
+- Nenhuma migration foi adicionada/aplicada, nenhum Setup foi criado e nenhum dado Suwayomi original foi alterado.
+
+### Próxima ação imediata
+
+1. Fechar o sandbox rerun `158500607639` e o cross-compile do push `51306920321`.
+2. Se o sandbox rerun voltar a falhar apenas com HTTP 429, registrar bloqueio de infraestrutura; não alterar código. O push do mesmo SHA já passou no Gradle e o backend da PR passou também.
+3. Depois do CI de c9634aa, iniciar apenas em bancos sintéticos o rebuild controlado previsto na seção 14 da ADR-0001. Ainda não alterar bancos reais, não habilitar `supportedSyncCapabilities()` e não emitir Setup.
+4. Manter a PR #1 draft até backend, migration, registry, API, Moku e matriz integral de aceitação estarem concluídos.
