@@ -294,3 +294,28 @@ Próxima etapa: alterar em conjunto os serviços/queries de repositório e exten
 5. Integrar a migração final, Moku e Sync V2 somente após as provas acima e negociação completa.
 
 Nenhuma mudança foi mesclada; PR #1 permanece draft, base main. Nenhum Setup foi produzido ou dado de biblioteca do usuário/Suwayomi foi alterado.
+
+
+## Atualização — proteção de sync e gates da identidade composta (23/12/2026)
+
+| Área | Estado | Evidência / limite |
+|---|---|---|
+| Tsunagu archive/re-add 0041 | Implementado | repository_key estável, archive idempotente, re-add preserva ID local e atualiza URL/credenciais. |
+| Aplicação de índices obsoletos | Protegida | applyRepoIndexForSnapshot valida archive e index_url sob o mesmo lock que serializa DeleteRepository/ensureRepository. |
+| SyncAllRepositories | Deadlock corrigido | O lock duplicado foi centralizado; teste de fetch paralelo + apply sequencial passou no backend da PR. |
+| Testes de Sideloaded | Cobertos no rebuild sintético | Remote movido para Sideloaded com APK URL preserva provenance NULL; sideload explícito recebe local:sideload:v1. |
+| CI Tsunagu HEAD 0d70190 | PR verde; push parcialmente verde | PR Action 51366288851 success em backend, Gradle e cross-compile. Push Action 51366282556 backend e Gradle success; cross-compile in_progress na última consulta. |
+| Moku cache e Update All | Verde | HEAD Moku 58e5efa, Action 51357849315 success; cache por ID local e dedupe por extensão base. |
+| Duplicidade de packageName entre repositórios | Pendente | extensions ainda possui UNIQUE(package_name); 0041 não a remove. |
+| Sync V2 | Desabilitado | supportedSyncCapabilities() permanece vazio. |
+
+### Gatilhos obrigatórios antes da migration composta
+
+1. PersistExtensionVariants/extension_source_variants por repository_key + packageName + Source ID.
+2. media_sources com repository_key nullable e repository_name snapshot; backfill somente por relações verificáveis; imports .tachibk ambíguos permanecem sem origem.
+3. titles.Key/media_sync_aliases e restore_media_ext devem manter compatibilidade v1 e adicionar identidade v2 sem fundir origens por packageName isolado.
+4. UpsertExtension, sideload, lookup de variantes, relink/update/removal triggers e GraphQL precisam operar com identidade composta.
+5. runtime_id persistente deve substituir ext-{database ID} no caminho da JVM, arquivos, cache, locks e RPC.
+6. Provar duplicatas em dois repositórios no banco sintético, com instalação/update/uninstall, archive/re-add, restore, lookup/attach, busca, leitura, capítulos, fontes e sync de peers antigos/novos.
+
+Não criar Setup nem ativar a capability até todos os gates desta matriz passarem.
