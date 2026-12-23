@@ -2023,3 +2023,13 @@ Este marco fecha uma parte do fluxo de migração de uma obra individual. Não r
 2. Atualizar os handoffs com o resultado final real do CI.
 3. Prosseguir na arquitetura multi-repositório somente em blocos completos e com os gates da ADR-0001: codec/projeções de Sync v2 com negociação bidirecional; teste de registry/JVM com mesmo packageName em runtime IDs isolados; depois desenho/migration SQLite em bancos sintéticos, com contagem/FK/rollback.
 4. Projetar um procedimento explícito e auditável para recuperar fontes .tachibk sem proveniência; nunca adivinhar repositório pelo Source ID isolado.
+
+
+## 91. Ajuste de validação CI — teste de importação e estado após correção (23/12/2026)
+
+- No CI de PR do Tsunagu para o SHA `03f3e292c4a3ebda1fe28c28751a1373f80fdf51`, o job **sandbox passou** e o backend falhou em `go vet` antes dos testes: a variável local `removed` foi declarada duas vezes no mesmo escopo em `backend/internal/backup/importdb_test.go` (linhas 172 e 245). Nenhuma falha nova de comportamento foi relatada nessa execução.
+- Correção enviada no commit `d04a396ce5b9ebe94ae0e9aaa642072375258919` (`test(backup): avoid redeclared nullable timestamp variable`): renomeada a variável do segundo bloco para `relinkedRemoved`. A branch atual avançou para 752 commits à frente / 0 atrás do `main` do fork; PR #1 permanece open/draft e aponta para esse HEAD.
+- Actions para o SHA `d04a396ce5b9ebe94ae0e9aaa642072375258919`: push `51298546586` estava queued e PR `51298557341` in_progress na última consulta. **Ainda não aprovado**; confirmar backend, sandbox, vet/test e cross-compile no SHA exato. Runs mais antigos com falha são históricos e não representam o estado após a correção.
+- O Moku continua sem alterações funcionais neste marco. Seu código funcional `188854b3fb381d28ec5eef2d3c22b44b96ce57c9` passou no Action `51225033468`; os commits posteriores `e0aeebd` e `1051898` atualizam apenas documentação compartilhada. O Action documental do novo HEAD deve ser observado separadamente.
+- A variável `relinkedRemoved` e o restante do teste preservam a distinção entre origem sem proveniência e associação confirmada; não alterar essa expectativa para aceitar relink por ID numérico.
+- Nenhum Setup foi gerado. Não houve alteração em `main`, nos repositórios originais ou nos dados do Suwayomi.
