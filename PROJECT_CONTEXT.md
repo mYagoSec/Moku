@@ -2078,3 +2078,56 @@ Este marco fecha uma parte do fluxo de migração de uma obra individual. Não r
 3. Se falhar, corrigir apenas a primeira regressão real reportada; não reintroduzir associação por Source ID numérico.
 4. Próximo gate multi-repositório continua sendo codec/projeções completas de Sync v2 com negociação bidirecional, depois prova integrada de registry/JVM e só então migration SQLite em bancos sintéticos com preservação de FKs/contagens/rollback.
 5. Definir fluxo explícito/auditável para recuperar imports antigos sem repository/package provenance. Nunca inferir repositório pelo Source ID isolado.
+
+## 94. Identidade V2: codec, handshake, registry e proveniência (23/12/2026)
+
+### Gates do ADR-0001 já provados
+
+- O codec puro em `backend/internal/mokusync/key_v2.go` define source identity como repository_key + packageName + sourceId + externalId e chapter identity como source key + chapter externalId. A codificação usa tuplas JSON canônicas e Base64 URL-safe; valida versão, formato, canonicalidade, UTF-8, tamanho, campos e Source ID.
+- `key_v2_test.go` cobre round-trip, diferenças em cada componente, vínculo chapter→source, entradas malformadas e detecção de operações V2 pelo guard.
+- O handshake HTTP tem testes para versão/capabilities, Hello legado contendo apenas node, preflight antes de enviar V2, proteção do servidor e rejeição de resposta V2 incompatível. `supportedSyncCapabilities()` permanece vazio: nenhuma operação V2 é anunciada ou transmitida.
+- O registry JVM tem teste para dois artefatos byte a byte idênticos com mesmo packageName, mas runtime IDs, sources e classloaders separados. O teste de update/uninstall confirma que alterar ou fechar um runtime não afeta o outro.
+
+### Provas CI já verdes
+
+- Tsunagu commit `1f6f61a6007d9c804c570c360296a94a282ef67d`: push Action `51305306371` e PR Action `51305316389`; backend build/vet/test, sandbox Gradle e cross-compile concluíram success.
+- Tsunagu commit `c8c409f20c8ed68266c0a1ae295665067f562fb5`: push Action `51305778566` e PR Action `51305787142`; backend, sandbox e cross-compile concluíram success.
+- A base de importação também segue aprovada em `d1772d9` (push `51300776140`, PR `51300786534`) e no HEAD documental `d0d3171` (PR `51301180640`).
+
+### Resolução de proveniência V2 — implementação preparatória
+
+- `backend/internal/mokusync/source_identity_v2.go` adiciona `sourceIdentityForMediaSourceV2`. Só deriva identidade quando a linha ainda mantém a relação media_source.extension_id → extensions.repository_id → repositories.index_url e o packageName da fonte coincide com o da extensão.
+- Usa legacy_source_id retido; só recorre ao Source ID da extensão quando o valor legado está ausente. Não resolve extension_id NULL, mesmo quando packageName e Source ID existem.
+- Para Sideloaded, só usa `local:sideload:v1` quando index_url é `local:sideload` e apk_url está vazio. Extensões movidas de um repositório para Sideloaded, com apk_url antigo não vazio, permanecem sem identidade de origem recuperável.
+- `source_identity_v2_test.go` cobre origem remota retida, source sem package, source destacado com package + Source ID conhecidos, extensão movida para Sideloaded, sideload explícito e duas URLs de repositório diferentes com o mesmo Source ID/external ID produzindo chaves distintas.
+- Limite explícito: `media_sources` ainda não persiste repository_key. O helper não muda capture/project e não ativa V2. O schema ainda impõe UNIQUE(package_name) global, portanto a colisão real do mesmo packageName entre dois repositórios depende do rebuild futuro.
+
+### Commits da continuação no Tsunagu
+
+- `1f6f61a6007d9c804c570c360296a94a282ef67d` — isolamento do registry JVM para packageName igual e runtime update/uninstall independente.
+- `c43b5fe6becebbcde92df55a1248590421e60632` — codec source/chapter V2.
+- `a03d2b06c6736f5529da5b9a4ebc8940a42aee7f` — testes do codec.
+- `133fbd01ea9c8adb585599529e1c6df07ae0531d` — simplificação da validação de identidade.
+- `c8c409f20c8ed68266c0a1ae295665067f562fb5` — teste da detecção de operações V2 pelo capability guard.
+- `2d0d3569e8fce716d7f234718f0e4231b5bf51e9` — resolução baseada em proveniência ligada à extensão/repositório.
+- `4ae01d485de5fdfee69d1f360d77b3afe96e27ce` e `5daad0920d87888806e4facd6e662dc2503e3ddd` — versões iniciais dos fixtures detached; Actions encontraram conflito de prioridade local.
+- `7a874cd1144ad0c3945be3e379e930f4473c279a` — corrige os fixtures usando prioridade 1.
+- `c9634aa62ccbe26e919160f79ce600ae195b6985` — testa dois repository URLs com Source ID/external ID iguais.
+- Todos os commits foram enviados somente a mYagoSec/Tsunagu na branch work/windows-desktop.
+
+### Estado de GitHub Actions e branches
+
+- Tsunagu HEAD atual: `c9634aa62ccbe26e919160f79ce600ae195b6985`, 773 commits à frente e 0 atrás do main do fork. PR #1 segue open/draft, base main, sem merge.
+- Push Action `51306920321` e PR Action `51306934181` no SHA c9634aa: na última consulta, backend build/vet/test e sandbox Gradle estavam in_progress; cross-compile aguardava o backend. Não declarar o HEAD verde antes dos três gates concluírem.
+- A versão intermediária `4ae01d` falhou nos fixtures por prioridade duplicada; `5daad09` repetiu a falha nos dois casos detached. A correção foi commitada em `7a874cd` e está incluída no SHA atual.
+- Moku HEAD documental: `e67b6f2eb7e67c0eff1a798ef215279d2fe35d86`; Action `51301158994` completed/success. Nenhum código funcional Moku foi alterado nesta sessão; 888 commits à frente / 0 atrás e sem PR aberta.
+- Nenhuma migration foi criada ou aplicada, nenhum Setup foi gerado e nenhum dado Suwayomi foi lido/modificado.
+
+### Próxima tarefa segundo ADR-0001
+
+1. Concluir push/PR no SHA c9634aa e corrigir qualquer falha de código/fixture remanescente.
+2. Iniciar o rebuild SQLite em bancos sintéticos: repositories (repository_key, archived_at), extensions (runtime_id e UNIQUE(repository_id, package_name)), extension_source_variants com repository_key, media_sources com repository_key nullable + repository_name snapshot.
+3. O migrador precisa calcular SHA-256 em Go com repository.RepositoryIdentityKey; SQLite não gera esse hash nativamente. Fontes sem relação verificável continuam NULL. Extensões movidas para Sideloaded com apk_url legado não devem ser reclassificadas.
+4. Rebuild deve preservar IDs, índices, triggers, row counts e FKs; testar foreign_key_check, rollback, startup repetido e bases anteriores. Nunca usar a base real do usuário como laboratório.
+5. Depois, atualizar sqlc, serviços/GraphQL, registry/cache e somente então integrar capture/project de Sync V2. Manter supportedSyncCapabilities vazio até todas as projeções e negociação bidirecional estarem completas.
+6. Moku fica para etapa posterior de catálogo/ações por Extension ID, mantendo os P0 de leitura/Biblioteca/backup sem marcar validação manual como concluída.
