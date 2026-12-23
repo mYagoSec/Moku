@@ -173,3 +173,13 @@ Esta tabela é uma fotografia da consulta de 23/12/2026; confirmar sempre o SHA 
 5. Definir associação explícita e auditável para backups antigos sem proveniência. Nunca escolher repositório por Source ID sozinho.
 
 Sem Setup/instalador nesta atualização. Nenhum dado do usuário ou original do Suwayomi foi alterado.
+
+
+## Correção do CI e estado subsequente — 23/12/2026
+
+- CI de PR no Tsunagu SHA `03f3e292c4a3ebda1fe28c28751a1373f80fdf51`: sandbox success; backend falhou em `go vet` por redeclaração da variável `removed` no teste `TestImportDBInBatches`. A falha era de compilação do teste, não da regra de proveniência.
+- Correção commitada no Tsunagu como `d04a396ce5b9ebe94ae0e9aaa642072375258919`: o segundo valor nullable foi renomeado para `relinkedRemoved`.
+- No SHA `d04a396ce5b9ebe94ae0e9aaa642072375258919`, push Action `51298546586` estava queued e PR Action `51298557341` in_progress na última consulta. A validação deste HEAD permanece **pendente** até ambos os jobs backend e sandbox concluírem; não reutilizar o CI do SHA anterior.
+- PR #1 continua open/draft e sem merge; branch `work/windows-desktop` está 752 commits à frente e 0 atrás do `main` do próprio fork.
+- Moku: código funcional `188854b3fb381d28ec5eef2d3c22b44b96ce57c9` passou no Action `51225033468`; as atualizações documentais subsequentes não modificaram código funcional. Action de documentação deve ser conferido no HEAD documental.
+- Sem Setup/instalador e sem alterações nos dados originais do Suwayomi.
