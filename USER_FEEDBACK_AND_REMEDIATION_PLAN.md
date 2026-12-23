@@ -1520,3 +1520,29 @@ O snapshot completo está em `PROJECT_READINESS_MATRIX.md`, sincronizado nos for
 - Moku não tem PR aberta. Tsunagu PR #1 continua draft, base main, head `5397e8f8ae3b23c02f838dab3892156f825495f9`, sem merge.
 - A última build manual conhecida é Moku Test #28, anterior às mudanças mais recentes. Não gerar Setup agora; acumular o fechamento dos bloqueios P0 e preparar uma rodada agregada isolada quando houver um candidato funcional substancial.
 - Nenhum código funcional, instalação normal, banco do usuário ou dado original do Suwayomi foi alterado neste levantamento.
+
+
+## 51. ADR-0001 — desenho aprovado para identidade independente de repositórios (22/12/2026)
+
+Documento completo: `docs/adr/0001-repository-scoped-extension-identity.md`, idêntico nos forks Moku e Tsunagu.
+
+### Decisões arquiteturais
+
+- RepositoryKey estável calculada por SHA-256 da URL canonicalizada, não pelo ID local do banco.
+- Extensão identificada no catálogo por (repository_id local, packageName), com Extension ID local para API e runtime_id UUID para sandbox/cache. O nome interno do APK permanece inalterado.
+- Variantes e fontes passam a ser namespaced por repository_key/packageName/sourceId/externalId. Origem histórica sem evidência fica desconhecida.
+- Excluir repositório passa a arquivar: não deslocar extensões instaladas para Sideloaded nem apagar proveniência. Re-add da mesma chave reativa.
+- Mutações novas por Extension ID; wrappers antigos por packageName só funcionam quando a busca é inequívoca.
+- Runtime JVM, artefatos, cache, locks e preferências não podem ser endereçados por packageName isolado.
+- Moku Sync v2 usa chaves com repository_key e codec versionado; sync_key/aliases já existentes permanecem v1. Negociar capability antes de transmitir qualquer operação v2 a peers antigos.
+- Backups SQLite preservam tudo; .tachibk não transporta repoKey e uma importação ambígua fica sem origem.
+
+### Gates que bloqueiam a migration
+
+1. Helpers puros para URL/repository_key e codec source/chapter v2, com testes.
+2. Prova do handshake/capability no Moku Sync.
+3. Prova de dois classloaders JVM ativos com o mesmo packageName e estado isolado.
+4. Só então reconstruir índices/tabelas SQLite, preservar IDs/foreign keys e executar foreign_key_check.
+5. Implementar backend/API/sandbox, Moku UI e Sync em blocos testáveis, terminando com a matriz completa de instalação, update, uninstall, archive/re-add, busca, leitura, backup e sync.
+
+**Nenhuma migration ou alteração funcional foi feita ao registrar a ADR.** A próxima unidade de trabalho será a prova técnica de Sync e de classloader, não a migration.
