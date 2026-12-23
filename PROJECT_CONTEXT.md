@@ -2459,3 +2459,73 @@ Esses problemas foram corrigidos nos commits seguintes. No último snapshot veri
 5. Integrar `runtime_id` de ponta a ponta em artefatos, cache, locks, RPC e ExtensionRegistry. Só depois reavaliar a capability de Sync V2.
 
 Não aplicar o rebuild composto a banco real nem habilitar duplicatas de package antes desses gates.
+
+
+## 105. Identidade V2 usando proveniência persistida após remoção da extensão (23/12/2026)
+
+Este marco liga a primeira migration de proveniência ao helper experimental de identidade V2, sem habilitar o protocolo V2.
+
+### Commits do Tsunagu
+
+Branch: `work/windows-desktop`.
+
+- `e3afcbbc82448ce99c2f87fa22e0253105a33058` — `feat(sync): retain V2 source identity after extension removal`.
+- `b03a720fadc52c998f514754e864c1042ec7a564` — `test(sync): persist legacy source ID before detaching`.
+
+Arquivos:
+- `backend/internal/mokusync/source_identity_v2.go`.
+- `backend/internal/mokusync/source_identity_v2_test.go`.
+
+### Comportamento
+
+`sourceIdentityForMediaSourceV2` agora:
+- lê `media_sources.repository_key` como snapshot primário de origem;
+- consegue manter a identidade quando `extension_id` foi removido, desde que a fonte também retenha um `legacy_source_id` positivo;
+- prefere o snapshot histórico mesmo se a linha da extensão for arquivada ou posteriormente apontar para outro proprietário;
+- sem snapshot, só deriva a chave a partir de uma extensão ativa ligada pelo mesmo `extension_id` e `package_name`;
+- mantém a regra estrita para Sideload: somente uma extensão explicitamente local, sem APK URL, recebe `SideloadRepositoryKey`;
+- continua recusando inferência para fontes detached sem snapshot, fontes sem package e registros que só compartilham package/Source ID.
+
+O teste `TestSourceIdentityV2UsesPersistedRepositorySnapshotAfterExtensionRemoval` usa SQLite temporário. Ele grava a chave e o ID histórico na fonte, remove a ligação `extension_id` e valida que a identidade composta continua disponível.
+
+A primeira execução de CI em `e3afcbb` apontou uma falha no próprio fixture: o teste não persistia `legacy_source_id` antes de desconectar a extensão. O helper recusou corretamente a identidade sem Source ID retido. O commit `b03a720` corrigiu o fixture, sem alterar código de produção.
+
+### CI final — commit b03a720
+
+<badge color="success">Push e PR verdes</badge>
+
+- Push Action `51439450579`: success completo — backend `build/vet/test`, cross-compile e sandbox.
+- PR Action `51439459180`: success completo — backend `build/vet/test`, cross-compile e sandbox.
+- Os seis alvos de cross-compile definidos no workflow foram concluídos: Windows, macOS e Linux, cada um em amd64 e arm64.
+- O marco anterior da migration 0042 também está validado integralmente: push `51436820415` e PR `51436829881`, ambos success, no commit `d1fd702`.
+- O Actions de Moku para o handoff anterior, `51421023635`, concluiu success.
+
+A execução falha de `e3afcbb` foi substituída por `b03a720`; o novo HEAD tem push e PR verdes.
+
+### Limites ainda intencionais
+
+Este helper continua sendo infraestrutura experimental. Não foi integrado ainda aos fluxos de captura, troca e projeção do Moku Sync. Portanto:
+- `supportedSyncCapabilities()` continua vazio;
+- nenhuma operação de sincronização V2 é anunciada ou emitida;
+- a identidade V1 `package_name + external_id` continua preservada para dispositivos antigos;
+- `UNIQUE(package_name)` global e a PK histórica `(package_name, source_id)` continuam inalteradas;
+- `runtime_id` ainda não está ponta a ponta em arquivos, cache, locks, RPC e ExtensionRegistry.
+
+Nenhum Setup/instalador foi criado. Nenhum banco real ou dado original do Suwayomi foi lido ou alterado.
+
+### Estado dos forks e PR
+
+- Moku HEAD documental: `86bfff7dc4bbd3783282458505ac9eba27200e3f`; sem alteração funcional neste bloco.
+- Tsunagu HEAD: `b03a720fadc52c998f514754e864c1042ec7a564`.
+- Comparação com `main`: Moku 911 commits à frente, 0 atrás; Tsunagu 882 à frente, 0 atrás.
+- PR #1 continua open/draft, base `main`, branch `work/windows-desktop`, sem merge.
+
+### Próxima sequência
+
+1. Levar `repository_key` para o formato de backup portátil Moku (nova versão do manifest, mantendo leitores V1/V2), com identidade de repositório explícita para extensões e variantes.
+2. Adaptar backup export/import/restore e aliases para transportar a proveniência quando conhecida; backups Mihon antigos sem origem continuam preservados como órfãos, sem associação numérica adivinhada.
+3. Integrar `runtime_id` e identidade composta nos artefatos, cache, locks, RPC, ExtensionRegistry, títulos e aliases.
+4. Preparar a migration de unicidade composta somente em SQLite sintético, cobrindo colisões, FKs, rollback, segunda inicialização, archive/re-add, install/update/uninstall e restore.
+5. Só depois de todos esses gates implementar capture/serve/project V2 e reavaliar `supportedSyncCapabilities()`. Manter Sync V2 desabilitado até lá.
+
+Velocidade e responsividade continuam como prioridade permanente: mudanças futuras devem preservar caminhos de leitura rápidos, evitar polling de downloads e não introduzir buscas globais por package em operações recorrentes.

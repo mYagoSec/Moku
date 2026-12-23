@@ -429,3 +429,27 @@ Nenhum Setup, merge ou migration aplicada a banco real; nenhum dado do usuário/
 4. Integrar runtime_id em artefatos/cache/locks/RPC/ExtensionRegistry; manter Sync V2 desabilitado até a validação completa.
 
 Nenhum Setup foi gerado, nenhuma migration foi aplicada a banco real e nenhum dado original do Suwayomi foi alterado.
+
+
+## Atualização — helper V2 preserva proveniência após remoção (23/12/2026)
+
+| Área | Estado | Evidência / limite |
+|---|---|---|
+| Migration 0042: repository provenance | Implementada e validada | Push 51436820415 e PR 51436829881 verdes no commit d1fd702; snapshot de origem sobrevive à remoção da extensão. |
+| Helper `sourceIdentityForMediaSourceV2` | Implementado como infraestrutura experimental | Prefere `media_sources.repository_key`; só usa fallback V1 com extensão ativa e package exato; recusa detached sem snapshot/ID histórico. |
+| Teste de identidade após uninstall | Passou em CI | `TestSourceIdentityV2UsesPersistedRepositorySnapshotAfterExtensionRemoval`; usa SQLite sintético e `legacy_source_id` persistido antes do detach. |
+| CI do Tsunagu HEAD b03a720 | Verde completo em push e PR | Actions 51439450579 e 51439459180 success: backend build/vet/test, Gradle e cross-compile Windows/macOS/Linux (amd64/arm64). |
+| Moku código funcional | Sem alteração neste marco | HEAD funcional d07971d; handoff documental em 86bfff7; Action 51421023635 success. |
+| Backup portátil com identidade de repositório | Pendente | Próximo bloco: nova versão do manifest, preservando leitura V1/V2. |
+| Backup Mihon legado | Conservador por desenho | Sem repository/package, mantém fonte órfã e não infere pela coincidência de Source ID. |
+| Composite extension identity / runtime_id | Pendente | UNIQUE(package_name), PK global de variants e runtime_id end-to-end permanecem inalterados. |
+| Sync V2 | Desabilitado | Helper V2 não está integrado a capture/serve/project; `supportedSyncCapabilities()` permanece vazio. |
+
+### Próximo bloco
+
+1. Atualizar o manifest portátil para transportar `repository_key` de repositórios e extensões, mantendo leitores V1/V2.
+2. Adaptar export/import/restore sem inventar origem para backups antigos.
+3. Completar identidade composta + runtime_id em todos os caminhos de runtime.
+4. Só então integrar e habilitar Sync V2.
+
+Nenhum instalador foi criado, nenhum banco real foi migrado e nenhum dado original do Suwayomi foi alterado.
