@@ -2209,3 +2209,37 @@ supportedSyncCapabilities() permanece vazio; não houve migration de produção,
 - ListRepositories/SyncAllRepositories, consultas de variantes e fontes e triggers ainda precisam filtrar archived_at e usar repository_key.
 - runtime_id não foi integrado ao caminho completo de artefatos/RPC/registry.
 - Nenhuma migration de produção foi criada ou registrada; supportedSyncCapabilities() continua vazio.
+
+
+## 98. Fundação de identidade persistente e arquivamento — atualização substitutiva (23/12/2026)
+
+Esta seção atualiza/supersede as afirmações de status da seção 97 sobre a migration e o serviço de repositórios.
+
+### Tsunagu — 0041_repository_identity_foundation.sql (código no branch; CI ainda pendente)
+
+- A migration 0041_repository_identity_foundation.sql adiciona repositories.repository_key e repositories.archived_at. O migrador especial migrateRepositoryIdentityFoundation calcula os hashes em Go com repository.RepositoryIdentityKey, a mesma canonicalização usada pelo serviço; local:sideload recebe repository.SideloadRepositoryKey.
+- O migrador faz preflight das chaves antes de gravar o backfill. URLs antigas que canonicalizam para a mesma chave geram erro com os IDs locais conflitantes; colunas, backfill e registro da migration são revertidos pela mesma transação. Não há tentativa de fundir os repositórios.
+- AddRepository/ensureRepository passam a localizar, criar e reativar pela chave estável. Re-adicionar URL canonicamente equivalente reutiliza o mesmo ID SQLite; userinfo/credenciais podem mudar sem alterar a identidade, e o URL armazenado é atualizado.
+- DeleteRepository agora marca archived_at; não move extensões instaladas para Sideloaded, não marca fontes como removidas e não apaga a linha. Sideloaded não pode ser arquivado.
+- Queries SQLC de repositórios e catálogo (GetRepository, GetRepositoryByURL, ListRepositories, renomear, ListExtensionsByRepository, QueryExtensions, idiomas e contagem) ocultam repositórios arquivados. Consultas de extensões instaladas continuam incluindo-as, para preservar extensões em execução.
+- O lookup SQLC legado GetExtensionByPackageName também deixa de retornar uma linha arbitrária quando encontra package duplicado. Wrappers principais continuam usando ResolveUniqueExtensionByPackageName para erro explícito de ambiguidade.
+
+### Testes adicionados/ajustados
+
+- repository_identity_foundation_test.go: backfill remoto e sideload, hash canônico, índice único, startup repetido e rollback de colisão com diagnóstico dos IDs.
+- repository_archive_test.go: reativação da mesma linha por URL equivalente, atualização de credenciais, preservação de instalação/JAR/fonte, exclusão do catálogo ativo, idempotência e proteção da namespace Sideloaded.
+- repos_test.go: substitui expectativa antiga de takeover por mirror; arquivar a origem mantém a instalação na origem original.
+- Fixtures de teste que inserem repositórios depois da 0041 foram atualizados para persistir repository_key; testes de migrations anteriores continuam criando linhas sem chave antes do backfill que está sendo testado.
+
+### Limite exato deste marco
+
+A 0041 é só a fundação de identidade/arquivamento e está comprometida no branch, mas seu CI do HEAD 06715ef759a1440ba8fd6fd189f33c75717a26c2 está enfileirado (push 51362977615, PR 51362992638); portanto ainda não há aprovação CI deste HEAD. O PR #1 segue open/draft, base main, sem merge.
+
+A unicidade global extensions.package_name ainda existe. A fundação atual não habilita dois registros com o mesmo packageName em repositórios diferentes. O próximo rebuild separado ainda precisa:
+1. reconstruir extensions para UUID/runtime_id e UNIQUE (repository_id, package_name);
+2. reconstruir extension_source_variants para (repository_key, package_name, source_id);
+3. manter media_sources.repository_key nullable e snapshot repository_name, com backfill estritamente comprovável;
+4. substituir triggers, ON CONFLICT, queries, GraphQL e serviços para a identidade composta;
+5. integrar runtime_id a arquivos, cache, locks e RPC.
+
+supportedSyncCapabilities() continua vazio; nenhum dado real do usuário ou do Suwayomi foi usado como laboratório, nenhum Setup foi emitido e nada foi mesclado.
