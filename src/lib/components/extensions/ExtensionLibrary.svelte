@@ -22,7 +22,7 @@
   type SourceEntry = { id: string; displayName: string };
 
   interface Props {
-    pkgName:       string;
+    extensionId:   string;
     extensionName: string;
     iconUrl:       string;
     cropCovers:    boolean;
@@ -33,9 +33,13 @@
     onSettings:    () => void;
   }
 
-  let { pkgName, extensionName, iconUrl, cropCovers, statsAlways, anims, sources, onBack, onSettings }: Props = $props();
+  let { extensionId, extensionName, iconUrl, cropCovers, statsAlways, anims, sources, onBack, onSettings }: Props = $props();
 
-  const isLocal = $derived(pkgName === '__local__');
+  const isLocal = $derived(extensionId === '__local__');
+
+  function extensionRowID(id: string): string {
+    return id.split("@", 1)[0];
+  }
 
   let groups:  SourceLibrary[] = $state([]);
   let sourceNodes: SourceNode[] = $state([]);
@@ -239,9 +243,28 @@
           contentType:   e.contentType,
           source:        e.source ? { id: e.source.id, displayName: e.source.displayName } : null,
         }));
-        sourceNodes = exts.filter((e) => e.installed).map((e) => ({ id: e.id, displayName: e.displayName, iconUrl: e.iconUrl }));
-        const packageBySourceId = new Map(exts.map((extension) => [extension.id, extension.packageName]));
-        groups = libraryByExtension(libraryManga, (sourceId) => packageBySourceId.get(sourceId), pkgName);
+        const extensionByRowID = new Map<string, (typeof exts)[number]>();
+        for (const extension of exts) {
+          const rowID = extensionRowID(extension.id);
+          const current = extensionByRowID.get(rowID);
+          if (!current || extension.id === rowID) extensionByRowID.set(rowID, extension);
+        }
+        sourceNodes = [...extensionByRowID.entries()]
+          .filter(([, extension]) => extension.installed)
+          .map(([id, extension]) => ({ id, displayName: extension.displayName, iconUrl: extension.iconUrl }));
+        const selectedExtension = extensionByRowID.get(extensionId) ?? (() => {
+          // Older saved migration sessions stored packageName. Resolve only if unique;
+          // an ambiguous legacy name must never open another repository's library.
+          const matches = exts.filter((extension) => extension.packageName === extensionId);
+          return matches.length === 1 ? matches[0] : undefined;
+        })();
+        groups = selectedExtension
+          ? libraryByExtension(
+              libraryManga,
+              (sourceID) => extensionByRowID.has(extensionRowID(sourceID)) ? extensionRowID(sourceID) : undefined,
+              extensionRowID(selectedExtension.id),
+            )
+          : [];
       }
     } finally {
       loading = false;
@@ -347,7 +370,7 @@
       sourceId: target.sourceId,
       sourceName: target.sourceName,
       sourceIconUrl: target.iconUrl,
-      packageName: pkgName,
+      packageName: extensionId,
       contentType: target.contentType,
       manga,
       currentIndex,
@@ -364,7 +387,7 @@
   let autoOpeningBatchMigration = false;
   $effect(() => {
     const session = seriesState.batchMigrationSearchSession;
-    if (!session || session.stage !== "return" || session.packageName !== pkgName ||
+    if (!session || session.stage !== "return" || session.packageName !== extensionId ||
       loading || migrateTarget || autoOpeningBatchMigration) return;
     const group = groups.find(item => item.sourceId === session.sourceId);
     if (!group) return;
