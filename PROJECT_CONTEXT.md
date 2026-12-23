@@ -2042,3 +2042,39 @@ Este marco fecha uma parte do fluxo de migração de uma obra individual. Não r
 - No push Action `51298546586` do SHA funcional `d04a396c`, o job sandbox concluiu **success**; o job backend ainda estava em `build / vet / test`, sem conclusão, e cross-compile não havia começado. PR Action `51298557341` no mesmo SHA e Action `51298716089` no HEAD documental também permaneciam em execução na última verificação. Portanto o CI total do Tsunagu segue **pendente**; o erro de redeclaração de `removed` registrado no SHA anterior foi corrigido como `relinkedRemoved` em `d04a396c`.
 - Verificação final de documentação: `PROJECT_CONTEXT.md` idêntico nos dois forks (302.333 bytes, mesmo blob `8885df2d87f46ac699129fd2f78279fa381c67cd`); `PROJECT_READINESS_MATRIX.md` idêntica (22.225 bytes, mesmo blob `91ed63b09f50ae696c73b59b03c42e5a98f490df`). Atualizar as duas cópias sempre com o mesmo conteúdo.
 - Próxima ação imediata: consultar o resultado final do backend no run `51298546586` e do PR; tratar qualquer falha nova antes de abrir outro bloco. Não considerar o Tsunagu validado integralmente enquanto backend, sandbox e cross-compile do SHA funcional não terminarem com sucesso.
+
+
+## 93. Correções finais do importador .tachibk e validação pendente (23/12/2026)
+
+### Sequência após a seção 92
+
+- `7cc45e1c4a1932da9786a46e36203f51034ea7bb`: a busca de órfãos passou a exigir `extension_id IS NULL`.
+- `462996394717ffb50cfb6a0c40c5843309010883`: a consulta foi estreitada corretamente para `extension_id IS NULL AND package_name = ''`, além de `kind='extension'`, `legacy_source_id` e `external_id`. Isso evita confundir uma fonte com pacote/repositório conhecido e removida com um placeholder realmente sem proveniência.
+- `91461a688a3ed988f0bb13be01f4e7d37a5b7a31`: a emissão de aviso de “fonte indisponível” foi movida para dentro do ramo que cria o placeholder. Fontes resolvidas por `titles.ForSource` deixam de gerar avisos falsos. A reutilização de um órfão já existente continua emitindo aviso, como esperado.
+- `4317434c7909991e867a3a7a39fdbdeb24946b66`: o teste de importação em lote ganhou uma asserção explícita: `Title 0` deve manter `package_name = com.example.test` e `extension_id` válido; a origem ambígua 999 permanece sem atribuição.
+- `d1772d9c8553ea3e16aeafbf8044b80d06f54d1d`: corrigido o nome da coluna SQL no teste, restaurando `extension_removed_at`; a variável Go separada continua chamada `relinkedRemoved`. O commit anterior havia renomeado acidentalmente também o identificador SQL para `extension_relinkedRemoved_at`, causando a falha observada em Actions.
+- Nenhum dos commits acima altera `main` nem qualquer repositório original; são commits do fork Tsunagu em `work/windows-desktop`.
+
+### Diagnóstico fiel das falhas de CI
+
+- Push/PR no SHA `d04a396...`: após resolver a redeclaração de variável de `go vet`, `TestImportDBInBatches` mostrou avisos falsos para títulos com extensão já conhecida. O motivo era o `res.Warnings = append(... unavailable source ...)` posicionado fora do `else` que cria placeholder. Não era falha do algoritmo de contagem ou perda de títulos.
+- SHA `7cc45e1...` estreitou a consulta para registros não vinculados, mas o aviso ainda estava fora do ramo correto; o teste continuou falhando pela quantidade de avisos.
+- SHA `91461a6...` moveu o aviso para o ramo de placeholder, mas o teste falhou com `no such column: extension_relinkedRemoved_at`. O erro foi reproduzido no SHA `4317434...` e corrigido no `d1772d9...`.
+- Nos runs mais recentes para o candidato corrigido `d1772d9c8553ea3e16aeafbf8044b80d06f54d1d`, push Action `51300776140` e PR Action `51300786534`: na última consulta, sandbox `gradle test` e backend `build / vet / test` estavam em execução; cross-compile ainda pendente. **Não declarar o CI verde antes da conclusão dos jobs backend, sandbox e cross-compile.**
+- O sandbox passou em vários SHAs anteriores, mas isso não substitui o backend. A falha de cache FlakeHub/GitHub cache (HTTP 418/rate limit) foi observada como ruído de infraestrutura e não explica as falhas concretas de teste acima.
+- Próxima verificação deve ser feita nos dois runs do SHA `d1772d9...`. Se falhar, buscar o primeiro `--- FAIL:` do backend antes de editar.
+
+### Estado de branches e integridade
+
+- Moku HEAD: `c2262817de53ff7ee7a2557ad4eb5cfd0736d21e`, 886 ahead / 0 behind do `main` do próprio fork; Actions `51299257344` completed/success. Moku não teve alteração funcional nesta sessão.
+- Tsunagu HEAD funcional atual: `d1772d9c8553ea3e16aeafbf8044b80d06f54d1d`, 761 ahead / 0 behind. PR #1 continua `open/draft`, base `main`, sem merge; head `work/windows-desktop`.
+- Não foi preparado Setup/instalador. Nenhum dado original do Suwayomi foi lido ou alterado nesta execução.
+- Os dois `PROJECT_CONTEXT.md` e `PROJECT_READINESS_MATRIX.md` devem continuar sincronizados byte a byte; conferir igualdade depois desta atualização.
+
+### Próxima tarefa imediata
+
+1. Fechar push `51300776140` e PR `51300786534` no Tsunagu SHA `d1772d9...`; conferir backend, sandbox e cross-compile.
+2. Se ambos passarem, atualizar o handoff com CI verde e seguir para a próxima etapa arquitetural, sem gerar Setup apenas por este bloco.
+3. Se falhar, corrigir apenas a primeira regressão real reportada; não reintroduzir associação por Source ID numérico.
+4. Próximo gate multi-repositório continua sendo codec/projeções completas de Sync v2 com negociação bidirecional, depois prova integrada de registry/JVM e só então migration SQLite em bancos sintéticos com preservação de FKs/contagens/rollback.
+5. Definir fluxo explícito/auditável para recuperar imports antigos sem repository/package provenance. Nunca inferir repositório pelo Source ID isolado.
