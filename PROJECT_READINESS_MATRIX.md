@@ -236,3 +236,25 @@ Fechar Actions do Tsunagu no SHA c9634aa. Depois, desenhar/testar rebuild SQLite
 ### Próxima tarefa
 
 Fechar o retry Gradle `158500607639` e o cross-compile push `51306920321`. Se Maven retornar novo HTTP 429, registrar infra bloqueada sem editar código. Só então avançar para migration SQLite em bancos sintéticos; capability Sync V2 permanece vazia até todas as projeções e negociação bidirecional completas.
+
+## Atualização de marco — identidade multi-repositório e cache (23/12/2026)
+
+| Área | Estado | Evidência / limite |
+|---|---|---|
+| Tsunagu — codec/handshake/registry V2 | Aprovado como prova técnica, não habilitado | Testes anteriores passaram; supportedSyncCapabilities() continua vazio até capture/project/read/write e negociação completa. |
+| Tsunagu — rebuild SQLite sintético | Protótipo em teste aprovado | Commit 2991354; push 51351670441 e PR 51351680963 concluíram success em backend, Gradle e cross-compile. Cobre rebuild de repositories/extensions/variants/media_sources, gatilhos repository-scoped, rollback, canonical collision, row counts e FK check. Não existe migration de produção. |
+| Tsunagu — services/GraphQL/queries para identidade composta | Pendente | Wrappers legados por packageName precisam falhar em ambiguidade; UpsertExtension, source lookup/relink, AddRepository e DeleteRepository precisam ser adaptados antes de migration real. |
+| Tsunagu — archive/re-add de repositório | Pendente | DeleteRepository ainda move instalados para Sideloaded e remove fisicamente o repositório; decisão arquitetural exige archived_at e preservação da proveniência. |
+| Moku — cache do catálogo instalado | Implementado e CI verde | HEAD f018714; Action 51352920487 success em diagnósticos, traduções, testes e build. Cache atualiza/remove por ID local, não packageName; variantes @sourceId são tratadas como grupo da linha. |
+| Moku — Atualizar tudo | Implementado e CI verde | Deduplica por ID base e executa uma atualização por linha local, mesmo quando existem várias variantes de idioma. |
+| Moku — agrupamento de catálogo por repositório | Já separado | extensionGrouping usa repositoryId/contentType/baseName; o cache por packageName era o ponto corrigido neste marco. |
+
+### Próximos gates (ordem obrigatória)
+
+1. Converter APIs legadas do backend que aceitam packageName em resolução exatamente única, adicionando testes de ambiguidade; manter caminhos modernos por Extension ID.
+2. Implementar archive/re-add, canonical repository key e conflito (repository_id, package_name) nos serviços e queries; namespacing das variantes e das fontes por repository_key.
+3. Integrar runtime_id no caminho completo de registry, arquivos, cache, locks, RPC e preferências.
+4. Criar migration especial apenas quando os serviços e queries já tiverem contrato compatível; testar schemas antigos, preflight de colisões, backfill verificável, row counts, rollback, foreign_key_check e startup repetido em cópias sintéticas.
+5. Só então atualizar Moku para exibir/operar a proveniência completa e integrar Sync V2 de ponta a ponta.
+
+Nenhum Setup, migration de produção, merge ou acesso/alteração a dados originais do Suwayomi foi feito neste marco. PR Tsunagu #1 permanece draft, base main, sem merge.
