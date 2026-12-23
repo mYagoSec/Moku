@@ -183,3 +183,12 @@ Sem Setup/instalador nesta atualização. Nenhum dado do usuário ou original do
 - PR #1 continua open/draft e sem merge; branch `work/windows-desktop` está 752 commits à frente e 0 atrás do `main` do próprio fork.
 - Moku: código funcional `188854b3fb381d28ec5eef2d3c22b44b96ce57c9` passou no Action `51225033468`; as atualizações documentais subsequentes não modificaram código funcional. Action de documentação deve ser conferido no HEAD documental.
 - Sem Setup/instalador e sem alterações nos dados originais do Suwayomi.
+
+
+## Estado final verificado do marco — 23/12/2026
+
+- Moku HEAD documental `c133d81bac50a3acb3e859869ea1e34027df6285`; código funcional `188854b3fb381d28ec5eef2d3c22b44b96ce57c9`. Action `51298691214` completed/success, incluindo build estático de produção. Compare: 884 ahead / 0 behind; sem PR aberta.
+- Tsunagu código funcional no SHA `d04a396ce5b9ebe94ae0e9aaa642072375258919`; HEAD documental verificado `dd474b72f244982c5c858f9348d0476c1debc69e`. Compare: 754 ahead / 0 behind. PR #1 open/draft, sem merge.
+- Push Action `51298546586` do SHA funcional: sandbox success; backend `build / vet / test` in_progress; cross-compile pendente. PR Action `51298557341` (SHA funcional) e PR Action `51298716089` (HEAD documental) in_progress. Resultado geral Tsunagu ainda pendente; erro de variável duplicada do SHA anterior corrigido em `d04a396c`.
+- `PROJECT_CONTEXT.md` e `PROJECT_READINESS_MATRIX.md` foram verificados byte a byte idênticos entre Moku e Tsunagu. Seus próximos updates devem permanecer sincronizados.
+- Próxima ação: fechar backend e cross-compile no Tsunagu; depois registrar o resultado final. Não considerar os gates multi-repositório ou a release candidata encerrados apenas com o sandbox verde.
