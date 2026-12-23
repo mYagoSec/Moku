@@ -258,3 +258,15 @@ Fechar o retry Gradle `158500607639` e o cross-compile push `51306920321`. Se Ma
 5. Só então atualizar Moku para exibir/operar a proveniência completa e integrar Sync V2 de ponta a ponta.
 
 Nenhum Setup, migration de produção, merge ou acesso/alteração a dados originais do Suwayomi foi feito neste marco. PR Tsunagu #1 permanece draft, base main, sem merge.
+
+## Atualização — lookup legado e arquivamento (23/12/2026)
+
+| Área | Estado | Evidência / limite |
+|---|---|---|
+| Tsunagu — packageName legado | Implementado, CI backend/Gradle aprovado | Helper ResolveUniqueExtensionByPackageName consulta até duas IDs na mesma transação e retorna erro tipado em caso ambíguo. Sync wrappers, AttachSource e fallback GraphQL utilizam o helper. |
+| Tsunagu — teste de colisão realista | Implementado, backend tests aprovado | Fixture SQLite sem UNIQUE(package_name) contém duas linhas de repositórios diferentes com mesmo package; lookup legado recusa escolher uma. Teste GraphQL com Resolver sem Syncer também é coberto pelo CI. |
+| Tsunagu — archive sem mover instalações | Comportamento provado só no fixture | O rebuild sintético confirma que installed/jar_path, source link, variant e repository row permanecem após archived_at. DeleteRepository real ainda não foi alterado. |
+| Tsunagu — CI do HEAD 50ec91d | Parcialmente verde | Push 51356424019 e PR 51356432221: backend build/vet/test e Gradle success; cross-compile estava in_progress na última verificação. |
+| Tsunagu — migration de produção | Pendente | ON CONFLICT(package_name), AddRepository, DeleteRepository, archive listing, queries/triggers e runtime_id end-to-end ainda precisam ser adaptados. |
+
+Próxima etapa: alterar em conjunto os serviços/queries de repositório e extensão para repository_key + archive/re-add; só depois registrar a migration de rebuild. Não ativar Sync V2 nem usar banco real como laboratório.
