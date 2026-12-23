@@ -6,14 +6,18 @@ import {
 } from "#lib/core/installedExtensionsCache.ts";
 
 interface TestExtension {
+  id: string;
   packageName: string;
   version: string;
   installed: boolean;
 }
 
-const ext = (packageName: string, version = "1.0", installed = true): TestExtension => ({
-  packageName, version, installed,
-});
+const ext = (
+  packageName: string,
+  version = "1.0",
+  installed = true,
+  id = packageName,
+): TestExtension => ({ id, packageName, version, installed });
 
 test("concurrent readers share one request and reuse the fresh snapshot", async () => {
   let calls = 0;
@@ -47,7 +51,7 @@ test("expired snapshots and forced refreshes fetch the catalog again", async () 
   assert.equal(calls, 3);
 });
 
-test("confirmed install/update replaces one package and uninstall removes only that package", () => {
+test("confirmed mutations replace or remove one local extension row", () => {
   const before = [ext("alpha"), ext("beta")];
   const updated = applyInstalledExtensionChange(before, ext("alpha", "2.0"), "update");
   assert.deepEqual(updated, [ext("alpha", "2.0"), ext("beta")]);
@@ -58,6 +62,65 @@ test("confirmed install/update replaces one package and uninstall removes only t
 
   const removed = applyInstalledExtensionChange(installed, ext("beta", "1.0", false), "uninstall");
   assert.deepEqual(removed, [ext("alpha", "2.0"), ext("gamma")]);
+});
+
+test("same package from different repositories remains isolated by local row ID", () => {
+  const before = [
+    ext("org.example.shared", "1.0", true, "repo-a-row"),
+    ext("org.example.shared", "1.0", true, "repo-b-row"),
+    ext("org.example.other", "1.0", true, "other-row"),
+  ];
+
+  const updated = applyInstalledExtensionChange(
+    before,
+    ext("org.example.shared", "2.0", true, "repo-a-row"),
+    "update",
+  );
+  assert.deepEqual(updated, [
+    ext("org.example.shared", "2.0", true, "repo-a-row"),
+    ext("org.example.shared", "1.0", true, "repo-b-row"),
+    ext("org.example.other", "1.0", true, "other-row"),
+  ]);
+
+  const removed = applyInstalledExtensionChange(
+    updated,
+    ext("org.example.shared", "2.0", false, "repo-a-row"),
+    "uninstall",
+  );
+  assert.deepEqual(removed, [
+    ext("org.example.shared", "1.0", true, "repo-b-row"),
+    ext("org.example.other", "1.0", true, "other-row"),
+  ]);
+});
+
+test("a mutation replaces the variants of only its local extension row", () => {
+  const before = [
+    ext("org.example.shared", "1.0", true, "42@101"),
+    ext("org.example.shared", "1.0", true, "42@202"),
+    ext("org.example.shared", "1.0", true, "91@101"),
+    ext("org.example.other", "1.0", true, "12"),
+  ];
+
+  const updated = applyInstalledExtensionChange(
+    before,
+    ext("org.example.shared", "2.0", true, "42"),
+    "update",
+  );
+  assert.deepEqual(updated, [
+    ext("org.example.shared", "2.0", true, "42"),
+    ext("org.example.shared", "1.0", true, "91@101"),
+    ext("org.example.other", "1.0", true, "12"),
+  ]);
+
+  const removed = applyInstalledExtensionChange(
+    updated,
+    ext("org.example.shared", "2.0", false, "42"),
+    "uninstall",
+  );
+  assert.deepEqual(removed, [
+    ext("org.example.shared", "1.0", true, "91@101"),
+    ext("org.example.other", "1.0", true, "12"),
+  ]);
 });
 
 test("server-confirmed mutations update a fresh cache without another global request", async () => {
