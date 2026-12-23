@@ -2529,3 +2529,68 @@ Nenhum Setup/instalador foi criado. Nenhum banco real ou dado original do Suwayo
 5. Só depois de todos esses gates implementar capture/serve/project V2 e reavaliar `supportedSyncCapabilities()`. Manter Sync V2 desabilitado até lá.
 
 Velocidade e responsividade continuam como prioridade permanente: mudanças futuras devem preservar caminhos de leitura rápidos, evitar polling de downloads e não introduzir buscas globais por package em operações recorrentes.
+
+## Atualização — backup portátil V3 e proveniência multi-repositório (23/12/2026)
+
+### Estado do marco
+
+O Tsunagu agora exporta e restaura a proveniência de repositórios e fontes no backup portátil Moku, usando o formato de manifesto V3. Este marco foi implementado e passou integralmente pela CI no commit `8a619d3517a3a16d54fa05ddb4c5a4dee1574cde`.
+
+### Commits de implementação
+
+- `87f6438de17d0d9cd39c4dd4854b0bbfc1efd4d6` — `feat(backup): add portable archive v3 source provenance`.
+- `2a05704277a97ccc516e3a846ed0f8f69f9ad73f` — `feat(backup): export and restore portable source provenance`.
+- `cfb7bfdd13dbf1c53eda577f17050bfe61077044` — `fix(backup): restore source provenance without ownership takeover`.
+- `1a456f15007809a0047b3383d6fb5f33ad6cce13` — `fix(backup): preserve detached source snapshots on restore`.
+- `8a619d3517a3a16d54fa05ddb4c5a4dee1574cde` — `test(backup): cover V3 provenance export and safe restore`.
+
+### Formato e exportação
+
+- O manifesto portátil passa para versão 3. O leitor continua aceitando V1, V2 e V3.
+- `WriteMokuArchive` continua produzindo V2 para manter os fixtures/callers legados explícitos; a nova rota de exportação usa `WriteMokuArchiveV3`.
+- Repositórios e extensões carregam `repository_key`; o formato inclui também variantes de fonte e snapshots de proveniência para as fontes da Biblioteca.
+- O identificador remoto é validado contra a URL canônica do repositório. Credenciais e fragmentos não participam da identidade; caminho e query continuam relevantes.
+- A exportação só inclui a proveniência da Biblioteca quando o par Source ID/URL corresponde exatamente a uma única entrada do backup e a chave/package são verificáveis. Duplicatas ambíguas são omitidas.
+- A importação resolve repositórios pela chave, reativa registros arquivados e não reatribui um package globalmente único a outro repositório.
+- Variantes/sources históricos cujo dono atual mudou podem preservar o snapshot, mas perdem o vínculo ativo e ficam indisponíveis até existir um owner exato.
+
+### Casos que permanecem sem inferência
+
+Uma extensão remota movida para Sideloaded e que perdeu o snapshot do antigo repositório não é reclassificada como extensão local. O V3 pode preservar o binário com origem desconhecida, mas o restore não instala/reatribui essa extensão sem um owner verificável.
+
+Backups Mihon antigos sem package ou origem verificável continuam sendo importados como órfãos quando necessário. Não inferimos repositório pelo Source ID isolado, coincidência de nome ou package de outra extensão.
+
+### Testes e CI
+
+- `backend/internal/backup/mokuarchive_v3_test.go`: round-trip do V3 e rejeição de extensão cuja chave não corresponde ao repositório declarado.
+- `backend/internal/api/rest/portable_backup_v3_test.go`: testes SQLite temporários para URL canônica/reativação de repositório, exportação só de fontes verificáveis, detach de owner estrangeiro, preservação de variante histórica e bloqueio de conflito.
+- Push Action `51455146331`: success completo no SHA `8a619d3`.
+- PR Action `51455157681`: success completo no SHA `8a619d3`.
+- Ambas executaram backend `go build ./...`, `go vet ./...`, `go test ./...`, sandbox `gradle test` e cross-compile de Windows/macOS/Linux em amd64/arm64.
+- Uma execução intermediária do commit `2a05704` falhou porque o handler já chamava as rotinas de restore antes de elas entrarem no commit seguinte. As rotinas foram adicionadas/hardening em `cfb7bfdd`; o HEAD final `8a619d3` tem push e PR verdes.
+
+### Limites mantidos
+
+- `UNIQUE(package_name)` global continua em vigor; ainda não há suporte a duas extensões de mesmo package pertencentes a repositórios diferentes.
+- A PK de variantes continua histórica em `(package_name, source_id)`; conflitos com uma chave já conhecida são bloqueados, não sobrescritos.
+- `runtime_id` ainda não está integrado ponta a ponta em arquivos, cache, locks, RPC e ExtensionRegistry.
+- O helper V2 continua experimental; não foi ligado aos fluxos de capture/serve/project.
+- `supportedSyncCapabilities()` permanece vazio; Sync V2 continua desabilitado.
+- O V3 atual é compatível para leitura de backups antigos, mas versões anteriores do aplicativo não conhecem o manifesto V3.
+
+### Estado dos forks
+
+- Tsunagu `work/windows-desktop`: HEAD funcional `8a619d3517a3a16d54fa05ddb4c5a4dee1574cde`.
+- Moku `work/windows-desktop`: HEAD `d3325e4575823cdf219ab2081d93387ce7897824`; este marco adicionou documentação, sem alterar código funcional do Moku.
+- Tsunagu PR #1 permanece aberto em draft, base `main`, sem merge.
+- Nenhum Setup/instalador foi criado e nenhum banco real/perfil do Suwayomi foi lido ou modificado.
+
+### Próxima sequência recomendada
+
+1. Fazer uma revisão final do contrato V3/restore e adicionar casos de regressão se surgirem novos formatos legados concretos.
+2. Integrar `runtime_id`/identidade composta nos artefatos, cache, locks, RPC, ExtensionRegistry e projeção da Biblioteca.
+3. Preparar uma migration de unicidade composta somente em SQLite sintético, cobrindo colisões, FKs, rollback, segunda inicialização, archive/re-add, install/update/uninstall e restore.
+4. Só depois integrar capture/serve/project V2 e reavaliar `supportedSyncCapabilities()`; manter V2 desabilitado até os gates completos.
+5. Em paralelo, continuar os P0 do Moku para prontidão real: corrigir os bloqueios do leitor e da Biblioteca e medir desempenho no perfil isolado do Windows, sem tocar no banco do usuário.
+
+Velocidade, responsividade, preservação de dados e compatibilidade continuam sendo requisitos permanentes; não liberar duplicatas de package nem anunciar Sync V2 antes de concluir essas etapas.

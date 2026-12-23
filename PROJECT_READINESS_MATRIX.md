@@ -418,15 +418,15 @@ Nenhum Setup, merge ou migration aplicada a banco real; nenhum dado do usuário/
 | Tsunagu Actions no HEAD d0387d5 | Parcial, não declarar verde | Push 51420172078 e PR 51420188130: sandbox success em ambos; backend build/vet/test in progress; cross-compile ainda pendente. |
 | Moku código | Sem alteração funcional neste marco | HEAD d07971d; Action 51407290180 success. |
 | Identidade composta | Pendente | `UNIQUE(package_name)` e PK global de variants permanecem; nenhuma duplicata de package habilitada. |
-| Backup/restore V1 + V2 | Pendente | Próximo bloco: transportar repository_key quando conhecida e manter legado ambíguo sem inferência. |
+| Backup portátil V1/V2/V3 | V3 implementado e validado no Tsunagu | O manifest V3 transporta repository_key, variantes e snapshots de fontes; o leitor continua aceitando V1/V2. Unicidade composta ainda pendente. |
 | runtime_id / Sync V2 | Pendente/desabilitado | runtime_id não é end-to-end; `supportedSyncCapabilities()` continua vazio. |
 
 ### Próximo bloco
 
-1. Confirmar o término dos Actions 51420172078 e 51420188130, incluindo cross-compile.
-2. Adaptar backup export/import/restore e aliases para proveniência V1 + V2 sem perda dos backups antigos.
-3. Preparar e testar o rebuild de identidade composta somente em SQLite sintético.
-4. Integrar runtime_id em artefatos/cache/locks/RPC/ExtensionRegistry; manter Sync V2 desabilitado até a validação completa.
+1. Concluir runtime_id end-to-end em artefatos/cache/locks/RPC/ExtensionRegistry e projeção da Biblioteca.
+2. Preparar a migration de unicidade composta em SQLite sintético, cobrindo colisões/FKs/rollback/restart/archive/re-add/install/restore.
+3. Integrar capture/serve/project V2 somente depois desses gates; manter Sync V2 desabilitado.
+4. Continuar os P0 de prontidão do Moku: leitor, Biblioteca e medição de desempenho no Windows.
 
 Nenhum Setup foi gerado, nenhuma migration foi aplicada a banco real e nenhum dado original do Suwayomi foi alterado.
 
@@ -440,7 +440,7 @@ Nenhum Setup foi gerado, nenhuma migration foi aplicada a banco real e nenhum da
 | Teste de identidade após uninstall | Passou em CI | `TestSourceIdentityV2UsesPersistedRepositorySnapshotAfterExtensionRemoval`; usa SQLite sintético e `legacy_source_id` persistido antes do detach. |
 | CI do Tsunagu HEAD b03a720 | Verde completo em push e PR | Actions 51439450579 e 51439459180 success: backend build/vet/test, Gradle e cross-compile Windows/macOS/Linux (amd64/arm64). |
 | Moku código funcional | Sem alteração neste marco | HEAD funcional d07971d; handoff documental em 86bfff7; Action 51421023635 success. |
-| Backup portátil com identidade de repositório | Pendente | Próximo bloco: nova versão do manifest, preservando leitura V1/V2. |
+| Backup portátil V3 com identidade de repositório | Implementado e validado no Tsunagu | Push 51455146331 e PR 51455157681 verdes no SHA 8a619d3; export/import/restore testados com proveniência exata. |
 | Backup Mihon legado | Conservador por desenho | Sem repository/package, mantém fonte órfã e não infere pela coincidência de Source ID. |
 | Composite extension identity / runtime_id | Pendente | UNIQUE(package_name), PK global de variants e runtime_id end-to-end permanecem inalterados. |
 | Sync V2 | Desabilitado | Helper V2 não está integrado a capture/serve/project; `supportedSyncCapabilities()` permanece vazio. |
@@ -453,3 +453,27 @@ Nenhum Setup foi gerado, nenhuma migration foi aplicada a banco real e nenhum da
 4. Só então integrar e habilitar Sync V2.
 
 Nenhum instalador foi criado, nenhum banco real foi migrado e nenhum dado original do Suwayomi foi alterado.
+
+
+## Atualização — backup portátil V3 validado no Tsunagu (23/12/2026)
+
+| Área | Estado | Evidência / limite |
+|---|---|---|
+| Manifesto portátil V3 | Implementado e CI verde | Push 51455146331 e PR 51455157681 success no SHA 8a619d3. |
+| Leitores de backup legado | Preservados | O leitor aceita V1/V2/V3; a nova exportação usa V3. Aplicativos antigos não leem o novo V3. |
+| Proveniência de repositórios/extensões | Implementada | repository_key é incluída e validada contra a URL canônica; restore resolve por chave e reativa repositórios arquivados. |
+| Variantes e fontes da Biblioteca | Implementadas com conflito seguro | Snapshots viajam no backup; owner estrangeiro não é reatribuído, e snapshots históricos detached ficam sem vínculo ativo/indisponíveis. |
+| Mihon sem origem demonstrável | Conservador por desenho | Source ID isolado, nome coincidente ou package de terceiro não são usados para inventar repository_key. |
+| Testes REST/SQLite V3 | Passaram | Canonicalização/reativação, exportação verificável, detach de owner e conflitos de variant; todos em DB temporário. |
+| Backend / sandbox / cross-compile | Verde em push e PR | go build, go vet, go test, Gradle e Windows/macOS/Linux amd64/arm64. |
+| Composite package identity / runtime_id | Pendente | UNIQUE(package_name), PK global de variants e runtime_id end-to-end continuam inalterados. |
+| Sync V2 | Desabilitado | Helper V2 experimental não está integrado aos fluxos capture/serve/project; supportedSyncCapabilities() permanece vazio. |
+
+### Próximo bloco
+
+1. Integrar runtime_id e identidade composta nos caminhos de runtime sem regressão de performance.
+2. Preparar a migration composta e executar testes abrangentes em bancos SQLite sintéticos.
+3. Só depois concluir integração capture/serve/project e considerar Sync V2.
+4. Manter os P0 do Moku (leitor/Biblioteca/desempenho Windows) como gates separados de prontidão do aplicativo.
+
+Nenhum Setup foi gerado, nenhum banco real foi migrado e nenhum dado do Suwayomi foi alterado.
