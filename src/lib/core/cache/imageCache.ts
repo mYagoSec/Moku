@@ -1,4 +1,5 @@
 import { platformService } from "#lib/platform-service/index.ts";
+import { createBlobCacheEventBus } from "./blobCacheEvents.ts";
 import { authHeaders } from "#lib/state/auth.svelte.ts";
 import { appState } from "#lib/state/app.svelte.ts";
 import { isPdfPageUrl } from "#lib/core/cache/pdfPageUrl.ts";
@@ -6,7 +7,7 @@ import { isPdfPageUrl } from "#lib/core/cache/pdfPageUrl.ts";
 // Insertion order doubles as LRU order: reads move an entry to the end.
 const cache    = new Map<string, string>();
 const MAX_CACHED = 48;
-const evicted: ((url: string) => void)[] = [];
+const blobCacheEvents = createBlobCacheEventBus();
 const inflight = new Map<string, Promise<string>>();
 const refetch  = new Map<string, string>();
 const MAX_CONCURRENT = 6;
@@ -48,7 +49,7 @@ async function doFetch(url: string, gen: number): Promise<string> {
 }
 
 export function onBlobEvicted(fn: (url: string) => void): void {
-  evicted.push(fn);
+  blobCacheEvents.subscribe(fn);
 }
 
 function trim() {
@@ -56,7 +57,7 @@ function trim() {
     const [url, blob] = cache.entries().next().value!;
     cache.delete(url);
     URL.revokeObjectURL(blob);
-    for (const fn of evicted) fn(url);
+    blobCacheEvents.emit(url);
   }
 }
 
@@ -138,6 +139,8 @@ export function revokeBlobUrl(url: string): void {
   const blob = cache.get(url);
   if (blob) { URL.revokeObjectURL(blob); cache.delete(url); }
   inflight.delete(url);
+  // Explicit revocation must invalidate the derived resolved URL entry too.
+  blobCacheEvents.emit(url);
 }
 
 export function cancelQueuedFetches(): void {

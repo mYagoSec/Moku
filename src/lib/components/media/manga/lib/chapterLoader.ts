@@ -3,7 +3,7 @@ import { seriesState }                          from "#lib/state/series.svelte.t
 import { baseUrl }                                             from "#lib/server-adapters/tsunagu/gql.ts";
 import { fetchPages, buildPageGroups }                          from "./pageLoader";
 import { cancelQueuedFetches, revokeBlobUrl, preloadBlobUrls } from "#lib/core/cache/imageCache.ts";
-import { clearResolvedUrlCache, clearPageCache, measureAspect, isDegenerateAspect, cancelMeasureQueue } from "#lib/core/cache/pageCache.ts";
+import { clearPageCache, measureAspect, isDegenerateAspect, cancelMeasureQueue } from "#lib/core/cache/pageCache.ts";
 import { clearPdfChapterCache }                                from "#lib/core/cache/pdfPageUrl.ts";
 import { t }                                                   from "#lib/i18n/index.svelte.ts";
 
@@ -93,7 +93,8 @@ export async function loadChapter(
   cancelQueuedFetches();
   cancelMeasureQueue("spread");
   {
-    clearResolvedUrlCache();
+    // Revoke only this chapter and discarded prefetches. Older resolved pages
+    // remain reusable inside the bounded LRU instead of being flushed globally.
     for (const url of readerState.pageUrls) revokeBlobUrl(url);
     for (const p of [prevPrefetch, nextPrefetch]) {
       if (p && p.chapterId !== id) {
