@@ -2816,3 +2816,43 @@ Em `backend/internal/backup/restore_test.go`, foram adicionados fixtures SQLite 
 - Sync V2 continua desabilitado; `supportedSyncCapabilities()` permanece vazio até capture/serve/project completos e negociação bidirecional.
 - Nenhum Setup foi gerado, nenhum perfil Moku Test foi acessado e nenhum dado original do Suwayomi foi modificado. Os P0 de desempenho do Moku continuam independentes e sem alegação de melhoria neste bloco.
 
+
+
+## 60. Variantes e recuperação de fontes com identidade de repositório (24/12/2026)
+
+### Alterações no Tsunagu
+
+Commit em \`mYagoSec/Tsunagu\`, branch \`work/windows-desktop\`:
+
+- \`3647cce365cdcb4b638d01150139d4750169b4a3\` — \`Scope source variants and media relinking to repository identity\`.
+
+Arquivos alterados:
+- \`backend/internal/db/sqlcgen/extension_source_variants.go\`: detecta a constraint real da tabela para manter compatibilidade com o índice global atual e selecionar a chave composta no futuro schema; faz upsert por repository_key/package/Source ID quando essa chave existe; preserva provenance conhecida e só promove NULL quando a associação é comprovável; conflitos de owner/provenance falham sem takeover.
+- \`backend/internal/db/sqlcgen/models.go\`: inclui repository_key no modelo interno de variante.
+- \`backend/internal/db/queries/media_sources.sql\` e \`backend/internal/db/sqlcgen/media_sources.sql.go\`: adicionam \`GetMediaSourceByExtensionIdentity\`, que resolve fontes destacadas a partir do Extension ID local e do repository_key exato.
+- \`backend/internal/titles/titles.go\` e \`backend/internal/titles/store.go\`: usam o novo lookup exato em ForSource e Attach, em vez de recorrer a packageName isolado.
+- \`backend/internal/db/repository_scoped_source_identity_test.go\`: fixtures SQLite sintéticos para duas origens com o mesmo packageName e Source ID, refresh/availability isolados, promoção de provenance desconhecida apenas quando única, bloqueio de takeover e fallback de media_sources por repository_key.
+
+### Validação observada
+
+- Push Action \`51523898173\` e PR Action \`51523905539\` no commit \`3647cce...\`.
+- Nos dois eventos, backend \`build / vet / test\` concluiu success e sandbox \`gradle test\` concluiu success, sem falha reportada.
+- O passo \`cross-compile\` ainda estava em andamento na última consulta para ambos. Portanto o CI integral permanece **pendente**, não marcado como verde.
+- PR #1 continua open/draft, base \`main\`, sem merge.
+
+### Limites preservados
+
+- A implementação escolhe a chave com base no schema que realmente está aberto. O banco de produção continua com \`UNIQUE(package_name, source_id)\` em \`extension_source_variants\` e \`UNIQUE(package_name)\` em \`extensions\`; o teste de coexistência usa apenas uma fixture sintética, não migra o banco real.
+- \`UpsertExtension\` e \`UpsertSideloadedExtension\` ainda usam conflito global por packageName. Os triggers de 0042 e os demais fluxos de archive/re-add, install/update/uninstall, cache/runtime e RPC ainda precisam ser coordenados antes do rebuild composto.
+- \`GetMediaSourceByIdentity\` permanece como lookup legado com bloqueio de ambiguidade; os caminhos internos de títulos que já têm Extension ID passaram ao lookup novo.
+- Sync V2 continua desabilitado; \`supportedSyncCapabilities()\` permanece vazio até capture/serve/project e negociação bidirecional estarem completos.
+- Nenhuma migration de produção foi criada/aplicada; nenhum Setup foi gerado; nenhum perfil local Moku Test ou dado original do Suwayomi foi acessado/modificado.
+
+### Próximos gates
+
+1. Fechar e registrar o resultado final dos cross-compiles do commit \`3647cce...\`.
+2. Coordenar \`UpsertExtension\`/\`UpsertSideloadedExtension\` e semântica de colisão com sideload usando a identidade composta, sem takeover implícito.
+3. Atualizar queries, triggers 0042, source lookup, GraphQL/REST e lifecycle para repository_key + package + Source ID; manter wrappers package-only estritos diante de ambiguidade.
+4. Só depois executar o rebuild/migration composta em bancos SQLite sintéticos com row counts, FKs, rollback, startup repetido, archive/re-add, install/update/uninstall e backup/restore.
+5. Integrar Sync V2 apenas quando capture/serve/project estiverem completos. Manter os P0 de desempenho do Moku separados: seek/Chapter Picker, Biblioteca fria/quente, startup/Ready, Busca/Popular, fontes/FlareSolverr/capas e backup round-trip em perfil isolado.
+
