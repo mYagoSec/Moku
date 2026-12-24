@@ -3066,12 +3066,13 @@ Arquivos alterados:
 ### Validação e limites
 
 - O commit de teste 93a1dddfe4509610db308c259ba79693a469d058 inicialmente falhou nos workflows push 51577724230 e PR 51577733329. A causa foi apenas uma consulta ambígua no fixture (SELECT id após JOIN entre extensions e repositories), não uma falha na lógica de restore. O log identificou TestRestoreCompositeIdentityPreservesDeviceExtensionsAndRegeneratesImportedRuntimeIDs em restore_test.go.
-- O commit corretivo 479f0f7579048f99d06c718a34bdd5b4e8c7dd2a qualifica a consulta como SELECT e.id. O diff funcional desse commit é só essa linha no teste; não houve mudança na lógica de produção.
-- No head 479f0f7579048f99d06c718a34bdd5b4e8c7dd2a, o push workflow 51578348955 concluiu com sucesso integral: backend build/vet/test, cross-compile, Gradle e cleanup. A PR workflow 51578356477 já passou em backend build/vet/test, Gradle e respectivos cleanups; o backend cross-compile ainda estava em execução na última consulta, portanto o workflow da PR ainda não foi declarado concluído.
+- O commit corretivo 479f0f7579048f99d06c718a34bdd5b4e8c7dd2a qualifica a consulta como SELECT e.id. O diff desse commit é só essa linha no teste; não houve mudança na lógica de produção.
+- No head 479f0f7579048f99d06c718a34bdd5b4e8c7dd2a, o push workflow 51578348955 e a PR workflow 51578356477 concluíram com sucesso integral: backend build/vet/test, cross-compile, Gradle e cleanup.
+- As execuções documentais também concluíram com sucesso: Moku 51579522224 e Tsunagu PR 51579557782. Ambas validaram o handoff sincronizado após a correção.
 - Os heads anteriores dd74a911dad2b065d221c1d71bf83b475da6cba4, 4defb0d9dd968899f359f6fcfc303576cd7190b8, 0c1528db032a33f3639d5c12ff8c8490f097c27f, ebb37d22168b9cee2ce2c5378a26744fb52c4c96 e 4e271c6c9e75025e686b6214dae3abbab7ccb352 passaram suas validações de código em push/PR; em particular, 4e271c6 concluiu push 51576804959 e PR 51576814343 com sucesso integral.
-- A execução documental do Moku 51577890472 terminou com sucesso. A execução documental Tsunagu 51577965790 falhou porque ainda continha o teste do head 93a1ddd com a mesma consulta ambígua; será substituída pela validação documental disparada após esta sincronização, sobre o código corrigido.
 - O schema real ainda usa identidade global legada para extensions; os testes representam o contrato composto futuro. Nenhuma migration de produção foi criada ou aplicada, nenhum banco real ou dado Suwayomi foi tocado, nenhum Setup foi gerado e nenhum repositório upstream/main foi alterado.
 - A PR #1 permanece aberta como draft, base main, sem merge.
+
 
 ### Próximos gates
 
@@ -3079,3 +3080,24 @@ Arquivos alterados:
 - Continuar a auditoria dos caminhos restantes SQL, REST, GraphQL, installer/sideload, índices e backup/restore para garantir que cada operação preserve repository ID + extension ID + source ID. Os wrappers por package devem permanecer somente como compatibilidade estrita para owner único.
 - Só após todos os caminhos e testes sintéticos de rollback, índices e foreign keys estarem fechados, avaliar a migration real. Sync V2 permanece desabilitado.
 - Os P0 de desempenho Moku seguem independentes e aguardam medições/diagnósticos Windows em perfil Moku Test isolado.
+
+
+## 68. Tsunagu — provar rollback de rebuild após DDL destrutivo (24/12/2026)
+
+### Lacuna coberta
+
+- O teste anterior de falha por foreign key criava uma tabela inválida e verificava sua remoção no rollback, mas não provava que operações destrutivas feitas antes da falha também eram revertidas.
+- O commit Tsunagu 7fdf224fb564f65668587e58f97fc793564f02be fortalece TestRepositoryIdentitySyntheticRebuildRollsBackForeignKeyViolation. O fixture agora adiciona uma coluna a uma tabela existente, modifica um registro, remove uma tabela preexistente e só então cria uma referência estrangeira inválida que força o migrateRebuild a abortar.
+
+### Invariantes exigidas
+
+- A coluna adicionada e a atualização parcial desaparecem; a tabela removida e seu conteúdo original são restaurados; a tabela criada durante a tentativa falha também desaparece.
+- O nome e os dados do repositório permanecem intactos, a migration não é registrada como aplicada e PRAGMA foreign_keys volta a 1 e legacy_alter_table a 0.
+- O teste usa SQLite sintético, sem aplicar migration de produção ou tocar em base existente. A validação CI do commit 7fdf224 ainda está em andamento; registrar o resultado somente após push e PR terminarem integralmente.
+
+### Próximos gates
+
+- Confirmar push e PR do head 7fdf224; corrigir qualquer falha antes de ampliar a matriz.
+- Avaliar testes separados para colisão dos índices parciais de provenance e para o rollback do script composto completo, caso a matriz atual ainda não demonstre esses caminhos.
+- Não registrar 0043 de produção nem habilitar Sync V2 sem fechar migration real ensaiada em cópia sintética, backfill, rollback, unique indexes, triggers e foreign_key_check.
+- Os P0 do Moku permanecem pendentes de captura Windows isolada; esta rodada não altera o frontend nem gera Setup.
