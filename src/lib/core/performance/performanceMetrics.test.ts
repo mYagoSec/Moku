@@ -448,6 +448,30 @@ test("exports only allowlisted SQLite, Library and GraphQL timing fields", () =>
 
 
 
+test("accepts RescanLocalMedia operation, mutation field and DataLoader timings", () => {
+  const reportText = buildBackendPerformanceReport([
+    "graphql_operation_perf operation=RescanLocalMedia duration_ms=6497 status=success errors=0 db_open=8 db_in_use=2 db_idle=6 db_wait_count_window=0 db_wait_ms_window=0",
+    "graphql_field_perf operation=RescanLocalMedia field=Mutation.rescanLocalMedia calls=1 total_ms=6497 max_ms=6497 failures=0",
+    "graphql_loader_perf operation=RescanLocalMedia loader=LibraryChapterMetricsByMedia keys=85 status=success duration_ms=18",
+  ], "2026-12-24T00:00:00.000Z");
+
+  assert.ok(reportText);
+  const report = JSON.parse(reportText);
+  assert.equal(report.eventCount, 3);
+  assert.deepEqual(report.graphqlOperationEntries, [{
+    operation: "RescanLocalMedia", durationMs: 6497, status: "success", errors: 0,
+    dbOpen: 8, dbInUse: 2, dbIdle: 6, dbWaitCountWindow: 0, dbWaitMsWindow: 0,
+  }]);
+  assert.deepEqual(report.graphqlFieldEntries, [{
+    operation: "RescanLocalMedia", field: "Mutation.rescanLocalMedia",
+    calls: 1, totalMs: 6497, maxMs: 6497, failures: 0,
+  }]);
+  assert.deepEqual(report.graphqlLoaderEntries, [{
+    operation: "RescanLocalMedia", loader: "LibraryChapterMetricsByMedia",
+    keys: 85, status: "success", durationMs: 18,
+  }]);
+});
+
 test("accepts real SQLite subsystem formats and only schema-backed GraphQL field timings", () => {
   const reportText = buildBackendPerformanceReport([
     "sqlite_tx_perf subsystem=sync operation=syncSourceChapters source_id=380 summaries=1213 status=success begin_ms=0 body_ms=160 commit_ms=1 total_ms=161",
