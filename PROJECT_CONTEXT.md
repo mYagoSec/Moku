@@ -2735,3 +2735,45 @@ O sandbox valida o packageName declarado pelo próprio artefato e só migra quan
 A correção final de escopo em `60f1871` faz JOIN com `repositories` e filtra exatamente `index_url='local:sideload'`. A subconsulta de unicidade continua contando todas as linhas de `extensions`: se existir o mesmo package em qualquer outro repositório, o mapa não é gerado. O teste SQLite inclui deliberadamente uma extensão remota instalada/habilitada sem JarPath e prova que ela não é associada. O CI do commit final foi integralmente verde em push (`51510223903`) e PR (`51510232428`), incluindo os seis cross-compiles. PR #1 continua aberta como draft e sem merge.
 
 A reconciliação legada está encerrada dentro desse escopo conservador; arquivos sem mapeamento único continuam preservados, sem associação inventada. Isso não libera package duplicado no schema nem conclui a migration composta.
+
+
+## 58. Rebuild sintético — fonte sem Source ID e preservação do Sync V1 (24/12/2026)
+
+### Lacunas fechadas no protótipo de SQLite
+
+O trabalho permaneceu exclusivamente em `backend/internal/db/repository_identity_v2_migration_test.go`, dentro de banco temporário criado pelas migrations reais até 0040. Nenhuma migration de produção, schema em uso ou banco/perfil do usuário foi alterado.
+
+- O índice sintético de identidade de `media_sources` agora usa `COALESCE(legacy_source_id, 0)` junto de `repository_key`, `package_name` e `external_id`. Assim, duas fontes sem Source ID conhecido não podem duplicar a mesma identidade dentro do mesmo repositório; a mesma tupla desconhecida pode continuar existindo em repositórios diferentes.
+- Fixtures com `legacy_source_id IS NULL` em A e B, e outra linha com Source ID diferente, verificam a distinção.
+- A variante do repositório A é marcada indisponível/disponível outra vez. O teste confirma que o processo não inventa vínculo para as linhas sem Source ID nem para a linha cujo Source ID é diferente.
+- O protótipo remove a trigger histórica `title_sources_relink`, que religava por `packageName` sem considerar o repositório. Depois de excluir e reinstalar a extensão no repositório A, o teste exige que fontes desconhecidas e a fonte de B permaneçam sem owner incorreto; a fonte A com identidade exata volta a ser ligada.
+- O teste grava um `media.sync_key` e um alias no formato V1 original (`packageName + 0x1f + externalID`) antes do rebuild e verifica que ambos permanecem byte a byte iguais depois dele.
+
+### Codec V2 — auditoria, sem duplicação
+
+A auditoria mais profunda encontrou o codec canônico já existente em `backend/internal/mokusync/key_v2.go`, junto de `source_identity_v2.go`. Ele já:
+- valida `repository_key` (hash canônico ou namespace sideload), package, Source ID e external IDs;
+- serializa tuplas sem concatenação ambígua e oferece decode canônico;
+- vincula chapter key à source key completa;
+- deriva a identidade de fonte a partir da proveniência armazenada ou de um vínculo exato ainda verificável.
+
+O helper temporário que havia sido criado em `titles` foi removido por duplicar o codec e usar prefixo incompatível. A implementação oficial em `mokusync` é a única a manter. `supportedSyncCapabilities()` continua vazio; V2 não é anunciado nem integrado aos fluxos capture/serve/project.
+
+### Commits e CI
+
+- `44617dff76998a94068c36d1a1b02a1694dccac9` — testes para Source ID nulo e preservação do Sync V1.
+- `6bf27cbfa0899e011c4d356afbdf8684aa845841` — correção do fixture para testar os bytes V1 exatos.
+- `5d47b03cd1ae07913e4fe530ea042b9ac08f2000` — remove a relink histórica por package e verifica que reinstalação não reassocia fontes ambíguas.
+- HEAD do Tsunagu no registro deste marco: `5d47b03cd1ae07913e4fe530ea042b9ac08f2000`.
+- Push Action `51512561587`: backend `build / vet / test` ainda em andamento; Gradle já concluiu.
+- PR Action `51512566810`: sandbox/Gradle success; backend `build / vet / test` ainda em andamento. Não registrar o CI integral como verde até ambos terminarem, incluindo os cross-compiles subsequentes.
+- PR #1 segue aberta como draft, base `main`, sem merge.
+
+### Limites e próximo bloco
+
+- Este marco melhora a prova do rebuild sintético, mas não cria/aplica migration de produção, não remove `UNIQUE(package_name)` nem a chave global antiga de variantes.
+- Restore permanece um gate: `restore.go` ainda usa compatibilidade global por package em partes da reinserção. A futura schema composta exigirá resolver extensões por `repository_key + package_name` e tratar `runtime_id` como identidade local sem importar estado local indevido de outro dispositivo. Isso precisa de teste integrado em DB sintético antes da migration definitiva.
+- Depois do restore, revisar as queries/upserts/triggers restantes com package-only fallback, completar capture/serve/project V2 e só então reconsiderar a capability. Sync V2 permanece desabilitado.
+- Em paralelo, Moku mantém os P0 independentes: leitor/seek/Chapter Picker, Biblioteca em cache frio/quente, startup/Ready, Busca/Popular, fontes/FlareSolverr/capas e round-trip de backup no Windows isolado.
+- Nenhum Setup foi gerado, nenhum perfil Moku Test foi acessado e nenhum dado original do Suwayomi foi modificado. Este bloco não demonstra melhoria de desempenho.
+
