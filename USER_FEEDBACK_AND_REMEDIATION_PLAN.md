@@ -1802,3 +1802,27 @@ Validar no Moku Test isolado antes de agrupar com os demais P0 do Test #18. Não
 
 - Manter o cache LRU limitado e validar a navegação no Moku Test quando houver uma rodada agregada de mudanças. Comparar a recarga de uma mesma página com uma requisição anterior ainda ativa e confirmar que apenas o resultado mais recente pode ser reutilizado.
 
+
+## 61. Leitor — impedir que buscas invalidadas repovoem o cache de listas de páginas (24/12/2026)
+
+### Corrida confirmada
+
+`fetchPages` podia continuar depois de `clearPageCache`: a Promise removida de `inflight` ainda executava o `.then` e gravava a resposta antiga em `pageCache`. O `.finally` também removia a entrada por capítulo sem conferir se ela ainda pertencia à própria Promise, podendo apagar uma requisição substituta.
+
+### Correção implementada
+
+- Moku commit `1374acc9ca093e7cf5fe80ee03a22d9b25b223f0` introduz tokens de request por capítulo com o helper genérico já testado.
+- Respostas invalidadas não gravam o LRU nem iniciam prefetch prioritário.
+- `clearPageCache(chapterId)` invalida somente o capítulo afetado; `clearPageCache()` invalida todos os requests em andamento.
+- A limpeza em `.finally` é condicionada à identidade da Promise atual.
+- Novo teste assíncrono confirma que uma resposta antiga que termina depois da nova não substitui o valor atual.
+
+### CI e limites
+
+- GitHub Actions Moku #797 (`51643025683`), no HEAD `1374acc9`: **success** em Svelte/TypeScript, traduções, unit tests e build de produção.
+- Não houve alteração de URLs, ordem das páginas ou limites LRU. Não foi executado benchmark Windows ou teste manual no Moku Test, e nenhum Setup foi gerado.
+- O aceite integrado segue pendente; a correção não fecha os demais P0 de leitor, Biblioteca, startup/Ready, Busca/Popular, fontes/FlareSolverr/capas e backup round-trip.
+
+### Próximo passo
+
+Validar a troca A → B → A e a recarga de uma página com request antigo ainda em voo no perfil isolado Moku Test, incluindo PDF, Long Strip, retry e teardown. Agrupar com os demais P0 antes de qualquer Setup.

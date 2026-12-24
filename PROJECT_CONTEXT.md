@@ -3212,3 +3212,38 @@ Arquivos alterados:
 - `PROJECT_CONTEXT.md` segue mantido byte a byte idêntico nos dois forks. O PR #1 do Tsunagu permanece draft e sem merge.
 - O novo teste de sucesso do rebuild composto (`890ea0b`) já passou em build/vet/test e Gradle nos fluxos push/PR; os cross-compiles ainda estavam em execução na última consulta. Não tratar como CI integral verde até o encerramento dos jobs.
 
+
+## 73. Moku — impedir que respostas antigas repovoem o cache de páginas do capítulo (24/12/2026)
+
+### Corrida confirmada
+
+- A auditoria de `src/lib/core/cache/pageCache.ts` encontrou que `clearPageCache` removia o registro de uma requisição em andamento, mas não invalidava o trabalho assíncrono. Quando a resposta antiga terminava, o `.then` ainda podia gravar a lista no LRU e iniciar o prefetch de uma página já obsoleta.
+- O `.finally` antigo removia `inflight[chapterId]` sem conferir se a Promise ainda era a atual; uma resposta antiga podia apagar a referência de uma busca mais nova do mesmo capítulo.
+
+### Correção e testes
+
+- Moku commit `1374acc9ca093e7cf5fe80ee03a22d9b25b223f0` adiciona tokens por capítulo usando o `createRequestTokenStore` já existente.
+- A resposta só aquece `pageCache` ou inicia o prefetch prioritário se o token continuar atual. A limpeza por capítulo invalida apenas aquele token; a limpeza global invalida todos.
+- A finalização só remove a entrada de `inflight` quando a Promise finalizada ainda é a Promise registrada para o capítulo.
+- Foi adicionado um teste assíncrono em `requestTokenStore.test.ts` que deixa a resposta antiga terminar depois da substituta e comprova que o valor novo permanece publicado.
+
+### Validação e limites
+
+- GitHub Actions Moku push `51643025683` (#797), no HEAD `1374acc9ca093e7cf5fe80ee03a22d9b25b223f0`: **success integral** em diagnósticos Svelte/TypeScript, traduções, testes unitários e build de produção.
+- A alteração não muda a ordem, identidade ou construção das URLs, nem amplia limites de memória. O cache LRU continua com os mesmos limites.
+- Não foi executado benchmark nem teste manual no Windows. Nenhum Setup foi gerado; a validação integrada continua agrupada para uma rodada substancial no perfil Moku Test isolado.
+- Isto fecha uma corrida de cache, mas não fecha os P0 de seek/Chapter Picker, Biblioteca fria/quente, startup/Ready, Busca/Popular, fontes/FlareSolverr/capas ou backup round-trip.
+
+### Estado atual do Tsunagu e dos branches
+
+- Tsunagu HEAD verificado: `569ebb2e24c64ed1711dac100e1be82d36da06bb`. O teste funcional mais recente, commit `890ea0bfa0650b23f86590e424822451aac018e2`, acrescenta verificações de preservação dos valores concretos de mídia, capítulo, progresso, download, pasta e variante no caminho de sucesso do rebuild composto sintético.
+- Tsunagu push Action `51641171491` (#1229) concluiu success com backend e sandbox. A PR Action `51640289847` (#1228) também concluiu success em backend e sandbox; os fluxos push/PR do commit funcional `890ea0b` (`51640065214` e `51640073261`) passaram.
+- A auditoria do rebuild confirmou a cobertura de constraints compostas, variantes, fontes com provenance nula, archive/re-add, triggers, rollback, contagens e foreign keys. A migration definitiva de identidade composta e o anúncio de Sync V2 permanecem bloqueados; os testes de rebuild continuam exclusivamente em SQLite temporário.
+- No momento da verificação, ambos os branches estavam 0 commits atrás de `main`. Nenhum `main`, upstream, banco real ou dado do Suwayomi foi alterado.
+- Tsunagu PR #1 permanece aberta como draft, base `main`, head `work/windows-desktop`, sem merge.
+
+### Próximos passos
+
+1. Agrupar a validação manual do Moku Test: navegação A → B → A, troca fria/quente, recarga de uma página com request anterior ainda ativo, PDF, Long Strip, retry e teardown.
+2. Retomar o seek/Chapter Picker e as medições frias/quentes de Biblioteca e startup com a captura Windows já pendente; não adivinhar o mapeamento do seek sem evidência.
+3. No Tsunagu, continuar a auditoria de estados legados que possam realmente existir sob as constraints antigas. Não criar/aplicar migration de produção 0043 nem habilitar Sync V2 antes de fechar todos os gates de preservação, índices, triggers, rollback e restore.
