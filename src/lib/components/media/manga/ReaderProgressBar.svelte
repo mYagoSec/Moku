@@ -2,7 +2,7 @@
   import { ArrowLeft, ArrowRight } from "phosphor-svelte";
   import { onDestroy }             from "svelte";
   import type { Chapter }          from "#lib/types/index.ts";
-  import { canCommitSeek, consumeSeekRootClick, resolveSeekReleaseSlot, SeekActivationGuard, type ReaderSeekGesture } from "#lib/components/media/manga/lib/seekActivation.ts";
+  import { canCommitSeek, consumePointerGeneratedClick, consumeSeekRootClick, resolveSeekReleaseSlot, SeekActivationGuard, type ReaderSeekGesture } from "#lib/components/media/manga/lib/seekActivation.ts";
 
   interface Props {
     style:        string;
