@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT.md — Moku + Tsunagu (contexto ativo)
 
-**Revisado em:** 22/12/2026  
+**Revisado em:** 24/12/2026  
 **Objetivo deste arquivo:** ponto de entrada curto e autoritativo para continuar o desenvolvimento. Leia este arquivo e o README do repositório antes de trabalhar. O histórico detalhado foi preservado integralmente em [PROJECT_CONTEXT_ARCHIVE_2026-12-20.md](PROJECT_CONTEXT_ARCHIVE_2026-12-20.md); consulte-o somente quando precisar recuperar uma decisão, implementação ou teste histórico específico.
 
 ## 1. Objetivo e requisito central de qualidade
@@ -2683,3 +2683,47 @@ Commit Tsunagu `6f6050b72c03c93396bfc215b2e982cdb11b6e0f` (`fix(startup): reload
 - Artefatos legados com basename de package ou `sideload-<nanos>` ainda não têm associação demonstrável com a linha local; reconciliação explícita e conservadora continua pendente. Colisões e múltiplos candidatos devem continuar preservados, sem inferência.
 - Não houve migration SQLite, mudança na unicidade global, alteração do fluxo de backup, Setup, acesso ao perfil real ou mudança de Sync V2. `supportedSyncCapabilities()` continua vazio.
 - Esta é uma correção de identidade/recarga, não uma alegação de melhoria de desempenho. Os P0 de leitor e Biblioteca ainda exigem validação no Moku Test do Windows com logs e métricas correlacionados.
+
+
+## 56. Reconciliação segura de artefatos legados no startup (24/12/2026)
+
+### Problema fechado nesta etapa
+
+Após a recarga inicial passar a usar `ext-<rowID>`, os artefatos antigos em `SANDBOX_EXTENSIONS_DIR` que não possuíam `JarPath` ainda precisavam de uma associação confiável com a linha local do banco. Associar apenas por basename/package poderia trocar o proprietário ou fazer dois artefatos colidirem.
+
+### Implementação no Tsunagu
+
+Commits em `mYagoSec/Tsunagu`, branch `work/windows-desktop`:
+
+- `55840061206f35ed6f9cecf78bea4985cb61cbca` — mapa explícito de identidade e reconciliação no sandbox.
+- `256d8db89ae1009eeb99d330abc6fc61f18cab31` — endurecimento contra colisões entre formatos e IDs/runtime repetidos; snapshot da lista de arquivos antes da migração.
+- `ef03c46dbc7e2634f619a96fc828658e4842dadc` — testes de mapeamentos package/runtime duplicados.
+- `8799f1c485860406df54efa5a779bcbe064aa9c9` — teste integrado do mapa a partir de SQLite sintético.
+
+O backend agora gera um arquivo temporário determinístico (permissão 0600) com packageName → runtime ID somente para extensões instaladas, habilitadas, sem JarPath e cuja linha seja única em todo o banco. O arquivo é passado apenas ao sandbox gerenciado; variáveis herdadas com o mesmo nome são removidas antes de configurar o processo. O cleanup ocorre depois do encerramento do sandbox.
+
+O sandbox valida o packageName declarado pelo próprio artefato e só migra quando há exatamente um candidato físico para aquele package e nenhum artefato APK/JAR/JS já ocupa o runtime ID. Candidatos duplicados, proprietários ambíguos, colisões entre formatos e arquivos desconhecidos permanecem intactos sob seus nomes antigos. A reconciliação registra duração e contagens sem expor conteúdo da biblioteca.
+
+### Testes e CI observado
+
+- Backend: teste SQLite temporário cobre a seleção de extensões instaladas/habilitadas sem JarPath, exclusão de cache/disabled/not-installed, conteúdo do mapa e permissão 0600.
+- Sandbox: testes cobrem mapa inválido/duplicado, dois arquivos físicos para o mesmo package, colisão entre formatos, confirmação de metadata do APK e preservação de artefatos sem associação.
+- Moku HEAD `cc2592a43f5dba099de3508eef5b2bf0fde05280`: Action `51507120077` success.
+- Tsunagu HEAD `8799f1c485860406df54efa5a779bcbe064aa9c9`: push Action `51509074151` e PR Action `51509081277`. Backend `build / vet / test` e sandbox `gradle test` concluíram success nos dois eventos; cross-compile estava em andamento na última consulta. Não considerar os dois eventos integralmente verdes até a conclusão.
+- PR #1 segue aberta como draft, base `main`, sem merge.
+
+### Limites preservados
+
+- Esta correção termina a associação segura dos artefatos legados, mas não habilita múltiplas extensões com o mesmo packageName.
+- `extensions.package_name` continua globalmente único; `extension_source_variants` ainda mantém a chave histórica global `(package_name, source_id)`.
+- A migration 0042 já adiciona `repository_key` às variantes/fontes e `repository_name` às fontes, com backfill conservador; ela não remove as restrições globais nem constitui a migration composta.
+- `runtime_id` continua local `ext-<rowID>`, não UUID persistente entre dispositivos. Sync V2 continua desabilitado e `supportedSyncCapabilities()` permanece vazio.
+- Não houve migration em banco real, Setup/instalador, acesso ao perfil Moku Test ou alteração de dados originais do Suwayomi. Este marco não demonstra melhoria de desempenho do leitor ou da Biblioteca.
+
+### Próxima sequência
+
+1. Confirmar conclusão das duas execuções de cross-compile deste HEAD.
+2. Continuar o trabalho de identidade composta em um bloco coordenado: schema/constraints, variants, sources, triggers, queries/sqlc, operações GraphQL por Extension ID, backup/restore, runtime/artefatos e Moku UI.
+3. Testar o rebuild apenas em SQLite sintético, incluindo colisões, row counts, foreign keys, rollback, segunda inicialização, archive/re-add, install/update/uninstall e restore.
+4. Só integrar capture/serve/project V2 e reavaliar capabilities depois da matriz; manter Sync V2 desligado até lá.
+5. Manter os P0 do Moku independentes: seek/Chapter Picker, Biblioteca em cache frio/quente, startup/Ready, Busca/Popular, fontes/FlareSolverr/capas e round-trip do backup no ambiente Windows isolado.
