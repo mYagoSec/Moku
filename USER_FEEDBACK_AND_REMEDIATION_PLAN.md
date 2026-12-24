@@ -1889,7 +1889,7 @@ O backend Tsunagu fazia preload de todas as extensões instaladas depois de regi
 
 ### Correção implementada
 
-- Tsunagu commits 4160c127, adcec4f9, 8c4c99b e 7c12a2b; a implementação está centrada em sandbox.Client, com um cache limitado à vida da conexão/JVM.
+- Tsunagu commits 4160c127, adcec4f9, 8c4c99b, 7c12a2b e 4de753f; a implementação está centrada em sandbox.Client, com um cache limitado à vida da conexão/JVM.
 - Busca, Popular, Latest, filtros, preferências, detalhes, capítulos, páginas, texto, episódios, streams e imagens passam pelo mesmo preparo de extensão. A primeira chamada resolve a instalação pelo ID local e carrega apenas o JAR necessário.
 - singleflight e mutex por runtime ID canônico fazem chamadas por idiomas, variantes e aliases legados compartilharem a mesma carga. O caminho do JAR é revalidado depois do bloqueio para impedir que uma atualização concorrente instale um artefato obsoleto.
 - Instalação e atualização explícitas continuam carregando e persistindo variantes; a atualização usa o bloqueio exclusivo interno de installAndUse, sem abrir janela entre unload e reload. Unload limpa o cache de aliases.
@@ -1902,7 +1902,7 @@ O backend Tsunagu fazia preload de todas as extensões instaladas depois de regi
 
 - Cobertura adicionada para idiomas concorrentes, aliases legados/runtime canônico, retry após falha gRPC, retry após resposta vazia, carga explícita, unload/invalidação e validação de SourceID.
 - Kotlin já tem cobertura de ciclo de vida do registro e carga lazy; o CI de sandbox continua sendo executado junto com backend.
-- Actions #1251 (51669610504) e #1252 (51669616932) no SHA 7c12a2b estavam em andamento no momento deste registro. Não contar resultados de revisões intermediárias; os problemas encontrados nelas foram corrigidos nos commits subsequentes.
+- Actions #1253 (51670270690) e #1254 (51670277518) no SHA 4de753f estavam em andamento no momento desta atualização. As execuções #1251/#1252 no SHA 7c12a2b falharam por referências residuais ao teste/helper do preload e import não usado; esses pontos foram removidos em 4de753f. Ainda não há validação final verde registrada.
 - Não houve teste manual ou benchmark no Windows. Não marcar a latência do preload como resolvida nem atribuir a esta mudança a resolução do cold load de Biblioteca (~173 s histórico) sem uma nova sessão medida no Moku Test.
 - Sem Setup; nenhum banco/perfil/backup/Suwayomi modificado; sem migration 0043 e Sync V2 segue desabilitado.
 

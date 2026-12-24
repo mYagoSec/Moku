@@ -3323,7 +3323,7 @@ Repetir o diagnóstico integrado da Biblioteca fria e quente sem a sincronizaç�
 
 ### Implementação
 
-- Tsunagu commits principais: 4160c127 (primeira carga sob demanda), adcec4f9 (serialização pelo runtime ID canônico), 8c4c99b (restauração dos helpers ainda usados fora do preload) e 7c12a2b (expectativas finais dos testes).
+- Tsunagu commits principais: 4160c127 (primeira carga sob demanda), adcec4f9 (serialização pelo runtime ID canônico), 8c4c99b (restauração dos helpers ainda usados fora do preload), 7c12a2b (expectativas finais dos testes) e 4de753f (remoção do teste antigo de preload e limpeza de import).
 - Cada instância de sandbox.Client mantém seu próprio cache de extensões carregadas; esse cache nasce vazio em uma nova conexão/JVM, portanto um restart não confunde estado antigo com fontes carregadas no processo novo.
 - A primeira RPC que precisa de uma extensão resolve o ID local pelo runtime ID; chamadas antigas por nome de pacote usam fallback estrito que só aceita uma correspondência única. Não há escolha heurística quando o pacote pertence a várias instalações.
 - A extensão e o sourceId são tratados separadamente: idiomas/variantes compartilham a carga do mesmo runtime ID-base e a chamada final preserva o sufixo da variante.
@@ -3338,7 +3338,7 @@ Repetir o diagnóstico integrado da Biblioteca fria e quente sem a sincronizaç�
 
 - Novos testes do cliente cobrem: carga única para idiomas concorrentes; aliases legados e runtime ID canônico concorrentes; retry após erro gRPC; retry após resposta gRPC vazia; cache após instalação explícita; invalidação e recarga após unload; e a validade do SourceID retornado.
 - O registro Kotlin continua coberto por seus testes de ciclo de vida, que verificam carga preguiçosa, isolamento por runtime ID, atualização e unload sem compartilhar classloaders entre instalações.
-- GitHub Actions #1251 (51669610504, push) e #1252 (51669616932, pull request) foram disparadas no SHA 7c12a2bb9ba2a754df5105bfeacce1bd6d1aa916; estavam em execução no momento deste registro. Resultados de commits anteriores não são aceitos como validação final: os erros intermediários de helper removido e as contagens dos testes foram corrigidos nos commits seguintes.
+- GitHub Actions #1253 (51670270690, push) e #1254 (51670277518, pull request) foram disparadas no SHA 4de753f6fcbb1ed8fda58e5c7816b2c2869111ed; estavam em execução no momento desta atualização. As execuções #1251/#1252 no SHA anterior falharam por referências residuais ao teste/helper do preload e import não usado; esses pontos foram removidos em 4de753f. Ainda não há validação final verde registrada.
 - Nenhum benchmark ou teste manual de Windows foi realizado ainda. Não afirmar que o atraso de 60+ s do preload foi removido em uma medição real nem que o P0 de Biblioteca fria (histórico de ~173 s) foi resolvido; isso requer teste integrado no Moku Test com Backend Log e métricas da mesma sessão.
 - Sem Setup/installer; sem alteração de banco, perfil Moku Test, backup ou dado Suwayomi. Nenhuma migration foi criada e Sync V2 permanece desabilitado. Tsunagu PR #1 permanece aberta/draft, sem merge.
 
