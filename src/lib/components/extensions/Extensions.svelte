@@ -11,6 +11,7 @@
   import { matchesFilter, groupExtensions, validateUrl, type Filter, type Panel } from "#lib/components/extensions/lib/extensionHelpers.ts";
   import { libraryCountByPkg, type LibraryManga } from "#lib/components/extensions/lib/extensionLibrary.ts";
   import { loadExtensionLibrarySnapshot } from "#lib/components/extensions/lib/extensionLibrarySnapshot.ts";
+  import { shouldAutoSyncRepositories } from "#lib/components/extensions/lib/repositorySyncPolicy.ts";
   import { canonicalLang, LANG_ALL } from "#lib/core/lang.ts";
   import { normalizeGlobalSourceLanguageSettings, orderSourcesByGlobalLanguage } from "#lib/components/browse/lib/sourceParticipation.ts";
   import { sourceErrorInfo } from "#lib/core/sourceErrors.ts";
@@ -267,9 +268,7 @@
     if (refreshing) return;
     refreshing = true;
     try {
-      await tsunagu.syncRepositories();
-      await load(true);
-      if (serverTab) await resetBrowse();
+      await syncRepositoriesAndRefresh();
       const updates = installedExts.filter((e) => e.needsUpdate).length;
       addToast(updates
         ? { kind: "info", title: t("extensions.toast.refreshed"), body: t("extensions.toast.updatesAvailable", { count: updates }) }
@@ -281,6 +280,35 @@
   }
 
   let repoObjs = $state<{ id: string; indexUrl: string }[]>([]);
+  let repositoryRefreshInFlight: Promise<void> | null = null;
+
+  // The same refresh path backs automatic stale-index checks and the explicit button.
+  // A single in-flight operation prevents the two entry points from syncing twice.
+  async function syncRepositoriesAndRefresh(): Promise<void> {
+    if (repositoryRefreshInFlight) return repositoryRefreshInFlight;
+    const operation = (async () => {
+      await tsunagu.syncRepositories();
+      await load(true);
+      if (serverTab) await resetBrowse();
+    })();
+    repositoryRefreshInFlight = operation;
+    try {
+      await operation;
+    } finally {
+      if (repositoryRefreshInFlight === operation) repositoryRefreshInFlight = null;
+    }
+  }
+
+  async function maybeAutoSyncStaleRepositories(): Promise<void> {
+    try {
+      const current = await tsunagu.repositories();
+      if (!shouldAutoSyncRepositories(current)) return;
+      await syncRepositoriesAndRefresh();
+    } catch (error) {
+      // Repository freshness must never block the Extension screen from rendering.
+      console.error(error);
+    }
+  }
 
   async function loadRepos() {
     reposLoading = true;
@@ -632,6 +660,9 @@
       loadLocalManga();
       await load();
       loading = false;
+      // Check freshness only after the installed extension cards have been loaded.
+      // The lookup/sync runs in the background and never holds the screen open.
+      void maybeAutoSyncStaleRepositories();
     });
   });
 

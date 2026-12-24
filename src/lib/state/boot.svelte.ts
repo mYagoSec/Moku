@@ -183,7 +183,8 @@ function handleProbeSuccess(gen: number) {
 	tsunagu.rescanLocalMedia()
 		.then(found => { if (found.length) import('#lib/state/library.svelte.ts').then(m => m.loadLibrary(true)) })
 		.catch(() => {})
-	tsunagu.syncRepositories().catch(() => {})
+	// Repository index refresh is deferred until the Extensions screen is opened.
+	// Avoid competing with cold Library hydration and other startup database work.
 }
 
 export async function startProbe(initialDelay = 100): Promise<void> {
