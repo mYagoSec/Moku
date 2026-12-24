@@ -3082,6 +3082,28 @@ Arquivos alterados:
 - Os P0 de desempenho Moku seguem independentes e aguardam medições/diagnósticos Windows em perfil Moku Test isolado.
 
 
+
+
+## 69. Tsunagu — rollback transacional da migration 0042 de provenance (24/12/2026)
+
+### Cenário de falha tardia
+
+- O commit Tsunagu 06eef7664247392619ac2a4787d612cb326ddd38 adiciona TestRepositorySourceProvenanceMigrationRollsBackPartialDDL em repository_source_provenance_test.go.
+- A fixture abre o schema até 0041 e cria um trigger preexistente com o mesmo nome de media_source_repository_provenance_insert. A migration 0042 começa com sucesso, adiciona repository_key/repository_name e cria os primeiros índices; falha depois ao tentar criar o trigger duplicado.
+- O teste exige que a transação restaure as colunas e índices parciais, preserve o trigger que já existia, remova qualquer trigger criado depois do ponto de falha e não registre 0042 como aplicada.
+
+### Validação e limites
+
+- Push workflow 51582163439 e PR workflow 51582170956 foram iniciados no head 06eef7664247392619ac2a4787d612cb326ddd38. Na última consulta, ambos estavam em execução; não declarar sucesso antes de backend build/vet/test, cross-compile, Gradle e cleanup terminarem.
+- O teste é sintético e usa a migration 0042 real apenas em uma base temporária que chegou até 0041. Não altera migration SQL, schema do usuário ou dados existentes.
+- O teste de rollback do rebuild destrutivo, introduzido em 7fdf224fb564f65668587e58f97fc793564f02be, está incluído no mesmo head 06eef76. A validação final deve cobrir ambos.
+
+### Próximos gates
+
+- Confirmar o CI do head 06eef76 e corrigir eventuais falhas.
+- Depois, estudar o rollback da sequência composta inteira como um único script sintético reutilizando a fixture de TestRepositoryIdentityV2SyntheticSQLiteRebuild; não duplicar centenas de linhas de SQL sem necessidade. A prova atual cobre migrateRebuild e a transação 0042 em separado.
+- Permanecem bloqueados migration de produção 0043 e Sync V2 até o script composto completo ter backfill, índices únicos, triggers, contagens e foreign_key_check comprovados em fixture isolada.
+
 ## 68. Tsunagu — provar rollback de rebuild após DDL destrutivo (24/12/2026)
 
 ### Lacuna coberta
@@ -3093,7 +3115,7 @@ Arquivos alterados:
 
 - A coluna adicionada e a atualização parcial desaparecem; a tabela removida e seu conteúdo original são restaurados; a tabela criada durante a tentativa falha também desaparece.
 - O nome e os dados do repositório permanecem intactos, a migration não é registrada como aplicada e PRAGMA foreign_keys volta a 1 e legacy_alter_table a 0.
-- O teste usa SQLite sintético, sem aplicar migration de produção ou tocar em base existente. A validação CI do commit 7fdf224 ainda está em andamento; registrar o resultado somente após push e PR terminarem integralmente.
+- O teste usa SQLite sintético, sem aplicar migration de produção ou tocar em base existente. O commit 7fdf224 foi supersedido pelo head 06eef76, que agrega a prova da migration SQL 0042 e é a validação final deste bloco.
 
 ### Próximos gates
 
