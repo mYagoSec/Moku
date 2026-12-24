@@ -2777,3 +2777,42 @@ O helper temporário que havia sido criado em `titles` foi removido por duplicar
 - Em paralelo, Moku mantém os P0 independentes: leitor/seek/Chapter Picker, Biblioteca em cache frio/quente, startup/Ready, Busca/Popular, fontes/FlareSolverr/capas e round-trip de backup no Windows isolado.
 - Nenhum Setup foi gerado, nenhum perfil Moku Test foi acessado e nenhum dado original do Suwayomi foi modificado. Este bloco não demonstra melhoria de desempenho.
 
+## 59. Restore compatível com identidade composta e runtime IDs locais (24/12/2026)
+
+### Implementação no Tsunagu
+
+Commit final do bloco em `mYagoSec/Tsunagu`, branch `work/windows-desktop`:
+
+- `16428131b7243bd7473ace27c39eec6455cffe4c` — exige correspondência exata de repositório ao remapear mídia no restore composto e corrige a detecção da constraint composta.
+
+O trabalho começou em `b6c23793bdf299d54de43704b3b763181e2f024a`; a revisão subsequente corrigiu a comparação da chave composta e removeu o fallback global no esquema novo. O HEAD que deve ser validado é `16428131...`.
+
+- `extensionRestoreIdentityMode` inspeciona as constraints únicas reais de `extensions` pelo PRAGMA SQLite. Reconhece o schema legado `UNIQUE(package_name)` e o futuro schema `UNIQUE(repository_id, package_name)`; falha fechado se não reconhecer nenhum dos contratos. Também detecta a presença de `runtime_id`.
+- `restoreMissingExtensions` preserva a compatibilidade legada: o schema antigo continua conciliando por packageName global, como antes. No schema composto, a existência é verificada por `repository_id + package_name`, permitindo importar o mesmo package de repositórios diferentes sem colapsar os proprietários.
+- O remapeamento de `media.extension_id` usa a mesma regra: no schema composto, exige o repository_key exato da origem; o fallback de packageName só existe quando o banco realmente mantém a unicidade global antiga.
+- Extensões importadas recebem estado não instalado e não recebem os caminhos locais do dispositivo de origem. Se `runtime_id` existir, cada importação recebe UUID v4 novo, gerado localmente.
+- Num restore para dispositivo sem banco anterior, todos os `runtime_id` do snapshot são regenerados. Num restore sobre dispositivo existente, os runtime IDs, estado instalado e artefatos das extensões locais já presentes são preservados.
+
+### Cobertura adicionada
+
+Em `backend/internal/backup/restore_test.go`, foram adicionados fixtures SQLite sintéticos com schema composto:
+
+- Backup com o mesmo packageName em dois repositórios e dispositivo receptor com o mesmo packageName em um terceiro. O teste exige três extensões independentes, mídia ligada ao repositório correto, runtime IDs locais novos nas importadas e preservação da extensão instalada do aparelho receptor.
+- Restore em dispositivo novo exige runtime IDs diferentes dos IDs do backup, únicos entre si e estado de instalação/caminhos locais limpos.
+- Os testes antigos do schema global permanecem; nenhuma migration de produção foi registrada ou executada.
+
+### CI e estado do branch
+
+- Commit de código: `16428131b7243bd7473ace27c39eec6455cffe4c`.
+- Push Action `51516659881` e PR Action `51516666445`: backend `build / vet / test` ainda em andamento na última consulta. O job sandbox/Gradle da PR concluiu success; o sandbox do push ainda estava em andamento. **Não declarar CI integral verde** até backend, Gradle e cross-compile concluírem.
+- PR #1 continua aberta como draft, base `main`, sem merge.
+- Os dois `PROJECT_CONTEXT.md` permanecem sincronizados por este commit documental. `USER_FEEDBACK_AND_REMEDIATION_PLAN.md` do Moku não foi alterado porque este bloco não corrige regressão do cliente.
+
+### Limites e próximo gate
+
+- Esta mudança prepara o restore para o schema composto, mas o schema de produção ainda mantém `UNIQUE(package_name)`. Nenhuma migration composta foi criada/aplicada.
+- Permanecem globais: `UpsertExtension` e `UpsertSideloadedExtension` usam `ON CONFLICT(package_name)`; `extension_source_variants` ainda faz upsert/chave por `(package_name, source_id)`; `GetMediaSourceByIdentity` ainda exige unicidade global do package; triggers de 0042 ainda contêm fallbacks/contagens package-only. Esses caminhos precisam mudar juntos com SQLC, serviços e APIs.
+- Próximo bloco: fechar contrato de extensão por repository + package, variantes por repository_key + package + Source ID, leitura/relink de media_sources com provenance, triggers, GraphQL/REST e runtime_id nos arquivos/cache/locks/RPC/registry. Depois rodar a matriz sintética integrada de install/update/uninstall, archive/re-add, backup/restore e FKs.
+- Sync V2 continua desabilitado; `supportedSyncCapabilities()` permanece vazio até capture/serve/project completos e negociação bidirecional.
+- Nenhum Setup foi gerado, nenhum perfil Moku Test foi acessado e nenhum dado original do Suwayomi foi modificado. Os P0 de desempenho do Moku continuam independentes e sem alegação de melhoria neste bloco.
+
