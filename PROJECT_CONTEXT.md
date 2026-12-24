@@ -2940,7 +2940,7 @@ Arquivos alterados:
 ### CI do head de teste — estado observado em 24/12/2026
 
 - Push workflow `51554028822` e PR workflow `51554040088`, ambos no head `4fb4711765bd23e1718e394292f3dd5a4ac2efe3`.
-- Na última consulta: o Gradle da PR concluiu com sucesso; o Gradle do push e os dois jobs backend (`build / vet / test`) ainda estavam em execução, sem falhas reportadas. Não declarar esse head integralmente verde até backend, cross-compile e cleanup concluírem.
+- Estado histórico no momento do primeiro registro: Gradle da PR concluído e os demais jobs ainda em execução. O head `4fb4711` foi supersedido por correções de fixture nos commits `8728e4c` e `ff33c67`; a validação integral posterior está registrada na seção 64.
 - O CI integral do marco de runtime anterior está fechado com sucesso no push `51550619245` e na PR `51550629405`, ambos incluindo backend, sandbox, cross-compile e cleanup.
 
 ### Limites e gates seguintes
@@ -2949,3 +2949,41 @@ Arquivos alterados:
 - Nenhum trigger de produção foi substituído; nenhuma migration foi criada ou aplicada. Não usar este protótipo como autorização para migrar banco real.
 - Próximo gate: validar integralmente CI do head `4fb4711`; em seguida fechar upserts e operações de repository para a chave composta e UUID local, ampliar testes de backup/restore e lifecycle; só então preparar rebuild/migration de produção com row counts, índices, FKs, rollback e startup repetido.
 - Sync V2 permanece desabilitado até capture/serve/project e negociação bidirecional completos. Os P0 de desempenho Moku continuam independentes: seek/Chapter Picker, Biblioteca fria/quente, startup/Ready, Busca/Popular, fontes/FlareSolverr/capas e backup round-trip em perfil isolado.
+
+
+## 64. Runtime IDs, provenance dos leitores e fechamento do rebuild sintético (24/12/2026)
+
+### BrowserCookies com identidade local
+
+- Commits Tsunagu `5c25f5e931624a73f27727d138e700b2b23dd000` e `30b3eac11f0531fe0c1a7a813fc739b70cc35c0f`: foi adicionada resolução de `BrowserCookies` por runtime ID persistido UUID v4, alias local legado `ext-<rowID>` e sufixo opcional `@<sourceID>`.
+- A validação mantém fallback de compatibilidade para package name somente quando ele identifica exatamente uma extensão; nomes duplicados entre repositórios continuam rejeitados. IDs inválidos, UUID inexistente e source ID não positivo não são aceitos.
+- O teste de schema sintético cobre UUID, UUID com source suffix, aliases legados e banco antigo sem coluna `runtime_id`. O ajuste do commit `b466b112b0bae2c62799d6d1a0c7a572f8aacc57` manteve ativo o placeholder de `fmt.Sprintf` para montar o schema do fixture.
+
+### Provenance ao ler variants
+
+- Commit `4f575a79b1989a8e74ac86a29caa50ac2a1c4870`: `ListExtensionSourceVariants`, `GetExtensionSourceVariant` e `GetExtensionSourceVariantByExtensionID` agora juntam a extensão e o repositório proprietário e validam `repository_key` antes de devolver idioma/ícone/metadados.
+- Um snapshot com key estrangeira não pode ser mostrado a outra extensão. A leitura por package continua exigindo owner globalmente único. Provenance `NULL` continua disponível apenas nos caminhos de recuperação legada permitidos.
+- A exceção de uma extensão remota movida para `local:sideload` foi preservada: a linha local exata pode continuar usando variants com a key histórica quando conserva `apk_url`; sideload explícito (sem APK remoto histórico) não aceita key estrangeira.
+- O teste `TestExtensionSourceVariantReadersRespectRepositoryProvenance` cobre key estrangeira, package duplicado, legado `NULL`, package único, extensão remota movida e sideload explícito. O fixture usa somente as colunas realmente presentes no schema sintético mínimo.
+
+### Proteção dos triggers sintéticos
+
+- Commit `a766d46142729ddab4fe449f3a871afed36ceb50`: os triggers sintéticos de relink de variants conferem que o `extension_id` aponte para uma extensão cujo package e repositório correspondam à identidade declarada pela variant, antes de relinkar uma `media_source`.
+- Commit `125b90ba3ed52a1c1666b69ff4035961136c7d45`: a remoção de variant usa comparação null-safe `repository_key IS OLD.repository_key`. Uma variant sem provenance não desanexa um snapshot cuja repository key é conhecida e diferente.
+- Commit `7db9cdf3b7afc7be3d0a58b1a1702495e501c332`, corrigido pelo fixture final `ff33c67305d330060a1608f24e2245ee1f5ea636`: os testes de INSERT e UPDATE tentam usar uma variant que declara o repository A mas aponta para uma extensão existente do repository B. A fonte permanece desanexada, conserva sua key e o marcador de remoção. A fixture usa o owner real `id=11`, package `org.example.independent`; nenhuma FK foi relaxada.
+- Os testes foram ajustados em `87797c2bd2423830ee55de114ae3224cf6257d0c` para não inserir colunas inexistentes no schema mínimo, preservando o teste da exceção de extensão movida para Sideloaded.
+
+### CI integral do head atual
+
+- Head Tsunagu: `87797c2bd2423830ee55de114ae3224cf6257d0c`.
+- Push workflow `51558600355`: sucesso integral, incluindo backend `build / vet / test`, cross-compile, Gradle e cleanup.
+- PR workflow `51558608558`: sucesso integral com os mesmos jobs e cleanup.
+- A PR #1 continua aberta como draft, base `main`, sem merge.
+
+### Limites e próximos gates
+
+- Os testes de triggers continuam sendo executados em schema SQLite sintético e não substituem `0042_source_repository_provenance.sql`. Nenhuma migration de produção foi editada ou aplicada.
+- A implementação de runtime UUID já está integrada às leituras SQLC, lifecycle de instalação/atualização/remoção, chamadas ao sandbox, startup, GraphQL interno e validação BrowserCookies. Banco legado permanece com `ext-<rowID>`; o UUID só é exigido quando a coluna e o índice único existem.
+- Próximo gate estrutural: fechar o conjunto completo de caminhos de operações/repository, lifecycle, REST/GraphQL e backup/restore sobre a chave composta, executando rebuild repetido, contagens antes/depois, índice único, `PRAGMA foreign_key_check` e rollback em fixtures. Só depois avaliar uma migration real.
+- Sync V2 permanece desabilitado até capture/serve/project e negociação bidirecional completos.
+- Os P0 de desempenho Moku continuam independentes e prioritários: seek/Chapter Picker, Biblioteca fria/quente, startup/Ready, Busca/Popular, fontes/FlareSolverr/capas e backup round-trip em perfil isolado.
