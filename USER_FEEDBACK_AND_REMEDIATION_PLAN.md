@@ -1662,3 +1662,33 @@ Testes em `backend/internal/server/http_test.go` cobrem duas linhas com packageN
 A alteração não cobre arquivos antigos presentes em `SANDBOX_EXTENSIONS_DIR` cujas linhas não têm `JarPath`. Esses artefatos ainda precisam de mapeamento explícito pré-inicialização, condicionado à unicidade do package entre todas as linhas e à existência de um único arquivo físico candidato; colisões devem preservar ambos os arquivos. Não inferir pelo nome, idioma ou Source ID isolado.
 
 Nenhum perfil/banco do usuário foi acessado. Nenhuma migration SQLite, alteração do backup V3, mudança de Sync V2, Setup ou medição de performance foi feita. Esta correção não encerra os P0 de Biblioteca/leitor e não deve ser descrita como otimização de desempenho.
+
+
+## 56. Tsunagu — reconciliação segura de artefatos legados no startup (24/12/2026)
+
+### Correção implementada
+
+O backend gera um mapa temporário packageName → runtime ID apenas para uma linha de extensão instalada/habilitada, sem JarPath, e única em todo o banco. O sandbox gerenciado recebe o mapa no ambiente; uma variável herdada com o mesmo nome é filtrada. O arquivo tem permissão 0600 e é removido depois do shutdown do sandbox.
+
+No sandbox, o artefato precisa confirmar seu packageName por metadata e ser o único candidato físico. O runtime ID de destino também precisa estar livre em todos os formatos APK/JAR/JS. Duplicatas, colisões entre formatos e arquivos sem vínculo demonstrável são preservados sem renomear, sobrescrever ou apagar. O log registra duração e contagens da reconciliação.
+
+Commits no fork Tsunagu, branch `work/windows-desktop`:
+- `5584006` — mapa explícito e reconciliação.
+- `256d8db` — proteção de colisões cross-format e snapshot da listagem.
+- `ef03c46` — testes de duplicidade de package/runtime ID.
+- `8799f1c` — teste do mapa com SQLite sintético.
+
+### Validação
+
+- Teste backend com banco SQLite temporário: apenas a linha instalada/habilitada sem JarPath é mapeada; linhas com cache, desabilitadas ou não instaladas ficam de fora; arquivo determinístico e permissão 0600.
+- Testes sandbox: parser fail-closed, package/runtime duplicados, dois candidatos físicos, colisão entre APK e JS, verificação de metadata e preservação de arquivo desconhecido.
+- Tsunagu push Action `51509074151` e PR Action `51509081277`: backend build/vet/test e Gradle success em ambos; cross-compile ainda estava em andamento na última consulta. Não registrar CI integral como verde antes do término.
+- Moku Action `51507120077`: success no HEAD `cc2592a`.
+
+### Limites que continuam abertos
+
+Esta etapa não remove `UNIQUE(package_name)`, não muda a PK global de variantes, não habilita duplicatas por repositório e não integra Sync V2. A migration 0042 persiste parte da proveniência, mas não é a migration de identidade composta. Não houve migration em banco real, Setup, acesso ao Moku Test ou alteração de dados Suwayomi.
+
+### Próxima tarefa
+
+Prosseguir com a identidade composta em um bloco coordenado e testável, cobrindo schema/constraints, variantes/fontes, triggers, queries/sqlc, GraphQL por Extension ID, backup/restore, runtime e Moku UI. Antes da migration definitiva, executar a matriz em SQLite sintético com FKs, row counts, rollback, colisões, archive/re-add e restore. Em paralelo, os P0 de leitor e Biblioteca do Moku continuam pendentes de validação real no Windows.
