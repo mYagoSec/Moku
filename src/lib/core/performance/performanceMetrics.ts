@@ -709,7 +709,7 @@ function parseLocalSourceScanPerformanceEvent(line: string): LocalSourceScanPerf
 }
 
 interface GraphQLLoaderPerformanceEntry {
-  operation: "Library" | "OrphanedDownloads" | "Media" | "Chapters" | "SyncChapters";
+  operation: "Library" | "OrphanedDownloads" | "Media" | "Chapters" | "SyncChapters" | "RescanLocalMedia";
   loader: string;
   keys: number;
   status: "success" | "error";
@@ -717,7 +717,7 @@ interface GraphQLLoaderPerformanceEntry {
 }
 
 const GRAPHQL_LOADER_OPERATIONS = new Set<GraphQLLoaderPerformanceEntry["operation"]>([
-  "Library", "OrphanedDownloads", "Media", "Chapters", "SyncChapters",
+  "Library", "OrphanedDownloads", "Media", "Chapters", "SyncChapters", "RescanLocalMedia",
 ]);
 const GRAPHQL_LOADERS = new Set([
   "LibraryChapterMetricsByMedia", "TagsByMedia", "GenresByMedia", "ProgressByMedia",

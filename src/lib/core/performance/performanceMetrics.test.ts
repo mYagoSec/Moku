@@ -381,6 +381,7 @@ test("exports only allowlisted SQLite, Library and GraphQL timing fields", () =>
     "library_sql_perf status=success total_ms=12 count_ms=2 id_page_ms=1 hydrate_ms=9 total=455 selected=48 returned=48 offset=0 limit=48 sort=added_at filters=1 title=private",
     "library_sql_perf status=success total_ms=12 count_ms=2 id_page_ms=1 hydrate_ms=9 total=455 selected=48 returned=48 offset=0 limit=48 sort=private filters=1",
     "graphql_loader_perf operation=Library loader=LibraryChapterMetricsByMedia keys=455 status=success duration_ms=75",
+    "graphql_loader_perf operation=RescanLocalMedia loader=LibraryChapterMetricsByMedia keys=85 status=success duration_ms=18",
     "graphql_loader_perf operation=Library loader=privateSource keys=455 status=success duration_ms=75",
     "graphql_operation_perf operation=Library duration_ms=18000 status=success errors=0 db_open=16 db_in_use=2 db_idle=14 db_wait_count_window=1 db_wait_ms_window=800",
     "graphql_operation_perf operation=PrivateTitle duration_ms=18000 status=success errors=0 db_open=16 db_in_use=2 db_idle=14 db_wait_count_window=1 db_wait_ms_window=800",
@@ -392,7 +393,7 @@ test("exports only allowlisted SQLite, Library and GraphQL timing fields", () =>
   assert.equal(report.schemaVersion, 2);
   assert.equal(report.source, "Tsunagu backend performance timings");
   assert.equal(report.generatedAt, "2026-12-22T00:00:00.000Z");
-  assert.equal(report.eventCount, 8);
+  assert.equal(report.eventCount, 9);
   assert.deepEqual(report.sqliteTransactionEntries, [
     {
       subsystem: "mokusync", operation: "compact", status: "success",
@@ -422,6 +423,7 @@ test("exports only allowlisted SQLite, Library and GraphQL timing fields", () =>
   ]);
   assert.deepEqual(report.graphqlLoaderEntries, [
     { operation: "Library", loader: "LibraryChapterMetricsByMedia", keys: 455, status: "success", durationMs: 75 },
+    { operation: "RescanLocalMedia", loader: "LibraryChapterMetricsByMedia", keys: 85, status: "success", durationMs: 18 },
   ]);
   assert.deepEqual(report.graphqlOperationEntries, [
     {
@@ -439,6 +441,8 @@ test("exports only allowlisted SQLite, Library and GraphQL timing fields", () =>
   assert.equal(isBackendPerformanceEvent("library_sql_perf status=success total_ms=12 count_ms=2 id_page_ms=1 hydrate_ms=9 total=455 selected=48 returned=48 offset=0 limit=48 sort=added_at filters=1"), true);
   assert.equal(isBackendPerformanceEvent("sqlite_tx_perf subsystem=mokusync operation=compact status=success mutex_wait_ms=0 begin_ms=0 body_ms=1 commit_ms=0 total_ms=1"), true);
   assert.equal(isBackendPerformanceEvent("graphql_loader_perf operation=Library loader=LibraryChapterMetricsByMedia keys=12 status=success duration_ms=2"), true);
+  assert.equal(isBackendPerformanceEvent("graphql_loader_perf operation=RescanLocalMedia loader=LibraryChapterMetricsByMedia keys=12 status=success duration_ms=2"), true);
+  assert.equal(isBackendPerformanceEvent("graphql_loader_perf operation=PrivateRescan loader=LibraryChapterMetricsByMedia keys=12 status=success duration_ms=2"), false);
   assert.equal(isBackendPerformanceEvent("graphql_operation_perf operation=Library duration_ms=2 status=success errors=0 db_open=1 db_in_use=0 db_idle=1 db_wait_count_window=0 db_wait_ms_window=0"), true);
 });
 
