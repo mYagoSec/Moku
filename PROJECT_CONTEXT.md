@@ -3373,3 +3373,28 @@ Depois do CI do SHA final terminar verde, agrupar a validação manual no Moku T
 ### Próxima validação
 
 Depois do CI do SHA final ficar verde, fazer uma única rodada agregada no perfil Moku Test: boot frio com a biblioteca, primeira Library, revarredura local, Extensões, Busca/Popular, variantes/idiomas, detalhes/capítulos/páginas, downloads/streams e ciclo de instalar/atualizar/remover. Exportar Backend Log e Performance JSON da mesma sessão. Comparar Library SQL, campos GraphQL, DataLoaders, RescanLocalMedia, local_source_scan_perf, SQLite transactions e consumo/tempo de boot. Só então decidir se o scanner local deve ser adiado, particionado ou mantido no boot.
+## 78. Tsunagu — fases da revarredura local e evitar UPDATEs sem alteração (24/12/2026)
+
+### Instrumentação por fase
+
+- O profiling inicial registrava a duração total de `RescanLocalMedia`, contagens de títulos/entradas e operações GraphQL/DataLoader, mas não separava custo de ingestão, cálculo de stamp, escrita de capítulos e prune.
+- Tsunagu commit `5a5c2b481ddbf333ee2cdb086eb5259bcccc75ea` acrescentou `ingest_ms`, `prune_ms`, `title_stamp_ms`, `chapter_ingest_ms`, `tx_begin_ms`, `tx_body_ms` e `tx_commit_ms` ao evento agregado `local_source_scan_perf`. Os tempos de `titleStamp`, capítulo e transação são subfases de `ingest_ms`; não devem ser somados com a fase pai. `tx_body_ms` mede a função de ingestão dentro da transação (pode incluir leitura de arquivo/arquivo compactado, além de SQL).
+- `Result` mantém esses tempos como campos internos `json:"-"`; não altera o contrato GraphQL nem os dados persistidos. O log continua agregado por execução, não por capítulo.
+- Moku commit `d2d2ccef7031ea8dc987922c8791ea1810ba0603` estendeu o parser/exportador com as fases e mantém compatibilidade com registros antigos sem os novos campos. Action #808 (51678505079) concluiu success em frontend checks, testes e build estático.
+
+### Evitar escritas sem alteração
+
+- A revarredura consultava cada mídia local e sempre executava `UpdateLocalMedia`, mesmo quando o título e o caminho efetivo da capa eram iguais. A query só altera `title` e `cover_local_path`; `cover_arg` nulo preserva a capa existente via `COALESCE`.
+- Tsunagu commit `11618fbaef1b1049866c07756cecf515117936b8` compara os valores já retornados por `GetLocalMediaByExternalID` e retorna a linha atual sem `UPDATE` quando nada mudou. Se a capa foi removida, `cover_arg` inválido preserva a semântica anterior; se uma capa nova/substituta aparece, a escrita continua.
+- `TestScanSkipsUnchangedMediaWritesAndPersistsCoverChanges` cria um banco temporário e um trigger de auditoria exclusivo da fixture: a segunda varredura precisa gerar zero updates; trocar `cover.jpg` por `cover.png` precisa gerar exatamente um update, mesmo com stamp de capítulo inalterado. Nenhuma migration ou alteração em banco real.
+
+### CI e limites
+
+- Tsunagu #1265 push (51678500418) e #1266 PR (51678505507), SHA `5a5c2b481ddbf333ee2cdb086eb5259bcccc75ea`: success integral, backend build/vet/test, cross-compile e Gradle.
+- Moku #808 (51678505079), SHA `d2d2ccef7031ea8dc987922c8791ea1810ba0603`: success.
+- Tsunagu #1267 push (51679791132) e #1268 PR (51679795716), SHA `11618fbaef1b1049866c07756cecf515117936b8`: no momento deste registro, backend build/vet/test já estava success, Gradle success e cross-compile ainda em execução. Não declarar o SHA final validado até as duas Actions concluírem.
+- Sem Setup/instalador, sem mudança de schema/migration, sem alteração de perfil Moku Test, banco do usuário, backup ou dados do Suwayomi. PR #1 continua aberta/draft, sem merge.
+
+### Próxima validação
+
+Após CI integralmente verde, a próxima sessão agregada no Moku Test deve incluir boot frio, primeira Library e RescanLocalMedia. Comparar `ingest_ms`, `prune_ms`, `title_stamp_ms`, `chapter_ingest_ms`, tempos de transação e quantidade de títulos inalterados; verificar se a redução de writes aparece na duração/contensão. Exportar Backend Log e Performance JSON da mesma sessão. Não adiar ou particionar a varredura antes desses dados.

@@ -1931,3 +1931,12 @@ Quando o CI do SHA final ficar verde, combinar uma única rodada no Moku Test co
 - Tsunagu #1263 (51675202101, push) e #1264 (51675209556, PR) no SHA 6cff0b5: success em backend build/vet/test, cross-compile e sandbox Gradle.
 - Sem Setup; sem perfil, banco, backup ou dados Suwayomi alterados; PR #1 aberta/draft, sem merge.
 - Próxima rodada agrupada: boot frio, Biblioteca, RescanLocalMedia, extensões e leitura, exportando Backend Log + Performance JSON da mesma sessão. Não adiar ou desativar scanner antes de medir.
+## 66. Revarredura local — fases mensuradas e eliminação de UPDATE redundante (24/12/2026)
+
+- Tsunagu `5a5c2b4` separou a duração da varredura em ingestão, prune, cálculo de stamp, ingestão de capítulos e fases begin/body/commit das transações. As subfases estão aninhadas em `ingest_ms`; não somar os pais e filhos. `tx_body_ms` inclui o callback completo, inclusive leitura de arquivos/arquivos compactados quando aplicável.
+- Moku `d2d2cce` estendeu `localSourceScanEntries` para exportar os tempos e continua aceitando logs antigos sem os campos novos. Moku #808 success.
+- Tsunagu `11618fba` evita `UpdateLocalMedia` quando título e caminho efetivo da capa não mudaram; preserva `COALESCE` quando não existe capa e atualiza corretamente quando surge uma capa substituta.
+- Teste com DB temporário e trigger de auditoria comprova 0 updates numa revarredura inalterada e exatamente 1 update quando a capa muda, mesmo com stamp de capítulos inalterado.
+- Tsunagu #1265/#1266 no SHA `5a5c2b4`: success integral. Moku #808: success. Tsunagu #1267 (51679791132, push) e #1268 (51679795716, PR) no SHA `11618fba` ainda estavam em cross-compile no momento do registro; backend build/vet/test e Gradle já estavam verdes. Não contar como validação final antes do success dos dois workflows.
+- Sem Setup; sem alterações em bancos, perfis, backup ou dados do Suwayomi. PR #1 aberta/draft, sem merge.
+- Próximo passo após CI: uma rodada integrada no Moku Test com boot frio, Library e RescanLocalMedia; comparar os tempos por fase e contenção SQLite antes de qualquer alteração no agendamento do scanner.
