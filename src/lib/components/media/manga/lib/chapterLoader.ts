@@ -3,7 +3,7 @@ import { seriesState }                          from "#lib/state/series.svelte.t
 import { baseUrl }                                             from "#lib/server-adapters/tsunagu/gql.ts";
 import { fetchPages, buildPageGroups }                          from "./pageLoader";
 import { cancelQueuedFetches, revokeBlobUrl, preloadBlobUrls } from "#lib/core/cache/imageCache.ts";
-import { clearPageCache, measureAspect, isDegenerateAspect, cancelMeasureQueue } from "#lib/core/cache/pageCache.ts";
+import { clearResolvedUrlCache, clearPageCache, measureAspect, isDegenerateAspect, cancelMeasureQueue } from "#lib/core/cache/pageCache.ts";
 import { clearPdfChapterCache }                                from "#lib/core/cache/pdfPageUrl.ts";
 import { t }                                                   from "#lib/i18n/index.svelte.ts";
 
