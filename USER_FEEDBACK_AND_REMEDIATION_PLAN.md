@@ -1749,3 +1749,28 @@ A auditoria confirmou que o codec correto já reside em `backend/internal/mokusy
 ### Próxima tarefa
 
 Implementar e testar o restore compatível com a identidade composta em SQLite sintético: mapear extensões por repository_key + packageName quando disponível, preservar fallback legado somente quando inequívoco, e decidir/regenerar runtime_id local sem importar estado mutável de extensão de outro dispositivo. Em seguida fechar queries/upserts/triggers package-only e só depois integrar capture/serve/project V2. Não criar migration de produção nem habilitar capability antes desses gates.
+
+
+## 59. Leitor — preservar o cache LRU em navegação entre capítulos (24/12/2026)
+
+### Problema confirmado
+
+`loadChapter` chamava `clearResolvedUrlCache()` em toda troca de capítulo. Isso revogava globalmente URLs de imagem já resolvidas, inclusive páginas de outros capítulos que continuavam dentro do cache LRU. O cache de blobs já é limitado a 48 entradas e o de URLs resolvidas a 96; portanto, a limpeza total não era necessária para impor um teto de memória. Além disso, `revokeBlobUrl` removia o blob sem notificar o mapa de URLs resolvidas, cuja invalidação dependia até então do caminho de expulsão LRU ou de uma limpeza manual.
+
+### Correção implementada
+
+- Moku commits `d194fb3dbfcfd265394ba2f1fc2219ef5eac5f37` e `51825b6fde055109f7591c384467122a0624ca10` retiram a invalidação global de `loadChapter`.
+- A navegação revoga seletivamente as páginas do capítulo atual e os prefetches que deixaram de ser adjacentes. URLs de outras páginas podem continuar no LRU limitado.
+- `revokeBlobUrl` emite evento de invalidação tanto em revogação explícita quanto em expulsão por LRU, mantendo o mapa derivado consistente. `teardownReader` conserva a limpeza integral ao fechar o leitor.
+- Novo `blobCacheEvents.ts` com dois testes unitários para notificação de todos os consumidores e remoção de inscrição.
+
+### CI e limites
+
+- Action Moku push `51566870382`, HEAD `51825b6`: **success** em Svelte/TypeScript, traduções, unit tests e build estático de produção.
+- O primeiro commit recebeu um ajuste imediato para manter importada a limpeza usada por `teardownReader`; a Action do HEAD corrigido é a validação válida.
+- Nenhum benchmark Windows foi executado; não declarar aceleração medida. Não houve Setup, migration, alteração de dados ou acesso ao perfil normal/Suwayomi.
+- O aceite manual continua pendente: repetir navegação entre capítulos, medir primeiro frame/página útil em cache frio e quente, conferir PDF/Long Strip, retry e descarte final de blobs.
+
+### Próximo passo
+
+Validar no Moku Test isolado antes de agrupar com os demais P0 do Test #18. Não gerar Setup por esta correção isolada. Continuar prioritariamente seek/Chapter Picker, Biblioteca, startup/Ready, Busca/Popular, FlareSolverr/capas e backup round-trip; no Tsunagu, manter a migration composta restrita a fixtures até todos os caminhos e gates documentados estarem fechados.

@@ -2987,3 +2987,27 @@ Arquivos alterados:
 - Próximo gate estrutural: fechar o conjunto completo de caminhos de operações/repository, lifecycle, REST/GraphQL e backup/restore sobre a chave composta, executando rebuild repetido, contagens antes/depois, índice único, `PRAGMA foreign_key_check` e rollback em fixtures. Só depois avaliar uma migration real.
 - Sync V2 permanece desabilitado até capture/serve/project e negociação bidirecional completos.
 - Os P0 de desempenho Moku continuam independentes e prioritários: seek/Chapter Picker, Biblioteca fria/quente, startup/Ready, Busca/Popular, fontes/FlareSolverr/capas e backup round-trip em perfil isolado.
+
+
+## 65. Moku — preservar cache LRU do leitor entre capítulos (24/12/2026)
+
+### Diagnóstico e alteração
+
+- A auditoria encontrou uma limpeza global de `resolvedUrlCache` em toda chamada de `loadChapter`, apesar de o cache de blobs já ter limite LRU de 48 entradas e o cache de URLs resolvidas ter limite de 96. Isso descartava também URLs de páginas de outros capítulos que ainda poderiam ser reaproveitadas.
+- Os commits Moku `d194fb3dbfcfd265394ba2f1fc2219ef5eac5f37` e `51825b6fde055109f7591c384467122a0624ca10` retiram a limpeza global da navegação normal. A limpeza integral continua no encerramento do leitor; a troca de capítulo revoga somente páginas do capítulo de saída e prefetches descartados.
+- `imageCache.revokeBlobUrl` agora emite o mesmo evento de invalidação usado pelo LRU quando uma URL é removida explicitamente. Assim, o mapa derivado de URLs resolvidas não conserva uma referência a um blob já revogado.
+- O barramento de eventos ficou isolado em `blobCacheEvents.ts`, com testes de notificação a múltiplos consumidores e cancelamento de inscrição. Os limites de cache não foram aumentados.
+
+### Validação e limites
+
+- GitHub Actions Moku push `51566870382`, no HEAD `51825b6fde055109f7591c384467122a0624ca10`: **success** em diagnóstico Svelte/TypeScript, traduções, suíte unitária e build estático de produção.
+- O workflow intermediário do primeiro commit foi cancelado pelo push corretivo; a validação verde é a do HEAD final, não a do commit intermediário.
+- Não foi executado benchmark Windows nem medição fria/quente. Tratar a mudança como redução de invalidação desnecessária, não como ganho percentual já comprovado.
+- Nenhum Setup/instalador foi gerado. Nenhum perfil, banco do usuário, dado do Suwayomi ou repositório original foi acessado/modificado.
+
+### Próxima validação
+
+- No perfil isolado do Moku Test, navegar A → B → A e repetir a troca, observando tempo até a primeira página útil e se páginas previamente carregadas são reaproveitadas.
+- Cobrir `useBlob` ligado/desligado, PDF, Long Strip, retry de página e encerramento/reabertura do leitor. Confirmar que nenhum blob revogado é reutilizado e que o LRU permanece limitado.
+- Manter pendentes os demais P0: regressões manuais do seek/Chapter Picker, Biblioteca fria/quente, startup/Ready, Busca/Popular, fontes/FlareSolverr/capas e backup round-trip.
+- Não gerar build de teste/Setup somente por esta mudança; agrupar a validação manual com o próximo conjunto funcional substancial.
