@@ -1719,3 +1719,33 @@ O resultado esperado é somente `reader.legacy → ext-42`, com sidecar dentro d
 A reconciliação está concluída apenas para o cenário demonstrável e único. Packages repetidos, múltiplos arquivos físicos, colisões de qualquer formato e arquivos sem mapeamento permanecem intactos. A migration composta continua pendente; este trabalho não altera `UNIQUE(package_name)`, a chave global das variantes ou o protocolo Sync V2.
 
 O próximo bloco é revisar o protótipo de rebuild sintético e fechar suas lacunas de índices de `media_sources` com `legacy_source_id` nulo, triggers legados de relink, compatibilidade de `sync_key`/aliases V1, restore e uma chave V2 separada. Só depois disso deve ser criada a migration de produção.
+
+
+## 58. Tsunagu — fechar ambiguidades de source identity no rebuild sintético (24/12/2026)
+
+### Testes adicionados
+
+No arquivo `backend/internal/db/repository_identity_v2_migration_test.go`, exclusivamente em SQLite temporário:
+- índice sintético de `media_sources` inclui `COALESCE(legacy_source_id, 0)`, impedindo duplicata com Source ID nulo dentro do mesmo repositório;
+- a mesma identidade sem Source ID pode existir em repositórios A/B diferentes, e uma linha com outro Source ID não colide;
+- atualização de disponibilidade de variante e reinstalação não podem atribuir owner a fontes cujo Source ID é desconhecido/diferente;
+- a trigger antiga `title_sources_relink`, que fazia relink apenas por packageName, é removida no protótipo; a regressão prova que a reinstalação em A não captura uma fonte de B ou uma fonte sem Source ID;
+- `media.sync_key` e `media_sync_aliases` V1 são comparados exatamente antes/depois do rebuild.
+
+### Codec V2 existente
+
+A auditoria confirmou que o codec correto já reside em `backend/internal/mokusync/key_v2.go` e `source_identity_v2.go`, com validação, serialização/decodificação canônica, source identity e chapter identity. Um helper duplicado temporário em `titles` foi removido; não manter dois formatos. `supportedSyncCapabilities()` continua vazio e V2 continua sem integração capture/serve/project.
+
+### Commits e CI
+
+- `44617dff` — fixture de Source ID nulo e Sync V1.
+- `6bf27cb` — V1 com bytes exatos.
+- `5d47b03` — bloqueia a relink ampla de package durante a reinstalação.
+- HEAD do Tsunagu: `5d47b03cd1ae07913e4fe530ea042b9ac08f2000`.
+- Push Action `51512561587`: backend em andamento; Gradle passou.
+- PR Action `51512566810`: sandbox/Gradle success; backend em andamento. Não declarar CI integral verde antes do backend e cross-compiles.
+- PR #1 segue draft, aberta, sem merge.
+
+### Próxima tarefa
+
+Implementar e testar o restore compatível com a identidade composta em SQLite sintético: mapear extensões por repository_key + packageName quando disponível, preservar fallback legado somente quando inequívoco, e decidir/regenerar runtime_id local sem importar estado mutável de extensão de outro dispositivo. Em seguida fechar queries/upserts/triggers package-only e só depois integrar capture/serve/project V2. Não criar migration de produção nem habilitar capability antes desses gates.
