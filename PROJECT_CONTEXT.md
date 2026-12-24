@@ -3147,3 +3147,33 @@ Arquivos alterados:
 - Depois, avaliar colisão dos índices parciais somente se houver estado legado válido que consiga produzi-la; não construir fixture impossível sob as constraints antigas.
 - Migration de produção 0043 e Sync V2 permanecem bloqueados até todas as invariantes estarem verificadas.
 
+
+
+## 71. Tsunagu — verificar preservação de dados no caminho de sucesso do rebuild composto (24/12/2026)
+
+### Cobertura adicional
+
+- O commit Tsunagu `890ea0bfa0650b23f86590e424822451aac018e2` amplia o teste `TestRepositoryIdentityV2SyntheticSQLiteRebuild`.
+- Antes, o caminho de sucesso verificava contagens de linhas, identidade de repositório, runtime IDs, chaves Sync V1, procedência e comportamento de relink. Isso não comprovava diretamente que alguns valores importantes das tabelas dependentes continuavam intactos.
+- Foram adicionadas asserções de preservação para o título e external ID da mídia; source link e external ID do capítulo; progresso e estado de conclusão da leitura; chapter ID e status do download; nome da pasta e vínculo media-folder; e base URL da variante de extensão.
+- Essa camada complementa, sem substituir, o teste de rollback que já verifica valores concretos de repositório, extensão instalada, source owner e capítulo após uma falha tardia.
+
+### Segurança e escopo
+
+- A alteração é exclusivamente de teste e usa a mesma base SQLite temporária iniciada na migration 0040.
+- Nenhuma migration de produção foi criada/aplicada; nenhuma base real, backup, instalação Moku Test ou dado Suwayomi foi aberto ou modificado.
+- Nenhum arquivo do upstream ou branch `main` foi alterado. O trabalho segue apenas em `mYagoSec/Tsunagu:work/windows-desktop`.
+
+### Validação
+
+- O CI do head anterior `799e4c8928d7c03f3f570276258858bb78b96196` foi confirmado integralmente verde depois do registro dos checkpoints 68–70: push `51584682594` e PR `51584692656`, ambos com backend build/vet/test, cross-compile e Gradle/sandbox concluídos com sucesso.
+- A Action documental do Tsunagu PR, `51584998770`, e a Action documental do Moku, `51584965904`, também concluíram com sucesso.
+- Para o novo teste `890ea0bfa0650b23f86590e424822451aac018e2`, push workflow `51640065214` e PR workflow `51640073261` foram iniciados. Ambos estavam em execução na última consulta; não registrar esta nova camada como aprovada até os dois terminarem.
+
+### Próximos gates
+
+- Aguardar o resultado integral dos workflows `51640065214` e `51640073261`; investigar qualquer falha antes de ampliar o rebuild.
+- Depois, continuar a matriz de índices/constraints apenas com cenários que possam ocorrer sob o schema legado real. Não inventar colisões impossíveis sob as constraints antigas.
+- Migration de produção 0043 e Sync V2 permanecem bloqueados até que os caminhos de identidade, backfill, índices únicos, triggers, rollback, archive/re-add, restore e foreign-key checks estejam demonstrados.
+- Os P0 do Moku — seek/Chapter Picker e medições de Biblioteca/leitor no Windows — continuam aguardando diagnóstico e validação no perfil Moku Test isolado. Este bloco não altera o frontend Moku nem gera Setup.
+
