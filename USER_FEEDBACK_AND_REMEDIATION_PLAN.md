@@ -1826,3 +1826,30 @@ Validar no Moku Test isolado antes de agrupar com os demais P0 do Test #18. Não
 ### Próximo passo
 
 Validar a troca A → B → A e a recarga de uma página com request antigo ainda em voo no perfil isolado Moku Test, incluindo PDF, Long Strip, retry e teardown. Agrupar com os demais P0 antes de qualquer Setup.
+
+
+## 62. Leitor — escopar a captura do click nativo do seek e expirar guardas abandonadas (24/12/2026)
+
+### Problema
+
+A supressão do click duplicado ficava armada em `window` até receber um click de ponteiro. Se o browser não emitisse esse evento após um arraste, um click posterior e independente poderia ser consumido pela guarda antiga.
+
+### Correção
+
+- Moku commits `cfe42ab`, `e1cfdd3` e `9918c3a`.
+- Listener de captura limitado ao container atual dos controles de progresso (horizontal/vertical), em vez de interceptar indiscriminadamente o próximo click global.
+- Click fora do container limpa a guarda e segue normalmente; novo gesto de ponteiro substitui captura anterior.
+- Watchdog de 250 ms remove listener e estado caso não haja click nativo.
+- `consumeSeekRootClick` centraliza a regra e possui testes para click fora, click gerado dentro do trilho e ativação por teclado.
+- A análise estática do primeiro candidato encontrou uma importação de helper ainda usada pelo click de segmento. Corrigida em `9918c3a` antes do CI final.
+
+### CI e limites
+
+- Moku Action #800 (`51644670061`): falha intermediária em Svelte/TypeScript por importação ausente; não prosseguir com esse SHA.
+- Moku Action #801 (`51644827641`) no HEAD `9918c3ad9ce1413354f00f326c6529e03ddebc04`: **success** integral — diagnósticos, traduções, testes e build.
+- A alteração protege o ciclo de vida da supressão de click; não altera o destino do seek e não prova que os saltos relatados no Test #28 foram resolvidos.
+- Sem benchmark ou validação manual Windows, sem Setup e sem mudança em dados do usuário.
+
+### Próxima validação
+
+Testar em uma única rodada agregada no perfil Moku Test: arraste com release dentro e fora da barra, click rápido em controles próximos, ativação por teclado, cancelamento e troca de capítulo durante gesto; repetir barra horizontal/vertical e Single/Double/Long Strip. Preservar os casos antigos de seek 20/33, perto de 28, 34/46 e Chapter Picker 13/36. Recolher JSON de Performance e Backend Log da mesma sessão, caso necessário; não solicitar testes por commit.

@@ -3247,3 +3247,39 @@ Arquivos alterados:
 1. Agrupar a validação manual do Moku Test: navegação A → B → A, troca fria/quente, recarga de uma página com request anterior ainda ativo, PDF, Long Strip, retry e teardown.
 2. Retomar o seek/Chapter Picker e as medições frias/quentes de Biblioteca e startup com a captura Windows já pendente; não adivinhar o mapeamento do seek sem evidência.
 3. No Tsunagu, continuar a auditoria de estados legados que possam realmente existir sob as constraints antigas. Não criar/aplicar migration de produção 0043 nem habilitar Sync V2 antes de fechar todos os gates de preservação, índices, triggers, rollback e restore.
+
+
+## 74. Moku — limitar a captura do click nativo do seek e limpar estados abandonados (24/12/2026)
+
+### Fragilidade confirmada
+
+- `ReaderProgressBar.svelte` armava um listener global `window.click` após `pointerup` para suprimir o click nativo que pode ser emitido no ancestral comum entre segmentos do trilho.
+- O listener só era removido quando um click de ponteiro chegava. Se uma sequência de arraste terminasse sem produzir esse click, a guarda permanecia pendente e poderia consumir um clique posterior e independente em outro controle.
+
+### Correção implementada
+
+- Moku commits `cfe42ab5314c1747b1508ab22af8a0b3210aee77`, `e1cfdd3ff74b56610b295db4845c977fcfefe318` e `9918c3ad9ce1413354f00f326c6529e03ddebc04`.
+- A captura é limitada ao container atual dos controles de progresso, seja a barra horizontal ou vertical. Um click fora desse container limpa o estado pendente sem cancelar a ação independente.
+- Um watchdog de **250 ms** remove listener/estado caso o navegador não emita o click esperado. Um novo gesto de ponteiro também desarma qualquer captura anterior antes de iniciar.
+- O helper puro `consumeSeekRootClick` implementa a regra de escopo e é usado pela UI. Três testes cobrem click fora do container, click nativo dentro do container e preservação de ativação por teclado.
+- A importação de `consumePointerGeneratedClick`, ainda usada no click individual de cada segmento, foi restaurada no commit `9918c3a` após a análise estática detectar sua ausência.
+
+### CI e limites
+
+- Moku Action #800 (`51644670061`), no commit intermediário `e1cfdd3`, falhou apenas no diagnóstico Svelte/TypeScript por falta dessa importação. Os demais passos foram pulados; não é validação do código final.
+- Moku Action #801 (`51644827641`), no HEAD `9918c3ad9ce1413354f00f326c6529e03ddebc04`: **success integral** em Svelte/TypeScript, traduções, testes unitários e build de produção.
+- A mudança não altera o cálculo de slot, o mapeamento Single/Double/Long Strip, a lista de capítulos, as URLs ou os dados do leitor. Não declara resolvidos os saltos de seek relatados no Test #28; é uma correção do ciclo de vida da supressão do click duplicado.
+- Nenhum benchmark ou teste visual Windows foi executado. Nenhum Setup foi criado e nenhum perfil/banco ou dado Suwayomi foi acessado/modificado.
+
+### Estado dos dois projetos
+
+- Tsunagu docs push Action #1230 (`51643362058`), HEAD `4d3750f454390ff9e48c8e0edc8fb4726f40f4c1`: **success integral** em backend build/vet/test, cross-compile e sandbox/Gradle.
+- Tsunagu não recebeu alteração funcional neste bloco. A migration de identidade composta continua apenas em fixtures SQLite temporárias; Sync V2 segue desabilitado.
+- Tsunagu PR #1 permanece aberta, draft, base `main`, head `work/windows-desktop`, sem merge.
+- No compare verificado após os commits funcionais: Moku está 947 commits à frente / 0 atrás de `main`; Tsunagu 968 à frente / 0 atrás. Nenhum `main`, upstream ou branch original foi alterado.
+
+### Próximo passo
+
+- Agrupar o teste manual do Moku Test isolado: seek nos casos históricos, clique/arraste no trilho horizontal e vertical, liberação dentro/fora do trilho, clique rápido em controles vizinhos, teclado e troca de capítulo durante o gesto. Repetir Single, Double e Long Strip.
+- Capturar Session Performance JSON e Backend Log da mesma sessão somente nessa rodada integrada. Não gerar Setup por esta correção isolada.
+- Continuar os P0 de Biblioteca fria/quente, startup/Ready, Busca/Popular, fontes/FlareSolverr/capas e backup round-trip. No Tsunagu, manter migration 0043/Sync V2 bloqueados até todos os gates de identidade e preservação estarem fechados.
