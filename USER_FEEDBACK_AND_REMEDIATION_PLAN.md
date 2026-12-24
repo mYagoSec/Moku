@@ -1879,3 +1879,33 @@ O `handleProbeSuccess()` executava `tsunagu.syncRepositories()` em toda conexão
 ### Próxima validação
 
 Na próxima rodada agregada do Moku Test, comparar Biblioteca fria/quente e startup/Ready com Backend Log + métricas de Performance/GraphQL da mesma sessão. Não solicitar uma rodada manual apenas para este commit isolado.
+
+
+## 64. Inicialização / extensões — substituir o preload global por carga na primeira utilização (24/12/2026)
+
+### Problema observado e decisão
+
+O backend Tsunagu fazia preload de todas as extensões instaladas depois de registrar o GraphQL. Na sessão anterior havia 76 extensões e a recarga em segundo plano passava de um minuto. O sandbox Kotlin já indexava os arquivos e tinha carga preguiçosa no ExtensionRegistry.acquire(), portanto o lote global do backend fazia trabalho antecipado desnecessário. O objetivo foi remover esse preload sem quebrar fontes, idiomas, instalação manual, sideload ou Moku Sync.
+
+### Correção implementada
+
+- Tsunagu commits 4160c127, adcec4f9, 8c4c99b e 7c12a2b; a implementação está centrada em sandbox.Client, com um cache limitado à vida da conexão/JVM.
+- Busca, Popular, Latest, filtros, preferências, detalhes, capítulos, páginas, texto, episódios, streams e imagens passam pelo mesmo preparo de extensão. A primeira chamada resolve a instalação pelo ID local e carrega apenas o JAR necessário.
+- singleflight e mutex por runtime ID canônico fazem chamadas por idiomas, variantes e aliases legados compartilharem a mesma carga. O caminho do JAR é revalidado depois do bloqueio para impedir que uma atualização concorrente instale um artefato obsoleto.
+- Instalação e atualização explícitas continuam carregando e persistindo variantes; a atualização usa o bloqueio exclusivo interno de installAndUse, sem abrir janela entre unload e reload. Unload limpa o cache de aliases.
+- Resposta gRPC com erro ou lista vazia/sem SourceID válido não é cacheada como sucesso; a próxima utilização pode tentar novamente.
+- As variantes descobertas são persistidas e Moku Sync é notificado, incluindo o caso em que a carga ocorre antes de mokusync.Open().
+- Extensões sideload sem JarPath externo continuam com o carregamento preguiçoso de pendingFiles no sandbox. InstalledExtensions não provoca carga implícita em lote.
+- Removidos os helpers de preload e o mapa antigo de tentativas do resolver; mantido logStartupExtensionPerf, pois ele também mede outras etapas da inicialização.
+
+### Testes, CI e limites
+
+- Cobertura adicionada para idiomas concorrentes, aliases legados/runtime canônico, retry após falha gRPC, retry após resposta vazia, carga explícita, unload/invalidação e validação de SourceID.
+- Kotlin já tem cobertura de ciclo de vida do registro e carga lazy; o CI de sandbox continua sendo executado junto com backend.
+- Actions #1251 (51669610504) e #1252 (51669616932) no SHA 7c12a2b estavam em andamento no momento deste registro. Não contar resultados de revisões intermediárias; os problemas encontrados nelas foram corrigidos nos commits subsequentes.
+- Não houve teste manual ou benchmark no Windows. Não marcar a latência do preload como resolvida nem atribuir a esta mudança a resolução do cold load de Biblioteca (~173 s histórico) sem uma nova sessão medida no Moku Test.
+- Sem Setup; nenhum banco/perfil/backup/Suwayomi modificado; sem migration 0043 e Sync V2 segue desabilitado.
+
+### Próxima validação
+
+Quando o CI do SHA final ficar verde, combinar uma única rodada no Moku Test com boot frio, Biblioteca, Extensões, Busca/Popular, seleção de idiomas, detalhes/capítulos/páginas, downloads/streams e ciclo de instalação/atualização/remoção. Guardar Performance JSON e Backend Log da mesma sessão para medir boot e primeira utilização de cada fonte.

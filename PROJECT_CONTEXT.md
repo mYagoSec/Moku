@@ -3311,3 +3311,37 @@ Arquivos alterados:
 ### Próximo passo
 
 Repetir o diagnóstico integrado da Biblioteca fria e quente sem a sincronização de repositórios concorrendo com o boot; usar os novos perfis GraphQL para localizar o custo real de cada campo/resolver. Manter o trabalho de recarga das extensões instaladas separado até haver medição que justifique alterar seu ciclo de vida.
+
+
+## 76. Tsunagu — carregar extensões instaladas somente na primeira utilização (24/12/2026)
+
+### Evidência e decisão
+
+- O backend iniciava um preload em lote de todas as extensões instaladas depois de registrar o GraphQL. A sessão diagnóstica anterior tinha 76 extensões e registrava mais de um minuto de recarga em segundo plano; esse trabalho concorria com o uso normal do sandbox e elevava consumo de CPU/memória após o boot.
+- O sandbox Kotlin já indexava os artefatos em pendingFiles e carregava fontes sob demanda no ExtensionRegistry.acquire(). O custo adicional vinha do backend enviar LoadExtensions para todas as linhas instaladas sem esperar uma chamada real de fonte.
+- O desenho agora é sob demanda por extensão: o boot não lista nem dispara recarga em lote; o catálogo de InstalledExtensions volta a ser uma leitura do banco e dos metadados persistidos, sem acionar o sandbox.
+
+### Implementação
+
+- Tsunagu commits principais: 4160c127 (primeira carga sob demanda), adcec4f9 (serialização pelo runtime ID canônico), 8c4c99b (restauração dos helpers ainda usados fora do preload) e 7c12a2b (expectativas finais dos testes).
+- Cada instância de sandbox.Client mantém seu próprio cache de extensões carregadas; esse cache nasce vazio em uma nova conexão/JVM, portanto um restart não confunde estado antigo com fontes carregadas no processo novo.
+- A primeira RPC que precisa de uma extensão resolve o ID local pelo runtime ID; chamadas antigas por nome de pacote usam fallback estrito que só aceita uma correspondência única. Não há escolha heurística quando o pacote pertence a várias instalações.
+- A extensão e o sourceId são tratados separadamente: idiomas/variantes compartilham a carga do mesmo runtime ID-base e a chamada final preserva o sufixo da variante.
+- Para extensões de repositório, o resolver encontra o JarPath no cache e o sandbox instala/carrega esse artefato na pasta persistente do runtime. Para sideloads sem JarPath externo, o sandbox continua usando seu índice pendingFiles e a carga Kotlin já existente.
+- singleflight compartilha a primeira carga; um mutex por runtime ID canônico também serializa nomes legados concorrentes, LoadExtensions explícito e UnloadExtension. Depois de obter esse bloqueio, o caminho do JAR é resolvido novamente para não instalar um caminho antigo que ficou obsoleto enquanto aguardava.
+- Atualização usa o LoadExtensions explícito, cujo installAndUse substitui o artefato sob o bloqueio exclusivo já existente no registro Kotlin; removido o intervalo separado de unload/reload. Instalação explícita continua registrando o resultado no cache; unload invalida aliases relacionados.
+- Erros gRPC e respostas sem nenhuma variante válida (sourceId > 0) não são memorizados como sucesso. A próxima chamada pode repetir a carga. Isso cobre a resposta vazia que o serviço Kotlin pode retornar quando uma extensão falha individualmente.
+- Após a primeira carga bem-sucedida, todas as variantes são persistidas com PersistExtensionVariants; Moku Sync recebe ExtensionsChanged(). Uma flag protegida por mutex preserva a notificação caso a primeira extensão seja carregada antes de mokusync.Open() terminar.
+- Removidos o helper de recarga em lote no servidor e o antigo mapa de tentativas do resolver. Preservado o helper de métricas gerais de inicialização, ainda usado para outras etapas do boot.
+
+### Testes e validação
+
+- Novos testes do cliente cobrem: carga única para idiomas concorrentes; aliases legados e runtime ID canônico concorrentes; retry após erro gRPC; retry após resposta gRPC vazia; cache após instalação explícita; invalidação e recarga após unload; e a validade do SourceID retornado.
+- O registro Kotlin continua coberto por seus testes de ciclo de vida, que verificam carga preguiçosa, isolamento por runtime ID, atualização e unload sem compartilhar classloaders entre instalações.
+- GitHub Actions #1251 (51669610504, push) e #1252 (51669616932, pull request) foram disparadas no SHA 7c12a2bb9ba2a754df5105bfeacce1bd6d1aa916; estavam em execução no momento deste registro. Resultados de commits anteriores não são aceitos como validação final: os erros intermediários de helper removido e as contagens dos testes foram corrigidos nos commits seguintes.
+- Nenhum benchmark ou teste manual de Windows foi realizado ainda. Não afirmar que o atraso de 60+ s do preload foi removido em uma medição real nem que o P0 de Biblioteca fria (histórico de ~173 s) foi resolvido; isso requer teste integrado no Moku Test com Backend Log e métricas da mesma sessão.
+- Sem Setup/installer; sem alteração de banco, perfil Moku Test, backup ou dado Suwayomi. Nenhuma migration foi criada e Sync V2 permanece desabilitado. Tsunagu PR #1 permanece aberta/draft, sem merge.
+
+### Próximo passo
+
+Depois do CI do SHA final terminar verde, agrupar a validação manual no Moku Test: boot frio com a biblioteca, abrir Extensões e Buscar/Popular, trocar entre variantes/idiomas, ler detalhes/capítulos/páginas, baixar e abrir streams conforme o tipo de fonte, instalar/atualizar/remover uma extensão e confirmar que o Moku Sync observa as variantes carregadas. Capturar Performance JSON e Backend Log da mesma sessão; comparar tempo de boot, consumo e primeira utilização de uma fonte fria.
