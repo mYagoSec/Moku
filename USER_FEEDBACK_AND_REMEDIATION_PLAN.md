@@ -1902,7 +1902,7 @@ O backend Tsunagu fazia preload de todas as extensões instaladas depois de regi
 
 - Cobertura adicionada para idiomas concorrentes, aliases legados/runtime canônico, retry após falha gRPC, retry após resposta vazia, carga explícita, unload/invalidação e validação de SourceID.
 - Kotlin já tem cobertura de ciclo de vida do registro e carga lazy; o CI de sandbox continua sendo executado junto com backend.
-- Actions #1253 (51670270690) e #1254 (51670277518) no SHA 4de753f estavam em andamento no momento desta atualização. As execuções #1251/#1252 no SHA 7c12a2b falharam por referências residuais ao teste/helper do preload e import não usado; esses pontos foram removidos em 4de753f. Ainda não há validação final verde registrada.
+- Actions #1253 (51670270690) e #1254 (51670277518) no SHA 4de753f concluíram com sucesso em backend build/vet/test, cross-compile e sandbox Gradle. As falhas #1251/#1252 pertenciam a revisões intermediárias e foram corrigidas depois.
 - Não houve teste manual ou benchmark no Windows. Não marcar a latência do preload como resolvida nem atribuir a esta mudança a resolução do cold load de Biblioteca (~173 s histórico) sem uma nova sessão medida no Moku Test.
 - Sem Setup; nenhum banco/perfil/backup/Suwayomi modificado; sem migration 0043 e Sync V2 segue desabilitado.
 
@@ -1927,7 +1927,7 @@ Quando o CI do SHA final ficar verde, combinar uma única rodada no Moku Test co
 ### CI, limites e próximo passo
 
 - Moku #805/#806/#807 (51674213841/51674722921/51674922281): success.
-- Tsunagu #1260 e #1262 (51674217486/51674721867): success em backend, sandbox e cross-compile.
-- Tsunagu #1263 (51675202101, push) e #1264 (51675209556, PR) no SHA 6cff0b5 ainda estavam em andamento ao registrar; sandbox verde, backend finalizando. Não contabilizar como concluído antes do estado success.
+- Tsunagu #1260/#1261/#1262 (51674217486/51674716442/51674721867): success; backend, sandbox e cross-compile.
+- Tsunagu #1263 (51675202101, push) e #1264 (51675209556, PR) no SHA 6cff0b5: success em backend build/vet/test, cross-compile e sandbox Gradle.
 - Sem Setup; sem perfil, banco, backup ou dados Suwayomi alterados; PR #1 aberta/draft, sem merge.
 - Próxima rodada agrupada: boot frio, Biblioteca, RescanLocalMedia, extensões e leitura, exportando Backend Log + Performance JSON da mesma sessão. Não adiar ou desativar scanner antes de medir.

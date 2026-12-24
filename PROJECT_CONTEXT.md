@@ -3338,7 +3338,7 @@ Repetir o diagnóstico integrado da Biblioteca fria e quente sem a sincronizaç�
 
 - Novos testes do cliente cobrem: carga única para idiomas concorrentes; aliases legados e runtime ID canônico concorrentes; retry após erro gRPC; retry após resposta gRPC vazia; cache após instalação explícita; invalidação e recarga após unload; e a validade do SourceID retornado.
 - O registro Kotlin continua coberto por seus testes de ciclo de vida, que verificam carga preguiçosa, isolamento por runtime ID, atualização e unload sem compartilhar classloaders entre instalações.
-- GitHub Actions #1253 (51670270690, push) e #1254 (51670277518, pull request) foram disparadas no SHA 4de753f6fcbb1ed8fda58e5c7816b2c2869111ed; estavam em execução no momento desta atualização. As execuções #1251/#1252 no SHA anterior falharam por referências residuais ao teste/helper do preload e import não usado; esses pontos foram removidos em 4de753f. Ainda não há validação final verde registrada.
+- GitHub Actions #1253 (51670270690, push) e #1254 (51670277518, pull request) no SHA 4de753f6fcbb1ed8fda58e5c7816b2c2869111ed concluíram com sucesso em backend build/vet/test, cross-compile e sandbox Gradle. As falhas de #1251/#1252 eram de revisões intermediárias e foram corrigidas nos commits seguintes.
 - Nenhum benchmark ou teste manual de Windows foi realizado ainda. Não afirmar que o atraso de 60+ s do preload foi removido em uma medição real nem que o P0 de Biblioteca fria (histórico de ~173 s) foi resolvido; isso requer teste integrado no Moku Test com Backend Log e métricas da mesma sessão.
 - Sem Setup/installer; sem alteração de banco, perfil Moku Test, backup ou dado Suwayomi. Nenhuma migration foi criada e Sync V2 permanece desabilitado. Tsunagu PR #1 permanece aberta/draft, sem merge.
 
@@ -3365,8 +3365,8 @@ Depois do CI do SHA final terminar verde, agrupar a validação manual no Moku T
 ### Validação e limites
 
 - Moku Actions #805/#806/#807 (51674213841/51674722921/51674922281) concluíram verdes, incluindo testes e build estático.
-- Tsunagu Actions #1260 e #1262 (51674217486/51674721867) concluíram verdes, com backend, Gradle e cross-compile.
-- No SHA funcional mais recente 6cff0b5f45918b72e763e6a8cef9dc8a4aefe100, Actions #1263 (51675202101, push) e #1264 (51675209556, pull request) estavam em execução; os jobs de sandbox já estavam verdes e os jobs backend estavam finalizando build/test/cross-compile no momento do registro. Não declarar esse SHA validado até as duas execuções concluírem.
+- Tsunagu Actions #1260/#1261/#1262 (51674217486/51674716442/51674721867) concluíram verdes, cobrindo a instrumentação local e a liberação dos DataLoaders de RescanLocalMedia.
+- No SHA funcional mais recente 6cff0b5f45918b72e763e6a8cef9dc8a4aefe100, Actions #1263 (51675202101, push) e #1264 (51675209556, pull request) concluíram com sucesso: backend build/vet/test, cross-compile e sandbox Gradle. O SHA está validado por ambas as execuções.
 - A varredura local mantém exatamente sua semântica anterior; esta etapa só acrescenta logs e contadores. Nenhum banco, perfil Moku Test, backup ou dado Suwayomi foi alterado. Sem Setup/installer, migration nova ou ativação de Sync V2.
 - Tsunagu PR #1 permanece aberta/draft e não foi mergeada.
 
