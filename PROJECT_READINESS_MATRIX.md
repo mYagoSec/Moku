@@ -516,3 +516,18 @@ Nenhum Setup foi gerado, nenhuma migration real foi aplicada e nenhum dado origi
 | Prontidão funcional/performance do Moku | Sem alteração demonstrada | Correção não mede nem promete reduzir tempo da Biblioteca, leitor, busca ou abertura do sandbox; os P0 continuam dependentes do perfil isolado do Windows. |
 
 Nenhum Setup foi criado, nenhum banco real foi alterado e Sync V2 permanece desabilitado.
+
+
+## 24/12/2026 — reconciliação segura de artefatos legados
+
+| Área | Estado | Evidência / limite |
+|---|---|---|
+| Mapa package → runtime ID para sideload legado | Concluído de forma conservadora | Apenas `local:sideload`, instalado, habilitado, sem JarPath e package globalmente único em toda `extensions`. |
+| Ambiguidade entre sideload e remoto | Fail-closed | A contagem é global; package existente em qualquer outro repo impede a associação. |
+| Sidecar e permissões | Testado | Arquivo temporário no sandbox storage, conteúdo determinístico, modo 0600, removido no shutdown; variável herdada filtrada. |
+| Reconciliação no sandbox | Testada | Metadata deve confirmar package; um único candidato físico; destino livre em APK/JAR/JS. Colisões/órfãos permanecem intactos. |
+| SQLite sintético | Passou | Migrations reais; local sideload elegível, remoto sem JarPath, cache, disabled e not-installed excluídos. |
+| CI Tsunagu | Verde completo | Push Action `51510223903` e PR Action `51510232428` success no commit `60f1871`: backend, Gradle e cross-compile Windows/macOS/Linux amd64/arm64. |
+| Identidade composta no banco | Pendente | O mapa não remove `UNIQUE(package_name)` nem substitui a migration composta; protótipo existente permanece somente em teste. |
+
+A PR #1 continua draft/aberta, sem merge. Nenhum Setup, banco real ou perfil do usuário foi usado. Sync V2 continua desabilitado.

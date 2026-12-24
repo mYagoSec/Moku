@@ -2699,17 +2699,18 @@ Commits em `mYagoSec/Tsunagu`, branch `work/windows-desktop`:
 - `256d8db89ae1009eeb99d330abc6fc61f18cab31` — endurecimento contra colisões entre formatos e IDs/runtime repetidos; snapshot da lista de arquivos antes da migração.
 - `ef03c46dbc7e2634f619a96fc828658e4842dadc` — testes de mapeamentos package/runtime duplicados.
 - `8799f1c485860406df54efa5a779bcbe064aa9c9` — teste integrado do mapa a partir de SQLite sintético.
+- `60f1871ae3428cc63453461a34d2f914d544bf40` — restringe o mapa ao repositório local de sideload e mantém a contagem de package global para recusar qualquer colisão remota/local.
 
-O backend agora gera um arquivo temporário determinístico (permissão 0600) com packageName → runtime ID somente para extensões instaladas, habilitadas, sem JarPath e cuja linha seja única em todo o banco. O arquivo é passado apenas ao sandbox gerenciado; variáveis herdadas com o mesmo nome são removidas antes de configurar o processo. O cleanup ocorre depois do encerramento do sandbox.
+O backend agora gera um arquivo temporário de conteúdo determinístico (permissão 0600) com packageName → runtime ID somente para extensões de `repositories.index_url='local:sideload'`, instaladas, habilitadas, sem JarPath e cujo packageName seja único em toda a tabela `extensions` (incluindo outros repositórios). O arquivo é passado apenas ao sandbox gerenciado; variáveis herdadas com o mesmo nome são removidas antes de configurar o processo. O cleanup ocorre depois do encerramento do sandbox.
 
 O sandbox valida o packageName declarado pelo próprio artefato e só migra quando há exatamente um candidato físico para aquele package e nenhum artefato APK/JAR/JS já ocupa o runtime ID. Candidatos duplicados, proprietários ambíguos, colisões entre formatos e arquivos desconhecidos permanecem intactos sob seus nomes antigos. A reconciliação registra duração e contagens sem expor conteúdo da biblioteca.
 
 ### Testes e CI observado
 
-- Backend: teste SQLite temporário cobre a seleção de extensões instaladas/habilitadas sem JarPath, exclusão de cache/disabled/not-installed, conteúdo do mapa e permissão 0600.
+- Backend: teste SQLite temporário com migrations reais cobre a seleção do sideload instalado/habilitado sem JarPath, exclusão de cache/disabled/not-installed e de extensão remota sem JarPath, conteúdo do mapa, diretório de armazenamento e permissão 0600.
 - Sandbox: testes cobrem mapa inválido/duplicado, dois arquivos físicos para o mesmo package, colisão entre formatos, confirmação de metadata do APK e preservação de artefatos sem associação.
 - Moku HEAD `cc2592a43f5dba099de3508eef5b2bf0fde05280`: Action `51507120077` success.
-- Tsunagu HEAD `8799f1c485860406df54efa5a779bcbe064aa9c9`: push Action `51509074151` e PR Action `51509081277`. Backend `build / vet / test` e sandbox `gradle test` concluíram success nos dois eventos; cross-compile estava em andamento na última consulta. Não considerar os dois eventos integralmente verdes até a conclusão.
+- Tsunagu commit `60f1871ae3428cc63453461a34d2f914d544bf40`: push Action `51510223903` e PR Action `51510232428` concluíram **success**. Backend `build / vet / test`, sandbox `gradle test` e os seis cross-compiles Windows/macOS/Linux (amd64/arm64) passaram nos dois eventos.
 - PR #1 segue aberta como draft, base `main`, sem merge.
 
 ### Limites preservados
@@ -2727,3 +2728,10 @@ O sandbox valida o packageName declarado pelo próprio artefato e só migra quan
 3. Testar o rebuild apenas em SQLite sintético, incluindo colisões, row counts, foreign keys, rollback, segunda inicialização, archive/re-add, install/update/uninstall e restore.
 4. Só integrar capture/serve/project V2 e reavaliar capabilities depois da matriz; manter Sync V2 desligado até lá.
 5. Manter os P0 do Moku independentes: seek/Chapter Picker, Biblioteca em cache frio/quente, startup/Ready, Busca/Popular, fontes/FlareSolverr/capas e round-trip do backup no ambiente Windows isolado.
+
+
+### Fechamento da reconciliação local (24/12/2026)
+
+A correção final de escopo em `60f1871` faz JOIN com `repositories` e filtra exatamente `index_url='local:sideload'`. A subconsulta de unicidade continua contando todas as linhas de `extensions`: se existir o mesmo package em qualquer outro repositório, o mapa não é gerado. O teste SQLite inclui deliberadamente uma extensão remota instalada/habilitada sem JarPath e prova que ela não é associada. O CI do commit final foi integralmente verde em push (`51510223903`) e PR (`51510232428`), incluindo os seis cross-compiles. PR #1 continua aberta como draft e sem merge.
+
+A reconciliação legada está encerrada dentro desse escopo conservador; arquivos sem mapeamento único continuam preservados, sem associação inventada. Isso não libera package duplicado no schema nem conclui a migration composta.

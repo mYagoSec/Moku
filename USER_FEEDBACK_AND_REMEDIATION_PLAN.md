@@ -1692,3 +1692,30 @@ Esta etapa não remove `UNIQUE(package_name)`, não muda a PK global de variante
 ### Próxima tarefa
 
 Prosseguir com a identidade composta em um bloco coordenado e testável, cobrindo schema/constraints, variantes/fontes, triggers, queries/sqlc, GraphQL por Extension ID, backup/restore, runtime e Moku UI. Antes da migration definitiva, executar a matriz em SQLite sintético com FKs, row counts, rollback, colisões, archive/re-add e restore. Em paralelo, os P0 de leitor e Biblioteca do Moku continuam pendentes de validação real no Windows.
+
+
+## 57. Reconciliação de artefatos legados restrita ao repositório Sideloaded (24/12/2026)
+
+### Correção final de procedência
+
+O commit Tsunagu `60f1871ae3428cc63453461a34d2f914d544bf40` restringe a consulta do sidecar ao repositório cujo `index_url='local:sideload'`. A contagem de package continua sendo feita contra toda a tabela `extensions`, não apenas dentro do repositório local. Assim, se o mesmo package existir também em qualquer índice remoto, o legado não é renomeado nem associado. Esse critério evita atribuir um artefato antigo ao sideload quando o nome por si só não prova a origem.
+
+O teste `TestCreateLegacyArtifactRuntimeIDMapUsesRealSQLiteInstalledState` abre um banco temporário pelas migrations atuais e insere:
+- sideload instalado/habilitado sem JarPath (elegível);
+- sideload com cache, desabilitado e não instalado (inelegíveis);
+- extensão remota instalada/habilitada sem JarPath (inelegível por origem).
+
+O resultado esperado é somente `reader.legacy → ext-42`, com sidecar dentro de `sandbox-storage` e permissão `0600`. Nenhum perfil/banco real foi tocado.
+
+### CI final
+
+- Push Action `51510223903`: **success**.
+- PR Action `51510232428`: **success**.
+- Nos dois: backend `build/vet/test`, sandbox `gradle test` e cross-compile para Windows/macOS/Linux em amd64/arm64.
+- PR #1 segue aberta como draft, base `main`, sem merge.
+
+### Estado
+
+A reconciliação está concluída apenas para o cenário demonstrável e único. Packages repetidos, múltiplos arquivos físicos, colisões de qualquer formato e arquivos sem mapeamento permanecem intactos. A migration composta continua pendente; este trabalho não altera `UNIQUE(package_name)`, a chave global das variantes ou o protocolo Sync V2.
+
+O próximo bloco é revisar o protótipo de rebuild sintético e fechar suas lacunas de índices de `media_sources` com `legacy_source_id` nulo, triggers legados de relink, compatibilidade de `sync_key`/aliases V1, restore e uma chave V2 separada. Só depois disso deve ser criada a migration de produção.
