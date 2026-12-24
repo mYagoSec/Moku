@@ -2907,7 +2907,7 @@ Arquivos alterados:
 ### CI do head final — estado observado em 24/12/2026
 
 - Push workflow `51550619245` e PR workflow `51550629405`, ambos no head `a7bedb2d94f50c0722d448ca02362638a281659d`: backend `build / vet / test` concluído com sucesso e sandbox `gradle test` concluído com sucesso.
-- O passo `cross-compile` ainda estava em execução nas duas rodadas na última consulta, sem falhas reportadas. O CI completo permanece pendente até que cross-compile e cleanup dos dois jobs backend terminem.
+- Os dois workflows concluíram integralmente com sucesso: push `51550619245` e PR `51550629405`, incluindo backend `build / vet / test`, cross-compile e cleanup. O marco de runtime está validado no push e na PR.
 - As falhas dos heads intermediários foram corrigidas e supersedidas: primeiro o Kotlin test tinha escapes de tab/newline duplicados; depois o backend revelou hidratação acoplada à chave package e um fixture sem `archived_at`; por fim foi reforçada a regra de alias quando um package tem uma cópia remota e outra sideload. Não misturar os resultados dessas rodadas antigas com o head atual.
 
 ### Limites que permanecem intencionais
@@ -2923,3 +2923,29 @@ Arquivos alterados:
 3. Atualizar em conjunto os triggers 0042, variants/media sources, archive/re-add, install/update/uninstall, queries, REST/GraphQL e backup/restore para repository + package + source ID; evitar qualquer migration isolada que deixe caminhos com chave global.
 4. Validar o rebuild em bancos SQLite sintéticos com row counts, FKs, rollback, startup repetido, archive/re-add, lifecycle, runtime IDs e backup/restore antes de considerar migration para qualquer banco real.
 5. Manter Sync V2 desabilitado até capture/serve/project e negociação bidirecional estarem completos. Os P0 de desempenho do Moku continuam separados: seek/Chapter Picker, Biblioteca fria/quente, startup/Ready, Busca/Popular, fontes/FlareSolverr/capas e backup round-trip em perfil isolado.
+
+
+## 63. Rebuild sintético — provenance nula e triggers de relink Mihon (24/12/2026)
+
+### Cobertura adicionada
+
+- Commit Tsunagu `4fb4711765bd23e1718e394292f3dd5a4ac2efe3`, arquivo `backend/internal/db/repository_identity_v2_migration_test.go`. O commit amplia exclusivamente o teste SQLite sintético do futuro rebuild composto; não altera migration de produção nem aplica mudanças a qualquer banco real.
+- Os triggers sintéticos `extension_source_variant_relink_insert_v2` e `extension_source_variant_relink_update_v2` agora testam a promoção conservadora de `media_sources.repository_key IS NULL`: aceitam a associação quando o `extension_id` já aponta para a extensão exata ou quando o package ainda tem um único proprietário; continuam exigindo igualdade de package e Source ID e não capturam fontes de outro repositório.
+- `extension_source_variant_removed_v2` também desanexa fontes cujo provenance era nulo quando a variant correspondente é removida, registrando `extension_removed_at`, sem desanexar a fonte da outra repository.
+- Foram acrescentados os triggers sintéticos Mihon `mihon_source_relink_insert_v2` e `mihon_source_relink_source_id_v2`. Eles promovem provenance nula somente quando inequívoca, respeitam repository + package + Source ID, e incluem proteção contra colisões de identidade de `media_sources`.
+- A suíte distingue uma extensão originalmente remota que foi movida para o namespace Sideloaded (mantém `apk_url` histórica) de um arquivo realmente sideloadado (sem `apk_url`). Alterar o Source ID da extensão movida não pode classificá-la por engano como sideload explícito.
+- A cobertura mantém os casos de preferência de Source ID por repository, atualização de disponibilidade, package duplicado entre repositories, archive sem mover extensões instaladas, projeção de fontes com package incompatível/ambíguo e verificação final de `PRAGMA foreign_key_check`.
+- As definições de trigger acima pertencem ao script temporário dentro do teste. `0042_source_repository_provenance.sql` e o schema de produção continuam inalterados.
+
+### CI do head de teste — estado observado em 24/12/2026
+
+- Push workflow `51554028822` e PR workflow `51554040088`, ambos no head `4fb4711765bd23e1718e394292f3dd5a4ac2efe3`.
+- Na última consulta: o Gradle da PR concluiu com sucesso; o Gradle do push e os dois jobs backend (`build / vet / test`) ainda estavam em execução, sem falhas reportadas. Não declarar esse head integralmente verde até backend, cross-compile e cleanup concluírem.
+- O CI integral do marco de runtime anterior está fechado com sucesso no push `51550619245` e na PR `51550629405`, ambos incluindo backend, sandbox, cross-compile e cleanup.
+
+### Limites e gates seguintes
+
+- Este commit aumenta a confiança do rebuild sintético, mas não fecha a migração composta. Upserts globais `UpsertExtension`/`UpsertSideloadedExtension`, archive/re-add, queries e todos os caminhos de lifecycle/REST/GraphQL ainda precisam ser coordenados com as novas chaves.
+- Nenhum trigger de produção foi substituído; nenhuma migration foi criada ou aplicada. Não usar este protótipo como autorização para migrar banco real.
+- Próximo gate: validar integralmente CI do head `4fb4711`; em seguida fechar upserts e operações de repository para a chave composta e UUID local, ampliar testes de backup/restore e lifecycle; só então preparar rebuild/migration de produção com row counts, índices, FKs, rollback e startup repetido.
+- Sync V2 permanece desabilitado até capture/serve/project e negociação bidirecional completos. Os P0 de desempenho Moku continuam independentes: seek/Chapter Picker, Biblioteca fria/quente, startup/Ready, Busca/Popular, fontes/FlareSolverr/capas e backup round-trip em perfil isolado.
