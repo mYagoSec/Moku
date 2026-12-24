@@ -3,12 +3,14 @@ import { isPdfPageUrl }                                              from "#lib/
 import { baseUrl }                                    from "#lib/server-adapters/tsunagu/gql.ts";
 import { serverFetch, withServerAuth } from "#lib/core/net/serverFetch.ts";
 import { getLru, setLru } from "#lib/core/cache/boundedMap.ts";
+import { createRequestTokenStore } from "#lib/core/cache/requestTokenStore.ts";
 
 const pageCache        = new Map<string, string[]>();
 const inflight         = new Map<string, Promise<string[]>>();
 const resolvedUrlCache = new Map<string, Promise<string>>();
 const aspectCache      = new Map<string, number>();
 const freshUrls        = new Map<string, string>();
+const pageRequestTokens = createRequestTokenStore<string>();
 
 // URL lists are small, but opening hundreds of chapters must not retain every
 // chapter and decoded aspect measurement for the lifetime of the application.
@@ -63,14 +65,25 @@ export function fetchPages(
   if (signal?.aborted) return Promise.reject(new DOMException("Aborted", "AbortError"));
 
   if (!inflight.has(chapterId)) {
+    const requestToken = pageRequestTokens.start(chapterId);
     const p = fetchChapterPagesFromServer(mediaId, chapterId)
       .then(urls => {
-        if (useBlob && urls[priorityPage]) getBlobUrl(urls[priorityPage], 999);
-        // An empty list is usually a source hiccup, so it is never kept: the next open asks again.
-        if (urls.length > 0) setLru(pageCache, chapterId, urls, MAX_CACHED_CHAPTER_PAGE_LISTS);
+        // A chapter may have been cleared (or a newer request started) while
+        // this request was in flight. Old responses must never warm the cache.
+        if (pageRequestTokens.isCurrent(chapterId, requestToken)) {
+          if (useBlob && urls[priorityPage]) getBlobUrl(urls[priorityPage], 999);
+          // An empty list is usually a source hiccup, so it is never kept: the next open asks again.
+          if (urls.length > 0) setLru(pageCache, chapterId, urls, MAX_CACHED_CHAPTER_PAGE_LISTS);
+        }
         return urls;
       })
-      .finally(() => inflight.delete(chapterId));
+      .finally(() => {
+        if (pageRequestTokens.isCurrent(chapterId, requestToken)) {
+          pageRequestTokens.complete(chapterId, requestToken);
+        }
+        // An older request must not remove a newer request for this chapter.
+        if (inflight.get(chapterId) === p) inflight.delete(chapterId);
+      });
     inflight.set(chapterId, p);
   }
 
@@ -190,9 +203,11 @@ export function isDegenerateAspect(r: number): boolean {
 
 export function clearPageCache(chapterId?: string): void {
   if (chapterId !== undefined) {
+    pageRequestTokens.invalidate(chapterId);
     pageCache.delete(chapterId);
     inflight.delete(chapterId);
   } else {
+    pageRequestTokens.invalidateAll();
     pageCache.clear();
     inflight.clear();
     clearResolvedUrlCache();

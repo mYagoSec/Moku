@@ -38,3 +38,33 @@ test("global invalidation makes every active request stale", () => {
   assert.equal(requests.isCurrent("/chapter-a/page-1", first), false);
   assert.equal(requests.isCurrent("/chapter-b/page-1", second), false);
 });
+
+test("a stale async result cannot publish after a newer request replaces it", async () => {
+  const requests = createRequestTokenStore<string>();
+  const cache = new Map<string, string>();
+  const key = "chapter-1";
+  const staleToken = requests.start(key);
+
+  let finishStale!: (value: string) => void;
+  const staleRequest = new Promise<string>(resolve => { finishStale = resolve; })
+    .then(value => {
+      if (!requests.isCurrent(key, staleToken)) return;
+      cache.set(key, value);
+      requests.complete(key, staleToken);
+    });
+
+  requests.invalidate(key);
+  const currentToken = requests.start(key);
+  const currentRequest = Promise.resolve("fresh-pages").then(value => {
+    if (!requests.isCurrent(key, currentToken)) return;
+    cache.set(key, value);
+    requests.complete(key, currentToken);
+  });
+
+  await currentRequest;
+  finishStale("stale-pages");
+  await staleRequest;
+
+  assert.equal(cache.get(key), "fresh-pages");
+  assert.equal(requests.complete(key, staleToken), false);
+});
