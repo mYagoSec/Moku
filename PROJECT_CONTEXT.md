@@ -3065,14 +3065,17 @@ Arquivos alterados:
 
 ### Validação e limites
 
-- No head final registrado neste marco, 93a1dddfe4509610db308c259ba79693a469d058, push workflow 51577724230 e PR workflow 51577733329 foram iniciados. Na última consulta, os dois estavam em execução; não declarar sucesso antes de backend build/vet/test, cross-compile, Gradle e cleanup terminarem.
-- Os heads anteriores dd74a91 e 4defb0d concluíram com sucesso em push e PR, incluindo backend, cross-compile, Gradle e cleanup. O head 4e271c6 já tinha sandbox verde nas duas execuções, mas o backend permanecia em build/vet/test; ambos foram supersedidos pelo head 93a1ddd.
+- O commit de teste 93a1dddfe4509610db308c259ba79693a469d058 inicialmente falhou nos workflows push 51577724230 e PR 51577733329. A causa foi apenas uma consulta ambígua no fixture (SELECT id após JOIN entre extensions e repositories), não uma falha na lógica de restore. O log identificou TestRestoreCompositeIdentityPreservesDeviceExtensionsAndRegeneratesImportedRuntimeIDs em restore_test.go.
+- O commit corretivo 479f0f7579048f99d06c718a34bdd5b4e8c7dd2a qualifica a consulta como SELECT e.id. O diff funcional desse commit é só essa linha no teste; não houve mudança na lógica de produção.
+- No head 479f0f7579048f99d06c718a34bdd5b4e8c7dd2a, o push workflow 51578348955 concluiu com sucesso integral: backend build/vet/test, cross-compile, Gradle e cleanup. A PR workflow 51578356477 já passou em backend build/vet/test, Gradle e respectivos cleanups; o backend cross-compile ainda estava em execução na última consulta, portanto o workflow da PR ainda não foi declarado concluído.
+- Os heads anteriores dd74a911dad2b065d221c1d71bf83b475da6cba4, 4defb0d9dd968899f359f6fcfc303576cd7190b8, 0c1528db032a33f3639d5c12ff8c8490f097c27f, ebb37d22168b9cee2ce2c5378a26744fb52c4c96 e 4e271c6c9e75025e686b6214dae3abbab7ccb352 passaram suas validações de código em push/PR; em particular, 4e271c6 concluiu push 51576804959 e PR 51576814343 com sucesso integral.
+- A execução documental do Moku 51577890472 terminou com sucesso. A execução documental Tsunagu 51577965790 falhou porque ainda continha o teste do head 93a1ddd com a mesma consulta ambígua; será substituída pela validação documental disparada após esta sincronização, sobre o código corrigido.
 - O schema real ainda usa identidade global legada para extensions; os testes representam o contrato composto futuro. Nenhuma migration de produção foi criada ou aplicada, nenhum banco real ou dado Suwayomi foi tocado, nenhum Setup foi gerado e nenhum repositório upstream/main foi alterado.
 - A PR #1 permanece aberta como draft, base main, sem merge.
 
 ### Próximos gates
 
-- Fechar o CI do head 93a1ddd e corrigir eventuais falhas antes de avançar.
+- Fechar a Action da PR 51578356477 e a nova Action documental gerada por esta sincronização; corrigir qualquer falha antes de avançar.
 - Continuar a auditoria dos caminhos restantes SQL, REST, GraphQL, installer/sideload, índices e backup/restore para garantir que cada operação preserve repository ID + extension ID + source ID. Os wrappers por package devem permanecer somente como compatibilidade estrita para owner único.
 - Só após todos os caminhos e testes sintéticos de rollback, índices e foreign keys estarem fechados, avaliar a migration real. Sync V2 permanece desabilitado.
 - Os P0 de desempenho Moku seguem independentes e aguardam medições/diagnósticos Windows em perfil Moku Test isolado.
