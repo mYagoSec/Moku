@@ -2,7 +2,7 @@
   import { ArrowLeft, ArrowRight } from "phosphor-svelte";
   import { onDestroy }             from "svelte";
   import type { Chapter }          from "#lib/types/index.ts";
-  import { canCommitSeek, consumePointerGeneratedClick, resolveSeekReleaseSlot, SeekActivationGuard, type ReaderSeekGesture } from "#lib/components/media/manga/lib/seekActivation.ts";
+  import { canCommitSeek, consumeSeekRootClick, resolveSeekReleaseSlot, SeekActivationGuard, type ReaderSeekGesture } from "#lib/components/media/manga/lib/seekActivation.ts";
 
   interface Props {
     style:        string;
@@ -68,17 +68,16 @@
     const listener = (event: MouseEvent) => {
       const pointerType = "pointerType" in event && typeof event.pointerType === "string" ? event.pointerType : "";
       const withinSeekRoot = !!seekRootEl && !!event.target && seekRootEl.contains(event.target as Node);
+      const consumed = consumeSeekRootClick(seekActivation, withinSeekRoot, event.detail, pointerType);
       if (!withinSeekRoot) {
         // A release outside the progress controls must not swallow the next unrelated click.
-        disarmNativeClickCapture(true);
+        disarmNativeClickCapture(false);
         return;
       }
-      if (event.detail <= 0 && pointerType !== "mouse" && pointerType !== "touch" && pointerType !== "pen") return;
+      if (!consumed) return;
       disarmNativeClickCapture(false);
-      if (consumePointerGeneratedClick(seekActivation, event.detail, pointerType)) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-      }
+      event.preventDefault();
+      event.stopImmediatePropagation();
     };
     nativeClickCapture = listener;
     window.addEventListener("click", listener, true);
