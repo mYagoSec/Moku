@@ -2654,3 +2654,32 @@ Os testes dessa proteção estão em backend/internal/mokusync/http_test.go (Hel
 - Sync V2 permanece desabilitado até capture/serve/project, migration e matriz de regressão passarem.
 
 Próximos gates: (1) desenhar/testar a reconciliação de artefatos legados sem inferência perigosa; (2) concluir identidade composta no banco em SQLite sintético, cobrindo duplicatas, FKs, rollback, archive/re-add e restore; (3) integrar repository_key/runtime identity em capture/serve/project; (4) só então anunciar capability V2. Em paralelo, manter os P0 do leitor/Biblioteca e desempenho Windows como gates separados.
+
+
+## Atualização — recarga de extensões no startup usa runtime ID local (24/12/2026)
+
+### Defeito encontrado
+
+A função `reloadInstalledExtensions()` em `backend/internal/server/http.go` ainda enviava `PackageName` como `ExtensionId` ao iniciar o sandbox e agrupava as respostas pelo mesmo nome. O restante do runtime já usa `ext-<rowID>` (e `@<sourceID>` para variantes). Assim, o startup podia carregar uma extensão sob uma chave que GraphQL e os caminhos atuais do backend não consultam; pacotes repetidos também podiam colapsar no mapa de associação.
+
+### Correção
+
+Commit Tsunagu `6f6050b72c03c93396bfc215b2e982cdb11b6e0f` (`fix(startup): reload extensions by local runtime identity`):
+
+- O helper exportado `sync.RuntimeExtensionID` reutiliza a mesma construção de identidade local já usada pelo Syncer.
+- `startupExtensionLoadBatch` envia `ext-<ID>` e mantém o registro do banco indexado pelo mesmo runtime ID.
+- As variantes retornadas são agrupadas por `Extension.id`; apenas grupos que correspondem a uma linha solicitada são persistidos para essa linha. Respostas antigas identificadas somente pelo package não são mescladas.
+- Testes em `backend/internal/server/http_test.go` cobrem duas linhas com o mesmo package, caminhos de artefato associados à linha certa, sideload sem JarPath e agrupamento de respostas legadas sem mistura.
+
+### Validação
+
+- Tsunagu PR #1 — Action `51505872955`: **success** no commit `6f6050b`. Backend `build / vet / test`, sandbox `gradle test` e cross-compile concluídos com sucesso.
+- Action de push `51505865424`: ainda em execução na última verificação; sem falha reportada. Não registrar como verde até concluir.
+- A PR #1 continua aberta como draft, base `main`; não foi mesclada.
+
+### Escopo e pendências preservadas
+
+- A correção cobre entradas instaladas com `JarPath` válido, que são recarregadas pelo backend. Registros de sideload sem `JarPath` continuam dependendo dos arquivos já indexados pelo sandbox.
+- Artefatos legados com basename de package ou `sideload-<nanos>` ainda não têm associação demonstrável com a linha local; reconciliação explícita e conservadora continua pendente. Colisões e múltiplos candidatos devem continuar preservados, sem inferência.
+- Não houve migration SQLite, mudança na unicidade global, alteração do fluxo de backup, Setup, acesso ao perfil real ou mudança de Sync V2. `supportedSyncCapabilities()` continua vazio.
+- Esta é uma correção de identidade/recarga, não uma alegação de melhoria de desempenho. Os P0 de leitor e Biblioteca ainda exigem validação no Moku Test do Windows com logs e métricas correlacionados.

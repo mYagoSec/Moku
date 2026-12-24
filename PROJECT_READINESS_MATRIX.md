@@ -502,3 +502,17 @@ Push Action 51467217727 e PR Action 51467228436, ambos success no commit f80ba84
 4. Continuar os gates P0 separados do Moku: leitor, Biblioteca e medição de desempenho no Windows.
 
 Nenhum Setup foi gerado, nenhuma migration real foi aplicada e nenhum dado original do Suwayomi foi alterado.
+
+
+## Atualização — identidade de recarga no startup (24/12/2026)
+
+| Área | Estado | Evidência / limite |
+|---|---|---|
+| Startup reloader | Corrigido no Tsunagu | Commit `6f6050b`: solicita `ext-<rowID>` e agrupa respostas por `Extension.id`, sem usar packageName como chave. |
+| Regressão para packages iguais | Testada | `TestStartupExtensionLoadBatchUsesLocalRuntimeIDs` mantém duas linhas e seus caminhos separados; teste adicional impede mistura de resposta legada por package. |
+| CI da PR #1 | Verde completo | Action `51505872955` success: backend build/vet/test, Gradle e cross-compile no commit `6f6050b`. PR permanece draft/aberta. |
+| CI de push | Em andamento na última verificação | Action `51505865424`; ainda não contar como sucesso. |
+| Artefatos legados sem JarPath | Pendente | O startup continua sem vínculo explícito entre arquivos antigos do sandbox e a linha de extensão. Exige mapeamento inequívoco e preservação de colisões. |
+| Prontidão funcional/performance do Moku | Sem alteração demonstrada | Correção não mede nem promete reduzir tempo da Biblioteca, leitor, busca ou abertura do sandbox; os P0 continuam dependentes do perfil isolado do Windows. |
+
+Nenhum Setup foi criado, nenhum banco real foi alterado e Sync V2 permanece desabilitado.

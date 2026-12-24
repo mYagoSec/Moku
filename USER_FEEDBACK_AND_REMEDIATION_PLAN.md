@@ -1634,3 +1634,31 @@ A capability repository-source-identity-v2 continua deliberadamente não anuncia
 2. Completar a migration de unicidade composta e as projeções V2 em SQLite sintético.
 3. Integrar repository_key/identidade composta a capture/serve/project; só então reavaliar advertisement da capability.
 4. Manter o leitor/Biblioteca/desempenho Windows do Moku como gates P0 independentes.
+
+
+## 55. Recarga de extensões no startup precisa usar a mesma identidade do runtime (24/12/2026)
+
+### Problema confirmado
+
+A recarga de extensões na inicialização (`backend/internal/server/http.go`) usava `ext.PackageName` como `ExtensionId` e agrupava as respostas por packageName. Os fluxos atuais de GraphQL, resolver e Syncer já usam `ext-<rowID>`. A diferença de chave podia fazer o sandbox carregar um artefato fora da identidade consultada pelo restante do aplicativo. Também havia risco de associação incorreta quando mais de uma linha declarasse o mesmo package.
+
+### Correção implementada
+
+Commit no fork Tsunagu `6f6050b72c03c93396bfc215b2e982cdb11b6e0f`:
+
+- `sync.RuntimeExtensionID` expõe o construtor de runtime ID já usado internamente pelo Syncer, sem derivar a identidade do package.
+- A batch do startup usa `ext-<ID da linha>` para cada `JarPath` válido.
+- O mapa que conecta respostas às linhas do banco usa a mesma chave. Variantes são persistidas apenas no registro exato associado ao ID retornado pelo sandbox.
+- Entradas antigas respondidas somente com packageName são ignoradas; não são anexadas a outra linha.
+
+Testes em `backend/internal/server/http_test.go` cobrem duas linhas com packageName igual, associação de caminhos, sideload sem JarPath e grupos de resposta separados.
+
+### CI e limite
+
+- PR Action `51505872955`: success completo no SHA `6f6050b` — Go build/vet/test, Gradle e cross-compilation.
+- Push Action `51505865424`: em andamento na última consulta.
+- PR #1 segue draft e não foi mesclada.
+
+A alteração não cobre arquivos antigos presentes em `SANDBOX_EXTENSIONS_DIR` cujas linhas não têm `JarPath`. Esses artefatos ainda precisam de mapeamento explícito pré-inicialização, condicionado à unicidade do package entre todas as linhas e à existência de um único arquivo físico candidato; colisões devem preservar ambos os arquivos. Não inferir pelo nome, idioma ou Source ID isolado.
+
+Nenhum perfil/banco do usuário foi acessado. Nenhuma migration SQLite, alteração do backup V3, mudança de Sync V2, Setup ou medição de performance foi feita. Esta correção não encerra os P0 de Biblioteca/leitor e não deve ser descrita como otimização de desempenho.
