@@ -3029,13 +3029,50 @@ Arquivos alterados:
 
 ### CI e limites
 
-- Push workflow Tsunagu `51573705599` e PR workflow `51573714125`, ambos no head funcional `93672e048fa54d836e4a87a60d9b0cfe26b86e31).
-- Última consulta antes deste registro: backend `build / vet / test` e sandbox `gradle test` continuavam em execução nos dois eventos; Nix setup/cache concluídos. Não houve falha reportada, mas ainda não declarar sucesso integral, especialmente antes de cross-compile e cleanup.
-- Nenhum benchmark de inicialização real foi executado; não registrar porcentagem de ganho. A redução confirmada neste marco é de introspecções repetidas por query set.
-- Nenhuma migration, alteração no banco do usuário, acesso aos dados Suwayomi ou mudança nos repositórios originais. PR #1 continua draft e não deve ser mesclada.
+- Push workflow Tsunagu 51573705599 e PR workflow 51573714125, ambos no head funcional 93672e048fa54d836e4a87a60d9b0cfe26b86e31: sucesso integral em backend build/vet/test, cross-compile, Gradle e cleanup.
+- A execução documental da PR Tsunagu 51574072306, no head 18023897c05b675af1ff74a9891240617466f5e7, terminou com sucesso. A execução documental Moku 51574059654 também terminou com sucesso.
+- Nenhum benchmark real de inicialização foi executado; não registrar porcentagem de ganho. A redução confirmada é de introspecções repetidas por query set.
+- Nenhuma migration, alteração no banco do usuário, acesso aos dados Suwayomi ou mudança nos repositórios originais. A PR #1 continua draft e não deve ser mesclada.
 
 ### Próximos passos
 
-- Fechar e registrar os resultados das duas Actions no SHA `93672e0`, corrigindo qualquer falha antes de novo trabalho funcional.
-- Depois, continuar a auditoria dos caminhos restantes de identidade composta nas queries/lifecycle e preparar testes de archive/re-add, restore e coexistência de package/source ID idênticos entre repositórios. Não criar migration de produção nem habilitar Sync V2 antes de fechar esses gates.
+- O cache de introspecção está validado no CI. A auditoria prosseguiu para coexistência de package/source ID duplicados, archive/re-add, preservação do artefato instalado e resolução de variantes por identidade completa; os testes e commits desse avanço estão na seção 67.
+- Não criar migration de produção nem habilitar Sync V2 antes de fechar os caminhos restantes de identidade composta e validar rebuild, rollback, contagens, índices e foreign keys em fixtures.
 - No Moku, os P0 de seek/Chapter Picker continuam aguardando captura Windows; não alterar o mapeamento sem os diagnósticos do caso 13/36. O cache LRU do leitor também aguarda validação manual fria/quente no perfil Moku Test isolado.
+
+
+## 67. Tsunagu — preservar identidade composta em archive/re-add, GraphQL e restore (24/12/2026)
+
+### Archive e reativação do repositório
+
+- Os commits Tsunagu dd74a911dad2b065d221c1d71bf83b475da6cba4 e 4defb0d9dd968899f359f6fcfc303576cd7190b8 adicionam a fixture SQLite de chave composta e o teste TestCompositeRepositoryArchiveReaddPreservesExtensionAndVariantIdentity.
+- O cenário cria dois repositórios com o mesmo package e Source ID. Arquiva e reativa um deles usando URL canônica equivalente, atualiza o índice e confirma que repository ID, runtime ID, instalação/artefato local e variantes permanecem ligados ao dono correto; o outro repositório não é alterado.
+- A prova é sintética. Nenhuma migration de produção ou base real foi aplicada.
+
+### Identidade de extensão e variante nos caminhos GraphQL
+
+- A auditoria encontrou que a migração de títulos resolvia a extensão por ID, mas depois chamava o wrapper legado por package name, perdendo a identidade local e ficando ambígua quando dois repositórios publicavam o mesmo package.
+- Os commits 0c1528db032a33f3639d5c12ff8c8490f097c27f e ebb37d22168b9cee2ce2c5378a26744fb52c4c96 corrigem os caminhos migrateOne e AddMediaSource. Agora ambos propagam extension ID e Source ID até AttachSourceByVariantID.
+- AttachSourceByVariantID carrega a linha proprietária exata e, para variantes não preferidas, recupera a variante por extension ID + source ID e valida o owner antes de sobrepor idioma, SupportsLatest e Base URL. AttachSourceByID mantém compatibilidade para a variante padrão; o wrapper antigo por package continua estrito e rejeita nomes ambíguos.
+- O commit 4e271c6c9e75025e686b6214dae3abbab7ccb352 expande TestResolveExtensionByIDDisambiguatesSharedPackageNames. IDs numéricos e IDs variant-aware no formato extensionID@sourceID resolvem o reader certo, incluindo idioma/Base URL/flags próprios; lookup legado só por package falha de forma segura quando duplicado.
+- O teste TestExtensionForSourceVariantKeepsRepositoryAndSelectedVariant comprova que dois repositórios podem ter o mesmo package e Source ID, sem misturar os metadados da variante ou aceitar um Source ID inexistente.
+
+### Backup e restore de variantes
+
+- O commit 93a1dddfe4509610db308c259ba79693a469d058 amplia o fixture de TestRestoreCompositeIdentityPreservesDeviceExtensionsAndRegeneratesImportedRuntimeIDs com extension_source_variants em chave composta e o trigger sintético de default insert.
+- O restore agora é testado com o mesmo package e Source ID padrão em dois repositórios do backup e no repositório local do dispositivo. As variantes padrão são religadas à linha de extensão local exata; variantes suplementares do snapshot mantêm repository key, idioma e Base URL, sem serem associadas prematuramente ao reader errado.
+- O fixture continua isolado em SQLite sintético. O teste não muda restore.go nem a migration de produção; variantes suplementares só passam a ter owner instalado quando o runtime da extensão as publicar novamente.
+
+### Validação e limites
+
+- No head final registrado neste marco, 93a1dddfe4509610db308c259ba79693a469d058, push workflow 51577724230 e PR workflow 51577733329 foram iniciados. Na última consulta, os dois estavam em execução; não declarar sucesso antes de backend build/vet/test, cross-compile, Gradle e cleanup terminarem.
+- Os heads anteriores dd74a91 e 4defb0d concluíram com sucesso em push e PR, incluindo backend, cross-compile, Gradle e cleanup. O head 4e271c6 já tinha sandbox verde nas duas execuções, mas o backend permanecia em build/vet/test; ambos foram supersedidos pelo head 93a1ddd.
+- O schema real ainda usa identidade global legada para extensions; os testes representam o contrato composto futuro. Nenhuma migration de produção foi criada ou aplicada, nenhum banco real ou dado Suwayomi foi tocado, nenhum Setup foi gerado e nenhum repositório upstream/main foi alterado.
+- A PR #1 permanece aberta como draft, base main, sem merge.
+
+### Próximos gates
+
+- Fechar o CI do head 93a1ddd e corrigir eventuais falhas antes de avançar.
+- Continuar a auditoria dos caminhos restantes SQL, REST, GraphQL, installer/sideload, índices e backup/restore para garantir que cada operação preserve repository ID + extension ID + source ID. Os wrappers por package devem permanecer somente como compatibilidade estrita para owner único.
+- Só após todos os caminhos e testes sintéticos de rollback, índices e foreign keys estarem fechados, avaliar a migration real. Sync V2 permanece desabilitado.
+- Os P0 de desempenho Moku seguem independentes e aguardam medições/diagnósticos Windows em perfil Moku Test isolado.
