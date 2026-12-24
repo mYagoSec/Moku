@@ -1909,3 +1909,25 @@ O backend Tsunagu fazia preload de todas as extensões instaladas depois de regi
 ### Próxima validação
 
 Quando o CI do SHA final ficar verde, combinar uma única rodada no Moku Test com boot frio, Biblioteca, Extensões, Busca/Popular, seleção de idiomas, detalhes/capítulos/páginas, downloads/streams e ciclo de instalação/atualização/remoção. Guardar Performance JSON e Backend Log da mesma sessão para medir boot e primeira utilização de cada fonte.
+## 65. Sideload retry + profiling de revarredura local (24/12/2026)
+
+### Retry de extensões sideload
+
+- Duas falhas transitórias podiam deixar um sideload indisponível até reiniciar o sandbox: o lazy loader removia permanentemente a entrada de pendingFiles; e a instalação explícita podia copiar o JAR e falhar ao criar o classloader sem devolver o artefato ao índice pendente.
+- Tsunagu f3b75f5 mantém o arquivo pendente e o lock por runtime ID após falha lazy. Tsunagu 74f0e11 reindexa o artefato persistente quando installAndUse falha, sem engolir a exceção.
+- Testes cobrem uma primeira tentativa falha seguida de retry bem-sucedido, tanto em acquire lazy quanto em instalação explícita. Actions #1255/#1256 e #1257/#1258 concluíram verdes.
+
+### Medição da revarredura local
+
+- RescanLocalMedia continua sendo executado no sucesso do probe; não alteramos sua semântica ou agendamento.
+- Tsunagu 86ba586 emite local_source_scan_perf com duração e contadores agregados de títulos, entradas e alterações, sem caminhos, nomes ou IDs. O perfil GraphQL da operação foi ampliado para duração/field e depois para DataLoaders no commit ba5c0c3.
+- Moku 105514b adicionou o parser de localSourceScanEntries; 4761ded aceitou o DataLoader da revarredura; 2c14015 testou explicitamente operação, campo e loader. A exportação mantém somente valores agregados e allowlisted.
+- A captura histórica mediu RescanLocalMedia em ~6,5 s, mas não é uma medição da versão atual. É necessário repetir no Moku Test e comparar com Library/SQLite.
+
+### CI, limites e próximo passo
+
+- Moku #805/#806/#807 (51674213841/51674722921/51674922281): success.
+- Tsunagu #1260 e #1262 (51674217486/51674721867): success em backend, sandbox e cross-compile.
+- Tsunagu #1263 (51675202101, push) e #1264 (51675209556, PR) no SHA 6cff0b5 ainda estavam em andamento ao registrar; sandbox verde, backend finalizando. Não contabilizar como concluído antes do estado success.
+- Sem Setup; sem perfil, banco, backup ou dados Suwayomi alterados; PR #1 aberta/draft, sem merge.
+- Próxima rodada agrupada: boot frio, Biblioteca, RescanLocalMedia, extensões e leitura, exportando Backend Log + Performance JSON da mesma sessão. Não adiar ou desativar scanner antes de medir.

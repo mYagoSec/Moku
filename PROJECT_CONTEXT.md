@@ -3345,3 +3345,31 @@ Repetir o diagnóstico integrado da Biblioteca fria e quente sem a sincronizaç�
 ### Próximo passo
 
 Depois do CI do SHA final terminar verde, agrupar a validação manual no Moku Test: boot frio com a biblioteca, abrir Extensões e Buscar/Popular, trocar entre variantes/idiomas, ler detalhes/capítulos/páginas, baixar e abrir streams conforme o tipo de fonte, instalar/atualizar/remover uma extensão e confirmar que o Moku Sync observa as variantes carregadas. Capturar Performance JSON e Backend Log da mesma sessão; comparar tempo de boot, consumo e primeira utilização de uma fonte fria.
+## 77. Tsunagu — retry seguro de sideload e profiling da revarredura local (24/12/2026)
+
+### Retry de extensões sideload
+
+- A auditoria do ciclo de vida revelou duas falhas de retry distintas: se a carga preguiçosa falhasse, o registro Kotlin removia o JAR de pendingFiles; e se a instalação explícita copiasse o artefato para a pasta persistente, mas a criação do classloader falhasse, o arquivo ficava no disco sem ser reindexado.
+- Commit Tsunagu f3b75f5 mantém o artefato pendente e o lock por runtime ID quando a primeira carga preguiçosa falha. Chamadas enfileiradas/futuras podem repetir a carga sem reiniciar o sandbox.
+- Commit Tsunagu 74f0e11 faz installAndUse devolver o artefato durável para pendingFiles quando a carga da instalação explícita falha e repropaga o erro original; o próximo first-use RPC pode tentar novamente.
+- Testes Kotlin de ciclo de vida cobrem falha transitória seguida de sucesso tanto na carga preguiçosa quanto na instalação explícita, incluindo a persistência do arquivo e a liberação das leases. Actions #1255/#1256 (51672292113/51672297894) e #1257/#1258 (51673147954/51673157094) concluíram verdes em backend e sandbox.
+
+### Profiling de RescanLocalMedia e medição do boot
+
+- A chamada Moku rescanLocalMedia é iniciada no sucesso do probe e executa Scanner.Scan, que percorre as pastas locais, calcula stamps dos títulos, enumera entradas e faz prune de caminhos dentro do root. O comportamento não foi atrasado, removido ou alterado: primeiro vamos medir antes de decidir qualquer mudança de agendamento.
+- Commit Tsunagu 86ba586 adiciona local_source_scan_perf com duração e contagens agregadas: títulos verificados, títulos sem mudança, entradas de capítulo examinadas, mídias tocadas, capítulos adicionados, arquivos ligados e linhas podadas. Nenhum nome de série, caminho, ID ou mensagem de erro é incluído.
+- O perfil GraphQL da operação RescanLocalMedia inclui duração total, status, espera do pool e tempo do campo Mutation.rescanLocalMedia. Commit ba5c0c3 também habilita os DataLoaders dessa operação, como LibraryChapterMetricsByMedia.
+- No Moku, commits 105514b, 4761ded e 2c14015 adicionam o parser/export seguro localSourceScanEntries, permitem a operação/campo/loader RescanLocalMedia e testam os três eventos da mesma mutação. O relatório limita a 100 entradas recentes e mantém apenas valores numéricos/nomes de campo allowlisted.
+- O resultado histórico de 6,497 s para RescanLocalMedia é uma amostra antiga e não deve ser tratado como baseline atual. A nova medição deve ser feita na mesma sessão do Backend Log e Performance JSON para separar scanner, field resolver e DataLoader.
+
+### Validação e limites
+
+- Moku Actions #805/#806/#807 (51674213841/51674722921/51674922281) concluíram verdes, incluindo testes e build estático.
+- Tsunagu Actions #1260 e #1262 (51674217486/51674721867) concluíram verdes, com backend, Gradle e cross-compile.
+- No SHA funcional mais recente 6cff0b5f45918b72e763e6a8cef9dc8a4aefe100, Actions #1263 (51675202101, push) e #1264 (51675209556, pull request) estavam em execução; os jobs de sandbox já estavam verdes e os jobs backend estavam finalizando build/test/cross-compile no momento do registro. Não declarar esse SHA validado até as duas execuções concluírem.
+- A varredura local mantém exatamente sua semântica anterior; esta etapa só acrescenta logs e contadores. Nenhum banco, perfil Moku Test, backup ou dado Suwayomi foi alterado. Sem Setup/installer, migration nova ou ativação de Sync V2.
+- Tsunagu PR #1 permanece aberta/draft e não foi mergeada.
+
+### Próxima validação
+
+Depois do CI do SHA final ficar verde, fazer uma única rodada agregada no perfil Moku Test: boot frio com a biblioteca, primeira Library, revarredura local, Extensões, Busca/Popular, variantes/idiomas, detalhes/capítulos/páginas, downloads/streams e ciclo de instalar/atualizar/remover. Exportar Backend Log e Performance JSON da mesma sessão. Comparar Library SQL, campos GraphQL, DataLoaders, RescanLocalMedia, local_source_scan_perf, SQLite transactions e consumo/tempo de boot. Só então decidir se o scanner local deve ser adiado, particionado ou mantido no boot.
