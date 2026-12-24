@@ -3011,3 +3011,31 @@ Arquivos alterados:
 - Cobrir `useBlob` ligado/desligado, PDF, Long Strip, retry de página e encerramento/reabertura do leitor. Confirmar que nenhum blob revogado é reutilizado e que o LRU permanece limitado.
 - Manter pendentes os demais P0: regressões manuais do seek/Chapter Picker, Biblioteca fria/quente, startup/Ready, Busca/Popular, fontes/FlareSolverr/capas e backup round-trip.
 - Não gerar build de teste/Setup somente por esta mudança; agrupar a validação manual com o próximo conjunto funcional substancial.
+
+
+## 66. Tsunagu — cachear descoberta do schema de variantes de extensão (24/12/2026)
+
+### Problema confirmado
+
+- `UpsertExtensionSourceVariant` consultava `pragma_index_list('extension_source_variants')` e `pragma_index_info` em cada gravação para redescobrir se a chave real era global ou composta. Uma extensão pode expor várias variantes e a persistência ocorre dentro de transações de atualização/startup; a mesma estrutura SQLite era inspecionada repetidamente embora não mude durante a vida normal do servidor.
+- A descoberta também precisava sobreviver a `Queries.WithTx`, pois as gravações operam sobre query sets vinculados à transação.
+
+### Correção implementada
+
+- Tsunagu commit funcional `0606e22028d142cb8b18e25d13d686c7d66219a7` adiciona cache de schema por query set, com ponteiro compartilhado entre `New` e `WithTx`.
+- A inspeção é protegida por mutex e somente resultados bem-sucedidos ficam em cache. Erros de consulta/cancelamento continuam permitindo nova tentativa; não são armazenados como modo válido.
+- A lógica de detecção e as regras de conflito legacy/composite/NULL-provenance permanecem as mesmas. Não muda o schema, não cria migration e não altera a forma como variantes são atribuídas aos seus owners.
+- Commit de testes `93672e048fa54d836e4a87a60d9b0cfe26b86e31`: três upserts repetidos verificam uma única inspeção de `pragma_index_list`; um teste em `sqlcgen` verifica que o cache é compartilhado com query sets transacionais.
+
+### CI e limites
+
+- Push workflow Tsunagu `51573705599` e PR workflow `51573714125`, ambos no head funcional `93672e048fa54d836e4a87a60d9b0cfe26b86e31).
+- Última consulta antes deste registro: backend `build / vet / test` e sandbox `gradle test` continuavam em execução nos dois eventos; Nix setup/cache concluídos. Não houve falha reportada, mas ainda não declarar sucesso integral, especialmente antes de cross-compile e cleanup.
+- Nenhum benchmark de inicialização real foi executado; não registrar porcentagem de ganho. A redução confirmada neste marco é de introspecções repetidas por query set.
+- Nenhuma migration, alteração no banco do usuário, acesso aos dados Suwayomi ou mudança nos repositórios originais. PR #1 continua draft e não deve ser mesclada.
+
+### Próximos passos
+
+- Fechar e registrar os resultados das duas Actions no SHA `93672e0`, corrigindo qualquer falha antes de novo trabalho funcional.
+- Depois, continuar a auditoria dos caminhos restantes de identidade composta nas queries/lifecycle e preparar testes de archive/re-add, restore e coexistência de package/source ID idênticos entre repositórios. Não criar migration de produção nem habilitar Sync V2 antes de fechar esses gates.
+- No Moku, os P0 de seek/Chapter Picker continuam aguardando captura Windows; não alterar o mapeamento sem os diagnósticos do caso 13/36. O cache LRU do leitor também aguarda validação manual fria/quente no perfil Moku Test isolado.
