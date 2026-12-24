@@ -51,26 +51,47 @@
   const shownPage = $derived(dragging && hoverSlot != null ? hoverSlot : sliderPage);
 
   const seekActivation = new SeekActivationGuard();
+  let seekRootEl: HTMLElement | null = null;
   let nativeClickCapture: ((event: MouseEvent) => void) | null = null;
+  let nativeClickCaptureTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function disarmNativeClickCapture(clearPending: boolean) {
+    if (nativeClickCapture) window.removeEventListener("click", nativeClickCapture, true);
+    nativeClickCapture = null;
+    if (nativeClickCaptureTimer) clearTimeout(nativeClickCaptureTimer);
+    nativeClickCaptureTimer = null;
+    if (clearPending) seekActivation.clearClickPending();
+  }
 
   function armNativeClickCapture() {
-    if (nativeClickCapture) window.removeEventListener("click", nativeClickCapture, true);
-    nativeClickCapture = (event: MouseEvent) => {
+    disarmNativeClickCapture(false);
+    const listener = (event: MouseEvent) => {
       const pointerType = "pointerType" in event && typeof event.pointerType === "string" ? event.pointerType : "";
+      const withinSeekRoot = !!seekRootEl && !!event.target && seekRootEl.contains(event.target as Node);
+      if (!withinSeekRoot) {
+        // A release outside the progress controls must not swallow the next unrelated click.
+        disarmNativeClickCapture(true);
+        return;
+      }
       if (event.detail <= 0 && pointerType !== "mouse" && pointerType !== "touch" && pointerType !== "pen") return;
-      const listener = nativeClickCapture;
-      nativeClickCapture = null;
-      if (listener) window.removeEventListener("click", listener, true);
+      disarmNativeClickCapture(false);
       if (consumePointerGeneratedClick(seekActivation, event.detail, pointerType)) {
         event.preventDefault();
         event.stopImmediatePropagation();
       }
     };
-    window.addEventListener("click", nativeClickCapture, true);
+    nativeClickCapture = listener;
+    window.addEventListener("click", listener, true);
+    // A browser normally dispatches the generated click immediately after pointerup.
+    // Keep a short grace period for delayed click dispatch, but never leave a global
+    // capture listener armed indefinitely when no click is produced.
+    nativeClickCaptureTimer = setTimeout(() => disarmNativeClickCapture(true), 250);
   }
 
   function onSegDown(e: PointerEvent, slot: number) {
     if (e.button !== 0 || !e.isPrimary) return;
+    // A new gesture supersedes any abandoned capture from a previous pointer sequence.
+    disarmNativeClickCapture(true);
     seekActivation.beginPointer(e.pointerId);
     gestureContextKey = seekContextKey;
     gestureStartSlot = slot;
@@ -165,8 +186,7 @@
     gestureContextKey = null;
     gestureStartSlot = null;
     gesturePointerType = "unknown";
-    if (nativeClickCapture) window.removeEventListener("click", nativeClickCapture, true);
-    nativeClickCapture = null;
+    disarmNativeClickCapture(true);
     seekActivation.reset();
   });
 </script>
@@ -194,7 +214,7 @@
 {/snippet}
 
 {#if !isVertical}
-  <div class="bottombar" class:hidden={!uiVisible}>
+  <div class="bottombar" class:hidden={!uiVisible} bind:this={seekRootEl}>
     <button class="nav-btn" onclick={onGoPrev}
       disabled={loading || (style === "longstrip" ? !adjacent.prev : (sliderPage === 1 && !adjacent.prev))}>
       <ArrowLeft size={13} weight="light" />
@@ -215,7 +235,7 @@
   </div>
 
 {:else}
-  <div class="vbar-progress" class:hidden={!uiVisible}>
+  <div class="vbar-progress" class:hidden={!uiVisible} bind:this={seekRootEl}>
     {#if sliderMax > 1}
       <div class="vtrack" class:rtl>
         {#each slots as slot (slot)}

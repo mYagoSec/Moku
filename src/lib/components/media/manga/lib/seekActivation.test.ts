@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canCommitSeek, consumePointerGeneratedClick, resolveSeekReleaseSlot, resolveSeekSlotTarget, resolveStripSeekIndex, SeekActivationGuard } from "#lib/components/media/manga/lib/seekActivation.ts";
+import { canCommitSeek, consumePointerGeneratedClick, consumeSeekRootClick, resolveSeekReleaseSlot, resolveSeekSlotTarget, resolveStripSeekIndex, SeekActivationGuard } from "#lib/components/media/manga/lib/seekActivation.ts";
 
 test("the native click after pointer-up is consumed instead of seeking twice", () => {
   const guard = new SeekActivationGuard();
@@ -164,4 +164,32 @@ test("a zero-detail touch click is consumed while a zero-detail keyboard click i
   assert.equal(guard.finishPointer(43), true);
   assert.equal(consumePointerGeneratedClick(guard, 0, "touch"), true);
   assert.equal(consumePointerGeneratedClick(guard, 0, ""), false);
+});
+
+
+test("a click outside the progress controls clears an abandoned pointer-click guard", () => {
+  const guard = new SeekActivationGuard();
+  guard.beginPointer(51);
+  assert.equal(guard.finishPointer(51), true);
+
+  assert.equal(consumeSeekRootClick(guard, false, 1), false);
+  assert.equal(consumeSeekRootClick(guard, true, 1), false);
+});
+
+test("the generated click is consumed only while it remains inside the progress controls", () => {
+  const guard = new SeekActivationGuard();
+  guard.beginPointer(52);
+  assert.equal(guard.finishPointer(52), true);
+
+  assert.equal(consumeSeekRootClick(guard, true, 1), true);
+  assert.equal(consumeSeekRootClick(guard, true, 1), false);
+});
+
+test("keyboard activation inside the progress controls does not consume a pointer guard", () => {
+  const guard = new SeekActivationGuard();
+  guard.beginPointer(53);
+  assert.equal(guard.finishPointer(53), true);
+
+  assert.equal(consumeSeekRootClick(guard, true, 0), false);
+  assert.equal(consumeSeekRootClick(guard, true, 1), true);
 });

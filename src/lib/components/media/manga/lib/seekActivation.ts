@@ -55,6 +55,20 @@ export function consumePointerGeneratedClick(guard: SeekActivationGuard, clickDe
   return isPointerClick && guard.consumeClick();
 }
 
+/** Consume only the click produced within the progress controls; unrelated clicks clear stale state. */
+export function consumeSeekRootClick(
+  guard: SeekActivationGuard,
+  withinSeekRoot: boolean,
+  clickDetail: number,
+  pointerType = "",
+): boolean {
+  if (!withinSeekRoot) {
+    guard.clearClickPending();
+    return false;
+  }
+  return consumePointerGeneratedClick(guard, clickDetail, pointerType);
+}
+
 /** Convert a visible progress-bar slot to a physical page number. */
 export function resolveSeekSlotTarget(
   style: string,
