@@ -3283,3 +3283,31 @@ Arquivos alterados:
 - Agrupar o teste manual do Moku Test isolado: seek nos casos históricos, clique/arraste no trilho horizontal e vertical, liberação dentro/fora do trilho, clique rápido em controles vizinhos, teclado e troca de capítulo durante o gesto. Repetir Single, Double e Long Strip.
 - Capturar Session Performance JSON e Backend Log da mesma sessão somente nessa rodada integrada. Não gerar Setup por esta correção isolada.
 - Continuar os P0 de Biblioteca fria/quente, startup/Ready, Busca/Popular, fontes/FlareSolverr/capas e backup round-trip. No Tsunagu, manter migration 0043/Sync V2 bloqueados até todos os gates de identidade e preservação estarem fechados.
+
+## 75. Moku — adiar a sincronização automática de repositórios até a tela de Extensões (24/12/2026)
+
+### Evidência e decisão
+
+- Em cada conexão bem-sucedida, `handleProbeSuccess()` iniciava `tsunagu.syncRepositories()`, mesmo quando a pessoa só pretendia abrir a Biblioteca.
+- `SyncAllRepositories` busca índices remotos em paralelo e aplica os resultados ao SQLite em ordem determinística. Isso pode disputar leituras/escritas com a hidratação fria da Biblioteca. Os logs antigos registram contenção `SQLITE_BUSY` e trabalho de aplicação de índices no período de inicialização.
+- Essa concorrência é um custo desnecessário removível, mas não prova que ela seja a causa dos 173 s observados na Biblioteca; a investigação do gargalo principal continua aberta.
+
+### Implementação
+
+- Moku commit `6f71750ca6e76ead77bac35baa51a2c4e36991a7`.
+- Removido o disparo global de `syncRepositories()` do caminho de conexão/boot.
+- A tela de Extensões consulta os metadados dos repositórios somente depois que a consulta inicial das extensões instaladas termina. A conferência e eventual sincronização acontecem em segundo plano e não bloqueiam a exibição dos cards.
+- Política de frescor: sem repositórios configurados, não sincroniza; se pelo menos um índice não tem data válida, tem data futura ou foi sincronizado há 6 horas ou mais, atualiza os repositórios. Se todos estão dentro da janela, não faz trabalho de rede.
+- A sincronização automática e o botão manual compartilham uma única Promise em andamento, evitando duplicação. O botão manual continua forçando a sincronização, e a adição de um repositório continua usando a sincronização direcionada daquele repositório.
+- Novo helper puro `repositorySyncPolicy.ts` e seis testes cobrindo lista vazia, janela fresca, limite de 6 h, data ausente/inválida, repositório stale entre outros frescos e data futura.
+
+### Validação e limites
+
+- GitHub Actions Moku #803 (`51647171842`) no commit funcional: **success** em Svelte/TypeScript, verificações de tradução, testes unitários e build estático de produção.
+- Nenhum benchmark ou teste manual no Windows foi realizado; nenhum Setup foi gerado.
+- Nenhum banco, perfil Moku Test, backup ou dado do Suwayomi foi alterado.
+- A correção remove uma sincronização automática do caminho de inicialização. Não deve ser contabilizada como resolução do P0 de Biblioteca fria até nova medição no Windows, com métricas de operação/campos GraphQL e Backend Log da mesma sessão.
+
+### Próximo passo
+
+Repetir o diagnóstico integrado da Biblioteca fria e quente sem a sincronização de repositórios concorrendo com o boot; usar os novos perfis GraphQL para localizar o custo real de cada campo/resolver. Manter o trabalho de recarga das extensões instaladas separado até haver medição que justifique alterar seu ciclo de vida.

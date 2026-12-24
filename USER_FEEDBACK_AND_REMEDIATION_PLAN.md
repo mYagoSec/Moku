@@ -1853,3 +1853,29 @@ A supressão do click duplicado ficava armada em `window` até receber um click 
 ### Próxima validação
 
 Testar em uma única rodada agregada no perfil Moku Test: arraste com release dentro e fora da barra, click rápido em controles próximos, ativação por teclado, cancelamento e troca de capítulo durante gesto; repetir barra horizontal/vertical e Single/Double/Long Strip. Preservar os casos antigos de seek 20/33, perto de 28, 34/46 e Chapter Picker 13/36. Recolher JSON de Performance e Backend Log da mesma sessão, caso necessário; não solicitar testes por commit.
+
+## 63. Inicialização — adiar sincronização automática de repositórios para a tela de Extensões (24/12/2026)
+
+### Regressão / evidência
+
+O `handleProbeSuccess()` executava `tsunagu.syncRepositories()` em toda conexão bem-sucedida. Isso acontecia mesmo para uma sessão que abriria apenas a Biblioteca. No Tsunagu, a sincronização consulta vários índices remotos em paralelo e depois aplica os catálogos ao SQLite em ordem determinística. Os logs da sessão antiga registram contenção `SQLITE_BUSY` e aplicação de índices durante o período de inicialização. É concorrência desnecessária, mas não há evidência para atribuir a ela, sozinha, os 173 s da Biblioteca fria.
+
+### Correção implementada
+
+- Moku commit `6f71750ca6e76ead77bac35baa51a2c4e36991a7`.
+- Retirado o disparo global da inicialização/boot.
+- A tela de Extensões verifica `lastSyncedAt` depois de carregar a lista inicial das extensões instaladas. A sincronização é assíncrona e não segura o primeiro render dos cards.
+- Atualização automática apenas se algum repositório estiver sem timestamp, com timestamp inválido/futuro ou com índice de pelo menos 6 h. Lista vazia e índices recentes não disparam sincronização.
+- Atualização automática e botão manual usam o mesmo caminho single-flight. O botão manual segue como ação explícita de sincronização forçada; repositório recém-adicionado segue com atualização direcionada.
+- Adicionados helper puro e seis testes de política temporal.
+
+### CI e limites
+
+- GitHub Actions Moku #803 (`51647171842`): **success** em diagnósticos Svelte/TypeScript, traduções, testes unitários e build de produção.
+- Sem benchmark de inicialização/SQLite no Windows e sem validação manual no perfil Moku Test.
+- Sem Setup; nenhum perfil, banco ou dado do Suwayomi foi tocado.
+- O aceite P0 permanece pendente: a mudança reduz trabalho concorrente no boot, mas não prova que o atraso de Biblioteca de 173 s foi resolvido.
+
+### Próxima validação
+
+Na próxima rodada agregada do Moku Test, comparar Biblioteca fria/quente e startup/Ready com Backend Log + métricas de Performance/GraphQL da mesma sessão. Não solicitar uma rodada manual apenas para este commit isolado.
