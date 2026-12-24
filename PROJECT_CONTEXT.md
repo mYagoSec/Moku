@@ -2856,3 +2856,36 @@ Arquivos alterados:
 4. Só depois executar o rebuild/migration composta em bancos SQLite sintéticos com row counts, FKs, rollback, startup repetido, archive/re-add, install/update/uninstall e backup/restore.
 5. Integrar Sync V2 apenas quando capture/serve/project estiverem completos. Manter os P0 de desempenho do Moku separados: seek/Chapter Picker, Biblioteca fria/quente, startup/Ready, Busca/Popular, fontes/FlareSolverr/capas e backup round-trip em perfil isolado.
 
+
+
+## 61. Upserts de extensão por repositório e UUID local compartilhado (24/12/2026)
+
+### Implementação concluída no branch de trabalho
+
+- Tsunagu avançou os métodos `UpsertExtension` e `UpsertSideloadedExtension` para selecionar o comportamento a partir dos índices únicos reais de SQLite, detectados por `pragma_index_list` e `pragma_index_info`. A detecção é cacheada por instância de `Queries`; se a tabela estiver em um formato desconhecido ou `runtime_id` não tiver unicidade própria, a operação falha fechada.
+- Enquanto a chave global `UNIQUE(package_name)` ainda existir — inclusive durante uma eventual transição em que a chave global e a composta coexistam — o wrapper preserva o comportamento legado. Uma sincronização remota não toma a linha de outro repositório; o sideload mantém o takeover legado apenas nesse modo.
+- Quando a chave composta `UNIQUE(repository_id, package_name)` for a identidade ativa, cada repositório remoto passa a possuir sua própria linha para o mesmo package. O sideload usa a linha de `local:sideload`, coexistindo com os registros remotos e sem deslocá-los. Os dois upserts também validam o namespace do repositório no modo composto.
+- Se a coluna `runtime_id` estiver presente, novas linhas recebem um UUID v4 local e conflitos preservam o ID que já pertence à linha. A geração foi extraída para `backend/internal/runtimeid`; o restore e os upserts usam agora `runtimeid.New()`, eliminando implementações duplicadas.
+- `backend/internal/db/extension_identity_upsert_test.go` cobre schema legado, schema de transição com as duas chaves, coexistência de repositories com o mesmo package, linha sideload independente, atualização sem troca de row ID/runtime ID, namespace incorreto e schema composto sem a coluna de runtime. `backend/internal/runtimeid/runtime_id_test.go` verifica formato UUID v4, bits de versão/variante e unicidade.
+- A implementação está no commit final `94466ad1a2f203cbb871eee188bca840ec04a8b8` (quatro commits cumulativos a partir do head anterior): `a67ba6c` iniciou os wrappers dinâmicos; `0c26337` corrigiu a expressão SQL intermediária; `d6db2b3` unificou a geração de UUID com o restore; `94466ad` removeu o import não utilizado. Os commits intermediários foram supersedidos pelo head final.
+
+### CI do head final — estado observado em 24/12/2026
+
+- Push workflow `51527715334` e PR workflow `51527724272`, ambos no head `94466ad1a2f203cbb871eee188bca840ec04a8b8`: backend `build / vet / test` concluído com sucesso e sandbox `gradle test` concluído com sucesso.
+- O passo `cross-compile` estava em execução nas duas rodadas na última consulta, sem falhas reportadas. Não considerar o CI completo aprovado até o fechamento dos dois jobs backend e seus passos de cleanup.
+- A primeira rodada sobre um commit intermediário foi corretamente rejeitada por erro de sintaxe na expressão UUID; a expressão foi abandonada em favor do pacote compartilhado. Outra rodada intermediária apontou import não utilizado, removido no head final. Esses resultados não pertencem ao head atual e não devem ser confundidos com sua validação.
+
+### Limites que permanecem intencionais
+
+- Nenhuma migration de produção foi criada/aplicada neste marco. O schema instalado ainda é global e os triggers de `0042_source_repository_provenance.sql` não foram reescritos.
+- A coluna `runtime_id` ainda não foi conectada ao modelo SQLC `Extension`, ao cálculo de IDs no backend, ao mapeamento RPC nem ao runtime/cache do sandbox. O fluxo atual ainda usa `ext-<rowID>` e o sufixo de variante `@<sourceID>`; a linha do banco e o runtime ID futuro não podem ser considerados já integrados.
+- As queries de repository, os caminhos de archive/re-add, lifecycle de install/update/uninstall, triggers de variants/media sources, GraphQL/REST e o mapeamento de artefatos legados precisam ser coordenados antes do rebuild composto.
+- Nenhum Setup foi gerado. Nenhum perfil local Moku Test, banco original do Suwayomi, backup ou cache do usuário foi acessado ou modificado. A PR #1 de Tsunagu permanece aberta como draft, baseada em `main`; não foi mesclada.
+
+### Próximos gates
+
+1. Fechar e registrar o resultado final dos workflows push e PR deste head, incluindo cross-compile e cleanup.
+2. Integrar `runtime_id` ao modelo de extensão e ao caminho backend → RPC → sandbox, com fallback compatível para bancos/artefatos legados e testes de duas extensões com o mesmo package em runtimes independentes.
+3. Atualizar de forma coordenada as queries e triggers da identidade de repositório, incluindo archive/re-add, variants/media sources, install/update/uninstall, restore e aliases legados; não alterar isoladamente os triggers de 0042.
+4. Só depois fazer o rebuild/migration composta em bancos SQLite sintéticos com row counts, FKs, rollback, startup repetido, archive/re-add, lifecycle e backup/restore. Não aplicar migration em banco real antes de todos esses gates.
+5. Manter Sync V2 desabilitado até capture/serve/project e negociação bidirecional estarem completos. Os P0 de desempenho do Moku continuam separados: seek/Chapter Picker, Biblioteca fria/quente, startup/Ready, Busca/Popular, fontes/FlareSolverr/capas e backup round-trip em perfil isolado.
