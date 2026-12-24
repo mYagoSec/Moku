@@ -3084,42 +3084,67 @@ Arquivos alterados:
 
 
 
-## 69. Tsunagu — rollback transacional da migration 0042 de provenance (24/12/2026)
-
-### Cenário de falha tardia
-
-- O commit Tsunagu 06eef7664247392619ac2a4787d612cb326ddd38 adiciona TestRepositorySourceProvenanceMigrationRollsBackPartialDDL em repository_source_provenance_test.go.
-- A fixture abre o schema até 0041 e cria um trigger preexistente com o mesmo nome de media_source_repository_provenance_insert. A migration 0042 começa com sucesso, adiciona repository_key/repository_name e cria os primeiros índices; falha depois ao tentar criar o trigger duplicado.
-- O teste exige que a transação restaure as colunas e índices parciais, preserve o trigger que já existia, remova qualquer trigger criado depois do ponto de falha e não registre 0042 como aplicada.
-
-### Validação e limites
-
-- Push workflow 51582163439 e PR workflow 51582170956 foram iniciados no head 06eef7664247392619ac2a4787d612cb326ddd38. Na última consulta, ambos estavam em execução; não declarar sucesso antes de backend build/vet/test, cross-compile, Gradle e cleanup terminarem.
-- O teste é sintético e usa a migration 0042 real apenas em uma base temporária que chegou até 0041. Não altera migration SQL, schema do usuário ou dados existentes.
-- O teste de rollback do rebuild destrutivo, introduzido em 7fdf224fb564f65668587e58f97fc793564f02be, está incluído no mesmo head 06eef76. A validação final deve cobrir ambos.
-
-### Próximos gates
-
-- Confirmar o CI do head 06eef76 e corrigir eventuais falhas.
-- Depois, estudar o rollback da sequência composta inteira como um único script sintético reutilizando a fixture de TestRepositoryIdentityV2SyntheticSQLiteRebuild; não duplicar centenas de linhas de SQL sem necessidade. A prova atual cobre migrateRebuild e a transação 0042 em separado.
-- Permanecem bloqueados migration de produção 0043 e Sync V2 até o script composto completo ter backfill, índices únicos, triggers, contagens e foreign_key_check comprovados em fixture isolada.
-
 ## 68. Tsunagu — provar rollback de rebuild após DDL destrutivo (24/12/2026)
 
 ### Lacuna coberta
 
 - O teste anterior de falha por foreign key criava uma tabela inválida e verificava sua remoção no rollback, mas não provava que operações destrutivas feitas antes da falha também eram revertidas.
-- O commit Tsunagu 7fdf224fb564f65668587e58f97fc793564f02be fortalece TestRepositoryIdentitySyntheticRebuildRollsBackForeignKeyViolation. O fixture agora adiciona uma coluna a uma tabela existente, modifica um registro, remove uma tabela preexistente e só então cria uma referência estrangeira inválida que força o migrateRebuild a abortar.
+- O commit Tsunagu 7fdf224fb564f65668587e58f97fc793564f02be fortaleceu TestRepositoryIdentitySyntheticRebuildRollsBackForeignKeyViolation. O fixture adiciona uma coluna a tabela existente, atualiza um registro, remove uma tabela preexistente e só então cria uma referência estrangeira inválida para forçar o migrateRebuild a abortar.
+- O commit a56ee5f7cd76339978136f153f91bd197a0a3c43 reforça as asserções: a tabela removida e seu conteúdo original voltam, a coluna e o update parciais desaparecem, a tabela nova também desaparece, e os PRAGMAs retornam ao estado original.
 
 ### Invariantes exigidas
 
 - A coluna adicionada e a atualização parcial desaparecem; a tabela removida e seu conteúdo original são restaurados; a tabela criada durante a tentativa falha também desaparece.
 - O nome e os dados do repositório permanecem intactos, a migration não é registrada como aplicada e PRAGMA foreign_keys volta a 1 e legacy_alter_table a 0.
-- O teste usa SQLite sintético, sem aplicar migration de produção ou tocar em base existente. O commit 7fdf224 foi supersedido pelo head 06eef76, que agrega a prova da migration SQL 0042 e é a validação final deste bloco.
+- O teste usa SQLite sintético, sem aplicar migration de produção ou tocar em base existente. A prova integral do rebuild composto foi adicionada no head e556c10.
 
 ### Próximos gates
 
-- Confirmar push e PR do head 7fdf224; corrigir qualquer falha antes de ampliar a matriz.
-- Avaliar testes separados para colisão dos índices parciais de provenance e para o rollback do script composto completo, caso a matriz atual ainda não demonstre esses caminhos.
-- Não registrar 0043 de produção nem habilitar Sync V2 sem fechar migration real ensaiada em cópia sintética, backfill, rollback, unique indexes, triggers e foreign_key_check.
-- Os P0 do Moku permanecem pendentes de captura Windows isolada; esta rodada não altera o frontend nem gera Setup.
+- Validar o head e556c1084a0e6cceffc9e2c7c670019018e05005, que contém a prova integral de rollback descrita na seção 70.
+- Não registrar migration 0043 de produção nem habilitar Sync V2 sem fechar migration real ensaiada em cópia sintética, backfill, rollback, índices únicos, triggers e foreign_key_check.
+- Os P0 do Moku permanecem pendentes de captura Windows isolada; esta rodada não altera frontend nem gera Setup.
+
+## 69. Tsunagu — rollback transacional da migration 0042 de provenance (24/12/2026)
+
+### Cenário de falha tardia
+
+- O commit 06eef7664247392619ac2a4787d612cb326ddd38 adicionou TestRepositorySourceProvenanceMigrationRollsBackPartialDDL em repository_source_provenance_test.go.
+- O commit a56ee5f7cd76339978136f153f91bd197a0a3c43 fortaleceu a falha tardia: o fixture abre o schema até 0041 e cria um trigger UPDATE preexistente com o nome usado pela migration 0042. A 0042 executa os ALTERs, cria índices e consegue criar o trigger INSERT; depois falha ao tentar criar o trigger UPDATE duplicado.
+- O teste exige que a transação restaure as colunas e índices, preserve o trigger UPDATE que já existia, remova o trigger INSERT criado durante a tentativa e não registre 0042 como aplicada.
+
+### Validação e limites
+
+- O teste usa a migration 0042 real somente em uma base temporária que chegou até 0041. Não altera migration SQL, schema do usuário nem dados existentes.
+- A validação final para esta sequência está no head e556c1084a0e6cceffc9e2c7c670019018e05005; push workflow 51583564272 e PR workflow 51583572283 foram iniciados e estavam em execução na última consulta. Não declarar sucesso antes de backend build/vet/test, cross-compile, Gradle e cleanup terminarem.
+- O teste de rollback do rebuild destrutivo (7fdf224, reforçado em a56ee5f) também está incluído no mesmo head e556c10.
+
+### Próximos gates
+
+- Confirmar os dois workflows do head e556c10; corrigir eventual falha antes de ampliar a matriz.
+- Permanecem bloqueados migration de produção 0043 e Sync V2 até o script composto completo demonstrar backfill, índices únicos, triggers, contagens e foreign_key_check em fixture isolada.
+
+## 70. Tsunagu — rollback integral do rebuild composto sintético (24/12/2026)
+
+### Reutilização do script de migração sintética
+
+- O commit e556c1084a0e6cceffc9e2c7c670019018e05005 extrai a montagem do script de TestRepositoryIdentityV2SyntheticSQLiteRebuild para o helper compartilhado syntheticRepositoryIdentityV2Script.
+- O teste de sucesso existente e o novo TestRepositoryIdentityV2SyntheticSQLiteRebuildRollsBackLateForeignKeyViolation executam o mesmo script. O caminho negativo acrescenta apenas uma linha inválida em chapters depois de todas as recriações de tabelas, backfill, índices e triggers, provocando a falha final em foreign_key_check.
+- Isso cobre o rollback de uma tentativa completa de rebuild, sem duplicar o SQL longo e sem registrar migration de produção.
+
+### Invariantes cobertas
+
+- A contagem das nove tabelas de domínio volta exatamente ao estado inicial.
+- Colunas de repository_key/archived_at/runtime_id, índices e triggers da forma composta não sobrevivem ao rollback; o trigger legado volta a existir.
+- A migration sintética não é gravada como aplicada, foreign_key_check volta a zero e os PRAGMAs foreign_keys/legacy_alter_table retornam a 1/0.
+- O teste usa apenas uma base SQLite temporária iniciada até 0040. Não altera migrations reais, base do usuário, dados Suwayomi ou upstreams.
+
+### Validação
+
+- Push workflow 51583564272 e PR workflow 51583572283 foram iniciados no head e556c1084a0e6cceffc9e2c7c670019018e05005; na última consulta ambos estavam em build/vet/test e Gradle, sem falhas reportadas. Resultado integral ainda pendente.
+
+### Próximos gates
+
+- Fechar o CI do head e556c10.
+- Depois, conferir se a matriz sintética demonstra colisões dos índices parciais de provenance e a recuperação sob ausência de owners, sem transformar o protótipo em migration registrada.
+- Migration de produção 0043 e Sync V2 permanecem bloqueados até todas as invariantes estarem verificadas.
+
