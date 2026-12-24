@@ -676,6 +676,38 @@ function parseLibrarySQLPerformanceEvent(line: string): LibrarySQLPerformanceEnt
   };
 }
 
+interface LocalSourceScanPerformanceEntry {
+  status: "success" | "error";
+  durationMs: number;
+  titlesChecked: number;
+  titlesSkippedUnchanged: number;
+  chapterEntriesChecked: number;
+  mediaTouched: number;
+  chaptersAdded: number;
+  filesLinked: number;
+  rowsPruned: number;
+}
+
+/** Parses only anonymous local-source scan timings and counters. */
+function parseLocalSourceScanPerformanceEvent(line: string): LocalSourceScanPerformanceEntry | null {
+  const match = /(?:^|\s)local_source_scan_perf status=(success|error) duration_ms=(\d{1,12}) titles_checked=(\d{1,9}) titles_skipped_unchanged=(\d{1,9}) chapter_entries_checked=(\d{1,9}) media_touched=(\d{1,9}) chapters_added=(\d{1,9}) files_linked=(\d{1,9}) rows_pruned=(\d{1,9})(?:\s|$)/.exec(line);
+  if (!match) return null;
+  const [, status, durationText, titlesText, unchangedText, entriesText, mediaText, chaptersText, filesText, prunedText] = match;
+  if (!status || !durationText || !titlesText || !unchangedText || !entriesText || !mediaText || !chaptersText || !filesText || !prunedText) return null;
+  const values = [durationText, titlesText, unchangedText, entriesText, mediaText, chaptersText, filesText, prunedText].map(Number);
+  if (!values.every(Number.isSafeInteger) || values.some(value => value < 0 || value > 100_000_000)) return null;
+  const [durationMs, titlesChecked, titlesSkippedUnchanged, chapterEntriesChecked, mediaTouched, chaptersAdded, filesLinked, rowsPruned] = values;
+  if (durationMs === undefined || titlesChecked === undefined || titlesSkippedUnchanged === undefined ||
+      chapterEntriesChecked === undefined || mediaTouched === undefined || chaptersAdded === undefined ||
+      filesLinked === undefined || rowsPruned === undefined || durationMs > 86_400_000 ||
+      titlesSkippedUnchanged > titlesChecked || mediaTouched > titlesChecked) return null;
+  return {
+    status: status as LocalSourceScanPerformanceEntry["status"],
+    durationMs, titlesChecked, titlesSkippedUnchanged, chapterEntriesChecked,
+    mediaTouched, chaptersAdded, filesLinked, rowsPruned,
+  };
+}
+
 interface GraphQLLoaderPerformanceEntry {
   operation: "Library" | "OrphanedDownloads" | "Media" | "Chapters" | "SyncChapters";
   loader: string;
@@ -712,7 +744,7 @@ function parseGraphQLLoaderPerformanceEvent(line: string): GraphQLLoaderPerforma
 }
 
 interface GraphQLOperationPerformanceEntry {
-  operation: "Library" | "OrphanedDownloads" | "Media" | "Chapters" | "SyncChapters" | "About";
+  operation: "Library" | "OrphanedDownloads" | "Media" | "Chapters" | "SyncChapters" | "RescanLocalMedia" | "About";
   durationMs: number;
   status: "success" | "error";
   errors: number;
@@ -724,7 +756,7 @@ interface GraphQLOperationPerformanceEntry {
 }
 
 const GRAPHQL_PROFILE_OPERATIONS = new Set<GraphQLOperationPerformanceEntry["operation"]>([
-  "Library", "OrphanedDownloads", "Media", "Chapters", "SyncChapters", "About",
+  "Library", "OrphanedDownloads", "Media", "Chapters", "SyncChapters", "RescanLocalMedia", "About",
 ]);
 
 function parseGraphQLOperationPerformanceEvent(line: string): GraphQLOperationPerformanceEntry | null {
@@ -747,7 +779,7 @@ function parseGraphQLOperationPerformanceEvent(line: string): GraphQLOperationPe
 }
 
 interface GraphQLFieldPerformanceEntry {
-  operation: "Library" | "OrphanedDownloads" | "Media" | "Chapters" | "SyncChapters" | "About";
+  operation: "Library" | "OrphanedDownloads" | "Media" | "Chapters" | "SyncChapters" | "RescanLocalMedia" | "About";
   field: string;
   calls: number;
   totalMs: number;
@@ -757,6 +789,7 @@ interface GraphQLFieldPerformanceEntry {
 
 const GRAPHQL_FIELD_NAMES = new Set([
   "Query.library", "Query.media", "Query.chapter", "Query.chapters", "Query.about",
+  "Mutation.rescanLocalMedia",
   "MediaPage.items", "MediaPage.total", "MediaPage.hasMore",
   "Media.chapters", "Media.chapterCount", "Media.unreadCount", "Media.downloadedCount",
   "Media.bookmarkedCount", "Media.nextUnreadChapter", "Media.latestChapter",
@@ -792,6 +825,7 @@ export function isBackendPerformanceEvent(line: string): boolean {
     parseSQLiteTransactionPerformanceEvent(line) !== null ||
     parseSQLiteCaptureBatchPerformanceEvent(line) !== null ||
     parseLibrarySQLPerformanceEvent(line) !== null ||
+    parseLocalSourceScanPerformanceEvent(line) !== null ||
     parseGraphQLLoaderPerformanceEvent(line) !== null ||
     parseGraphQLOperationPerformanceEvent(line) !== null ||
     parseGraphQLFieldPerformanceEvent(line) !== null;
@@ -810,6 +844,7 @@ export function buildBackendPerformanceReport(
   const sqliteTransactionEntries: SQLiteTransactionPerformanceEntry[] = [];
   const sqliteCaptureBatchEntries: SQLiteCaptureBatchPerformanceEntry[] = [];
   const libraryQueryEntries: LibrarySQLPerformanceEntry[] = [];
+  const localSourceScanEntries: LocalSourceScanPerformanceEntry[] = [];
   const graphqlLoaderEntries: GraphQLLoaderPerformanceEntry[] = [];
   const graphqlOperationEntries: GraphQLOperationPerformanceEntry[] = [];
   const graphqlFieldEntries: GraphQLFieldPerformanceEntry[] = [];
@@ -840,6 +875,11 @@ export function buildBackendPerformanceReport(
       libraryQueryEntries.push(libraryEntry);
       continue;
     }
+    const localScanEntry = parseLocalSourceScanPerformanceEvent(line);
+    if (localScanEntry) {
+      localSourceScanEntries.push(localScanEntry);
+      continue;
+    }
     const loaderEntry = parseGraphQLLoaderPerformanceEvent(line);
     if (loaderEntry) {
       graphqlLoaderEntries.push(loaderEntry);
@@ -856,12 +896,13 @@ export function buildBackendPerformanceReport(
   const recentSQLiteTransactions = sqliteTransactionEntries.slice(-400);
   const recentCaptureBatches = sqliteCaptureBatchEntries.slice(-200);
   const recentLibraryQueries = libraryQueryEntries.slice(-200);
+  const recentLocalSourceScans = localSourceScanEntries.slice(-100);
   const recentGraphQLLoaders = graphqlLoaderEntries.slice(-400);
   const recentGraphQLOperations = graphqlOperationEntries.slice(-200);
   const recentGraphQLFields = graphqlFieldEntries.slice(-400);
   const eventCount = recentExtensions.length + recentRepositorySync.length +
     recentSQLiteTransactions.length + recentCaptureBatches.length + recentLibraryQueries.length +
-    recentGraphQLLoaders.length + recentGraphQLOperations.length + recentGraphQLFields.length;
+    recentLocalSourceScans.length + recentGraphQLLoaders.length + recentGraphQLOperations.length + recentGraphQLFields.length;
   if (eventCount === 0) return null;
 
   return JSON.stringify({
@@ -874,6 +915,7 @@ export function buildBackendPerformanceReport(
     sqliteTransactionEntries: recentSQLiteTransactions,
     sqliteCaptureBatchEntries: recentCaptureBatches,
     libraryQueryEntries: recentLibraryQueries,
+    localSourceScanEntries: recentLocalSourceScans,
     graphqlLoaderEntries: recentGraphQLLoaders,
     graphqlOperationEntries: recentGraphQLOperations,
     graphqlFieldEntries: recentGraphQLFields,
