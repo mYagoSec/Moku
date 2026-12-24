@@ -343,7 +343,7 @@ test("retains safe list-query failure timing when no repositories could be liste
 
 test("exports only anonymous local-source scan timing and counters", () => {
   const reportText = buildBackendPerformanceReport([
-    "local_source_scan_perf status=success duration_ms=6497 titles_checked=85 titles_skipped_unchanged=50 chapter_entries_checked=1213 media_touched=35 chapters_added=4 files_linked=12 rows_pruned=1 local_path=/private/media",
+    "local_source_scan_perf status=success duration_ms=6497 titles_checked=85 titles_skipped_unchanged=50 chapter_entries_checked=1213 media_touched=35 chapters_added=4 files_linked=12 rows_pruned=1 ingest_ms=5100 prune_ms=1300 title_stamp_ms=2200 chapter_ingest_ms=1700 tx_begin_ms=40 tx_body_ms=1550 tx_commit_ms=80 local_path=/private/media",
     "local_source_scan_perf status=error duration_ms=120 titles_checked=3 titles_skipped_unchanged=0 chapter_entries_checked=12 media_touched=2 chapters_added=1 files_linked=5 rows_pruned=0 error=private",
     "local_source_scan_perf status=private duration_ms=12 titles_checked=1 titles_skipped_unchanged=0 chapter_entries_checked=1 media_touched=1 chapters_added=1 files_linked=1 rows_pruned=0",
     "local_source_scan_perf status=success duration_ms=-1 titles_checked=1 titles_skipped_unchanged=0 chapter_entries_checked=1 media_touched=1 chapters_added=1 files_linked=1 rows_pruned=0",
@@ -357,13 +357,18 @@ test("exports only anonymous local-source scan timing and counters", () => {
     {
       status: "success", durationMs: 6497, titlesChecked: 85, titlesSkippedUnchanged: 50,
       chapterEntriesChecked: 1213, mediaTouched: 35, chaptersAdded: 4, filesLinked: 12, rowsPruned: 1,
+      ingestMs: 5100, pruneMs: 1300, titleStampMs: 2200, chapterIngestMs: 1700,
+      txBeginMs: 40, txBodyMs: 1550, txCommitMs: 80,
     },
     {
       status: "error", durationMs: 120, titlesChecked: 3, titlesSkippedUnchanged: 0,
       chapterEntriesChecked: 12, mediaTouched: 2, chaptersAdded: 1, filesLinked: 5, rowsPruned: 0,
+      ingestMs: 0, pruneMs: 0, titleStampMs: 0, chapterIngestMs: 0,
+      txBeginMs: 0, txBodyMs: 0, txCommitMs: 0,
     },
   ]);
   assert.equal(isBackendPerformanceEvent("local_source_scan_perf status=success duration_ms=1 titles_checked=1 titles_skipped_unchanged=0 chapter_entries_checked=1 media_touched=1 chapters_added=0 files_linked=0 rows_pruned=0"), true);
+  assert.equal(isBackendPerformanceEvent("local_source_scan_perf status=success duration_ms=1 titles_checked=1 titles_skipped_unchanged=0 chapter_entries_checked=1 media_touched=1 chapters_added=0 files_linked=0 rows_pruned=0 ingest_ms=1 prune_ms=0 title_stamp_ms=1 chapter_ingest_ms=0 tx_begin_ms=0 tx_body_ms=0 tx_commit_ms=0"), true);
   assert.equal(isBackendPerformanceEvent("local_source_scan_perf status=success duration_ms=1 titles_checked=1 titles_skipped_unchanged=2 chapter_entries_checked=1 media_touched=1 chapters_added=0 files_linked=0 rows_pruned=0"), false);
   assert.equal(reportText.includes("/private/media"), false);
   assert.equal(reportText.includes("error=private"), false);

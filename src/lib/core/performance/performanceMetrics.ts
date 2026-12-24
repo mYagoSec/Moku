@@ -686,25 +686,40 @@ interface LocalSourceScanPerformanceEntry {
   chaptersAdded: number;
   filesLinked: number;
   rowsPruned: number;
+  ingestMs: number;
+  pruneMs: number;
+  titleStampMs: number;
+  chapterIngestMs: number;
+  txBeginMs: number;
+  txBodyMs: number;
+  txCommitMs: number;
 }
 
 /** Parses only anonymous local-source scan timings and counters. */
 function parseLocalSourceScanPerformanceEvent(line: string): LocalSourceScanPerformanceEntry | null {
-  const match = /(?:^|\s)local_source_scan_perf status=(success|error) duration_ms=(\d{1,12}) titles_checked=(\d{1,9}) titles_skipped_unchanged=(\d{1,9}) chapter_entries_checked=(\d{1,9}) media_touched=(\d{1,9}) chapters_added=(\d{1,9}) files_linked=(\d{1,9}) rows_pruned=(\d{1,9})(?:\s|$)/.exec(line);
+  const match = /(?:^|\s)local_source_scan_perf status=(success|error) duration_ms=(\d{1,12}) titles_checked=(\d{1,9}) titles_skipped_unchanged=(\d{1,9}) chapter_entries_checked=(\d{1,9}) media_touched=(\d{1,9}) chapters_added=(\d{1,9}) files_linked=(\d{1,9}) rows_pruned=(\d{1,9})(?: ingest_ms=(\d{1,12}) prune_ms=(\d{1,12}) title_stamp_ms=(\d{1,12}) chapter_ingest_ms=(\d{1,12}) tx_begin_ms=(\d{1,12}) tx_body_ms=(\d{1,12}) tx_commit_ms=(\d{1,12}))?(?:\s|$)/.exec(line);
   if (!match) return null;
-  const [, status, durationText, titlesText, unchangedText, entriesText, mediaText, chaptersText, filesText, prunedText] = match;
+  const [, status, durationText, titlesText, unchangedText, entriesText, mediaText, chaptersText, filesText, prunedText,
+    ingestText, pruneText, stampText, chapterIngestText, txBeginText, txBodyText, txCommitText] = match;
   if (!status || !durationText || !titlesText || !unchangedText || !entriesText || !mediaText || !chaptersText || !filesText || !prunedText) return null;
-  const values = [durationText, titlesText, unchangedText, entriesText, mediaText, chaptersText, filesText, prunedText].map(Number);
+  const values = [durationText, titlesText, unchangedText, entriesText, mediaText, chaptersText, filesText, prunedText,
+    ingestText ?? "0", pruneText ?? "0", stampText ?? "0", chapterIngestText ?? "0",
+    txBeginText ?? "0", txBodyText ?? "0", txCommitText ?? "0"].map(Number);
   if (!values.every(Number.isSafeInteger) || values.some(value => value < 0 || value > 100_000_000)) return null;
-  const [durationMs, titlesChecked, titlesSkippedUnchanged, chapterEntriesChecked, mediaTouched, chaptersAdded, filesLinked, rowsPruned] = values;
+  const [durationMs, titlesChecked, titlesSkippedUnchanged, chapterEntriesChecked, mediaTouched, chaptersAdded, filesLinked, rowsPruned,
+    ingestMs, pruneMs, titleStampMs, chapterIngestMs, txBeginMs, txBodyMs, txCommitMs] = values;
   if (durationMs === undefined || titlesChecked === undefined || titlesSkippedUnchanged === undefined ||
       chapterEntriesChecked === undefined || mediaTouched === undefined || chaptersAdded === undefined ||
-      filesLinked === undefined || rowsPruned === undefined || durationMs > 86_400_000 ||
+      filesLinked === undefined || rowsPruned === undefined || ingestMs === undefined || pruneMs === undefined ||
+      titleStampMs === undefined || chapterIngestMs === undefined || txBeginMs === undefined ||
+      txBodyMs === undefined || txCommitMs === undefined || durationMs > 86_400_000 ||
+      [ingestMs, pruneMs, titleStampMs, chapterIngestMs, txBeginMs, txBodyMs, txCommitMs].some(value => value > 86_400_000) ||
       titlesSkippedUnchanged > titlesChecked || mediaTouched > titlesChecked) return null;
   return {
     status: status as LocalSourceScanPerformanceEntry["status"],
     durationMs, titlesChecked, titlesSkippedUnchanged, chapterEntriesChecked,
     mediaTouched, chaptersAdded, filesLinked, rowsPruned,
+    ingestMs, pruneMs, titleStampMs, chapterIngestMs, txBeginMs, txBodyMs, txCommitMs,
   };
 }
 
