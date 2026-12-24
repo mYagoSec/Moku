@@ -2889,3 +2889,37 @@ Arquivos alterados:
 3. Atualizar de forma coordenada as queries e triggers da identidade de repositório, incluindo archive/re-add, variants/media sources, install/update/uninstall, restore e aliases legados; não alterar isoladamente os triggers de 0042.
 4. Só depois fazer o rebuild/migration composta em bancos SQLite sintéticos com row counts, FKs, rollback, startup repetido, archive/re-add, lifecycle e backup/restore. Não aplicar migration em banco real antes de todos esses gates.
 5. Manter Sync V2 desabilitado até capture/serve/project e negociação bidirecional estarem completos. Os P0 de desempenho do Moku continuam separados: seek/Chapter Picker, Biblioteca fria/quente, startup/Ready, Busca/Popular, fontes/FlareSolverr/capas e backup round-trip em perfil isolado.
+
+
+## 62. Runtime ID persistente no backend, GraphQL e sandbox (24/12/2026)
+
+### Implementação concluída no branch de trabalho
+
+- O modelo interno SQLC `Extension` agora carrega `RuntimeID` como campo interno (não serializado em JSON). A hidratação é condicional à existência da coluna `runtime_id` e exige um índice único completo, não parcial. Em bancos antigos sem a coluna, o campo fica vazio e não há leitura adicional por extensão.
+- A detecção da coluna runtime tem cache próprio por instância de `Queries`; o cache também é copiado para Queries ligadas a transações. Leituras unitárias usam uma consulta indexada; listas são hidratadas em lotes de até 400 IDs, evitando N+1. Isso foi separado da detecção da identidade de package para não bloquear leituras em bancos legados sem índice único de package.
+- O backend agora escolhe o ID de sandbox a partir de UUID v4 persistido quando disponível, com fallback `ext-<rowID>` somente quando o banco não tem `runtime_id`. Variantes de source continuam usando o sufixo `@<sourceID>`.
+- Instalação, atualização, sideload, consulta de detalhes/capítulos/páginas/episódios, operações de source, cache de imagens/capas, startup/reload e chamadas internas do GraphQL usam o mesmo ID persistente. Os IDs públicos do GraphQL continuam sendo os IDs numéricos locais de linha e seus sufixos de variante; o UUID é interno e não muda a identidade exposta à interface.
+- A recuperação de artefatos legados usa UUID persistido da linha exata `local:sideload` quando disponível. Um package igual publicado por outro repositório não bloqueia essa associação, pois o UUID identifica a linha sideload. Sem coluna/UUID, permanece a regra antiga de package globalmente único; UUID vazio, inválido ou candidatos físicos ambíguos não provocam renomeação automática.
+- O leitor do sandbox aceita somente IDs legados `ext-<número>` ou UUID v4 canônico no mapa de aliases. O registry já aceita UUID como base e a variante `@<sourceID>`; não foi necessário alterar o protocolo gRPC.
+- Testes adicionados/estendidos: validação UUID v4; hidratação de resultados de upsert, leitura individual e listagem; isolamento de IDs em duas linhas; instalação/atualização/desinstalação com UUID persistido e nomes de artefato estáveis; agrupamento no startup; aliases legados com UUID, incluindo package duplicado em outro repositório; parser do sandbox para UUID válido e UUID malformado.
+- O bloco está no head final `a7bedb2d94f50c0722d448ca02362638a281659d`. Commits cumulativos do runtime: `6ae6d71` (modelo/hidratação), `c0fe05d` (backend/GraphQL/startup), `4f0105b` (cobertura de ciclo de vida e mapa de artefatos), `7179b6e` (parser de UUID no sandbox), `3ac89ff` (corrige escapes da fixture Kotlin), `28c0d48` (desacopla leitura runtime da chave package e corrige fixture archived_at), `a7bedb2` (permite alias UUID sideload quando há package duplicado remoto).
+
+### CI do head final — estado observado em 24/12/2026
+
+- Push workflow `51550619245` e PR workflow `51550629405`, ambos no head `a7bedb2d94f50c0722d448ca02362638a281659d`: backend `build / vet / test` concluído com sucesso e sandbox `gradle test` concluído com sucesso.
+- O passo `cross-compile` ainda estava em execução nas duas rodadas na última consulta, sem falhas reportadas. O CI completo permanece pendente até que cross-compile e cleanup dos dois jobs backend terminem.
+- As falhas dos heads intermediários foram corrigidas e supersedidas: primeiro o Kotlin test tinha escapes de tab/newline duplicados; depois o backend revelou hidratação acoplada à chave package e um fixture sem `archived_at`; por fim foi reforçada a regra de alias quando um package tem uma cópia remota e outra sideload. Não misturar os resultados dessas rodadas antigas com o head atual.
+
+### Limites que permanecem intencionais
+
+- Nenhuma migration de produção foi criada ou aplicada. O banco de produção ainda não recebeu a coluna `runtime_id` nem a restrição única correspondente; até a migração coordenada, a compatibilidade usa `ext-<rowID>`.
+- A identidade composta de extensão ainda depende do rebuild futuro da tabela e da atualização coordenada dos triggers de `0042_source_repository_provenance.sql`, queries e operações de repository. Nenhum trigger de 0042 foi alterado neste marco.
+- Nenhum Setup foi gerado. Nenhum perfil local Moku Test, banco original Suwayomi, backup ou cache do usuário foi acessado ou modificado. A PR #1 do Tsunagu continua aberta como draft, baseada em `main`; não foi mesclada.
+
+### Próximos gates
+
+1. Fechar os cross-compiles e cleanups do push e da PR para o head `a7bedb2`.
+2. Coordenar o rebuild/migration que adicionará UUID v4 local e índice único por linha, com backfill seguro para todas as extensões legadas e preservação de arquivos/runtime existentes.
+3. Atualizar em conjunto os triggers 0042, variants/media sources, archive/re-add, install/update/uninstall, queries, REST/GraphQL e backup/restore para repository + package + source ID; evitar qualquer migration isolada que deixe caminhos com chave global.
+4. Validar o rebuild em bancos SQLite sintéticos com row counts, FKs, rollback, startup repetido, archive/re-add, lifecycle, runtime IDs e backup/restore antes de considerar migration para qualquer banco real.
+5. Manter Sync V2 desabilitado até capture/serve/project e negociação bidirecional estarem completos. Os P0 de desempenho do Moku continuam separados: seek/Chapter Picker, Biblioteca fria/quente, startup/Ready, Busca/Popular, fontes/FlareSolverr/capas e backup round-trip em perfil isolado.
