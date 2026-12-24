@@ -1937,6 +1937,6 @@ Quando o CI do SHA final ficar verde, combinar uma única rodada no Moku Test co
 - Moku `d2d2cce` estendeu `localSourceScanEntries` para exportar os tempos e continua aceitando logs antigos sem os campos novos. Moku #808 success.
 - Tsunagu `11618fba` evita `UpdateLocalMedia` quando título e caminho efetivo da capa não mudaram; preserva `COALESCE` quando não existe capa e atualiza corretamente quando surge uma capa substituta.
 - Teste com DB temporário e trigger de auditoria comprova 0 updates numa revarredura inalterada e exatamente 1 update quando a capa muda, mesmo com stamp de capítulos inalterado.
-- Tsunagu #1265/#1266 no SHA `5a5c2b4`: success integral. Moku #808: success. Tsunagu #1267 (51679791132, push) e #1268 (51679795716, PR) no SHA `11618fba` ainda estavam em cross-compile no momento do registro; backend build/vet/test e Gradle já estavam verdes. Não contar como validação final antes do success dos dois workflows.
+- Tsunagu #1267 (51679791132, push) e #1268 (51679795716, PR) no SHA `11618fbaef1b1049866c07756cecf515117936b8`: **success integral** em backend build/vet/test, cross-compile e sandbox/Gradle.
 - Sem Setup; sem alterações em bancos, perfis, backup ou dados do Suwayomi. PR #1 aberta/draft, sem merge.
 - Próximo passo após CI: uma rodada integrada no Moku Test com boot frio, Library e RescanLocalMedia; comparar os tempos por fase e contenção SQLite antes de qualquer alteração no agendamento do scanner.

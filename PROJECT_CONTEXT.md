@@ -3392,7 +3392,7 @@ Depois do CI do SHA final ficar verde, fazer uma única rodada agregada no perfi
 
 - Tsunagu #1265 push (51678500418) e #1266 PR (51678505507), SHA `5a5c2b481ddbf333ee2cdb086eb5259bcccc75ea`: success integral, backend build/vet/test, cross-compile e Gradle.
 - Moku #808 (51678505079), SHA `d2d2ccef7031ea8dc987922c8791ea1810ba0603`: success.
-- Tsunagu #1267 push (51679791132) e #1268 PR (51679795716), SHA `11618fbaef1b1049866c07756cecf515117936b8`: no momento deste registro, backend build/vet/test já estava success, Gradle success e cross-compile ainda em execução. Não declarar o SHA final validado até as duas Actions concluírem.
+- Tsunagu #1267 push (51679791132) e #1268 PR (51679795716), SHA `11618fbaef1b1049866c07756cecf515117936b8`: **ambos success integral**, com backend build/vet/test, cross-compile e sandbox/Gradle. O teste de auditoria passou nos dois workflows.
 - Sem Setup/instalador, sem mudança de schema/migration, sem alteração de perfil Moku Test, banco do usuário, backup ou dados do Suwayomi. PR #1 continua aberta/draft, sem merge.
 
 ### Próxima validação
