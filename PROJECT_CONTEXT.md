@@ -3177,3 +3177,38 @@ Arquivos alterados:
 - Migration de produção 0043 e Sync V2 permanecem bloqueados até que os caminhos de identidade, backfill, índices únicos, triggers, rollback, archive/re-add, restore e foreign-key checks estejam demonstrados.
 - Os P0 do Moku — seek/Chapter Picker e medições de Biblioteca/leitor no Windows — continuam aguardando diagnóstico e validação no perfil Moku Test isolado. Este bloco não altera o frontend Moku nem gera Setup.
 
+
+
+## 72. Moku — impedir que buscas antigas repovoem o cache do leitor (24/12/2026)
+
+### Corrida confirmada
+
+- A auditoria de `imageCache.ts` encontrou que `revokeBlobUrl` removia a entrada de `inflight`, mas não invalidava a requisição que já estava em execução. Quando a busca antiga terminava, `doFetch` ainda podia inserir o blob no cache.
+- Em `reloadPage`/`refetchBlob`, isso permitia que uma resposta antiga terminasse depois da recarga e substituísse o resultado novo. O caminho de erro também podia remover do mapa uma requisição mais recente para a mesma URL.
+
+### Correção e testes
+
+- Moku commits `ea7b40779d3850d554270cfebd87e4e67e140121`, `727ac309d9873f45daac074e2ae10ed0beddfebe` e `b4e2167adb502f414d98fc83341200299e125cf4`.
+- O novo `requestTokenStore.ts` atribui um token independente a cada requisição por URL. `doFetch` verifica se o token continua atual antes de iniciar e depois de receber a imagem; uma resposta invalidada não pode publicar o blob nem limpar o estado de uma requisição posterior.
+- `revokeBlobUrl`, cancelamento da fila e limpeza global invalidam os tokens correspondentes. A invalidação permanece por URL, sem cancelar buscas ativas de outras páginas.
+- Três testes cobrem substituição de requisição antiga por nova, invalidação independente entre páginas e invalidação global.
+
+### Validação e limites
+
+- Moku push Action `51640769113`: **success integral** — diagnósticos Svelte/TypeScript, verificações de tradução, testes unitários e build de produção.
+- O checkpoint documental anterior do Moku, Action `51640273054`, também concluiu com sucesso.
+- Não foi medido ganho de FPS/latência nem realizado teste manual no Windows. O aceite visual continua no perfil isolado Moku Test; não gerar Setup por esta correção isolada.
+- A correção protege contra publicação de respostas obsoletas, mas não fecha o P0 de seek/Chapter Picker nem substitui a validação de navegação fria/quente, PDF, Long Strip, retry e teardown.
+
+### Próximo passo
+
+- Manter o cache LRU limitado e validar a navegação no Moku Test quando houver uma rodada agregada de mudanças. Comparar a recarga de uma mesma página com uma requisição anterior ainda ativa e confirmar que apenas o resultado mais recente pode ser reutilizado.
+
+
+### Estado dos branches após os checkpoints 71–72
+
+- `mYagoSec/Moku:work/windows-desktop`: 940 commits à frente de `main`, 0 atrás, no momento desta atualização.
+- `mYagoSec/Tsunagu:work/windows-desktop`: 966 commits à frente de `main`, 0 atrás, no momento desta atualização.
+- `PROJECT_CONTEXT.md` segue mantido byte a byte idêntico nos dois forks. O PR #1 do Tsunagu permanece draft e sem merge.
+- O novo teste de sucesso do rebuild composto (`890ea0b`) já passou em build/vet/test e Gradle nos fluxos push/PR; os cross-compiles ainda estavam em execução na última consulta. Não tratar como CI integral verde até o encerramento dos jobs.
+
