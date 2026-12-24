@@ -1,5 +1,6 @@
 import { platformService } from "#lib/platform-service/index.ts";
 import { createBlobCacheEventBus } from "./blobCacheEvents.ts";
+import { createRequestTokenStore } from "./requestTokenStore.ts";
 import { authHeaders } from "#lib/state/auth.svelte.ts";
 import { appState } from "#lib/state/app.svelte.ts";
 import { isPdfPageUrl } from "#lib/core/cache/pdfPageUrl.ts";
@@ -8,6 +9,7 @@ import { isPdfPageUrl } from "#lib/core/cache/pdfPageUrl.ts";
 const cache    = new Map<string, string>();
 const MAX_CACHED = 48;
 const blobCacheEvents = createBlobCacheEventBus();
+const requestTokens = createRequestTokenStore<string>();
 const inflight = new Map<string, Promise<string>>();
 const refetch  = new Map<string, string>();
 const MAX_CONCURRENT = 6;
@@ -18,6 +20,7 @@ let   generation     = 0;
 interface QueueEntry {
   url:      string;
   priority: number;
+  requestToken: symbol;
   resolve:  (v: string) => void;
   reject:   (e: unknown) => void;
 }
@@ -35,13 +38,21 @@ export async function fetchPageBlob(url: string): Promise<Blob> {
     : platformService.fetchImage(url, isServerUrl(url) ? authHeaders() : {});
 }
 
-async function doFetch(url: string, gen: number): Promise<string> {
-  if (gen !== generation) throw new DOMException("Cancelled", "AbortError");
+async function doFetch(url: string, gen: number, requestToken: symbol): Promise<string> {
+  if (gen !== generation || !requestTokens.isCurrent(url, requestToken)) {
+    throw new DOMException("Cancelled", "AbortError");
+  }
   const source = refetch.get(url) ?? url;
   refetch.delete(url);
   const blob = await fetchPageBlob(source);
-  if (gen !== generation) throw new DOMException("Cancelled", "AbortError");
+  if (gen !== generation || !requestTokens.isCurrent(url, requestToken)) {
+    throw new DOMException("Cancelled", "AbortError");
+  }
   const blobUrl = URL.createObjectURL(blob);
+  if (!requestTokens.complete(url, requestToken)) {
+    URL.revokeObjectURL(blobUrl);
+    throw new DOMException("Cancelled", "AbortError");
+  }
   cache.set(url, blobUrl);
   inflight.delete(url);
   trim();
@@ -77,7 +88,7 @@ function drain() {
     const entry = queue.shift()!;
     const gen   = generation;
     active++;
-    doFetch(entry.url, gen)
+    doFetch(entry.url, gen, entry.requestToken)
       .then(entry.resolve, entry.reject)
       .finally(() => { active--; drain(); });
   }
@@ -90,10 +101,14 @@ function scheduleDrain() {
 }
 
 function enqueue(url: string, priority: number): Promise<string> {
+  const requestToken = requestTokens.start(url);
   const promise = new Promise<string>((resolve, reject) => {
-    insertSorted({ url, priority, resolve, reject });
+    insertSorted({ url, priority, requestToken, resolve, reject });
   }).catch(err => {
-    inflight.delete(url);
+    if (requestTokens.isCurrent(url, requestToken)) {
+      requestTokens.invalidate(url);
+      inflight.delete(url);
+    }
     return Promise.reject(err);
   });
   inflight.set(url, promise);
@@ -136,6 +151,7 @@ export function refetchBlob(url: string, fresh: string): void {
 }
 
 export function revokeBlobUrl(url: string): void {
+  requestTokens.invalidate(url);
   const blob = cache.get(url);
   if (blob) { URL.revokeObjectURL(blob); cache.delete(url); }
   inflight.delete(url);
@@ -146,7 +162,10 @@ export function revokeBlobUrl(url: string): void {
 export function cancelQueuedFetches(): void {
   const dropped = queue.splice(0);
   for (const entry of dropped) {
-    inflight.delete(entry.url);
+    if (requestTokens.isCurrent(entry.url, entry.requestToken)) {
+      requestTokens.invalidate(entry.url);
+      inflight.delete(entry.url);
+    }
     entry.reject(new DOMException("Cancelled", "AbortError"));
   }
 }
@@ -154,6 +173,7 @@ export function cancelQueuedFetches(): void {
 export function clearBlobCache(): void {
   generation++;
   cancelQueuedFetches();
+  requestTokens.invalidateAll();
   inflight.clear();
   cache.forEach(blob => URL.revokeObjectURL(blob));
   cache.clear();
