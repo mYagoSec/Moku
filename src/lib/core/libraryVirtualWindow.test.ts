@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { computeLibraryVirtualWindow } from "#lib/core/libraryVirtualWindow.ts";
+import { computeLibraryVirtualWindow, shouldUpdateLibraryVirtualWindow } from "#lib/core/libraryVirtualWindow.ts";
 
 test("keeps the complete small library visible", () => {
   const window = computeLibraryVirtualWindow(12, 4, 260, 0, 800);
@@ -45,4 +45,21 @@ test("handles empty input and invalid measurements safely", () => {
   );
   const window = computeLibraryVirtualWindow(Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN);
   assert.equal(window.totalRows, 0);
+});
+
+
+test("does not invalidate the virtual list while scrolling within the same row", () => {
+  assert.equal(shouldUpdateLibraryVirtualWindow(10, 249, 250), false);
+  assert.equal(shouldUpdateLibraryVirtualWindow(510, 749, 250), false);
+});
+
+test("updates the virtual list only when the scroll crosses a row boundary", () => {
+  assert.equal(shouldUpdateLibraryVirtualWindow(249, 250, 250), true);
+  assert.equal(shouldUpdateLibraryVirtualWindow(750, 499, 250), true);
+  assert.equal(shouldUpdateLibraryVirtualWindow(100, 900, 250), true);
+});
+
+test("uses safe measurements for invalid scroll or row values", () => {
+  assert.equal(shouldUpdateLibraryVirtualWindow(Number.NaN, 0.5, Number.NaN), false);
+  assert.equal(shouldUpdateLibraryVirtualWindow(0, 1, Number.NaN), true);
 });

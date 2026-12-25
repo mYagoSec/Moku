@@ -54,3 +54,19 @@ export function computeLibraryVirtualWindow(
     bottomPadding: Math.max(0, (totalRows - lastRow) * height),
   };
 }
+
+
+/**
+ * The virtual window changes only when scrolling crosses a row boundary.
+ * Avoid invalidating the Svelte each-block for every pixel/frame in between.
+ */
+export function shouldUpdateLibraryVirtualWindow(
+  currentScrollTop: number,
+  nextScrollTop: number,
+  rowHeight: number,
+): boolean {
+  const height = Number.isFinite(rowHeight) && rowHeight > 0 ? rowHeight : 1
+  const current = Math.max(0, Number.isFinite(currentScrollTop) ? currentScrollTop : 0)
+  const next = Math.max(0, Number.isFinite(nextScrollTop) ? nextScrollTop : 0)
+  return Math.floor(current / height) !== Math.floor(next / height)
+}

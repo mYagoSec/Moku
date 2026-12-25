@@ -6,6 +6,7 @@
   import { seriesState, seriesHref, scanlatorPrefs } from '#lib/state/series.svelte.ts'
   import { buildChapterList, pickResume, type ResumeTarget } from '#lib/core/chapterList.ts'
   import { historyState } from '#lib/state/history.svelte.ts'
+  import { resolveActivityFeedCover } from '#lib/components/home/activityFeedCover.ts'
   import type { ReadSession } from '#lib/types/history.ts'
   import HeroStage       from '#lib/components/home/HeroStage.svelte'
   import HeroSlotPicker  from '#lib/components/home/HeroSlotPicker.svelte'
@@ -78,9 +79,11 @@
   const heroMangaId  = $derived(heroManga?.id ?? heroEntry?.mangaId ?? null)
   const heroTitle    = $derived(heroManga?.title ?? heroEntry?.mangaTitle ?? '')
   const heroThumbSrc = $derived(
-    heroManga?.thumbnailUrl ??
-    (activeSlot?.kind === 'continue' ? activeSlot.entry?.thumbnailUrl : undefined) ??
-    ''
+    resolveActivityFeedCover(
+      activeSlot?.kind === 'continue' ? activeSlot.entry?.thumbnailUrl : undefined,
+      heroManga?.thumbnailUrl,
+      heroMangaId ? seriesState.prefsFor(heroMangaId).coverUrl : undefined,
+    )
   )
 
   let heroThumb = $state('')

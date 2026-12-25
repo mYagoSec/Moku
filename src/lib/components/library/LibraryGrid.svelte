@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from "svelte"
   import { CheckSquare, Trash, Folder, FolderPlus, FolderMinus, ImageSquare, BookOpenText, FilmSlate } from 'phosphor-svelte'
   import { pressOnKey } from '#lib/core/ui/pressable.ts'
   import Thumbnail from '#lib/components/shared/manga/Thumbnail.svelte'
@@ -13,7 +14,8 @@
   import type { Folder as FolderType } from '#lib/server-adapters/types.ts'
   import type { LibraryViewMode } from '#lib/state/library.svelte.ts'
   import { t } from '#lib/i18n/index.svelte.ts'
-  import { computeLibraryVirtualWindow } from '#lib/core/libraryVirtualWindow.ts'
+  import { computeLibraryVirtualWindow, shouldUpdateLibraryVirtualWindow } from '#lib/core/libraryVirtualWindow.ts'
+  import { performanceNow, recordPerformanceSample } from '#lib/core/performance/performanceMetrics.ts'
 
   interface Props {
     items:                  Manga[]
@@ -54,6 +56,11 @@
   let columns = $state(1)
   let rowHeight = $state(300)
   let scrollFramePending = false
+  let scrollDiagnosticsTimer: ReturnType<typeof setTimeout> | null = null
+  let scrollDiagnosticStartedAt: number | null = null
+  let scrollDiagnosticLastFrameAt = 0
+  let scrollDiagnosticMaxFrameGapMs = 0
+  let scrollDiagnosticSlowFrames = 0
   let previousTab = tab
 
   // A folder is a separate browsing context. Never carry the previous folder's
@@ -66,14 +73,54 @@
     if (contentEl) contentEl.scrollTop = 0
   })
 
+  function finishScrollDiagnostics() {
+    scrollDiagnosticsTimer = null
+    if (scrollDiagnosticStartedAt !== null && scrollDiagnosticLastFrameAt > 0) {
+      recordPerformanceSample(
+        'library.scroll.frame_gap',
+        scrollDiagnosticMaxFrameGapMs,
+        scrollDiagnosticSlowFrames > 0 ? 'partial' : 'success',
+        scrollDiagnosticSlowFrames,
+      )
+    }
+    scrollDiagnosticStartedAt = null
+    scrollDiagnosticLastFrameAt = 0
+    scrollDiagnosticMaxFrameGapMs = 0
+    scrollDiagnosticSlowFrames = 0
+  }
+
   function onContentScroll() {
+    if (scrollDiagnosticsTimer !== null) clearTimeout(scrollDiagnosticsTimer)
+    scrollDiagnosticsTimer = setTimeout(finishScrollDiagnostics, 450)
+
     if (scrollFramePending) return
     scrollFramePending = true
     requestAnimationFrame(() => {
       scrollFramePending = false
-      if (contentEl) scrollTop = contentEl.scrollTop
+      const now = performanceNow()
+      if (scrollDiagnosticStartedAt === null) scrollDiagnosticStartedAt = now
+      if (scrollDiagnosticLastFrameAt > 0) {
+        const frameGap = Math.max(0, now - scrollDiagnosticLastFrameAt)
+        scrollDiagnosticMaxFrameGapMs = Math.max(scrollDiagnosticMaxFrameGapMs, frameGap)
+        if (frameGap >= 32) scrollDiagnosticSlowFrames++
+      }
+      scrollDiagnosticLastFrameAt = now
+
+      if (contentEl) {
+        const nextScrollTop = contentEl.scrollTop
+        if (shouldUpdateLibraryVirtualWindow(scrollTop, nextScrollTop, rowHeight)) {
+          scrollTop = nextScrollTop
+        }
+      }
     })
   }
+
+  onDestroy(() => {
+    if (scrollDiagnosticsTimer !== null) {
+      clearTimeout(scrollDiagnosticsTimer)
+      finishScrollDiagnostics()
+    }
+  })
 
   $effect(() => {
     const content = contentEl

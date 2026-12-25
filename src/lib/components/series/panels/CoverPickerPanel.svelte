@@ -9,6 +9,7 @@
   import { X, CaretLeft, CaretRight, CircleNotch } from "phosphor-svelte";
   import { seriesState }                               from "#lib/state/series.svelte.ts";
   import { coverCandidatesSync, dedupeByImage, resolvedCover } from "#lib/core/cover/coverResolver.ts";
+  import { scoreCoverSearchTitle } from "#lib/core/cover/coverSearchRelevance.ts";
   import { bustCover }                              from "#lib/core/cover/coverBust.svelte.ts";
   import { tsunagu }                               from "#lib/server-adapters/tsunagu/index.ts";
   import { addToast }                              from "#lib/state/notifications.svelte.ts";
@@ -37,7 +38,7 @@
   let globalSearchLoading = $state(false);
   let globalSearchSearched = $state(false);
   let globalSearchError: string | null = $state(null);
-  let globalSearchMatches = $state<Array<{ title: string; source: string; url: string; candidateIndex: number }>>([]);
+  let globalSearchMatches = $state<Array<{ title: string; source: string; url: string; relevance: number; candidateIndex: number }>>([]);
   let globalSearchAbort: AbortController | null = null;
   let globalSearchRun = 0;
 
@@ -49,6 +50,7 @@
     coverCandidatesSync(manga.id, manga.title, manga.thumbnailUrl, mangaById, manga.hasCoverOverride)
   );
 
+  let baseCandidates = $state<typeof syncCandidates>([]);
   let candidates  = $state<typeof syncCandidates>([]);
   let hashingDone = $state(false);
   let index       = $state(0);
@@ -69,6 +71,7 @@
       if (anilistCoverUrl && !merged.some(c => normUrl(c.url) === normUrl(anilistCoverUrl))) {
         merged = [...merged, { mangaId: "__anilist__", url: anilistCoverUrl, label: "AniList", isActive: normUrl(anilistCoverUrl) === normUrl(current) }];
       }
+      baseCandidates = merged;
       candidates  = merged;
       index       = Math.max(0, merged.findIndex(c => c.isActive));
       hashingDone = true;
@@ -114,7 +117,13 @@
     globalSearchLoading = true;
     globalSearchSearched = false;
     globalSearchError = null;
+    const previouslySelectedUrl = current?.url ?? null;
     globalSearchMatches = [];
+    candidates = [...baseCandidates];
+    if (previouslySelectedUrl) {
+      const preservedIndex = candidates.findIndex(candidate => normUrl(candidate.url) === normUrl(previouslySelectedUrl));
+      if (preservedIndex >= 0) index = preservedIndex;
+    }
 
     try {
       const extensions = await loadInstalledExtensions();
@@ -138,7 +147,7 @@
         languageSettings.extensionLanguageOrder,
       );
 
-      const seenUrls = new Set(candidates.map(candidate => normUrl(candidate.url)));
+      const seenUrls = new Set(baseCandidates.map(candidate => normUrl(candidate.url)));
       await runKeywordTasks(sourcePool, async source => {
         if (controller.signal.aborted || run !== globalSearchRun) return;
         try {
@@ -149,35 +158,52 @@
             .map(result => {
               const item = toBrowseManga(result, source.id, source.id, source.contentType);
               const url = item.thumbnailUrl || item.metadata?.coverUrl || "";
-              return url ? { title: item.title, source: source.displayName, url } : null;
+              const relevance = scoreCoverSearchTitle(query, item.title);
+              return url && relevance > 0
+                ? { title: item.title, source: source.displayName, url, relevance }
+                : null;
             })
-            .filter((item): item is { title: string; source: string; url: string } => item !== null);
+            .filter((item): item is { title: string; source: string; url: string; relevance: number } => item !== null);
 
-          const additions = found.filter(item => {
-            const key = normUrl(item.url);
-            if (seenUrls.has(key)) return false;
-            seenUrls.add(key);
-            return true;
-          });
+          const additions = found
+            .filter(item => {
+              const key = normUrl(item.url);
+              if (seenUrls.has(key)) return false;
+              seenUrls.add(key);
+              return true;
+            })
+            .sort((a, b) =>
+              b.relevance - a.relevance ||
+              a.title.localeCompare(b.title, undefined, { sensitivity: "base" }) ||
+              a.source.localeCompare(b.source, undefined, { sensitivity: "base" }),
+            );
           if (!additions.length) return;
 
-          const firstIndex = candidates.length;
+          const selectedUrl = current?.url ?? null;
+          const orderedMatches = [...globalSearchMatches, ...additions].sort((a, b) =>
+            b.relevance - a.relevance ||
+            a.title.localeCompare(b.title, undefined, { sensitivity: "base" }) ||
+            a.source.localeCompare(b.source, undefined, { sensitivity: "base" }),
+          );
+
+          globalSearchMatches = orderedMatches.map((item, matchIndex) => ({
+            ...item,
+            candidateIndex: baseCandidates.length + matchIndex,
+          }));
           candidates = [
-            ...candidates,
-            ...additions.map(item => ({
+            ...baseCandidates,
+            ...globalSearchMatches.map(item => ({
               mangaId: "__global_search__",
               url: item.url,
               label: `${item.title} · ${item.source}`,
               isActive: false,
             })),
           ];
-          globalSearchMatches = [
-            ...globalSearchMatches,
-            ...additions.map((item, index) => ({
-              ...item,
-              candidateIndex: firstIndex + index,
-            })),
-          ];
+
+          if (selectedUrl) {
+            const preservedIndex = candidates.findIndex(candidate => normUrl(candidate.url) === normUrl(selectedUrl));
+            if (preservedIndex >= 0) index = preservedIndex;
+          }
         } catch (cause: any) {
           if (!controller.signal.aborted && run === globalSearchRun && !globalSearchError) {
             globalSearchError = cause?.message ?? String(cause);
