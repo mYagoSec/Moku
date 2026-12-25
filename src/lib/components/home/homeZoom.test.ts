@@ -20,13 +20,15 @@ test("fills the measured panel width with all 52 weekly columns", () => {
   }
 });
 
-test("uses more breathing room between cells as the panel becomes wider", () => {
+test("keeps cells visually separated while adapting the gap to panel width", () => {
   const compact = calculateHomeHeatmapLayout(420, 1);
   const normal = calculateHomeHeatmapLayout(720, 1);
   const wide = calculateHomeHeatmapLayout(1_400, 1);
   assert.ok(compact.cellGap >= 1 && compact.cellGap < normal.cellGap);
-  assert.ok(normal.cellGap <= 2);
-  assert.equal(wide.cellGap, 2);
+  assert.ok(normal.cellGap > 2.5 && normal.cellGap < 3);
+  assert.equal(wide.cellGap, 4);
+  assert.ok(Math.abs(compact.cellSize / compact.cellGap - 4) < 0.001);
+  assert.ok(Math.abs(normal.cellSize / normal.cellGap - 4) < 0.001);
   assert.ok(wide.cellSize > normal.cellSize);
 });
 

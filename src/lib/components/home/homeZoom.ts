@@ -37,7 +37,6 @@ export function calculateHomeHeatmapLayout(width: number, zoomValue: number): Ho
   const columns = 52;
   const safeWidth = Number.isFinite(width) ? Math.max(0, width) : 0;
 
-  const physicalCellGap = Math.min(2, Math.max(1, safeWidth / (columns * 8)));
   const physicalDayGutter = 26;
   const physicalOuterGap = 3;
   const physicalPadding = 1;
@@ -45,9 +44,10 @@ export function calculateHomeHeatmapLayout(width: number, zoomValue: number): Ho
   const physicalLegendHeight = 16;
   const physicalLegendPadding = 2;
 
-  // The rows share the same left gutter and gap. Let fractional square sizes use
-  // the width exactly instead of flooring every cell and leaving a dead strip.
   const usableGridWidth = Math.max(0, safeWidth - physicalDayGutter - physicalOuterGap);
+  // Keep each square about four times wider than its gap. This creates enough
+  // visual separation without sacrificing the full 52-week width on compact layouts.
+  const physicalCellGap = Math.min(4, Math.max(1, usableGridWidth / (columns * 5 - 1)));
   const physicalCellSize = Math.max(
     1,
     (usableGridWidth - (columns - 1) * physicalCellGap) / columns,
