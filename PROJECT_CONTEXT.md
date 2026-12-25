@@ -3674,4 +3674,67 @@ Nenhuma migration de produção, alteração de dados reais do Suwayomi, mudanç
 - Moku `8212d123bd3f4f778b1cff8b59c569b19ee38457`: sincronizou `PROJECT_CONTEXT.md`, `CURRENT_HANDOFF.md` e a atualização de estado do plano ativo.
 - Moku `098c199d05ef0884961205b4b225632555a43851`: reconciliou o cabeçalho do `USER_FEEDBACK_AND_REMEDIATION_PLAN.md` com o estado atual, removendo status antigo duplicado.
 - Tsunagu `670ef003306b6e8f248fb94a8505d36ce8865ef8`: sincronizou `PROJECT_CONTEXT.md` e `CURRENT_HANDOFF.md`.
-- Os commits são somente documentais e estão na branch `work/windows-desktop`; não alteraram código funcional, `main), upstream, migrations ou dados do Suwayomi.
+- Os commits são somente documentais e estão na branch `work/windows-desktop`; não alteraram código funcional, `main`, upstream, migrations ou dados do Suwayomi.
+
+
+## 113. Feedback integrado do usuário — Moku Test #32 (25/12/2026)
+
+### Avaliação geral
+
+- O usuário testou a última build Windows Moku Test #32 e ficou muito satisfeito; considerou a build muito melhor, com destaque especial para a busca global e para a migração. Disse que pretende começar a usar o programa.
+- A busca global e os fluxos de migração são resultados positivos a preservar. O carregamento progressivo da pesquisa foi percebido como grande melhoria: resultados passaram a aparecer sem a espera longa das versões antigas.
+- Esta é uma avaliação qualitativa. Ainda não foram recebidos o Session Performance Measurements JSON, o Backend Log integral nem a captura de tela da Home desta sessão.
+
+### Desempenho observado nesta sessão
+
+- Primeira abertura da Biblioteca demorou bastante e, após terminar a espera, a tela inicialmente parecia vazia; depois de carregada, a navegação ficou razoavelmente rápida.
+- Capas da Biblioteca às vezes demoram a aparecer. Ao abrir uma obra pela Biblioteca, a capa já conhecida deveria aparecer imediatamente a partir do dado/cache disponível, sem ícone de imagem quebrada ou placeholder vazio. O usuário observou que algumas capas e detalhes também já tinham aparecido em Search.
+- A abertura da ficha e a carga de capítulos variam: algumas obras aparecem rapidamente; outras levam mais tempo. O usuário aceita que fontes sejam variáveis, mas quer que os dados já disponíveis (principalmente capa e detalhes persistidos) apareçam sem aguardar o restante.
+- Busca global teve um episódio intermitente de lentidão/travamento e depois recuperou; em uma ocasião carregou primeiro somente parte dos resultados, depois o restante. O usuário relatou uma travada no próprio PC e pico observado próximo de 20% de CPU do Moku, com queda posterior. A relação causal não está estabelecida: investigar CPU, WebView2, backend, disco, fontes e cache antes de escolher correção.
+- O usuário quer sensação geral de fluidez e responsividade, incluindo scroll suave (*soft scrolling*) e ausência de microtravadas/jumps ao percorrer listas longas.
+- Não recebeu relato de problema de conteúdo incorreto nas capas que finalmente carregaram; a regressão relatada é latência/placeholder e atualização.
+
+### Ajustes de comportamento/UI solicitados
+
+1. **Biblioteca:** ao trocar de pasta, começar no topo em vez de copiar a porcentagem/offset de scroll da pasta anterior.
+2. **Search:** preservar/restaurar o scroll e o estado ao entrar numa ficha e voltar à pesquisa.
+3. **Ficha/capa:** reutilizar e exibir logo a capa já conhecida/cacheada; permitir abrir a capa em visualização ampliada, sem alterar a imagem. A edição continua exclusivamente em Manage.
+4. **Home/capas:** quando a capa de uma obra for alterada na ficha, refletir a nova capa na Home/Recent Activity e invalidar apenas o cache derivado necessário.
+5. **Directory Library:** fechar o popover/modal de seleção de pasta ao clicar fora, além do botão X.
+6. **Extensões:** mostrar os contadores da biblioteca ao abrir a tela, sem exigir clicar numa extensão para desencadear a atualização.
+7. **ActivityHeatmap:** ocupar toda a área/altura útil do painel correspondente. O usuário pretende enviar uma captura; usar a captura para conferir tamanho, alinhamento e limites exatos antes do CSS final.
+8. **Home stats:** substituir o rótulo `Chapters / Episodes` por uma indicação somente de leitura, como `Chapters`. Não remover o contador nem ressuscitar recursos de anime.
+
+### Roadmap futuro — explicitamente não imediato
+
+- **Hero da Home:** mostrar a descrição/sinopse persistida da obra atual; criar uma apresentação visual com cor dominante extraída da capa e blur sutil. Mostrar os dados disponíveis sem bloquear a Home.
+- **Destaques da Home:** opção configurável para quantidade de obras em destaque (até 10), pins que garantam prioridade e indicação clara do limite configurado, rotação automática com intervalo configurável (exemplos discutidos: 5–10 s) e transição animada suave. Preservar navegação manual por setas.
+- **Tracking:** apresentar estatísticas do AniList e MyAnimeList próximas ao Hero/Up Next quando cada serviço estiver conectado; corrigir o estado MyAnimeList atualmente apresentado como “sync is not available yet / coming soon”. Definir layout quando um ou ambos estiverem conectados. Não declarar MAL funcional antes de auditar OAuth/API e sincronização.
+- **Autenticação de fontes:** avaliar janela/WebView isolada para login em fontes que dependem de sessão, com cookies e domínios isolados, sem transformar o leitor num browser persistente.
+- **Busca global:** estudar uma fonte confiável de metadados/catálogo para estimar o número oficial de capítulos de uma obra (para comparar resultados entre fontes). Isto é uma referência externa, não inventar contagem nem atrasar os resultados principais. Verificar se a experiência já apresenta Missing Chapters e, se não, desenhar a integração sem misturar total oficial com lacunas inferidas.
+
+### Política de downloads e uso de recursos
+
+- O usuário normalmente não baixa obras para leitura comum. **Não remover nem simplificar funcionalidades de download.**
+- Downloads permanecem importantes para a futura preparação de capítulos: baixar conteúdo para processamento prévio, upscale opcional e tradução pré-processada dos próximos capítulos; não é uma tradução literal em tempo real.
+- Evitar que fila, sync, scanner ou trabalho automático de downloads disputem CPU/disco/SQLite/rede com a navegação e o leitor. Só otimizar esse caminho quando logs/medição demonstrarem impacto real; não sacrificar a funcionalidade futura.
+
+### Evidências solicitadas para fechar o diagnóstico
+
+Na mesma sessão em que apareceram as lentidões, solicitar:
+- arquivo completo **Session Performance Measurements JSON**;
+- **Backend Log integral** (Copy all, não apenas trecho), para correlacionar GraphQL, SQLite, sandbox, sync e trabalho de background;
+- captura de tela da Home mostrando o ActivityHeatmap e o espaço disponível no painel.
+
+O JSON baseline anterior já foi recebido e está documentado; não pedir reenvio. Comparar sessão fria/quente e distinguir latência de primeira inicialização, cache, fontes lentas, CPU/WebView2 e disco antes de implementar novas otimizações. Não pedir benchmark artificial adicional ao usuário antes de analisar estes arquivos.
+
+### Próxima ordem de execução
+
+1. Receber/ler os três artefatos da sessão #32; correlacionar as operações lentas com o Backend Log e comparar com baseline anterior.
+2. Investigar primeira Library load/estado vazio, reuso imediato de capa na ficha, e latência intermitente de Search/ficha.
+3. Em paralelo, revisar os ajustes locais de UI de risco baixo (scroll por pasta vs Search, fechamento por clique externo, contadores de extensões, Home labels), com testes antes de agrupar numa build.
+4. Ajustar ActivityHeatmap depois de inspecionar a captura.
+5. Priorizar fluidez/scroll sem animações pesadas nem impacto na virtualização; medir scrolling em listas longas.
+6. Manter Hero expandido, destaques rotativos, integração MAL, WebView de login e catálogo oficial de capítulos no roadmap futuro, sem misturá-los ao bloco de correções imediatas.
+
+Nenhuma alteração funcional foi feita com base apenas nesta avaliação; nenhuma build nova foi gerada. O objetivo deste registro é preservar o feedback e guiar a próxima rodada com evidências.

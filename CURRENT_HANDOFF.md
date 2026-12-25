@@ -181,3 +181,35 @@ Até essa baseline, não alterar scanner/prune (incluindo caminhos ZIP/CBZ/DOCX)
 - Moku: `8212d123bd3f4f778b1cff8b59c569b19ee38457` (contexto/handoff/plano) e `098c199d05ef0884961205b4b225632555a43851` (reconciliação final do cabeçalho do plano).
 - Tsunagu: `670ef003306b6e8f248fb94a8505d36ce8865ef8` (contexto e handoff).
 - São commits documentais na branch `work/windows-desktop`; nenhum código funcional, dado do Suwayomi, `main` ou upstream foi alterado.
+
+
+## Feedback real do Moku Test #32 — 25/12/2026
+
+### Avaliação e resultado
+
+O usuário gostou muito desta build, destacou Search e migração como grandes melhorias e pretende começar a usar Moku. Não reverter nem degradar esses fluxos. Ainda não recebemos os arquivos diagnósticos desta sessão.
+
+### Problemas/ajustes imediatos relatados
+
+- Primeira abertura da Biblioteca demorou muito e aparentou vazia até concluir. Depois de carregada, ficou razoavelmente rápida.
+- Algumas capas demoram; na ficha deve aparecer imediatamente a capa já disponível/cacheada, em vez de placeholder/ícone quebrado. Permitir visualizar a capa ampliada (somente visualização; edição continua em Manage).
+- Carga de ficha/capítulos é variável por obra/fonte; exibir progressivamente os dados já conhecidos e não esperar pela resposta remota para desenhar capa/detalhes persistidos.
+- Search teve lentidão intermitente e depois se recuperou. Houve travada do próprio PC e pico observado perto de 20% de CPU do Moku; causa ainda não estabelecida. Correlacionar JSON e backend log.
+- O usuário quer fluidez geral, soft scrolling e menos microtravadas na biblioteca longa.
+- Troca de pasta na Biblioteca deve começar no topo; retorno de ficha a Search deve preservar o scroll/estado da pesquisa.
+- Directory Library deve fechar ao clicar fora.
+- Contadores de biblioteca das extensões devem carregar assim que a tela abrir, não só depois de clicar numa extensão.
+- ActivityHeatmap deve preencher o espaço completo do painel (ajustar com base no screenshot).
+- Home stats deve apresentar apenas `Chapters`, sem `/ Episodes`; manter o contador.
+
+### Roadmap futuro, não para o bloco imediato
+
+Hero da Home com sinopse + cor dominante/blur da capa; destaques configuráveis até 10, pins, rotação automática com intervalo configurável e transições suaves; estatísticas AniList/MAL na região Hero/Up Next e auditoria/correção da integração MyAnimeList; janela WebView isolada para login de fontes; catálogo confiável para mostrar total oficial de capítulos na busca e confirmar se Missing Chapters está presente.
+
+### Downloads
+
+Não remover funcionalidades de download. O usuário não baixa normalmente para leitura, mas pretende usar downloads na futura preparação de capítulos, upscale e tradução pré-processada. Apenas impedir que trabalhos de background degradem UI/leitor quando houver evidência.
+
+### Arquivos necessários da sessão #32
+
+Solicitar o screenshot da Home/ActivityHeatmap, o arquivo completo Session Performance Measurements JSON e o Backend Log integral (Copy all), idealmente todos da mesma sessão. O JSON baseline anterior já está registrado; não pedir novamente. Diagnosticar antes de mexer em Library/Search/SQLite/scroll/perf. Não gerar Setup novo para pequenos ajustes; acumular correções e validar em CI.

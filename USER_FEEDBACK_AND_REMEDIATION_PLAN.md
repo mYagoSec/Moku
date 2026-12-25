@@ -1,6 +1,6 @@
 # Moku Test #18 — plano ativo de correção de desempenho e regressões
-**Atualizado:** 25/12/2026 — retomada e verificação do GitHub
-**Status:** As correções da busca lazy de `downloadFolderPath` estão nos dois forks. Moku Installer #32, validação do Moku no HEAD atual e CI do PR Tsunagu no HEAD atual estão verdes. O Setup está validado estaticamente, mas instalação/runtime/baseline Windows continuam pendentes. Seek/Chapter Picker segue P0: a revisão estática não encontrou causa comprovada para os saltos, então não foi aplicada alteração geométrica especulativa. Scanner/prune e FlareSolverr aguardam a baseline; Tsunagu PR #1 segue aberta/draft/base `main`, sem merge. Sem migrations ou alteração de dados do Suwayomi.
+**Atualizado:** 25/12/2026 — feedback pós-build Moku Test #32
+**Status:** O usuário testou o Setup #32, gostou muito e pretende começar a usar o Moku. Search e migração receberam avaliação especialmente positiva. Feedback novo registrado: primeira Biblioteca lenta/vazia; reuso imediato de capas na ficha; fluidez/soft scrolling; latência intermitente de Search/fichas; contadores de extensões; ajustes de Home/ActivityHeatmap; scroll independente por pasta e preservado em Search; fechamento do Directory Library por clique externo. A causa da lentidão não foi estabelecida. Aguardamos JSON Session Performance, Backend Log integral e screenshot do ActivityHeatmap para priorizar a rodada de correções. Hero/destaques rotativos, MAL/AniList, WebView de login e catálogo de capítulos ficam no roadmap futuro. Downloads não serão removidos.
 **Última build Windows de teste validada estaticamente:** Moku Test 0.16.0 / Installer #32; Moku `72616b4a46036a4def17232c354f3eb0b718ce3a`, Tsunagu `04c14b1db4ded4c476e48aab93134d7f088eac0b`. Runtime continua pendente.
 
 > O histórico do plano anterior, incluindo feedbacks, implementações, commits e validações dos testes anteriores, foi preservado integralmente em [USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md](USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md). Este arquivo contém somente o problema ativo do teste #18. O estado geral, as regras permanentes e o baseline completo estão no [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
@@ -2079,3 +2079,56 @@ Instalar o Setup somente no perfil Moku Test e executar baseline fria/quente agr
 ### Próxima rodada
 
 Instalar somente Moku Test e medir uma sessão fria/quente agregada antes de mexer em scanner/prune ou FlareSolverr. Preservar os dados originais, não gerar Setup para ajustes pequenos e não declarar aceleração sem medições equivalentes. O Session Performance JSON antigo já foi recebido; usar a mesma nova sessão para obter o próximo JSON e o Backend Log integral.
+
+
+## 13. Feedback pós-build Moku Test #32 — avaliação muito positiva e novos ajustes (25/12/2026)
+
+### Resultado geral
+
+- O usuário avaliou a build muito positivamente, disse que está muito melhor e pretende começar a usar o Moku. Destacou Search e migração.
+- Preservar os fluxos e o desempenho já alcançados. O relato não pede refazer nem reverter essas frentes.
+
+### Novos problemas que exigem diagnóstico
+
+- Primeiro carregamento da Biblioteca lento e com área inicialmente vazia; após a carga, a tela fica razoavelmente rápida.
+- Capas por vezes demoram a aparecer na Biblioteca/ficha. Se o dado ou a imagem já está disponível no estado/cache da Biblioteca ou Search, a ficha deve exibir a capa imediatamente e carregar detalhes restantes progressivamente. Evitar ícone quebrado/placeholder quando já há uma URL válida.
+- Ficha e capítulos têm latência variável por obra/fonte. Não bloquear conteúdo persistido pelo fetch remoto.
+- Search teve lentidão intermitente e recuperou depois; o usuário também observou travada do PC e pico aproximado de 20% de CPU do Moku. Causalidade desconhecida. Correlacionar Performance JSON e Backend Log para distinguir rede/fontes, cold cache, WebView2/CPU, backend, SQLite e disco.
+- Rolagem de biblioteca longa tem pequenas travadas/oscilações; o usuário quer soft scrolling e responsividade geral, sem sacrificar virtualização ou aumentar trabalho por frame.
+
+### Ajustes de UI/interação imediatos
+
+1. Biblioteca: resetar o scroll ao trocar de pasta; Search: preservar/restaurar scroll ao abrir ficha e voltar.
+2. Ficha: exibir imediatamente a capa já conhecida e permitir abrir preview ampliado em modo somente leitura; edição continua em Manage.
+3. Propagar invalidação de capa para Home/Recent Activity ao alterar capa na ficha.
+4. Directory Library: fechar também por clique fora.
+5. Extensões: exibir contadores de obras ao entrar na tela, sem clique numa extensão.
+6. ActivityHeatmap: preencher painel/área útil; esperar screenshot para ajuste de proporção e alinhamento.
+7. Home stats: renomear `Chapters / Episodes` para `Chapters`, mantendo valor e sem restaurar suporte de anime.
+
+### Roadmap futuro (não combinar com o bloco imediato)
+
+- Home Hero com sinopse/descrição persistida, cor dominante da capa e blur sutil.
+- Destaques Home configuráveis até 10, pins prioritários, rotação automática com intervalo configurável, transição visual fluida e controles manuais.
+- Estatísticas AniList/MAL perto do Hero/Up Next. Auditar e corrigir a integração MyAnimeList atualmente sinalizada como indisponível.
+- WebView/janela de autenticação isolada para fontes que precisam login.
+- Metadados/catalogação confiável do total oficial de capítulos na Global Search; verificar presença de Missing Chapters e separar contagem oficial de lacunas inferidas.
+
+### Downloads e visão futura
+
+Não remover recursos de download. O usuário não baixa obras para leitura corrente, mas quer manter downloads para a futura preparação offline de capítulos, upscale e tradução pré-processada. Evitar que fila/sync/rotinas de download prejudiquem interações, mas só mudar prioridades com evidência.
+
+### Evidências solicitadas
+
+- Screenshot da Home com ActivityHeatmap.
+- Session Performance Measurements JSON completo.
+- Backend Log integral (Copy all), idealmente da mesma sessão do JSON.
+- O JSON baseline antigo já está registrado; não pedir novamente.
+
+### Próxima ordem
+
+1. Correlacionar JSON e log, comparando cold/warm cache com o baseline anterior.
+2. Diagnosticar primeiro load da Biblioteca, latência intermitente do Search e capa da ficha.
+3. Implementar um bloco agregado de ajustes locais: scroll por pasta vs Search, capa e cache, popover dismiss, contadores de extensão e rótulo Chapters.
+4. Ajustar ActivityHeatmap pelo screenshot e testar soft scrolling com perfil/virtualização.
+5. Manter roadmap futuro separado; não gerar Setup por pequenos ajustes.
