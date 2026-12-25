@@ -2234,3 +2234,25 @@ Depois de Setup candidato verificado: testar Cover Picker com Naruto/One Piece/J
 
 ### Cloudflare
 JSON #35: 23 operações CloudflareSolver, nenhuma falha e média ~10,5 ms; porém ainda aparecem SOURCE_CLOUDFLARE em Kagane PT-BR/EN e OniSaga PT-BR. Resultado inconclusivo: chamada do solver sem erro não prova que o conteúdo protegido foi obtido. Não alterar política de readiness antes de teste controlado.
+
+
+## 16. ActivityHeatmap ainda bugado — correção estrutural após feedback do usuário — 25/12/2026
+
+### Relato
+O usuário esclareceu que o heatmap estilo GitHub continua errado visualmente desde a mudança de zoom da Home, inclusive a 100%. O requisito é preencher a área/quadrante reservado, e não apenas corrigir rótulos ou aumentar alguns quadrados.
+
+### Causa no código
+- `Home.svelte` mantinha o painel em altura fixa (152 px, compensada por zoom), apesar da largura variável.
+- `homeZoom.ts` fixava 52 semanas e impunha máximo de 16 px por célula. Em janelas largas, o grid não ocupava a largura do quadrante.
+- `ActivityHeatmap.svelte` mantinha overflow horizontal e não dimensionava a altura do painel de acordo com o width.
+
+### Código alterado
+Moku commits `1c43acdb08b28872ff924675bedf11b8d2302e70` e `e3baf6f4be92f4eaa777e66c71b726259cc1276e`:
+- Remove altura fixa/min/max do painel.
+- Deriva as dimensões quadradas das células a partir da largura do contêiner, conserva 52 semanas e calcula a altura para 7 dias, labels dos meses e legenda.
+- Aplica altura calculada no Heatmap, elimina scrollbar horizontal interno e usa ResizeObserver para reagir a resize/zoom.
+- Testes de helper cobrem dimensões compactas/largas, ocupação da largura, altura derivada e zoom.
+- Testes/CI ainda precisam concluir; validação visual no Windows ainda não foi feita.
+
+### Gate
+Após build Moku Test verificada, pedir uma conferência visual rápida na Home a 100% e num segundo nível de zoom; confirmar preenchimento do quadrante, 52 semanas sem scroll horizontal, células quadradas, sem clipping e sem sobrepor as demais áreas. Não repetir a bateria principal do Moku #35. Manter o Heatmap como item aberto até o usuário aprovar o resultado visual.

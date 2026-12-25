@@ -3932,3 +3932,39 @@ Depois que uma build candidata for concluída e verificada, pedir apenas:
 - ActivityHeatmap: rever visual no painel real, pois a correção anterior não foi aprovada visualmente.
 - Cloudflare: teste ponta a ponta com fonte confiável; não alterar padrão always-ready somente com as métricas atuais.
 - Validar busca de capas e scroll antes de marcar consolidação concluída. Não iniciar upscale, tradução ou Prepare Chapters antes do gate de confiabilidade.
+
+
+## 18. Correção estrutural do ActivityHeatmap — 25/12/2026
+
+### Relato confirmado pelo usuário
+- ActivityHeatmap continua visualmente bugado desde a mudança do zoom da Home; o problema persiste inclusive com zoom em 100%.
+- O pedido não é apenas corrigir nomes de meses ou aumentar células: o gráfico inteiro precisa preencher o quadrante/área reservado no layout, sem ficar concentrado num canto e sem sobrar grande faixa vazia.
+- Não considerar a tarefa encerrada por ajuste de labels; exigir confirmação visual do usuário.
+
+### Causa confirmada no código
+- `Home.svelte` limitava o `.activity-panel` a exatamente 152 CSS px, via `height`, `min-height` e `max-height`, todos compensados pelo zoom. O conteúdo não podia crescer para acompanhar um quadrante largo.
+- `homeZoom.ts` fixava 52 colunas, calculava célula usando a altura disponível e impunha teto de 16 px. Em janelas largas, as 52 semanas ficavam num subconjunto da largura, deixando espaço vazio.
+- `ActivityHeatmap.svelte` ainda permitia overflow horizontal; portanto o grid podia permanecer menor que a área do contêiner em vez de preencher seu espaço.
+
+### Correção na branch Moku work/windows-desktop
+- Commits funcionais `1c43acdb08b28872ff924675bedf11b8d2302e70` e `e3baf6f4be92f4eaa777e66c71b726259cc1276e`.
+- O painel de atividade deixou de ter altura fixa de 152 px; a altura passa a ser natural e derivada da geometria do Heatmap.
+- `calculateHomeHeatmapLayout` agora calcula tamanho de célula quadrada a partir da largura real do contêiner, mantém as 52 semanas, calcula a altura necessária para 7 linhas + nomes de meses + legenda e converte dimensões para CSS pixels usando a compensação de zoom.
+- `ActivityHeatmap` aplica a altura calculada e remove o scroll horizontal interno. O `ResizeObserver` recalcula quando a largura do quadrante ou zoom muda.
+- Os testes foram reescritos para verificar a ocupação da largura, crescimento de células/altura em área ampla, altura derivada das sete linhas, uso compacto e compensação de zoom.
+- Exemplos cobertos pelos testes: 720 px → células 12 px; 900 px → 15 px; 1.400 px → 25 px. A altura correspondente cresce de 118 para 139 e 209 px, respectivamente, antes do padding/label do painel. Os números são do helper isolado, não uma medição de runtime no PC do usuário.
+
+### CI e estado
+- Moku Desktop Validation #844 (run `51824136671`) e Windows Test Installer #42 (run `51824136604`) foram disparados para o commit `e3baf6f4be92f4eaa777e66c71b726259cc1276e`; estavam queued no primeiro registro. Só declarar CI verde após consultar conclusão.
+- A candidata anterior #40/commit `0668576` não deve ser usada para validar este ajuste; a #35 continua a última build testada manualmente, e a #42 será a candidata com o Heatmap corrigido.
+- Nenhum código funcional foi alterado no Tsunagu neste bloco. PR #1 continua open + draft, base `main`, sem merge.
+
+### Validação visual pendente
+Depois de build/artefato verificado, o usuário deve olhar Home em zoom 100% e, se usar outros níveis, também num zoom diferente:
+1. O Heatmap ocupa quase toda a largura do quadrante, sem grande espaço vazio à direita.
+2. As 52 semanas aparecem juntas, sem scrollbar horizontal.
+3. As células continuam quadradas e alinhadas nas 7 linhas.
+4. A altura do painel acompanha o conteúdo sem cortar meses ou legenda.
+5. Ao redimensionar a janela, o gráfico recalcula sem sobrepor painel vizinho, estatísticas ou Activity Feed.
+
+Se a aparência ainda não corresponder ao quadrante real, pedir somente screenshot dessa área para medir e ajustar; não marcar como concluído com base apenas na CI.
