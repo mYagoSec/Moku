@@ -1,7 +1,7 @@
 # Moku Test #18 — plano ativo de correção de desempenho e regressões
 
 **Atualizado:** 25/12/2026  
-**Status:** O plano do Test #18 continua ativo; os P0 de Biblioteca, startup/Ready, busca/Popular, fontes/capas e seek/Chapter Picker seguem aguardando validação integrada no Windows. No Tsunagu, o scanner local foi ajustado para reutilizar a listagem do diretório ao localizar capas (head `a082aff5f20eb3470ad78ecc5281a4fca1387d79`); Actions push `51732287540` e PR `51732294367` estavam **in_progress** no último registro. A instrumentação de fases e a eliminação de UPDATEs redundantes anteriores continuam com CI verde. A PR #1 do Tsunagu permanece aberta como draft, base `main`, sem merge. Sem Setup/instalador, migration ou alteração de dados Suwayomi.
+**Status:** O plano do Test #18 continua ativo; os P0 de Biblioteca, startup/Ready, busca/Popular, fontes/capas e seek/Chapter Picker seguem aguardando validação integrada no Windows. No Tsunagu, a descoberta de capas reutiliza a listagem do título (head `a082aff5`) e o prune agora exporta contagens e tempos separados por fase (head `549a474c`). No Moku, o Performance JSON recebe esses mesmos campos sanitizados (head `9062e054`); os Actions do bloco de diagnóstico estavam em execução no último snapshot. A instrumentação anterior e a otimização da capa já tiveram CI integral verde. A PR #1 do Tsunagu permanece aberta como draft, base `main`, sem merge. Sem Setup/instalador, migration ou alteração de dados Suwayomi.
 **Última build de teste documentada:** Moku Test 0.16.0, Moku `b948c977f148bce04a0f2dc08c7d0ddd7d712595`, Tsunagu `4b38a4907a0f15e7301f18a18dd349b326761e9a`.
 
 > O histórico do plano anterior, incluindo feedbacks, implementações, commits e validações dos testes anteriores, foi preservado integralmente em [USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md](USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md). Este arquivo contém somente o problema ativo do teste #18. O estado geral, as regras permanentes e o baseline completo estão no [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
@@ -1961,3 +1961,11 @@ Quando o CI do SHA final ficar verde, combinar uma única rodada no Moku Test co
 - A otimização reduz chamadas de metadados de filesystem no caminho sem capa, mas ainda não foi medida em milissegundos e não tem benchmark antes/depois. A validação integrada de Windows continua pendente.
 - Não houve Setup, mudança de schema/migration, leitura ou alteração de banco/perfil real, backup ou dados originais do Suwayomi.
 - Próximo passo: concluir Actions do head final e depois comparar scanner frio/quente no perfil Moku Test isolado junto de Biblioteca e RescanLocalMedia, usando Backend Log e Performance JSON da mesma sessão. Continuam pendentes, em uma única rodada agregada, seek/Chapter Picker, startup/Ready, busca/Popular, FlareSolverr/capas e backup round-trip.
+
+## 68. Prune local — métricas agregadas por tipo e fase (25/12/2026)
+
+- Tsunagu adiciona prune_stamp_paths, prune_stamp_deleted, prune_manga_rows, prune_novel_rows e prune_episode_rows, além de prune_db_read_ms, prune_fs_check_ms e prune_db_write_ms ao evento local_source_scan_perf.
+- O teste TestScanReportsPruneWorkByContentKind comprova os contadores para os três tipos de conteúdo e preserva os paths fora do root local. Os novos contadores/timings internos são json:"-"; nenhum dado pessoal, path ou ID é registrado.
+- Moku Performance JSON parseia os novos campos; registros antigos continuam aceitos com zeros. A correção de escapes duplicados no parser está no commit final 9062e054.
+- Heads finais do bloco: Tsunagu 549a474c, Moku 9062e054. Actions do Tsunagu push 51735066527 / PR 51735074346 e do Moku 51735008686 estavam em execução no último snapshot; não declarar CI verde até os checks correspondentes concluírem.
+- Esta etapa mede, não otimiza nem reprograma o prune. Próxima ação após CI: comparar contagens consultadas com as linhas dentro do root e os tempos por fase em uma sessão integrada Moku Test; decidir por streaming/filtro somente com evidência. Sem Setup, migration ou alteração em dados do usuário/Suwayomi.
