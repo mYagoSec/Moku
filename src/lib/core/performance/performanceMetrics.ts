@@ -693,33 +693,54 @@ interface LocalSourceScanPerformanceEntry {
   txBeginMs: number;
   txBodyMs: number;
   txCommitMs: number;
+  pruneStampPaths: number;
+  pruneStampDeleted: number;
+  pruneMangaRows: number;
+  pruneNovelRows: number;
+  pruneEpisodeRows: number;
+  pruneDbReadMs: number;
+  pruneFsCheckMs: number;
+  pruneDbWriteMs: number;
 }
 
 /** Parses only anonymous local-source scan timings and counters. */
 function parseLocalSourceScanPerformanceEvent(line: string): LocalSourceScanPerformanceEntry | null {
-  const match = /(?:^|\s)local_source_scan_perf status=(success|error) duration_ms=(\d{1,12}) titles_checked=(\d{1,9}) titles_skipped_unchanged=(\d{1,9}) chapter_entries_checked=(\d{1,9}) media_touched=(\d{1,9}) chapters_added=(\d{1,9}) files_linked=(\d{1,9}) rows_pruned=(\d{1,9})(?: ingest_ms=(\d{1,12}) prune_ms=(\d{1,12}) title_stamp_ms=(\d{1,12}) chapter_ingest_ms=(\d{1,12}) tx_begin_ms=(\d{1,12}) tx_body_ms=(\d{1,12}) tx_commit_ms=(\d{1,12}))?(?:\s|$)/.exec(line);
+  const match = /(?:^|\\s)local_source_scan_perf status=(success|error) duration_ms=(\\d{1,12}) titles_checked=(\\d{1,9}) titles_skipped_unchanged=(\\d{1,9}) chapter_entries_checked=(\\d{1,9}) media_touched=(\\d{1,9}) chapters_added=(\\d{1,9}) files_linked=(\\d{1,9}) rows_pruned=(\\d{1,9})(?: ingest_ms=(\\d{1,12}) prune_ms=(\\d{1,12}) title_stamp_ms=(\\d{1,12}) chapter_ingest_ms=(\\d{1,12}) tx_begin_ms=(\\d{1,12}) tx_body_ms=(\\d{1,12}) tx_commit_ms=(\\d{1,12}))?(?: prune_stamp_paths=(\\d{1,9}) prune_stamp_deleted=(\\d{1,9}) prune_manga_rows=(\\d{1,9}) prune_novel_rows=(\\d{1,9}) prune_episode_rows=(\\d{1,9}) prune_db_read_ms=(\\d{1,12}) prune_fs_check_ms=(\\d{1,12}) prune_db_write_ms=(\\d{1,12}))?(?:\\s|$)/.exec(line);
   if (!match) return null;
   const [, status, durationText, titlesText, unchangedText, entriesText, mediaText, chaptersText, filesText, prunedText,
-    ingestText, pruneText, stampText, chapterIngestText, txBeginText, txBodyText, txCommitText] = match;
+    ingestText, pruneText, stampText, chapterIngestText, txBeginText, txBodyText, txCommitText,
+    pruneStampText, pruneStampDeletedText, pruneMangaText, pruneNovelText, pruneEpisodeText,
+    pruneDbReadText, pruneFsCheckText, pruneDbWriteText] = match;
   if (!status || !durationText || !titlesText || !unchangedText || !entriesText || !mediaText || !chaptersText || !filesText || !prunedText) return null;
   const values = [durationText, titlesText, unchangedText, entriesText, mediaText, chaptersText, filesText, prunedText,
     ingestText ?? "0", pruneText ?? "0", stampText ?? "0", chapterIngestText ?? "0",
-    txBeginText ?? "0", txBodyText ?? "0", txCommitText ?? "0"].map(Number);
+    txBeginText ?? "0", txBodyText ?? "0", txCommitText ?? "0",
+    pruneStampText ?? "0", pruneStampDeletedText ?? "0", pruneMangaText ?? "0",
+    pruneNovelText ?? "0", pruneEpisodeText ?? "0", pruneDbReadText ?? "0",
+    pruneFsCheckText ?? "0", pruneDbWriteText ?? "0"].map(Number);
   if (!values.every(Number.isSafeInteger) || values.some(value => value < 0 || value > 100_000_000)) return null;
   const [durationMs, titlesChecked, titlesSkippedUnchanged, chapterEntriesChecked, mediaTouched, chaptersAdded, filesLinked, rowsPruned,
-    ingestMs, pruneMs, titleStampMs, chapterIngestMs, txBeginMs, txBodyMs, txCommitMs] = values;
+    ingestMs, pruneMs, titleStampMs, chapterIngestMs, txBeginMs, txBodyMs, txCommitMs,
+    pruneStampPaths, pruneStampDeleted, pruneMangaRows, pruneNovelRows, pruneEpisodeRows,
+    pruneDbReadMs, pruneFsCheckMs, pruneDbWriteMs] = values;
   if (durationMs === undefined || titlesChecked === undefined || titlesSkippedUnchanged === undefined ||
       chapterEntriesChecked === undefined || mediaTouched === undefined || chaptersAdded === undefined ||
       filesLinked === undefined || rowsPruned === undefined || ingestMs === undefined || pruneMs === undefined ||
       titleStampMs === undefined || chapterIngestMs === undefined || txBeginMs === undefined ||
-      txBodyMs === undefined || txCommitMs === undefined || durationMs > 86_400_000 ||
-      [ingestMs, pruneMs, titleStampMs, chapterIngestMs, txBeginMs, txBodyMs, txCommitMs].some(value => value > 86_400_000) ||
-      titlesSkippedUnchanged > titlesChecked || mediaTouched > titlesChecked) return null;
+      txBodyMs === undefined || txCommitMs === undefined || pruneStampPaths === undefined ||
+      pruneStampDeleted === undefined || pruneMangaRows === undefined || pruneNovelRows === undefined ||
+      pruneEpisodeRows === undefined || pruneDbReadMs === undefined || pruneFsCheckMs === undefined ||
+      pruneDbWriteMs === undefined || durationMs > 86_400_000 ||
+      [ingestMs, pruneMs, titleStampMs, chapterIngestMs, txBeginMs, txBodyMs, txCommitMs,
+        pruneDbReadMs, pruneFsCheckMs, pruneDbWriteMs].some(value => value > 86_400_000) ||
+      pruneStampDeleted > pruneStampPaths || titlesSkippedUnchanged > titlesChecked || mediaTouched > titlesChecked) return null;
   return {
     status: status as LocalSourceScanPerformanceEntry["status"],
     durationMs, titlesChecked, titlesSkippedUnchanged, chapterEntriesChecked,
     mediaTouched, chaptersAdded, filesLinked, rowsPruned,
     ingestMs, pruneMs, titleStampMs, chapterIngestMs, txBeginMs, txBodyMs, txCommitMs,
+    pruneStampPaths, pruneStampDeleted, pruneMangaRows, pruneNovelRows, pruneEpisodeRows,
+    pruneDbReadMs, pruneFsCheckMs, pruneDbWriteMs,
   };
 }
 
