@@ -2177,3 +2177,21 @@ Não remover recursos de download. O usuário não baixa obras para leitura corr
 - Moku Windows Test Installer #33 (`51763544767`, artifact ID `17840735872`) também terminou **success**, mas o próprio build manifest confirma Moku `312629def621b242e8c053429785a621ce9b1441` + Tsunagu `c53506458675899ffc863a6946bc599c850c65cb`. O Tsunagu pin é anterior ao backend optimization `84fe2fb` e à correção de placeholder `acfe33c`; portanto, esta build não representa o conjunto de mudanças desta rodada e deve permanecer retida, sem compartilhamento ou instalação como validação do backend.
 - Tsunagu push CI #1299 (`51764703017`) e PR CI #1300 (`51764707739`) continuam **in_progress** no último estado consultado, ambos para `acfe33c7098671b92c1636573c8f0d717454268b`. Não declarar backend validado até os jobs backend/sandbox e cross-compile concluírem.
 - Nenhum novo Setup integrado deve ser entregue antes de Tsunagu CI verde e de um workflow de instalador que fixe exatamente o commit Tsunagu corrigido.
+
+
+## 15. Home ActivityHeatmap e Discord Rich Presence — 25/12/2026
+
+### ActivityHeatmap
+- Os meses apareciam como letras soltas porque cada rótulo ocupava uma única coluna semanal e o texto era cortado pelo overflow. O helper `heatmapMonthLabels.ts` agora agrupa as colunas de semanas por mês e usa `colSpan`; os rótulos são localizados e limitados a três caracteres (`Dec`, `Jan`, `Mar`; pt-BR: `Dez`, `Jan`, `Mar`).
+- Testes incluídos para spans, virada de ano e formato pt-BR.
+
+### Discord
+- Confirmado: o leitor de mangá/novel já chamava `setReading(manga, chapter)`, e o fluxo era essencialmente igual ao upstream. A falha de diagnóstico era o adaptador Tauri descartar silenciosamente falhas de `setActivity`; o plugin emite `discord-rpc://error`, mas não era escutado.
+- Moku `59d8ee2`: escuta connected/ready/error; elimina a imagem pequena externa; seleciona capa HTTPS pública de metadata ou fonte ativa; se Discord rejeitar a presença, refaz uma vez com a logo interna, preservando título, capítulo, timestamp e botões.
+- Moku `f2b4191`: protege contra corrida em que um handshake tardio aplicaria Browsing por cima do leitor; efeitos de mangá/novel reagem à ativação da configuração Discord com um capítulo já aberto.
+- Testes de helper cobrem seleção segura de capa, fallback e preservação de conteúdo. Moku Desktop Validation #832 passou; #833 estava concluindo build/checagens no último estado consultado.
+
+### CI e próximos passos
+- Tsunagu #1299 push e #1300 PR: success (Gradle sandbox tests, `go build`, `go vet`, `go test` e cross-compile).
+- Moku Installer #34 foi cancelado após commit adicional; Installer #35, para `f2b4191`, está em andamento. Só distribuir após confirmar o manifesto com o SHA correto de Tsunagu.
+- Próxima validação manual depois da build final: (1) Home com rótulos Dec/Jan/Mar em tamanho normal; (2) abrir uma obra e iniciar um capítulo, confirmar que Discord mostra título + capítulo + tempo e capa; (3) navegar para outro capítulo e confirmar atualização; (4) testar com Discord fechado e depois aberto, para verificar reconexão. Não é necessário reinstalar/apagar perfil antes de receber o Setup validado.

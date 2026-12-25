@@ -267,3 +267,34 @@ Solicitar o screenshot da Home/ActivityHeatmap, o arquivo completo Session Perfo
 - Moku Windows Test Installer #33 (`51763544767`, artifact ID `17840735872`) também terminou **success**, mas o próprio build manifest confirma Moku `312629def621b242e8c053429785a621ce9b1441` + Tsunagu `c53506458675899ffc863a6946bc599c850c65cb`. O Tsunagu pin é anterior ao backend optimization `84fe2fb` e à correção de placeholder `acfe33c`; portanto, esta build não representa o conjunto de mudanças desta rodada e deve permanecer retida, sem compartilhamento ou instalação como validação do backend.
 - Tsunagu push CI #1299 (`51764703017`) e PR CI #1300 (`51764707739`) continuam **in_progress** no último estado consultado, ambos para `acfe33c7098671b92c1636573c8f0d717454268b`. Não declarar backend validado até os jobs backend/sandbox e cross-compile concluírem.
 - Nenhum novo Setup integrado deve ser entregue antes de Tsunagu CI verde e de um workflow de instalador que fixe exatamente o commit Tsunagu corrigido.
+
+
+## Home heatmap e Discord Rich Presence — 25/12/2026
+
+### ActivityHeatmap: rótulos dos meses
+
+- O problema visual foi identificado: o componente colocava um item de texto por semana, mas cada nome de mês ocupava apenas uma coluna de semana. O restante do nome era cortado pelo overflow, por isso apareciam letras soltas como `D F M A M...`.
+- Commit Moku `59d8ee2e3965eedfc6321f54da82fae207abe693`: novo helper `heatmapMonthLabels.ts` agrupa as colunas de semanas por mês e atribui um `colSpan` ao rótulo; abreviações localizadas ficam com até três caracteres (`Dec`, `Jan`, `Mar`; em pt-BR, `Dez`, `Jan`, `Mar`). Foram adicionados testes para transições de ano, spans e pt-BR.
+- O label agora fica sobre a largura real das semanas daquele mês, sem aumentar a largura do heatmap ou comprimir as células.
+
+### Discord Rich Presence: investigação
+
+- A revisão do caminho completo confirmou que `MangaReader` chama `setReading(manga, chapter)` ao mudar o capítulo e `NovelReader` também atualiza a presença; as rotinas `setReading` e `buildReadingPresence` seguem a estrutura do repositório upstream. Portanto, a integração de leitura não estava simplesmente ausente.
+- A fragilidade encontrada está no adaptador Tauri: ele chamava `setActivity`/ `clearActivity` com `catch(() => {})`, descartando qualquer erro. O plugin Discord RPC usado pelo Moku expõe `discord-rpc://error` quando o Discord rejeita uma atividade, mas o Moku não escutava esse evento. Assim, uma atividade Browsing já aceita podia permanecer visível enquanto a atualização de leitura falhava silenciosamente.
+- A presença de leitura usava também uma imagem pequena hospedada fora do aplicativo, além da capa remota. Removi essa dependência adicional. A capa principal agora só é enviada quando é uma URL HTTPS pública válida: primeiro a capa de metadados, depois a capa da fonte ativa; caso contrário, usa a arte interna `moku_logo`.
+- Commit Moku `59d8ee2e3965eedfc6321f54da82fae207abe693`: o adaptador passa a escutar os eventos `connected`, `ready` e `error`, registrar mensagens úteis e, se uma presença de leitura for rejeitada, tentar uma única vez a mesma presença sem imagens remotas. O retry preserva título, capítulo, timestamp e botões, trocando apenas a arte pela logo interna; o limite evita loop de tentativas.
+- Foram adicionados testes unitários para seleção/validação da capa, fallback e preservação dos campos de leitura.
+
+### Discord Rich Presence: ciclo de vida do leitor
+
+- Commit Moku `f2b41912f47acd9e371dd4776b9ac47252bd0bd0`: o callback de inicialização só aplica Browsing se a rota atual não for `/media`; uma conexão RPC que termine depois da abertura do leitor não deve substituir a presença de leitura.
+- Os efeitos de mangá e novel agora também observam a configuração `discordRpc`. Ativar a opção com um capítulo já aberto volta a enviar a presença do capítulo atual, sem exigir fechar e reabrir o leitor.
+
+### Validação e distribuição
+
+- Moku Desktop Validation #832 (`51767062939`) para `59d8ee2`: **success**, incluindo Svelte/TypeScript diagnostics, testes unitários, checagem de traduções e build estática.
+- Moku Desktop Validation #833 (`51767431878`) para `f2b4191`: build frontend e testes concluídos com sucesso no último estado consultado; o workflow ainda estava finalizando a etapa.
+- O instalador #34 (`51767062864`), criado para `59d8ee2`, foi cancelado automaticamente quando a correção de ciclo de vida gerou o commit `f2b4191`.
+- O instalador #35 (`51767431977`) está em andamento para `f2b4191). Seu manifesto ainda precisa confirmar o SHA exato de Tsunagu e o sucesso da compilação; não compartilhar nem instalar antes dessa conferência.
+- Tsunagu push CI #1299 (`51764703017`) e PR CI #1300 (`51764707739`) para `acfe33c7098671b92c1636573c8f0d717454268b`: **success** nos jobs sandbox, backend e cross-compile. PR #1 continua open + draft, base `main`, sem merge.
+- Nenhuma mudança foi feita em `main`, upstream, Search ou nos dados originais do Suwayomi.
