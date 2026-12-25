@@ -3968,3 +3968,40 @@ Depois de build/artefato verificado, o usuário deve olhar Home em zoom 100% e, 
 5. Ao redimensionar a janela, o gráfico recalcula sem sobrepor painel vizinho, estatísticas ou Activity Feed.
 
 Se a aparência ainda não corresponder ao quadrante real, pedir somente screenshot dessa área para medir e ajustar; não marcar como concluído com base apenas na CI.
+
+
+## 19. Feedback do usuário após testar Moku Test #42 — 25/12/2026
+
+### Confirmações positivas
+- O usuário relatou que o programa está respondendo mais rápido: abrir obras e carregar a área de leitura melhorou perceptivelmente.
+- Cover Picker agora retorna títulos mais relevantes; ao trocar a capa, a Home atualiza corretamente. Preservar esses comportamentos e não regredir a rapidez de navegação/leitura.
+
+### Problemas que continuam abertos
+- O screenshot fornecido em zoom 125% mostra todas as 52 colunas semanais, mas a apresentação ainda está densa: quadrados próximos demais, tipografia dos rótulos muito pequena e legenda inferior cortada. O usuário não conseguiu enviar uma segunda imagem; a correção deve ser dimensionada por fórmula, para todos os níveis de zoom, e não por ajuste exclusivo de 100%/125%.
+- Explicação de UX: “52 semanas” são 52 colunas verticais, cada uma com sete células diárias, representando aproximadamente um ano; o requisito visual é manter as 52 colunas visíveis sem scroll horizontal e preencher o quadrante com proporção/alinhamento polidos.
+- O scroll da Biblioteca continua oscilando perto do final em bibliotecas grandes: a posição dá pequenos saltos para cima/baixo e só estabiliza quando se volta à região inicial. A causa ainda não foi confirmada. Solicitar o Performance Measurements JSON do build #42, coletado durante a reprodução; o Backend Log não é necessário inicialmente.
+- Ao abrir pela Biblioteca, a ficha da obra ainda não priorizava a capa já conhecida/cacheada no row snapshot. O detalhe deve pintar imediatamente o registro local e usar a mesma capa de metadados alternativa que a grade já oferece.
+- O total de capítulos não aparecia ao lado do seletor de ordenação. O requisito é só o número + “chapter(s)” (ex.: “700 chapters”), sem mensagem descritiva adicional.
+- O usuário reconsiderou o pedido anterior de esconder a mensagem de missing chapters quando não há lacunas e pediu para deixar como está. Não modificar esse texto/comportamento.
+
+### Código alterado em Moku
+- Commit 0681bbc70d181bfc8aea4aac2d6d3f21a801437c: redesenhou o cálculo do Heatmap com dimensões explícitas para rótulos/legenda, compensação responsiva, sem clipping/overflow interno; desabilitou scroll anchoring nativo no contêiner da Biblioteca virtualizada; usa o snapshot local da Biblioteca ao entrar no detalhe; introduz o contador simples ao lado do seletor de ordenação.
+- Commit d7a4a28fc7ba95054cad3c514cb31d36f1193f19: compensa CSS zoom em ambas as direções, mantendo o grid no espaço real medido em todos os níveis.
+- Commit f5a4bb7e3cc5310da5a62f9942b9bc054e251971: detalhe e prévia usam fallback da capa de metadados, loading eager, prioridade alta e ID para reaproveitar o cache da miniatura.
+- Commit 1ba8836c5fe252649476e806fc92bb6f8bedb604: estabelece gap adaptativo; em larguras comuns mantém cada célula aproximadamente quatro vezes mais larga que o intervalo, limitado em quadrantes largos, preservando todas as 52 semanas.
+- O contador reutiliza a pluralização existente series.sources.chapters e só aparece quando já há capítulos carregados.
+- O ajuste de scroll neste marco é uma mitigação candidata (overflow-anchor: none); não declarar a oscilação resolvida até medir o comportamento no Windows e examinar o JSON.
+- Não foi feita alteração funcional no Tsunagu.
+
+### CI e estado
+- Moku Desktop Validation #51863726629 no commit 1ba8836c5fe252649476e806fc92bb6f8bedb604 concluiu success: diagnósticos Svelte/TypeScript, traduções, testes unitários e build de produção.
+- Windows Test Installer #51863726651 para o mesmo commit está in_progress na compilação da aplicação Windows x64; nenhum Setup deste marco deve ser entregue até concluir e inspecionar manifesto/ZIP/SHA-256.
+- A confirmação visual do Heatmap ainda está pendente; o JSON de medições de scroll ainda não foi recebido.
+- Tsunagu PR #1 permanece open + draft, base main, sem merge.
+
+### Validação manual focalizada após Setup verificado
+1. Instalar somente por cima do Moku Test isolado; não desinstalar o Moku principal, não limpar dados e não apagar perfil.
+2. Verificar o Heatmap em 125% (zoom habitual) e em outro nível: quadrados separados e alinhados, rótulos/legenda inteiros, 52 colunas visíveis, sem barra horizontal, sem invadir outros painéis.
+3. Abrir uma obra salva pela Biblioteca e verificar se a capa já conhecida aparece imediatamente; confirmar também a capa alternativa de metadados quando necessária.
+4. Confirmar o total junto ao seletor de ordenação em formato simples (N chapters).
+5. Reproduzir a oscilação da Biblioteca se persistir e colar o Performance Measurements JSON gerado em Configurações → Performance → Recent Measurements → Copy Measurements. Não solicitar Backend Log, salvo indício de erro/operação lenta de backend.
