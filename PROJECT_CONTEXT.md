@@ -3613,3 +3613,28 @@ Após CI integralmente verde, a próxima sessão agregada no Moku Test deve incl
 - Não iniciar otimização do scanner/prune nem mudar o modo do FlareSolverr antes da baseline Windows.
 - Próximo marco: concluir Moku Installer #32, baixar e inspecionar o artefato, conferir nome/arquitetura/manifesto/checksum e confirmar os SHAs compilados. Só então entregar o Setup Moku Test para validação manual isolada e coletar baseline fria/quente.
 - Tsunagu PR #1 permanece aberta como draft, base `main`; não fazer merge. Nenhuma tag, release, migration ou alteração em dados reais do Suwayomi.
+
+
+## Atualização de validação — 25/12/2026 — Setup Moku Test #32 concluído
+
+### CI e artefato
+
+- Moku Windows Test Installer #32 (run `51751070475`, head funcional `72616b4a46036a4def17232c354f3eb0b718ce3a`): **success integral**. Todas as etapas passaram: checkout exato dos forks, Go backend, Gradle sandbox JAR, jlink runtime, staged-component checks, Tauri Windows, NSIS installer verification e artifact upload.
+- Moku Desktop Validation #820 e Docs/Validation #819: **success**.
+- Tsunagu push #1288 (`51751015825`, código `04c14b1db4ded4c476e48aab93134d7f088eac0b`): backend build/vet/test, cross-compile e sandbox: **success integral**.
+- Artefato Actions ID `17835212346`, nome `Moku-Test-Windows-x64-72616b4a46036a4def17232c354f3eb0b718ce3a`, tamanho `124749850` bytes, expiração em 08/01/2027.
+- O ZIP foi baixado e inspecionado: exatamente três entradas (`BUILD-MANIFEST.txt`, `Moku-Test_0.16.0_x64-setup.exe.sha256`, `Moku-Test_0.16.0_x64-setup.exe)); nenhum ZIP aninhado, caminho inseguro ou arquivo extra.
+- Manifesto confirma Moku `72616b4a46036a4def17232c354f3eb0b718ce3a`, Tsunagu `04c14b1db4ded4c476e48aab93134d7f088eac0b`, `MOKU_TEST_BUILD: 1` e hooks NSIS sem ações globais.
+- Instalador extraído: `Moku-Test_0.16.0_x64-setup.exe`, 125013257 bytes. SHA-256 validado contra arquivo `.sha256`: `573806ac411d3a35dcf2ed78540f6a8ce9baa5adea45a27949a4fe7028131489`.
+- O stub externo NSIS é um PE32 x86 (bootstrap do instalador); isso não altera o target de compilação do app, explicitamente `x86_64-pc-windows-msvc` no workflow e bundle nomeado `x64`. Não confundir o tipo do bootstrap com a arquitetura do aplicativo empacotado.
+
+### Tsunagu PR #1
+
+- Continua aberta, draft, base `main`, sem merge.
+- CI atual no head documental `9ff9b2d488f09d30595387f487693182d00d7b18`, run `51752630042`: sandbox e backend build/vet/test concluíram **success**; cross-compile ainda estava **in_progress** no último snapshot. A execução push do commit funcional foi integralmente verde; não marcar o PR como CI integralmente verde enquanto esse cross-compile não terminar.
+
+### Próximo marco
+
+- O Setup foi construído e o artefato passou pela verificação estática; ainda não houve instalação ou validação runtime no PC do usuário.
+- Próximo passo: instalar somente Moku Test, mantendo o Moku normal e os dados reais do Suwayomi intactos; depois uma rodada agregada de baseline fria/quente (biblioteca/capas, abertura/primeira página, seek e Chapter Picker, CPU/RAM/disco e repouso).
+- Não alterar scanner/prune, FlareSolverr, identidade de extensões ou outras áreas antes da baseline; não declarar ganho de desempenho sem comparação observada.

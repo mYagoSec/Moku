@@ -2031,3 +2031,25 @@ O usuário aprovou uma etapa de limpeza antes de adicionar mais funcionalidades.
 ### Próxima decisão
 
 Não declarar o Setup pronto enquanto Tauri e artifact upload não concluírem. Após a build, verificar manifesto/checksum/SHA dos dois forks e entregar o instalador isolado. Baseline Windows deve vir antes de qualquer otimização de scanner/prune ou alteração no FlareSolverr; sem métrica comparável, não alegar ganho de performance.
+
+
+## 11. Setup Moku Test #32 — build concluído e artefato verificado (25/12/2026)
+
+### CI e validação do pacote
+
+- Windows Test Installer #32 (`51751070475`) no Moku funcional `72616b4a46036a4def17232c354f3eb0b718ce3a`: **success integral**, incluindo Tauri, verificação NSIS e upload.
+- Moku Desktop Validation #820 e Docs/Validation #819: **success**.
+- Tsunagu push #1288 (`51751015825`) no código `04c14b1db4ded4c476e48aab93134d7f088eac0b`: build/vet/test, cross-compile e sandbox **success integral**.
+- Artefato Actions `17835212346` expira em 08/01/2027. ZIP: exatamente três arquivos; sem ZIP aninhado.
+- Executável `Moku-Test_0.16.0_x64-setup.exe`, SHA-256 verificado `573806ac411d3a35dcf2ed78540f6a8ce9baa5adea45a27949a4fe7028131489`. Manifesto contém os dois SHAs corretos e `MOKU_TEST_BUILD=1`.
+- Stub do instalador é PE32 x86 NSIS; a compilação do app usa explicitamente o target x64 `x86_64-pc-windows-msvc`.
+
+### Estado de validação
+
+- Build e integridade estática do arquivo: concluídas.
+- Instalação, inicialização e testes runtime no PC do usuário: pendentes.
+- Tsunagu PR #1: aberta/draft/base `main`; execução `51752630042` no head `9ff9b2d` passou sandbox e backend build/vet/test, mas o cross-compile ainda estava em andamento no último snapshot.
+
+### Próxima etapa
+
+Instalar o Setup somente no perfil Moku Test e executar baseline fria/quente agregada: biblioteca/capas, abertura/primeira página, seek/Chapter Picker, CPU/RAM/disco e repouso. Só então escolher próxima otimização. Não alterar scanner/prune ou FlareSolverr antes dos dados. Sem alegar ganho de performance antes de medição comparável; sem mexer no Moku normal/Suwayomi, sem migration, tag, release ou merge do PR.

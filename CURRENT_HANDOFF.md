@@ -9,10 +9,10 @@ Não estamos recomeçando. Estamos entrando numa fase de consolidação: elimina
 
 ## Repositórios e limites
 
-| Repositório | Branch | Head atual |
+| Repositório | Branch | Código funcional incluído no Setup atual |
 |---|---|---|
-| [mYagoSec/Moku](https://github.com/mYagoSec/Moku) | `work/windows-desktop` | `984cd358c1fe0785d29dd79e7daee91de1420847` (build funcional: `72616b4a`) |
-| [mYagoSec/Tsunagu](https://github.com/mYagoSec/Tsunagu) | `work/windows-desktop` | `c5ea09750183e81b3cd20b875f8a097ba1652c5d` (código funcional: `04c14b1d`) |
+| [mYagoSec/Moku](https://github.com/mYagoSec/Moku) | `work/windows-desktop` | `72616b4a46036a4def17232c354f3eb0b718ce3a` |
+| [mYagoSec/Tsunagu](https://github.com/mYagoSec/Tsunagu) | `work/windows-desktop` | `04c14b1db4ded4c476e48aab93134d7f088eac0b` |
 
 **Regras:** não tocar em `main`, upstreams ou nos dados originais do Suwayomi. Tsunagu PR #1 continua aberta como draft e não pode ser mesclada. Moku Test é separado da instalação normal; builds Windows são Setup x64 isolados, sem Portable ZIP, tags ou releases.
 
@@ -132,3 +132,24 @@ O novo endpoint precisa existir no Tsunagu conectado. Em servidores antigos, o c
 5. Usar os dados para decidir sobre scanner/prune e demais otimizações. Não alterar esses caminhos antes da baseline.
 
 **Nenhum artefato foi entregue neste snapshot.** PR #1 permanece draft, base `main`, sem merge. Sem tags/releases, migration ou alteração em dados reais.
+
+
+## Atualização de retomada — Setup Moku Test validado estaticamente
+
+### Build e arquivo
+
+- Moku Windows Test Installer #32 (`51751070475`): **success integral**, incluindo Tauri, verificação NSIS e upload.
+- Artefato Actions ID `17835212346`, expira em 08/01/2027. ZIP inspecionado, três arquivos exatos, sem ZIP aninhado.
+- Setup extraído: `Moku-Test_0.16.0_x64-setup.exe` (125013257 bytes).
+- SHA-256: `573806ac411d3a35dcf2ed78540f6a8ce9baa5adea45a27949a4fe7028131489`, confirmado contra o checksum do pacote.
+- Manifesto vincula Moku `72616b4a46036a4def17232c354f3eb0b718ce3a` e Tsunagu `04c14b1db4ded4c476e48aab93134d7f088eac0b`.
+- Target do app: x64 Windows. O executável de instalação tem stub NSIS PE32 x86; não é a arquitetura do aplicativo instalado.
+
+### CI Tsunagu e limites
+
+- Push #1288: success integral. PR #1 permanece draft e aberta, base `main`; run atual do head documental `9ff9b2d` tinha sandbox e backend build/vet/test verdes, cross-compile ainda ativo no último snapshot.
+- A build ainda não foi instalada nem testada em runtime. Baseline e qualquer reivindicação de melhora continuam pendentes.
+
+### Próximo passo
+
+Instalar apenas Moku Test e executar uma única rodada integrada de validação/baseline. Não modificar o Moku normal nem dados Suwayomi; não alterar scanner/prune/FlareSolverr antes dos dados reais. PR #1 sem merge, sem tags/releases e sem migrations.
