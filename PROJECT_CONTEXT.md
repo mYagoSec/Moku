@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT.md — Moku + Tsunagu (contexto ativo)
 
-**Revisado em:** 24/12/2026  
+**Revisado em:** 25/12/2026  
 **Objetivo deste arquivo:** ponto de entrada curto e autoritativo para continuar o desenvolvimento. Leia este arquivo e o README do repositório antes de trabalhar. O histórico detalhado foi preservado integralmente em [PROJECT_CONTEXT_ARCHIVE_2026-12-20.md](PROJECT_CONTEXT_ARCHIVE_2026-12-20.md); consulte-o somente quando precisar recuperar uma decisão, implementação ou teste histórico específico.
 
 ## 1. Objetivo e requisito central de qualidade
@@ -3398,3 +3398,33 @@ Depois do CI do SHA final ficar verde, fazer uma única rodada agregada no perfi
 ### Próxima validação
 
 Após CI integralmente verde, a próxima sessão agregada no Moku Test deve incluir boot frio, primeira Library e RescanLocalMedia. Comparar `ingest_ms`, `prune_ms`, `title_stamp_ms`, `chapter_ingest_ms`, tempos de transação e quantidade de títulos inalterados; verificar se a redução de writes aparece na duração/contensão. Exportar Backend Log e Performance JSON da mesma sessão. Não adiar ou particionar a varredura antes desses dados.
+
+## 79. Tsunagu — reutilizar a listagem do título na descoberta de capas (25/12/2026)
+
+### Custo redundante identificado
+
+- Em cada título local, `ingestKind` chamava `findCover`, que podia executar até cinco `os.Stat` sequenciais (um por nome de capa), e em seguida fazia outro `os.ReadDir` no mesmo diretório para enumerar capítulos.
+- O custo era repetido na revarredura iniciada após conexão, inclusive para títulos sem qualquer arquivo de capa. O objetivo deste bloco foi remover essa consulta de filesystem duplicada sem mexer no agendamento ou na semântica do scanner.
+
+### Implementação
+
+- Tsunagu commit `f1314f66bd24c924789a48353697f001a6e92118` adicionou `findCoverFromEntries`. `ingestKind` agora faz uma única leitura do diretório do título e reutiliza as entradas para procurar uma capa e para montar a lista de capítulos.
+- A prioridade existente foi preservada exatamente: `cover.jpg`, `cover.jpeg`, `cover.png`, `cover.webp`, `cover.avif`. Os nomes continuam com correspondência exata e a confirmação final da existência do candidato continua usando `os.Stat`, como antes. Sem candidato na listagem, não há chamadas `Stat` para os cinco nomes ausentes.
+- Se `ReadDir` falhar, o caminho antigo de descoberta da capa continua como fallback. Entradas parciais retornadas junto de um erro continuam disponíveis para a enumeração, preservando o comportamento anterior.
+- Não foram alterados o cálculo do stamp, a ordenação natural, o parser de arquivos, a ingestão de capítulos, o prune, a sincronização local nem o momento em que a revarredura acontece.
+
+### Teste e commits
+
+- O teste `TestScanSkipsUnchangedMediaWritesAndPersistsCoverChanges` agora coloca `cover.jpg` e `cover.png` simultaneamente e confirma que JPG continua sendo escolhido primeiro. Depois remove JPG e confirma que PNG passa a ser persistido mesmo com o stamp de capítulos inalterado.
+- O mesmo teste mantém o trigger de auditoria em SQLite temporário: uma revarredura sem alteração deve emitir zero UPDATEs na mídia; a substituição de capa deve emitir exatamente um.
+- Commits cumulativos no Tsunagu: `f1314f66` (reuso da listagem), `e54e6a16` (regressão da prioridade e substituição) e `63b9a3b9` (preservar entradas parciais); o commit `a082aff5` corrigiu a reutilização da variável no teste.
+- Head atual: `a082aff5f20eb3470ad78ecc5281a4fca1387d79`. Actions finais de push `51732287540` e PR `51732294367`: **in_progress** no momento deste registro. As execuções intermediárias em heads anteriores não substituem a validação do head final.
+- O bloco anterior de profiling e eliminação de UPDATEs redundantes continua validado: Tsunagu `11618fba`, push #1267 `51679791132` e PR #1268 `51679795716`, ambos success integral.
+
+### Estado, limites e próxima validação
+
+- A redução de I/O é objetiva pelo caminho do código (evita até cinco buscas de nome/caminho quando não existe capa), mas não há medição de milissegundos nem benchmark equivalente antes/depois. Não declarar percentual de aceleração.
+- Moku permanece no head documental `628a05008af31015c935bf91505dabfcce4f638d`; seu último commit funcional relacionado ao scanner de diagnóstico é `d2d2ccef7031ea8dc987922c8791ea1810ba0603`, Action #808 `51678505079` success.
+- Compare com `main`: Moku **960 ahead / 0 behind**; Tsunagu **998 ahead / 0 behind**. Nenhum `main` ou repositório original foi alterado.
+- Tsunagu PR #1 permanece aberta como draft, base `main`, head `work/windows-desktop`, sem merge. Nenhuma migration de produção, alteração de banco/perfil, backup, dados originais do Suwayomi ou Setup/instalador foi feita.
+- Próxima tarefa: fechar push/PR do head `a082aff5`; depois, na rodada integrada do Moku Test isolado, comparar scanner frio/quente usando Backend Log e Performance JSON da mesma sessão, especialmente `ingest_ms`, `prune_ms`, `title_stamp_ms`, `chapter_ingest_ms`, fases de transação, títulos inalterados, CPU e RAM. Manter seek/Chapter Picker e demais P0 pendentes até validação manual Windows.
