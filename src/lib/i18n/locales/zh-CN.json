@@ -565,7 +565,7 @@
     "stats": {
       "best": "最佳",
       "bestValue": "{{days}} 天",
-      "chaptersEpisodes": "章节 / 集数",
+      "chaptersEpisodes": "章节",
       "currentStreak": "连续阅读",
       "empty": "还没有阅读记录。",
       "perDay": "日均",

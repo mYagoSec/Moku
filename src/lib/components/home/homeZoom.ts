@@ -35,7 +35,7 @@ export function calculateHomeHeatmapLayout(width: number, height: number, zoomVa
     2 * physicalOuterGap - (rows - 1) * physicalCellGap - 2 * physicalPadding);
   const usableWidth = Math.max(0, width - physicalDayGutter -
     2 * physicalOuterGap - 2 * physicalPadding - (columns - 1) * physicalCellGap);
-  const physicalCellSize = Math.max(6, Math.min(10,
+  const physicalCellSize = Math.max(6, Math.min(16,
     Math.floor(usableHeight / rows),
     Math.floor(usableWidth / columns),
   ));

@@ -1062,7 +1062,13 @@
 </div>
 
 {#if src_quickAddTarget}
-  <div class="quickAddBackdrop">
+  <div
+    class="quickAddBackdrop"
+    role="presentation"
+    onpointerdown={(event) => {
+      if (event.target === event.currentTarget && !src_quickAddBusy) srcCloseQuickAdd();
+    }}
+  >
     <section
       class="quickAddDialog"
       use:focusTrap

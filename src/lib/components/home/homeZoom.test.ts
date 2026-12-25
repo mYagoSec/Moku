@@ -15,7 +15,7 @@ test("keeps heatmap cells and structural gaps physically stable while zooming in
   const enlarged = calculateHomeHeatmapLayout(720, 220, 1.5);
   assert.equal(normal.columns, enlarged.columns);
   assert.equal(normal.columns, 52);
-  assert.equal(normal.cellSize, 10);
+  assert.equal(normal.cellSize, 12);
   assert.equal(enlarged.cellSize * 1.5, normal.cellSize);
   assert.equal(enlarged.cellGap * 1.5, normal.cellGap);
   assert.equal(enlarged.dayGutter * 1.5, normal.dayGutter);
@@ -34,6 +34,12 @@ test("uses the compact panel height efficiently instead of shrinking the day cel
   assert.equal(compactPanel.columns, 52);
   assert.equal(compactPanel.cellSize, 9);
   assert.equal(compactPanel.cellGap, 1);
+});
+
+test("uses the available room for larger cells in a wide Home panel", () => {
+  const roomy = calculateHomeHeatmapLayout(900, 130, 1);
+  assert.equal(roomy.columns, 52);
+  assert.equal(roomy.cellSize, 13);
 });
 
 test("retains natural zoom-out scaling", () => {

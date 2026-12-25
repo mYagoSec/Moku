@@ -54,6 +54,17 @@
   let columns = $state(1)
   let rowHeight = $state(300)
   let scrollFramePending = false
+  let previousTab = tab
+
+  // A folder is a separate browsing context. Never carry the previous folder's
+  // virtual scroll offset into the next one.
+  $effect(() => {
+    const nextTab = tab
+    if (nextTab === previousTab) return
+    previousTab = nextTab
+    scrollTop = 0
+    if (contentEl) contentEl.scrollTop = 0
+  })
 
   function onContentScroll() {
     if (scrollFramePending) return
