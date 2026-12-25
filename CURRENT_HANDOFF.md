@@ -470,12 +470,12 @@ Se a aparência ainda não corresponder ao quadrante real, pedir somente screens
 
 ### CI e estado
 - Moku Desktop Validation #51863726629 no commit 1ba8836c5fe252649476e806fc92bb6f8bedb604 concluiu success: diagnósticos Svelte/TypeScript, traduções, testes unitários e build de produção.
-- Windows Test Installer #51863726651 para o mesmo commit está in_progress na compilação da aplicação Windows x64; nenhum Setup deste marco deve ser entregue até concluir e inspecionar manifesto/ZIP/SHA-256.
+- Windows Test Installer #51863726651 concluiu **success**. Artefato `17878044800`, nome `Moku-Test-Windows-x64-1ba8836c5fe252649476e806fc92bb6f8bedb604`, tamanho do ZIP 124.741.822 bytes, retenção até 08/01/2027 23:35:51 UTC. O digest SHA-256 do ZIP `567c33ee0f017e5b66dc3c9f1d8c18ab6013021ac8696e73d9212001b188cc02` foi verificado. O ZIP contém somente `Moku-Test_0.16.0_x64-setup.exe`, o `.sha256` e `BUILD-MANIFEST.txt`, sem ZIP aninhado/caminhos extras. Manifesto confirma Moku `1ba8836c5fe252649476e806fc92bb6f8bedb604`, Tsunagu `103cf9539cfd50dfaecc8b8366340fa5accbbd4d`, branch `work/windows-desktop`, `MOKU_TEST_BUILD: 1` e hooks NSIS de teste sem ações globais de processos/firewall. Setup extraído tem 125.005.238 bytes e SHA-256 `cca44067fe305724416ef12faae7f00efb69f4b78156ab7707a8fbf9db63c895`, conferido contra o `.sha256`. Log NSIS confirma Target x64 e compilação `x86_64-pc-windows-msvc`. Setup #43 está verificado e pronto para a validação manual focalizada.
 - A confirmação visual do Heatmap ainda está pendente; o JSON de medições de scroll ainda não foi recebido.
 - Tsunagu PR #1 permanece open + draft, base main, sem merge.
 
 ### Validação manual focalizada após Setup verificado
-1. Instalar somente por cima do Moku Test isolado; não desinstalar o Moku principal, não limpar dados e não apagar perfil.
+1. Instalar o Setup #43 verificado somente por cima do Moku Test isolado; não desinstalar o Moku principal, não limpar dados e não apagar perfil.
 2. Verificar o Heatmap em 125% (zoom habitual) e em outro nível: quadrados separados e alinhados, rótulos/legenda inteiros, 52 colunas visíveis, sem barra horizontal, sem invadir outros painéis.
 3. Abrir uma obra salva pela Biblioteca e verificar se a capa já conhecida aparece imediatamente; confirmar também a capa alternativa de metadados quando necessária.
 4. Confirmar o total junto ao seletor de ordenação em formato simples (N chapters).
