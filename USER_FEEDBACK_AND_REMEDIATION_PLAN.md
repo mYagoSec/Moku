@@ -2258,3 +2258,28 @@ Moku commits `1c43acdb08b28872ff924675bedf11b8d2302e70` e `e3baf6f4be92f4eaa777e
 O Setup #42 está pronto e verificado. Instalar/atualizar somente o Moku Test isolado; não desinstalar o Moku principal, não apagar dados/perfil e não limpar o perfil de teste. Não repetir a bateria principal do Moku #35.
 
 Na primeira abertura, conferir a Home em zoom 100% e num segundo nível de zoom: o Heatmap deve ocupar a largura real do quadrante, exibir as 52 semanas sem scrollbar horizontal, manter células quadradas alinhadas nas 7 linhas, crescer verticalmente sem cortar labels/legenda e redimensionar sem sobrepor as demais áreas. Enviar screenshot da área Home caso ainda haja espaço vazio relevante, clipping ou sobreposição. Manter o Heatmap aberto até aprovação visual do usuário.
+
+
+## 17. Feedback pós-teste Moku Test #42 — Heatmap, cache de capas, contador e scroll — 25/12/2026
+
+### Feedback e decisões do usuário
+- A navegação geral, abertura de obras e transição para leitura estão mais rápidas. Cover Picker agora mostra resultados mais pertinentes e a troca da capa reflete imediatamente na Home. Preservar essas melhorias.
+- Screenshot em 125% confirma as 52 colunas visíveis, mas mostra quadrados muito juntos, textos pequenos e legenda inferior cortada. O usuário quer um layout polido em todos os níveis de zoom; não foi possível enviar outra captura, então não condicionar a correção a um ajuste específico de zoom.
+- 52 semanas = 52 colunas (uma por semana), cada coluna contém sete células diárias; o heatmap deve ocupar o quadrante sem scroll horizontal, com proporção, espaçamento, labels e legenda completos.
+- Scroll da Biblioteca ainda oscila ao chegar perto do fim em listas grandes. A causa não está confirmada. Foi solicitado o Performance Measurements JSON do build #42 durante a reprodução; Backend Log fica dispensado inicialmente.
+- Ao abrir uma obra salva pela Biblioteca, a capa já presente na linha/cache deve ser mostrada de imediato no detalhe. O detalhe também deve aproveitar o fallback de capa de metadados já usado na grade.
+- Mostrar o total numérico simples ao lado do controle de ordenação, no formato 700 chapters, usando pluralização existente, sem texto explicativo extra.
+- O usuário cancelou a decisão de esconder a mensagem de missing chapters; manter a mensagem/comportamento inalterados.
+
+### Alterações de código
+- Moku 0681bbc70d181bfc8aea4aac2d6d3f21a801437c: geometria explícita do Heatmap para labels/legenda, contêiner sem clipping, snapshot local da Biblioteca usado para pintar o detalhe, contador de capítulos junto da ordenação e overflow-anchor:none na área virtualizada.
+- Moku d7a4a28fc7ba95054cad3c514cb31d36f1193f19: compensação do zoom em ambas direções, para preencher o espaço medido sob zoom-in e zoom-out.
+- Moku f5a4bb7e3cc5310da5a62f9942b9bc054e251971: capa de metadados como fallback, carregamento eager/prioridade alta e ID nos componentes de detalhe/prévia.
+- Moku 1ba8836c5fe252649476e806fc92bb6f8bedb604: gap adaptativo com proporção aproximada de 4:1 entre célula e intervalo em larguras comuns, limitado a 4 px em painéis largos, sem perder as 52 semanas.
+- A mitigação de scroll ainda é hipótese candidata; não marcar como corrigida até analisar o JSON e o teste real do Windows.
+
+### Validação e gate
+- Moku Desktop Validation #51863726629 no head funcional 1ba8836c5fe252649476e806fc92bb6f8bedb604 passou diagnósticos, i18n, testes unitários e build de produção.
+- Windows Test Installer #51863726651 está em execução na etapa de compilação do app; ainda não há Setup verificado para entregar.
+- Validação visual do Heatmap e diagnóstico de scroll continuam pendentes; não alegar correção visual apenas com CI.
+- Após Setup verificado: instalar por cima apenas do Moku Test isolado, confirmar Heatmap em 125% e em outro nível, verificar capa em cache ao abrir obra da Biblioteca e contador junto da ordenação. Se o scroll ainda oscilar, exportar em Configurações → Performance → Recent Measurements → Copy Measurements e fornecer o JSON. Não pedir Backend Log sem evidência de problema no backend.
