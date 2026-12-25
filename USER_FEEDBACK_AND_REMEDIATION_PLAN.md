@@ -2252,7 +2252,7 @@ Moku commits `1c43acdb08b28872ff924675bedf11b8d2302e70` e `e3baf6f4be92f4eaa777e
 - Deriva as dimensões quadradas das células a partir da largura do contêiner, conserva 52 semanas e calcula a altura para 7 dias, labels dos meses e legenda.
 - Aplica altura calculada no Heatmap, elimina scrollbar horizontal interno e usa ResizeObserver para reagir a resize/zoom.
 - Testes de helper cobrem dimensões compactas/largas, ocupação da largura, altura derivada e zoom.
-- Testes/CI ainda precisam concluir; validação visual no Windows ainda não foi feita.
+- Desktop Validation #845 (`51824225343`) passou: Svelte/TypeScript, i18n, testes unitários e build de produção; #844 foi cancelada automaticamente pela validação mais nova. Windows Test Installer #42 (`51824136604`) ainda estava na montagem do sandbox JAR na última consulta. Validação visual no Windows ainda não foi feita.
 
 ### Gate
 Após build Moku Test verificada, pedir uma conferência visual rápida na Home a 100% e num segundo nível de zoom; confirmar preenchimento do quadrante, 52 semanas sem scroll horizontal, células quadradas, sem clipping e sem sobrepor as demais áreas. Não repetir a bateria principal do Moku #35. Manter o Heatmap como item aberto até o usuário aprovar o resultado visual.

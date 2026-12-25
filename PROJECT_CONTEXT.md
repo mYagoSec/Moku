@@ -3955,7 +3955,7 @@ Depois que uma build candidata for concluída e verificada, pedir apenas:
 - Exemplos cobertos pelos testes: 720 px → células 12 px; 900 px → 15 px; 1.400 px → 25 px. A altura correspondente cresce de 118 para 139 e 209 px, respectivamente, antes do padding/label do painel. Os números são do helper isolado, não uma medição de runtime no PC do usuário.
 
 ### CI e estado
-- Moku Desktop Validation #844 (run `51824136671`) e Windows Test Installer #42 (run `51824136604`) foram disparados para o commit `e3baf6f4be92f4eaa777e66c71b726259cc1276e`; estavam queued no primeiro registro. Só declarar CI verde após consultar conclusão.
+- Moku Desktop Validation #844 (run `51824136671`) foi cancelado automaticamente quando o commit documental sincronizado disparou a validação mais recente. Moku Desktop Validation #845 (run `51824225343`), no head documental `d6afd59f84a493d31a9be89cf39c0ccfe29bc7f6` com o código funcional `e3baf6f4be92f4eaa777e66c71b726259cc1276e`, concluiu **success**: Svelte/TypeScript, i18n, testes unitários e build de produção. Windows Test Installer #42 (run `51824136604`) continua em execução; na última consulta estava montando o sandbox JAR. Não entregar Setup até completar, validar manifesto e SHA.
 - A candidata anterior #40/commit `0668576` não deve ser usada para validar este ajuste; a #35 continua a última build testada manualmente, e a #42 será a candidata com o Heatmap corrigido.
 - Nenhum código funcional foi alterado no Tsunagu neste bloco. PR #1 continua open + draft, base `main`, sem merge.
 
