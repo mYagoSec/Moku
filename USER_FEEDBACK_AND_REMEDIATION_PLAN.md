@@ -1957,7 +1957,7 @@ Quando o CI do SHA final ficar verde, combinar uma única rodada no Moku Test co
 
 ### CI, limites e próxima etapa
 
-- Head Tsunagu `a082aff5f20eb3470ad78ecc5281a4fca1387d79`; Actions push `51732287540` e PR `51732294367` estavam **in_progress** no fechamento desta atualização. Não tratar as execuções dos heads intermediários como validação final.
+- Head Tsunagu `a082aff5f20eb3470ad78ecc5281a4fca1387d79`; nos Actions push `51732287540` e PR `51732294367`, `sandbox / gradle test` concluiu **success** em ambos; `backend / build-vet-test` permanecia **in_progress** e `cross-compile` ainda não havia iniciado. CI integral continua pendente até backend, cross-compile e cleanup concluírem. Não tratar as execuções dos heads intermediários como validação final.
 - A otimização reduz chamadas de metadados de filesystem no caminho sem capa, mas ainda não foi medida em milissegundos e não tem benchmark antes/depois. A validação integrada de Windows continua pendente.
 - Não houve Setup, mudança de schema/migration, leitura ou alteração de banco/perfil real, backup ou dados originais do Suwayomi.
 - Próximo passo: concluir Actions do head final e depois comparar scanner frio/quente no perfil Moku Test isolado junto de Biblioteca e RescanLocalMedia, usando Backend Log e Performance JSON da mesma sessão. Continuam pendentes, em uma única rodada agregada, seek/Chapter Picker, startup/Ready, busca/Popular, FlareSolverr/capas e backup round-trip.
