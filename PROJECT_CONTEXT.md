@@ -3667,3 +3667,11 @@ Após CI integralmente verde, a próxima sessão agregada no Moku Test deve incl
 5. Não gerar um novo Setup para ajustes isolados. O Setup #32 já está disponível para esta rodada; um novo instalador só após um bloco funcional substancial e CI verde.
 
 Nenhuma migration de produção, alteração de dados reais do Suwayomi, mudança em `main`/upstream ou merge do PR #1 foi feita nesta retomada.
+
+
+## 112. Registro dos commits documentais da retomada (25/12/2026)
+
+- Moku `8212d123bd3f4f778b1cff8b59c569b19ee38457`: sincronizou `PROJECT_CONTEXT.md`, `CURRENT_HANDOFF.md` e a atualização de estado do plano ativo.
+- Moku `098c199d05ef0884961205b4b225632555a43851`: reconciliou o cabeçalho do `USER_FEEDBACK_AND_REMEDIATION_PLAN.md` com o estado atual, removendo status antigo duplicado.
+- Tsunagu `670ef003306b6e8f248fb94a8505d36ce8865ef8`: sincronizou `PROJECT_CONTEXT.md` e `CURRENT_HANDOFF.md`.
+- Os commits são somente documentais e estão na branch `work/windows-desktop`; não alteraram código funcional, `main), upstream, migrations ou dados do Suwayomi.

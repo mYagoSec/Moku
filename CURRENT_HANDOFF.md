@@ -174,3 +174,10 @@ O caminho de seek foi revisto estaticamente (progress bar, gesture guard, conver
 O Setup #32 ainda requer validação runtime no Windows. Instalar/abrir apenas Moku Test e fazer uma única rodada agregada: Library/capas; abrir ficha e primeira página; voltar a Search/Popular; seek 20/33, 28 e 34/46 (clique/arraste, Single/Double, RTL/LTR); Chapter Picker e Long Strip; CPU/RAM/disco e repouso. Exportar JSON de Session Performance Measurements e Backend Log integral da mesma sessão. O JSON baseline anterior já consta no contexto; não pedir novamente.
 
 Até essa baseline, não alterar scanner/prune (incluindo caminhos ZIP/CBZ/DOCX), default/ownership do FlareSolverr ou identidade composta, e não declarar ganho de desempenho. Nenhum novo Setup será produzido para ajustes pequenos; não houve alteração em `main`, upstream, dados do Suwayomi, migration ou merge do PR #1.
+
+
+## Registro dos commits documentais desta retomada
+
+- Moku: `8212d123bd3f4f778b1cff8b59c569b19ee38457` (contexto/handoff/plano) e `098c199d05ef0884961205b4b225632555a43851` (reconciliação final do cabeçalho do plano).
+- Tsunagu: `670ef003306b6e8f248fb94a8505d36ce8865ef8` (contexto e handoff).
+- São commits documentais na branch `work/windows-desktop`; nenhum código funcional, dado do Suwayomi, `main` ou upstream foi alterado.
