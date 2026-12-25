@@ -6,11 +6,11 @@ const STOP_WORDS = new Set([
 function normalizeTitle(value: string): string {
   return value
     .normalize("NFKD")
-    .replace(/[\\p{M}]/gu, "")
+    .replace(/[\p{M}]/gu, "")
     .toLowerCase()
-    .replace(/[^\\p{L}\\p{N}]+/gu, " ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim()
-    .replace(/\\s+/g, " ");
+    .replace(/\s+/g, " ");
 }
 
 /**
