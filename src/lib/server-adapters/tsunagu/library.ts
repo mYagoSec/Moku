@@ -1,5 +1,6 @@
 import { gql, baseUrl, allLibraryPages } from './gql'
-import { GraphQLError } from '#lib/graphql/client.ts'
+import { AuthRequiredError, GraphQLError } from '#lib/graphql/client.ts'
+import { authHeaders, handleUnauthorized } from '#lib/state/auth.svelte.ts'
 import type { ContentType, LibraryEntry, ExtensionLibraryEntry, Chapter, MediaSource, MediaMetadata, MetadataCandidate, DuplicateTitle, DuplicatePair } from '#lib/server-adapters/types.ts'
 
 const SOURCE_FIELDS = `id kind extensionId sourceId extensionName extensionIconUrl extensionLang packageName externalId title coverUrl active priority chapterCount available extensionRemovedAt chaptersSyncedAt addedAt`
@@ -51,7 +52,7 @@ const METADATA_FIELDS = `mediaId provider providerId url coverUrl malId malUrl c
 const LIST_ITEM_FIELDS = `
 	id extensionId extensionName externalId contentType title inLibrary
 	thumbnailUrl status extensionRemovedAt addedAt sourceName
-	unreadCount bookmarkCount: bookmarkedCount downloadCount: downloadedCount chapterCount downloadFolderPath
+	unreadCount bookmarkCount: bookmarkedCount downloadCount: downloadedCount chapterCount
 	latestChapter { number uploadedAt }
 	metadata { coverUrl }
 	trackLinks {
@@ -85,6 +86,27 @@ async function fetchLibraryEntries(
 }
 
 export const library = {
+	async downloadFolderPath(mediaId: string): Promise<string | null> {
+		const server = baseUrl()
+		const response = await fetch(
+			`${server}/api/library/download-folder-path/${encodeURIComponent(mediaId)}`,
+			{ method: 'GET', headers: authHeaders(), cache: 'no-store' },
+		)
+		if (response.status === 401) {
+			handleUnauthorized(server)
+			throw new AuthRequiredError()
+		}
+		if (!response.ok) {
+			throw new Error(`Download folder lookup failed: HTTP ${response.status}`)
+		}
+		const payload = await response.json().catch(() => null) as { folderPath?: unknown } | null
+		if (!payload || typeof payload !== 'object' || !('folderPath' in payload)) {
+			throw new Error('Download folder lookup returned an invalid response')
+		}
+		return typeof payload.folderPath === 'string' && payload.folderPath.length > 0
+			? payload.folderPath
+			: null
+	},
 	library(contentType?: ContentType): Promise<LibraryEntry[]> {
 		return fetchLibraryEntries("Library", { ...(contentType ? { contentType } : {}), inLibrary: true })
 	},

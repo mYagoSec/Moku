@@ -1,5 +1,6 @@
 import { platformService } from '#lib/platform-service/index.ts'
 import { baseUrl }         from '#lib/server-adapters/tsunagu/gql.ts'
+import { library as tsunaguLibrary } from '#lib/server-adapters/tsunagu/library.ts'
 import { addToast }        from '#lib/state/notifications.svelte.ts'
 import { t }               from '#lib/i18n/index.svelte.ts'
 import type { Manga }      from '#lib/types/index.ts'
@@ -32,14 +33,26 @@ async function tryOpenPath(path: string): Promise<void> {
 }
 
 export async function openMangaFolder(manga: Manga): Promise<void> {
-  if (!manga.downloadFolderPath) {
+  let folderPath = manga.downloadFolderPath ?? null
+  if (!folderPath) {
+    try {
+      // Library rows no longer load this path for every title. Resolve it only
+      // after the user asks to open the folder; this endpoint does not mark the
+      // title as viewed or trigger chapter synchronization.
+      folderPath = await tsunaguLibrary.downloadFolderPath(manga.id)
+    } catch {
+      addToast({ kind: 'error', title: t('notices.files.locateFailedTitle'), body: t('notices.files.locateFailedBody') })
+      return
+    }
+  }
+  if (!folderPath) {
     const hasDownloads = (manga.downloadCount ?? 0) > 0
     addToast(hasDownloads
       ? { kind: 'error', title: t('notices.files.locateFailedTitle'), body: t('notices.files.locateFailedBody') }
       : { kind: 'info', title: t('notices.files.nothingDownloadedTitle'), body: t('notices.files.nothingDownloadedBody') })
     return
   }
-  await tryOpenPath(manga.downloadFolderPath)
+  await tryOpenPath(folderPath)
 }
 
 export async function openCustomFolder(path: string): Promise<void> {
