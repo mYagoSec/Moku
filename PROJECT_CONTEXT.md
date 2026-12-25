@@ -3418,7 +3418,7 @@ Após CI integralmente verde, a próxima sessão agregada no Moku Test deve incl
 - O teste `TestScanSkipsUnchangedMediaWritesAndPersistsCoverChanges` agora coloca `cover.jpg` e `cover.png` simultaneamente e confirma que JPG continua sendo escolhido primeiro. Depois remove JPG e confirma que PNG passa a ser persistido mesmo com o stamp de capítulos inalterado.
 - O mesmo teste mantém o trigger de auditoria em SQLite temporário: uma revarredura sem alteração deve emitir zero UPDATEs na mídia; a substituição de capa deve emitir exatamente um.
 - Commits cumulativos no Tsunagu: `f1314f66` (reuso da listagem), `e54e6a16` (regressão da prioridade e substituição) e `63b9a3b9` (preservar entradas parciais); o commit `a082aff5` corrigiu a reutilização da variável no teste.
-- Head atual: `a082aff5f20eb3470ad78ecc5281a4fca1387d79`. Actions finais de push `51732287540` e PR `51732294367`: **in_progress** no momento deste registro. As execuções intermediárias em heads anteriores não substituem a validação do head final.
+- Head de código atual: `a082aff5f20eb3470ad78ecc5281a4fca1387d79`. Nos Actions finais — push `51732287540` e PR `51732294367` — o job `sandbox / gradle test` concluiu **success** nos dois workflows; `backend / build-vet-test` ainda estava **in_progress** e `cross-compile` ainda não havia começado. Não declarar CI integral verde até backend, cross-compile e cleanup terminarem. Execuções intermediárias em heads anteriores não substituem a validação do head final.
 - O bloco anterior de profiling e eliminação de UPDATEs redundantes continua validado: Tsunagu `11618fba`, push #1267 `51679791132` e PR #1268 `51679795716`, ambos success integral.
 
 ### Estado, limites e próxima validação
