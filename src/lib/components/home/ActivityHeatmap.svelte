@@ -55,18 +55,20 @@
   }
 
   let wrapEl: HTMLElement
+  let wrapHeight = $state(118)
   let cellSize = $state(12)
-  let numWeeks = $state(26)
-  let cellGap = $state(3)
-  let dayGutter = $state(28)
-  let outerGap = $state(4)
-  let heatmapPadding = $state(4)
+  let numWeeks = $state(52)
+  let cellGap = $state(1)
+  let dayGutter = $state(20)
+  let outerGap = $state(2)
+  let heatmapPadding = $state(1)
   const zoomFactor = $derived(homeZoomCompensation(settingsState.settings.uiZoom ?? 1))
 
   function updateHeatmapLayout() {
     if (!wrapEl) return
     const rect = wrapEl.getBoundingClientRect()
-    const layout = calculateHomeHeatmapLayout(rect.width, rect.height, zoomFactor)
+    const layout = calculateHomeHeatmapLayout(rect.width, zoomFactor)
+    wrapHeight = layout.height
     cellSize = layout.cellSize
     numWeeks = layout.columns
     cellGap = layout.cellGap
@@ -114,7 +116,7 @@
   const DAY_LABELS: (MessageKey | null)[] = ['home.heatmap.daySun', null, 'home.heatmap.dayTue', null, 'home.heatmap.dayThu', null, 'home.heatmap.daySat']
 </script>
 
-<div class="heatmap-wrap" bind:this={wrapEl} style="--cell:{cellSize}px; --cols:{numWeeks}; --cell-gap:{cellGap}px; --day-gutter:{dayGutter}px; --outer-gap:{outerGap}px; --heatmap-padding:{heatmapPadding}px;">
+<div class="heatmap-wrap" bind:this={wrapEl} style="height:{wrapHeight}px; --cell:{cellSize}px; --cols:{numWeeks}; --cell-gap:{cellGap}px; --day-gutter:{dayGutter}px; --outer-gap:{outerGap}px; --heatmap-padding:{heatmapPadding}px;">
   <div class="month-row">
     <div class="day-gutter"></div>
     <div class="month-cells">
@@ -169,8 +171,8 @@
 <style>
   .heatmap-wrap {
     display: flex; flex-direction: column; justify-content: center;
-    gap: var(--outer-gap); width: 100%; height: auto; flex: 1 1 auto;
-    min-width: 0; min-height: 0; overflow-x: auto; overflow-y: hidden; box-sizing: border-box;
+    gap: var(--outer-gap); width: 100%; flex: 0 0 auto;
+    min-width: 0; min-height: 0; overflow: hidden; box-sizing: border-box;
   }
 
   .month-row { display: flex; gap: var(--outer-gap); flex-shrink: 0; }

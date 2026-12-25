@@ -5,6 +5,7 @@ export interface HomeHeatmapLayout {
   dayGutter: number;
   outerGap: number;
   padding: number;
+  height: number;
 }
 
 export function normalizeHomeZoomFactor(value: number): number {
@@ -16,14 +17,18 @@ export function homeZoomCompensation(value: number): number {
   return Math.max(1, normalizeHomeZoomFactor(value));
 }
 
-/** Uses the already-zoomed rectangle, then converts physical cell dimensions to CSS pixels. */
-export function calculateHomeHeatmapLayout(width: number, height: number, zoomValue: number): HomeHeatmapLayout {
+/**
+ * Keeps all 52 weeks visible and sizes square cells from the real container width.
+ * The component height follows the resulting seven-row grid, instead of relying on
+ * a fixed-height Home panel that leaves unused horizontal space on wide windows.
+ *
+ * Width is read from getBoundingClientRect(), so it is already in rendered pixels.
+ * Returned dimensions are converted back to CSS pixels for the document zoom.
+ */
+export function calculateHomeHeatmapLayout(width: number, zoomValue: number): HomeHeatmapLayout {
   const zoom = homeZoomCompensation(zoomValue);
   const rows = 7;
   const columns = 52;
-  // The Home panel is intentionally compact. Keep the fixed label rows lean so
-  // the seven reading-day rows receive the available height instead of shrinking
-  // to tiny cells at the user's normal 152px panel size.
   const physicalCellGap = 1;
   const physicalDayGutter = 20;
   const physicalOuterGap = 2;
@@ -31,14 +36,13 @@ export function calculateHomeHeatmapLayout(width: number, height: number, zoomVa
   const physicalLegendHeight = 12;
   const physicalMonthHeight = 10;
 
-  const usableHeight = Math.max(0, height - physicalLegendHeight - physicalMonthHeight -
-    2 * physicalOuterGap - (rows - 1) * physicalCellGap - 2 * physicalPadding);
-  const usableWidth = Math.max(0, width - physicalDayGutter -
+  const safeWidth = Number.isFinite(width) ? Math.max(0, width) : 0;
+  const usableWidth = Math.max(0, safeWidth - physicalDayGutter -
     2 * physicalOuterGap - 2 * physicalPadding - (columns - 1) * physicalCellGap);
-  const physicalCellSize = Math.max(6, Math.min(16,
-    Math.floor(usableHeight / rows),
-    Math.floor(usableWidth / columns),
-  ));
+  const physicalCellSize = Math.max(1, Math.floor(usableWidth / columns));
+
+  const physicalHeight = rows * physicalCellSize + physicalLegendHeight + physicalMonthHeight +
+    2 * physicalOuterGap + (rows - 1) * physicalCellGap + 2 * physicalPadding;
 
   return {
     cellSize: physicalCellSize / zoom,
@@ -47,5 +51,6 @@ export function calculateHomeHeatmapLayout(width: number, height: number, zoomVa
     dayGutter: physicalDayGutter / zoom,
     outerGap: physicalOuterGap / zoom,
     padding: physicalPadding / zoom,
+    height: Math.ceil(physicalHeight / zoom),
   };
 }
