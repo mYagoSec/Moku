@@ -15,9 +15,12 @@ export function normalizeHomeZoomFactor(value: number): number {
   return Number.isFinite(value) ? Math.max(0.6, Math.min(4, value)) : 1;
 }
 
-/** Zoom-in needs compact structural spacing while text and icons keep scaling. */
+/**
+ * getBoundingClientRect() reports dimensions after CSS zoom. Compensate in
+ * both directions so the grid continues to fill the same rendered panel area.
+ */
 export function homeZoomCompensation(value: number): number {
-  return Math.max(1, normalizeHomeZoomFactor(value));
+  return normalizeHomeZoomFactor(value);
 }
 
 /**

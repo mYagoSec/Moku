@@ -6,7 +6,7 @@ test("normalizes invalid and out-of-range home zoom values", () => {
   assert.equal(normalizeHomeZoomFactor(Number.NaN), 1);
   assert.equal(normalizeHomeZoomFactor(0.1), 0.6);
   assert.equal(normalizeHomeZoomFactor(8), 4);
-  assert.equal(homeZoomCompensation(0.8), 1);
+  assert.equal(homeZoomCompensation(0.8), 0.8);
   assert.equal(homeZoomCompensation(1.5), 1.5);
 });
 
@@ -41,12 +41,14 @@ test("reserves complete line boxes for month labels and the legend", () => {
   assert.ok(Math.abs(layout.height - expectedHeight) < 0.001);
 });
 
-test("keeps the physical layout stable when rendered dimensions are compensated for zoom", () => {
+test("keeps the rendered geometry stable across zoom-in and zoom-out", () => {
   const normal = calculateHomeHeatmapLayout(720, 1);
-  const enlarged = calculateHomeHeatmapLayout(720, 1.5);
-  assert.equal(normal.columns, enlarged.columns);
-  for (const key of ["cellSize", "cellGap", "dayGutter", "outerGap", "padding", "monthHeight", "legendHeight", "legendPadding", "height"] as const) {
-    assert.ok(Math.abs(enlarged[key] * 1.5 - normal[key]) < 0.001, `${key} did not scale consistently`);
+  for (const zoom of [0.75, 1.25, 1.5, 2]) {
+    const scaled = calculateHomeHeatmapLayout(720, zoom);
+    assert.equal(scaled.columns, normal.columns);
+    for (const key of ["cellSize", "cellGap", "dayGutter", "outerGap", "padding", "monthHeight", "legendHeight", "legendPadding", "height"] as const) {
+      assert.ok(Math.abs(scaled[key] * zoom - normal[key]) < 0.001, `${key} changed physical size at zoom ${zoom}`);
+    }
   }
 });
 
@@ -55,12 +57,4 @@ test("keeps a compact heatmap usable without horizontal scrolling", () => {
   assert.equal(compact.columns, 52);
   assert.ok(compact.cellSize > 5);
   assert.ok(compact.height > 80);
-});
-
-test("retains natural zoom-out scaling", () => {
-  const normal = calculateHomeHeatmapLayout(720, 1);
-  const zoomedOut = calculateHomeHeatmapLayout(720, 0.75);
-  assert.equal(zoomedOut.cellSize, normal.cellSize);
-  assert.equal(zoomedOut.cellGap, normal.cellGap);
-  assert.equal(zoomedOut.height, normal.height);
 });
