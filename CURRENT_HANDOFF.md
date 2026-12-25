@@ -153,3 +153,24 @@ O novo endpoint precisa existir no Tsunagu conectado. Em servidores antigos, o c
 ### Próximo passo
 
 Instalar apenas Moku Test e executar uma única rodada integrada de validação/baseline. Não modificar o Moku normal nem dados Suwayomi; não alterar scanner/prune/FlareSolverr antes dos dados reais. PR #1 sem merge, sem tags/releases e sem migrations.
+
+
+## Retomada verificada — 25/12/2026
+
+### Estado atual confirmado no GitHub
+
+- Moku branch HEAD: `e47e4f7e9b05908edb65c47897556efa766df380`; **987 ahead / 0 behind** de `main`.
+- Tsunagu branch HEAD: `a7e952c720e3f66d93d4ed6f75b24384e28bbdcf`; **1016 ahead / 0 behind** de `main`.
+- Moku Desktop Validation no HEAD atual: run `51753706289` — **success**.
+- Moku Windows Test Installer #32: run `51751070475` — **success**; o artefato `17835212346` está disponível até 08/01/2027. Setup `Moku-Test_0.16.0_x64-setup.exe`, SHA-256 `573806ac411d3a35dcf2ed78540f6a8ce9baa5adea45a27949a4fe7028131489`. Manifesto: Moku `72616b4a46036a4def17232c354f3eb0b718ce3a`, Tsunagu `04c14b1db4ded4c476e48aab93134d7f088eac0b`.
+- Tsunagu PR CI no HEAD atual: run `51753736190` — **success integral**. PR #1 continua aberta, draft, base `main`, sem merge.
+
+### Revisão e decisão sobre o leitor
+
+O caminho de seek foi revisto estaticamente (progress bar, gesture guard, conversão dos slots, Double/Long Strip e navegação). Há proteções para pointer-up/click duplicado e gestos stale; não foi encontrada causa comprovada que justifique alterar o mapeamento sem reproduzir o bug. O seek/Chapter Picker continua P0 e não será “corrigido” por tentativa.
+
+### Próxima tarefa concreta
+
+O Setup #32 ainda requer validação runtime no Windows. Instalar/abrir apenas Moku Test e fazer uma única rodada agregada: Library/capas; abrir ficha e primeira página; voltar a Search/Popular; seek 20/33, 28 e 34/46 (clique/arraste, Single/Double, RTL/LTR); Chapter Picker e Long Strip; CPU/RAM/disco e repouso. Exportar JSON de Session Performance Measurements e Backend Log integral da mesma sessão. O JSON baseline anterior já consta no contexto; não pedir novamente.
+
+Até essa baseline, não alterar scanner/prune (incluindo caminhos ZIP/CBZ/DOCX), default/ownership do FlareSolverr ou identidade composta, e não declarar ganho de desempenho. Nenhum novo Setup será produzido para ajustes pequenos; não houve alteração em `main`, upstream, dados do Suwayomi, migration ou merge do PR #1.

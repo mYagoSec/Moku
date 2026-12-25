@@ -3638,3 +3638,32 @@ Após CI integralmente verde, a próxima sessão agregada no Moku Test deve incl
 - O Setup foi construído e o artefato passou pela verificação estática; ainda não houve instalação ou validação runtime no PC do usuário.
 - Próximo passo: instalar somente Moku Test, mantendo o Moku normal e os dados reais do Suwayomi intactos; depois uma rodada agregada de baseline fria/quente (biblioteca/capas, abertura/primeira página, seek e Chapter Picker, CPU/RAM/disco e repouso).
 - Não alterar scanner/prune, FlareSolverr, identidade de extensões ou outras áreas antes da baseline; não declarar ganho de desempenho sem comparação observada.
+
+
+## 111. Retomada verificada — estado GitHub e próximo gate manual (25/12/2026)
+
+### Estado dos forks e CI confirmado nesta retomada
+
+- Moku `work/windows-desktop`: HEAD documental `e47e4f7e9b05908edb65c47897556efa766df380`; compare com `main`: **987 commits ahead / 0 behind**.
+- Tsunagu `work/windows-desktop`: HEAD documental `a7e952c720e3f66d93d4ed6f75b24384e28bbdcf`; compare com `main`: **1016 commits ahead / 0 behind**.
+- Moku Desktop Validation no HEAD atual: run `51753706289`, **completed/success**.
+- Moku Windows Test Installer #32: run `51751070475`, **completed/success** no código funcional Moku `72616b4a46036a4def17232c354f3eb0b718ce3a` + Tsunagu `04c14b1db4ded4c476e48aab93134d7f088eac0b`.
+- Artefato Actions `17835212346` continua disponível (não expirado), expira em **08/01/2027**. Setup `Moku-Test_0.16.0_x64-setup.exe`; SHA-256 `573806ac411d3a35dcf2ed78540f6a8ce9baa5adea45a27949a4fe7028131489`. Manifesto e pacote já foram verificados estaticamente; isso **não** comprova instalação ou execução no Windows.
+- Tsunagu PR #1: run `51753736190` no HEAD atual `a7e952c720e3f66d93d4ed6f75b24384e28bbdcf`, **completed/success**. PR permanece **open + draft**, base `main`, sem merge.
+
+### Revisão estática do seek/Chapter Picker
+
+- Foram revistos `ReaderProgressBar.svelte`, `MangaReader.svelte`, `seekActivation.ts`, seus testes, `pageGroups.ts` e `navigation.ts`.
+- O fluxo já contém identificação do slot no DOM, preferência pelo slot realmente sob o ponteiro no pointer-up, proteção contra o click nativo duplicado, invalidação de gesto iniciado em outro capítulo/layout e mapeamento explícito de páginas Double e Long Strip.
+- A revisão não encontrou uma divergência estática comprovada que explique os saltos reportados. **Não foi feita alteração especulativa na geometria do leitor.** O P0 permanece aberto até reprodução integrada no Windows.
+- Casos obrigatórios: Single/Double, clique e arraste, RTL e LTR, incluindo os alvos 20/33, 28 e 34/46; testar também seleção/abertura do Chapter Picker (obra com 36 capítulos, capítulo 13 e região do capítulo 28), Long Strip e limites de capítulo. Conferir página/capítulo realmente abertos, não apenas o valor temporário da barra.
+
+### Próximo gate — medição integrada antes de nova otimização
+
+1. Instalar/abrir **somente Moku Test**, mantendo o Moku normal e o perfil/dados originais do Suwayomi intactos.
+2. Fazer uma rodada agregada de biblioteca/capas, retorno de Search/Popular, abertura da ficha, primeira página, seek e Chapter Picker; registrar também CPU, RAM, disco e repouso.
+3. Comparar cache frio e quente e exportar o Session Performance Measurements JSON e o Backend Log integral da mesma sessão. O JSON baseline anterior já está registrado; não pedir seu reenvio.
+4. Só após a amostra decidir se o próximo bloco deve atacar Library/DataLoader, scanner/prune ou startup/FlareSolverr. Preservar as ressalvas de ZIP/CBZ/DOCX no prune e ownership de serviço no FlareSolverr.
+5. Não gerar um novo Setup para ajustes isolados. O Setup #32 já está disponível para esta rodada; um novo instalador só após um bloco funcional substancial e CI verde.
+
+Nenhuma migration de produção, alteração de dados reais do Suwayomi, mudança em `main`/upstream ou merge do PR #1 foi feita nesta retomada.

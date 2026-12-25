@@ -1,6 +1,6 @@
 # Moku Test #18 — plano ativo de correção de desempenho e regressões
-
-**Atualizado:** 25/12/2026  
+**Atualizado:** 25/12/2026 — retomada e verificação do GitHub
+**Status:** As correções da busca lazy de `downloadFolderPath` estão nos dois forks. Moku Installer #32, validação do Moku no HEAD atual e CI do PR Tsunagu no HEAD atual estão verdes. O Setup está validado estaticamente, mas instalação/runtime/baseline Windows continuam pendentes. Seek/Chapter Picker segue P0: a revisão estática não encontrou causa comprovada para os saltos, então não foi aplicada alteração geométrica especulativa. Scanner/prune e FlareSolverr aguardam a baseline; Tsunagu PR #1 segue aberta/draft/base `main`, sem merge. Sem migrations ou alteração de dados do Suwayomi.
 **Status:** O plano do Test #18 continua ativo; os P0 de Biblioteca, startup/Ready, busca/Popular, fontes/capas e seek/Chapter Picker seguem aguardando validação integrada no Windows. A auditoria técnica de 25/12/2026 abriu uma frente de limpeza controlada: lookup SQLite somente leitura implementado no Tsunagu e workflow Windows de Moku Test corrigido para validar Gradle via `GRADLE_OPTS`. Os novos Actions ainda precisam ser confirmados. Nenhuma otimização é considerada ganho antes de baseline fria/quente no Windows. A PR #1 do Tsunagu permanece aberta como draft, base `main`, sem merge. Sem migration ou alteração de dados Suwayomi.
 **Última build de teste documentada:** Moku Test 0.16.0, Moku `b948c977f148bce04a0f2dc08c7d0ddd7d712595`, Tsunagu `4b38a4907a0f15e7301f18a18dd349b326761e9a`.
 
@@ -2053,3 +2053,30 @@ Não declarar o Setup pronto enquanto Tauri e artifact upload não concluírem. 
 ### Próxima etapa
 
 Instalar o Setup somente no perfil Moku Test e executar baseline fria/quente agregada: biblioteca/capas, abertura/primeira página, seek/Chapter Picker, CPU/RAM/disco e repouso. Só então escolher próxima otimização. Não alterar scanner/prune ou FlareSolverr antes dos dados. Sem alegar ganho de performance antes de medição comparável; sem mexer no Moku normal/Suwayomi, sem migration, tag, release ou merge do PR.
+
+
+## 12. Retomada verificada — CI atual e gate manual do leitor (25/12/2026)
+
+### CI e branches
+
+- Moku HEAD `e47e4f7e9b05908edb65c47897556efa766df380`: Desktop Validation run `51753706289` **success**.
+- Moku Windows Test Installer #32, run `51751070475`, **success integral** no código funcional que contém a implementação de pasta sob demanda.
+- Tsunagu PR #1, head `a7e952c720e3f66d93d4ed6f75b24384e28bbdcf`: run `51753736190` **completed/success**. A PR permanece aberta, draft, base `main`, sem merge.
+- Moku está 987 commits ahead / 0 behind de `main`; Tsunagu está 1016 ahead / 0 behind.
+
+### Artefato
+
+- Actions artifact `17835212346`, ainda disponível e com expiração em 08/01/2027.
+- `Moku-Test_0.16.0_x64-setup.exe`; SHA-256 `573806ac411d3a35dcf2ed78540f6a8ce9baa5adea45a27949a4fe7028131489`.
+- Manifesto confirma Moku `72616b4a46036a4def17232c354f3eb0b718ce3a` e Tsunagu `04c14b1db4ded4c476e48aab93134d7f088eac0b`.
+- Pacote/manifesto/checksum passaram na validação estática. Instalação, startup, regressões e desempenho ainda não foram testados em runtime nesta etapa.
+
+### Auditoria do seek
+
+- Revisitados handlers de `ReaderProgressBar`, `MangaReader`, `navigation.ts`, mapeamento de `seekActivation.ts` e grupos Double.
+- A implementação já captura o slot real sob o ponteiro no pointer-up, suprime click nativo duplicado e rejeita gestures iniciados em outro capítulo/layout.
+- Nenhuma causa geométrica foi comprovada por revisão estática; não mudar arbitrariamente o mapeamento. P0 segue aberto para validação manual dos alvos 20/33, 28 e 34/46, clique/arraste, Single/Double, RTL/LTR, Long Strip e Chapter Picker.
+
+### Próxima rodada
+
+Instalar somente Moku Test e medir uma sessão fria/quente agregada antes de mexer em scanner/prune ou FlareSolverr. Preservar os dados originais, não gerar Setup para ajustes pequenos e não declarar aceleração sem medições equivalentes. O Session Performance JSON antigo já foi recebido; usar a mesma nova sessão para obter o próximo JSON e o Backend Log integral.
