@@ -4,6 +4,7 @@ import type { Manga }       from '#lib/types/manga.ts'
 import { t }              from '#lib/i18n/index.svelte.ts'
 import type { Chapter }     from '#lib/types/chapter.ts'
 import type { DiscordPresence } from '#lib/platform-adapters/types.ts'
+import { resolveDiscordCover } from '#lib/core/discordPresence.ts'
 
 const REPO_URL = 'https://github.com/moku-project/Moku'
 
@@ -42,10 +43,6 @@ function formatChapter(manga: Manga, chapter: Chapter): string {
   return manga.contentType === 'ANIME' ? t('notices.discord.episode', { num }) : t('notices.discord.chapter', { num })
 }
 
-async function resolveCover(manga: Manga): Promise<string> {
-  return manga.metadata?.coverUrl || FALLBACK_IMAGE
-}
-
 function buildReadingPresence(manga: Manga, chapter: Chapter, cover: string) {
   return {
     details:    trunc(manga.title),
@@ -54,9 +51,6 @@ function buildReadingPresence(manga: Manga, chapter: Chapter, cover: string) {
     assets: {
       largeImage: cover,
       largeText:  trunc(manga.title),
-      smallImage: 'https://raw.githubusercontent.com/frozenkelp/Moku/sidestep-DRPC-cover-img/static/moku_logo.png',
-      smallText:  'Moku',
-      smallUrl:   REPO_URL,
     },
     buttons: APP_BUTTONS,
     activityType:      ACTIVITY_TYPE,
@@ -83,7 +77,7 @@ export async function setReading(manga: Manga, chapter: Chapter): Promise<void> 
   if (!settingsState.settings.discordRpc) return
   const epoch = supersede()
 
-  const cover = await resolveCover(manga)
+  const cover = resolveDiscordCover(manga)
   if (epoch !== presenceEpoch) return
 
   await applyAmbient(buildReadingPresence(manga, chapter, cover))

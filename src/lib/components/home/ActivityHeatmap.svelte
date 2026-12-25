@@ -2,6 +2,7 @@
   import { t, currentLocale, type MessageKey } from '#lib/i18n/index.svelte.ts'
   import { settingsState } from '#lib/state/settings.svelte.ts'
   import { calculateHomeHeatmapLayout, homeZoomCompensation } from '#lib/components/home/homeZoom.ts'
+  import { buildHeatmapMonthLabels } from '#lib/components/home/heatmapMonthLabels.ts'
   let {
     dailyReadCounts,
     onselectdate,
@@ -105,20 +106,10 @@
     return weeks
   })())
 
-  const monthLabels = $derived((() => {
-    const labels: { label: string; colIndex: number }[] = []
-    let lastMonth = -1
-    visibleWeeks.forEach((week, ci) => {
-      const first = week[0]
-      if (!first) return
-      const m = new Date(first.dateStr + 'T00:00:00').getMonth()
-      if (m !== lastMonth) {
-        labels.push({ label: new Date(first.dateStr + 'T00:00:00').toLocaleDateString(currentLocale(), { month: 'short' }), colIndex: ci })
-        lastMonth = m
-      }
-    })
-    return labels
-  })())
+  const monthLabels = $derived(buildHeatmapMonthLabels(
+    visibleWeeks.map(week => week.map(cell => cell.dateStr)),
+    currentLocale(),
+  ))
 
   const DAY_LABELS: (MessageKey | null)[] = ['home.heatmap.daySun', null, 'home.heatmap.dayTue', null, 'home.heatmap.dayThu', null, 'home.heatmap.daySat']
 </script>
@@ -127,9 +118,11 @@
   <div class="month-row">
     <div class="day-gutter"></div>
     <div class="month-cells">
-      {#each visibleWeeks as _week, ci}
-        {@const lbl = monthLabels.find(l => l.colIndex === ci)}
-        <div class="month-label">{lbl?.label ?? ''}</div>
+      {#each monthLabels as lbl}
+        <div
+          class="month-label"
+          style="grid-column: {lbl.colIndex + 1} / span {lbl.colSpan};"
+        >{lbl.label}</div>
       {/each}
     </div>
   </div>
@@ -184,11 +177,11 @@
   .day-gutter { width: var(--day-gutter); flex-shrink: 0; }
   .month-cells {
     display: grid; grid-template-columns: repeat(var(--cols), var(--cell));
-    gap: var(--cell-gap); overflow: hidden;
+    gap: var(--cell-gap); overflow: visible; min-width: 0;
   }
   .month-label {
     font-family: var(--font-ui); font-size: 9px; color: var(--text-faint);
-    letter-spacing: var(--tracking-wide); padding-left: var(--heatmap-padding); white-space: nowrap; overflow: hidden;
+    letter-spacing: 0; padding-left: var(--heatmap-padding); white-space: nowrap; overflow: hidden; min-width: 0;
   }
 
   .grid-row { display: flex; gap: var(--outer-gap); align-items: flex-start; flex-shrink: 0; }

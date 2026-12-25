@@ -8,6 +8,7 @@ import { open as openUrl }                                 from '@tauri-apps/plu
 import { getVersion }                                      from '@tauri-apps/api/app'
 import { connect, disconnect, setActivity, clearActivity } from 'tauri-plugin-discord-rpc-api'
 import { compareVersions, isPrerelease }                  from '#lib/core/version.ts'
+import { buildDiscordReadingFallback } from '#lib/core/discordPresence.ts'
 import type {
   PlatformAdapter, PlatformFeature, Platform,
   DiscordPresence,
@@ -19,13 +20,66 @@ const DISCORD_APP_ID = '1487894643613106298'
 
 export class TauriAdapter implements PlatformAdapter {
   readonly platform: Platform = 'tauri'
+  private discordListeners: Array<() => void> = []
+  private discordPresence: DiscordPresence | null = null
+  private discordFallbackAttempted = false
 
   async init() {
-    await connect(DISCORD_APP_ID).catch(() => {})
+    if (this.discordListeners.length === 0) {
+      this.discordListeners = await Promise.all([
+        listen<boolean>('discord-rpc://connected', event => {
+          console.info(`[Moku Discord RPC] connection ${event.payload ? 'established' : 'lost'}`)
+        }),
+        listen('discord-rpc://ready', () => {
+          console.info('[Moku Discord RPC] Discord handshake ready')
+        }),
+        listen<string>('discord-rpc://error', event => {
+          console.error(`[Moku Discord RPC] Discord rejected an activity: ${event.payload}`)
+          void this.recoverDiscordReadingPresence()
+        }),
+      ])
+    }
+
+    try {
+      await connect(DISCORD_APP_ID)
+    } catch (error) {
+      // The plugin keeps retrying the IPC handshake after Discord is launched.
+      // Keep Moku startup independent, but leave a useful diagnostic.
+      console.warn('[Moku Discord RPC] initial connection attempt failed', error)
+    }
   }
 
   async destroy() {
-    await disconnect().catch(() => {})
+    for (const unlisten of this.discordListeners.splice(0)) {
+      try { unlisten() } catch (error) {
+        console.warn('[Moku Discord RPC] failed to remove an event listener', error)
+      }
+    }
+    this.discordPresence = null
+    this.discordFallbackAttempted = false
+    try {
+      await disconnect()
+    } catch (error) {
+      console.warn('[Moku Discord RPC] disconnect failed', error)
+    }
+  }
+
+  private async recoverDiscordReadingPresence(): Promise<boolean> {
+    if (this.discordFallbackAttempted || !this.discordPresence) return false
+    const fallback = buildDiscordReadingFallback(this.discordPresence)
+    if (!fallback) return false
+
+    // Discord emits a separate error event after setActivity has already resolved.
+    // Retry this reading only once without remote cover assets to keep title/chapter visible.
+    this.discordFallbackAttempted = true
+    try {
+      await setActivity(fallback)
+      console.warn('[Moku Discord RPC] reading presence restored using the built-in Moku artwork')
+      return true
+    } catch (error) {
+      console.error('[Moku Discord RPC] reading presence fallback failed', error)
+      return false
+    }
   }
 
   isSupported(feature: PlatformFeature): boolean {
@@ -223,11 +277,26 @@ export class TauriAdapter implements PlatformAdapter {
   }
 
   async setDiscordPresence(presence: DiscordPresence): Promise<void> {
-    await setActivity(presence).catch(() => {})
+    this.discordPresence = presence
+    this.discordFallbackAttempted = false
+    try {
+      await setActivity(presence)
+    } catch (error) {
+      console.error('[Moku Discord RPC] failed to submit activity', error)
+      if (await this.recoverDiscordReadingPresence()) return
+      throw error
+    }
   }
 
   async clearDiscordPresence(): Promise<void> {
-    await clearActivity().catch(() => {})
+    this.discordPresence = null
+    this.discordFallbackAttempted = false
+    try {
+      await clearActivity()
+    } catch (error) {
+      console.error('[Moku Discord RPC] failed to clear activity', error)
+      throw error
+    }
   }
 
   async getVersion(): Promise<string> {
