@@ -122,7 +122,8 @@ jobs:
           New-Item -ItemType Directory -Force -Path $resourceDir | Out-Null
           Push-Location $sandboxSource
           try {
-            gradle shadowJar -x test --no-daemon -Dorg.gradle.internal.repository.max.tentatives=6 -Dorg.gradle.internal.repository.initial.backoff=2000
+            # Pass Gradle system properties before task names; PowerShell/Windows batch forwarding otherwise strips the -D prefix.
+            gradle --no-daemon -Dorg.gradle.internal.repository.max.tentatives=6 -Dorg.gradle.internal.repository.initial.backoff=2000 shadowJar -x test
             if ($LASTEXITCODE -ne 0) { throw "Gradle sandbox build failed with exit code $LASTEXITCODE." }
             $jars = @(Get-ChildItem (Join-Path $sandboxSource "build/libs") -Filter "*-all.jar" -File)
             if ($jars.Count -ne 1) { throw "Expected one sandbox shadow JAR; found $($jars.Count)." }
