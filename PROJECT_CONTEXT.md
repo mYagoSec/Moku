@@ -3879,3 +3879,56 @@ Nenhuma alteração funcional foi feita com base apenas nesta avaliação; nenhu
 - Tradução integrada vem depois do upscale: detectar/segmentar texto, OCR, tradução contextual/glossário, inpainting e lettering PT-BR na resolução final. Processar offline/background; nunca no caminho crítico de virar página; preservar sempre original e derivados separadamente.
 - Identidade composta de extensões/backup V3/Sync V2 é uma trilha arquitetural separada. A PR #1 do Tsunagu continua draft; não fazer migration de produção nem ativar Sync V2 antes da matriz sintética e do round-trip estarem fechados. Isso não precisa impedir a prova de conceito local de upscale, mas impede prometer coexistência de pacotes duplicados/sync robusto.
 
+
+
+## 17. Feedback manual do Moku Test #35 e correções no próximo candidato — 25/12/2026
+
+### Resultado do teste integrado #35
+O usuário validou os principais fluxos no Moku Test #35 e aprovou o desempenho geral:
+- Leitura e abertura de obras, Biblioteca inicial, Search, Popular Right Now, informações de obras e listagem de extensões estão rápidas e funcionando bem.
+- Bibliotecas muito grandes ainda apresentam travadinhas durante a rolagem.
+- Na Search Global, primeiras respostas chegam rápido; capas de itens distantes demoram mais em listas grandes. O usuário sugeriu arrastar horizontalmente a faixa de resultados com mouse, como gesto touch, e pediu revisão do carregamento/paginação.
+- ActivityHeatmap ainda parece visualmente não corrigido no painel do usuário. Não presumir que as mudanças anteriores resolveram a aparência.
+- Cover Picker retorna títulos sem relação com a consulta; após trocar a capa, o Hero da Home continuava mostrando a imagem anterior.
+- Cloudflare/FlareSolverr segue inconclusivo: JSON registrou 23 operações CloudflareSolver sem falhas, média aproximada 10,5 ms, mas também classificou erros SOURCE_CLOUDFLARE em Kagane PT-BR/EN e OniSaga PT-BR. Isso não prova que o desafio foi superado.
+
+### Diagnóstico de código e correções feitas após #35
+Moku, branch work/windows-desktop, avançou do baseline 7424f3d63c1de377a828820d4ed21f95f1994ca7 para 066857601adc7b49229778418e811b1cf1710618 em cinco commits, somente na branch de trabalho:
+- cbd737db42b16fd2c651842bbfa0377f18782f26: filtro/ordenação da busca de capas por relevância; Home Hero passa a usar o helper de capa atual; telemetria de frame gap na Biblioteca e virtualização por mudança de linha.
+- bd4d556fc84f7f611ac0b832a529367f29d09c19, e76cd00f846aeaeac2554ee800b1482756f62a80, b9d0c3e2f32cbec2a1e077c74aa5c384a8959be4, 066857601adc7b49229778418e811b1cf1710618: correções na normalização Unicode/pontuação e alinhamento de testes.
+
+**Cover Picker**
+- Causa confirmada: a busca global consultava as extensões e incluía qualquer resultado com thumbnail, sem conferir correspondência entre título e consulta.
+- Novo helper coverSearchRelevance.ts normaliza Unicode, diacríticos e pontuação; pontua título exato, prefixo, frase e tokens significativos; títulos sem correspondência são excluídos. Resultados aceitos são ordenados por relevância e acrescentados progressivamente, preservando a seleção atual.
+- Testes cobrem título exato/prefixo, subtítulo, ordem de palavras, exclusão de resultados irrelevantes e parciais, acentos, caracteres não latinos e consultas vazias.
+- A regra é conservadora para impedir resultados aleatórios. Títulos alternativos/traduzidos sem termos em comum ainda podem exigir uma segunda consulta por alias.
+
+**Home**
+- Causa confirmada: o Hero usava a capa da Biblioteca ou a URL histórica da sessão, mas não consultava a preferência explícita de capa personalizada.
+- Hero agora reutiliza resolveActivityFeedCover e dá precedência ao override explícito; ActivityFeed já utilizava o mesmo helper. A preferência é reativa, então a capa deve propagar sem reiniciar.
+- Correção revisada no código, ainda requer confirmação visual/runtime na próxima build.
+
+**Biblioteca / telemetria**
+- Antes, LibraryGrid atualizava scrollTop reativo em cada callback de animation frame, recalculando janela virtual e slice repetidamente mesmo sem atravessar uma linha.
+- Agora scrollTop só muda quando a rolagem atravessa uma linha virtual; testes cobrem avanço/retorno entre linhas e medidas inválidas.
+- Nova amostra library.scroll.frame_gap registra o maior intervalo entre callbacks RAF durante uma sessão de rolagem e marca amostra parcial quando algum intervalo é >=32 ms.
+- Isso reduz atualizações reativas desnecessárias e coleta evidência; não prova que toda a causa do jank foi corrigida. Thumbnail decode/cache, layout e pressão de recursos ainda precisam ser distinguidos.
+
+### CI e build candidata
+- Moku Desktop Validation #841, run 51821856254, commit 066857601adc7b49229778418e811b1cf1710618: success. Svelte/TypeScript, traduções, testes unitários e build de produção passaram.
+- Windows Test Installer #40, run 51821856282: em andamento no momento do registro. Backend Go, setup Go/Rust/Node/pnpm, dependências e Gradle já passaram; sandbox JAR ainda em execução. Não declarar instalador pronto antes de confirmar conclusão, artefato, manifesto e SHA.
+- Tsunagu não recebeu mudança funcional neste bloco. PR #1 continua open + draft, base main, sem merge.
+- Setup #35 permanece a última build entregue/testada manualmente. 0668576 é candidato, ainda sem validação runtime no PC do usuário.
+
+### Próxima validação manual focada
+Depois que uma build candidata for concluída e verificada, pedir apenas:
+1. Cover Picker: buscar Naruto, One Piece e JoJo; confirmar resultados correspondentes e ausência de títulos alheios.
+2. Escolher uma nova capa e conferir atualização imediata no Hero da Home e na Recent Activity, sem reiniciar.
+3. Abrir pasta grande da Biblioteca, rolar para cima/baixo e exportar Performance Measurements JSON; procurar library.scroll.frame_gap.
+4. Informar se o scroll melhorou, pois CI não substitui validação visual no hardware Windows do usuário.
+
+### Pendências fora deste bloco
+- Search Global: arraste horizontal com mouse, paginação/carregamento progressivo e prioridade para capas visíveis, preservando primeira resposta rápida.
+- ActivityHeatmap: rever visual no painel real, pois a correção anterior não foi aprovada visualmente.
+- Cloudflare: teste ponta a ponta com fonte confiável; não alterar padrão always-ready somente com as métricas atuais.
+- Validar busca de capas e scroll antes de marcar consolidação concluída. Não iniciar upscale, tradução ou Prepare Chapters antes do gate de confiabilidade.

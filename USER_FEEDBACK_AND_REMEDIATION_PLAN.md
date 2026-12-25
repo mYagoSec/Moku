@@ -2207,3 +2207,30 @@ Não remover recursos de download. O usuário não baixa obras para leitura corr
 - Próximo gate: uma sessão integrada no Moku Test #35, sem apagar perfil nem tocar no Moku normal/Suwayomi, cobrindo os itens acima e exportando Performance Measurements JSON + Backend Log integral (Copy All) da mesma sessão.
 - Upscale: depois do P0 do leitor e do teste de fluidez, fazer PoC de uma página via CLI Upscayl, modelo Anime e Vulkan detectados. Translation e Prepare Chapters vêm depois da política de derivados/original, cache por hash, comparação visual e controle de recursos. Prepare Chapters é a fila comum de download original/upscale/tradução por intervalo, com pause/cancel/retry e limites de CPU/GPU/RAM/disco.
 - Identidade composta/backup V3/Sync V2 continua trilha separada e bloqueada para produção; não é necessário concluir essa trilha antes de uma PoC local de upscale.
+
+
+## 15. Feedback manual do Moku Test #35 e novo bloco de correções — 25/12/2026
+
+### Aprovado pelo usuário
+O usuário testou os fluxos principais no Setup #35 e confirmou que leitura/abertura de obras, Biblioteca, Search, Popular Right Now, informações e extensões estão rápidos e funcionando muito bem. Preservar isso; não reescrever caminhos aprovados sem causa demonstrada.
+
+### Problemas novos reportados
+1. Bibliotecas muito grandes: travadinhas frequentes durante o scroll. Separar renderização/virtualização, thumbnail decode/cache e trabalho concorrente.
+2. Cover Picker: busca por título retorna resultados sem relação com a consulta; exige correspondência real e ranking por relevância.
+3. Cover Picker/Home: depois de trocar capa, Hero da Home continua mostrando a anterior.
+4. Search Global: capas de itens distantes demoram em listas grandes; avaliar arraste horizontal com mouse e paginação/carregamento progressivo sem esperar o fim da lista.
+5. ActivityHeatmap ainda parece visualmente igual/bugado no painel; reabrir avaliação do layout.
+6. Cloudflare/FlareSolverr segue sem confirmação ponta a ponta.
+
+### Correções no código da branch de trabalho
+- Moku work/windows-desktop head 066857601adc7b49229778418e811b1cf1710618: Cover Picker filtra títulos sem relação e ordena correspondências por relevância; Home Hero prioriza a capa customizada; Biblioteca evita atualizar a janela virtual em cada pixel/RAF e registra library.scroll.frame_gap.
+- Incluídos testes unitários do helper de títulos (normalização, título exato/prefixo, subtítulo, tokens, falsos positivos, acentos/Unicode) e da atualização da janela virtual.
+- Desktop Validation #841 (51821856254) passou (Svelte/TypeScript, i18n, testes e build estática).
+- Windows Test Installer #40 (51821856282) ainda estava em execução no último estado consultado. Não entregar build antes de sucesso, manifesto e SHA conferidos.
+- O desempenho visual do scroll e a propagação da capa ainda não foram testados no Windows com esta candidata.
+
+### Próxima validação manual focada
+Depois de Setup candidato verificado: testar Cover Picker com Naruto/One Piece/JoJo; trocar uma capa e conferir Hero da Home + Recent Activity imediatamente; rolar pasta grande e anexar Performance JSON para analisar library.scroll.frame_gap. Não repetir a bateria completa do #35.
+
+### Cloudflare
+JSON #35: 23 operações CloudflareSolver, nenhuma falha e média ~10,5 ms; porém ainda aparecem SOURCE_CLOUDFLARE em Kagane PT-BR/EN e OniSaga PT-BR. Resultado inconclusivo: chamada do solver sem erro não prova que o conteúdo protegido foi obtido. Não alterar política de readiness antes de teste controlado.
