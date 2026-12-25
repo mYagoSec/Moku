@@ -3419,7 +3419,7 @@ Após CI integralmente verde, a próxima sessão agregada no Moku Test deve incl
 - O mesmo teste mantém o trigger de auditoria em SQLite temporário: uma revarredura sem alteração deve emitir zero UPDATEs na mídia; a substituição de capa deve emitir exatamente um.
 - Commits cumulativos no Tsunagu: `f1314f66` (reuso da listagem), `e54e6a16` (regressão da prioridade e substituição) e `63b9a3b9` (preservar entradas parciais); o commit `a082aff5` corrigiu a reutilização da variável no teste.
 - O head intermediário `63b9a3b9` falhou nos workflows push `51732072865` e PR `51732077444`: `go vet` e compilação apontaram `no new variables on left side of :=` na linha 327 do teste, causado pela redeclaração de `media`. O commit `a082aff5` corrigiu o teste usando atribuição (`=`), sem alterar código de produção.
-- No head final de código `a082aff5f20eb3470ad78ecc5281a4fca1387d79`, Actions push `51732287540` e PR `51732294367`: `backend / build-vet-test` e `sandbox / gradle test` concluíram **success** nos dois workflows. O `cross-compile` estava **in_progress** nos dois no último snapshot; não marcar CI integral verde até cross-compile e cleanup terminarem.
+- No head final de código `a082aff5f20eb3470ad78ecc5281a4fca1387d79`, Actions push `51732287540` e PR `51732294367`: `backend / build-vet-test` e `sandbox / gradle test` concluíram **success** nos dois workflows. Os dois workflows encerraram com **success integral**, incluindo backend build/vet/test, cross-compile e sandbox/Gradle (Actions push `51732287540` e PR `51732294367`).
 - O bloco anterior de profiling e eliminação de UPDATEs redundantes continua validado: Tsunagu `11618fba`, push #1267 `51679791132` e PR #1268 `51679795716`, ambos success integral.
 
 ### Estado, limites e próxima validação
@@ -3429,3 +3429,34 @@ Após CI integralmente verde, a próxima sessão agregada no Moku Test deve incl
 - Compare com `main` no snapshot da auditoria de código, antes dos commits documentais deste handoff: Moku **960 ahead / 0 behind**; Tsunagu **998 ahead / 0 behind**. Os commits documentais desta sessão também ficam somente nas branches dos forks. Nenhum `main` ou repositório original foi alterado.
 - Tsunagu PR #1 permanece aberta como draft, base `main`, head `work/windows-desktop`, sem merge. Nenhuma migration de produção, alteração de banco/perfil, backup, dados originais do Suwayomi ou Setup/instalador foi feita.
 - Próxima tarefa: fechar push/PR do head `a082aff5`; depois, na rodada integrada do Moku Test isolado, comparar scanner frio/quente usando Backend Log e Performance JSON da mesma sessão, especialmente `ingest_ms`, `prune_ms`, `title_stamp_ms`, `chapter_ingest_ms`, fases de transação, títulos inalterados, CPU e RAM. Manter seek/Chapter Picker e demais P0 pendentes até validação manual Windows.
+
+## 106. Tsunagu + Moku — decompor o custo do prune da varredura local (25/12/2026)
+
+### Diagnóstico necessário
+
+- O evento local_source_scan_perf já media prune_ms no total, mas não mostrava quantas linhas de páginas de manga, conteúdos de novel, streams de anime e stamps de título eram lidas a cada RescanLocalMedia.
+- O prune consulta as três tabelas de caminhos, percorre os resultados, e só verifica/exclui arquivos pertencentes à pasta local configurada. Sem contadores por tipo e tempos separados, uma sessão integrada não revela se o custo está na leitura/transferência de linhas SQLite, nas verificações de filesystem/arquivos compactados ou nas exclusões.
+- Não foi presumida uma causa nem alterado o conjunto de linhas que o scanner examina.
+
+### Tsunagu — instrumentação sanitizada
+
+- Commit d0fc6eed67ae9f6fe48deb22fd3ee38533158e91 adiciona contadores internos para stamps, linhas de páginas, novel e episódios, além de três durações agregadas: prune_db_read_ms, prune_fs_check_ms e prune_db_write_ms.
+- prune_fs_check_ms mede root check, os.Stat, validação de path e leitura de nomes de arquivos compactados; o tempo de operações de exclusão é subtraído para não sobrepor a duração de escrita. prune_db_read_ms agrega as quatro consultas de listagem; prune_db_write_ms agrega remoção de stamps e linhas órfãs.
+- Commit 58f9f728fa46468ace08115106d3582536031581 adiciona TestScanReportsPruneWorkByContentKind, que verifica os contadores por tipo e confirma que paths externos ao root local permanecem intactos.
+- Commit 549a474cf772fe18ba9976be60a4d1acd33e8751 marca todos os novos contadores com json:"-": a instrumentação é interna, não altera o JSON da API, schema SQLite, conteúdo persistido ou semântica de prune.
+- O log continua agregado e sanitizado: não registra títulos, paths, IDs, URLs ou conteúdo dos arquivos.
+
+### Moku — exportar os novos campos
+
+- Commit f6162b5357f41ee97eddbaa29e5919df5cef0e48 estende LocalSourceScanPerformanceEntry e o parser do evento para incluir contagens de stamps/manga/novel/episódios e tempos de leitura/escrita/check do filesystem.
+- Commit 53d7153a22ef386f076d91688c1c8c02a2f5c850 cobre os valores novos e a compatibilidade com eventos antigos, que recebem zero nos campos adicionais.
+- Commit corretivo 9062e05480bf97fd1186ec2c0e2d3b9b84162ec8 remove escapes duplicados da expressão regular, restaurando os padrões de whitespace e dígitos. A revisão do source confirmou a expressão regular final com escapes corretos.
+- O relatório mantém schemaVersion 2 e inclui somente agregados numéricos. Nenhum caminho privado é copiado para o Performance JSON.
+
+### CI, limites e próxima medição
+
+- Tsunagu head de código atual 549a474cf772fe18ba9976be60a4d1acd33e8751; Actions push 51735066527 e PR 51735074346 estavam em execução no último snapshot, backend e sandbox sem falhas reportadas.
+- Moku head atual 9062e05480bf97fd1186ec2c0e2d3b9b84162ec8; Action 51735008686 já havia passado Svelte/TypeScript, traduções e unit tests, com build estático de produção ainda em execução.
+- Os commits intermediários com parser ainda contendo escapes duplicados foram supersedidos; a validação válida deve ser a Action do head final 9062e05.
+- Esta rodada somente acrescenta instrumentação e exportação; não declara menor latência nem altera o agendamento do RescanLocalMedia. Sem Setup, migration, modificação de banco/perfil Moku Test, backup ou dados originais do Suwayomi.
+- Próximo passo: fechar os Actions do head final; depois medir uma sessão fria/quente agregada no perfil Moku Test isolado. Comparar os totais de linhas examinadas com as linhas efetivamente dentro do root, prune_db_read_ms, prune_fs_check_ms, prune_db_write_ms, prune_ms, CPU/RAM e tempos de Library/RescanLocalMedia. Só então decidir se a consulta precisa ser filtrada, transmitida em streaming ou mantida como está.
