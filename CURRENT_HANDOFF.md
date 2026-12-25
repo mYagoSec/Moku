@@ -1,0 +1,74 @@
+# Moku + Tsunagu — estado atual e próxima etapa
+
+**Atualizado:** 25/12/2026  
+**Finalidade:** este é o resumo de retomada rápida para uma nova conversa. Leia este arquivo antes dos READMEs e do `PROJECT_CONTEXT.md`. O histórico técnico detalhado continua no `PROJECT_CONTEXT.md`, nos arquivos de arquivo histórico e no plano de feedback do Moku.
+
+## Em uma frase
+
+Não estamos recomeçando. Estamos entrando numa fase de consolidação: eliminar trabalho desnecessário comprovado, corrigir os P0 do leitor e da inicialização, medir o resultado no Windows e só depois expandir com upscale/tradução.
+
+## Repositórios e limites
+
+| Repositório | Branch | Checkpoint conhecido |
+|---|---|---|
+| [mYagoSec/Moku](https://github.com/mYagoSec/Moku) | `work/windows-desktop` | `db1192e6076862976dd77175c085f119d862e113` |
+| [mYagoSec/Tsunagu](https://github.com/mYagoSec/Tsunagu) | `work/windows-desktop` | `7713bbce91653f8939becc26d73efe0908d9bef9` |
+
+**Regras:** não tocar em `main`, upstreams ou nos dados originais do Suwayomi. Tsunagu PR #1 continua aberta como draft e não pode ser mesclada. Moku Test é separado da instalação normal; builds Windows são Setup x64 isolados, sem Portable ZIP, tags ou releases.
+
+## O que esta conversa decidiu
+
+O usuário leu e compartilhou a auditoria do Claude de 25/12/2026. A conclusão foi aproveitada, mas com ressalvas: o relatório não executou testes, não validou o Windows e usa benchmarks SQLite sintéticos. Ele serve como mapa técnico, não como prova de velocidade.
+
+A estratégia aprovada é **limpar primeiro, consolidar depois, expandir por último**. Isso não significa apagar código antigo em massa. Preservar testes, caches, proteções contra respostas stale, controle de concorrência, lazy-loading e instrumentação que ainda ajuda a diagnosticar.
+
+### Achados de maior prioridade
+
+1. **`downloadFolderPath` calculado na listagem:** remover o campo da query da lista e buscá-lo só quando o usuário clicar para abrir a pasta. Manter compatibilidade de manga/novel e casos sem download; a consulta de detalhe da obra é distinta.
+2. **Leitura SQLite que abria transação `immediate`:** correção já implementada no Tsunagu. O lookup legado por packageName agora faz uma query limitada a dois registros, preserva erro para ambiguidades e hidrata `runtime_id`.
+3. **Scanner local/prune:** hoje lê paths de múltiplas tabelas e depois verifica o root local. Medir contagem e `prune_db_read_ms` primeiro; então filtrar com cuidado e preservar downloads comuns.
+4. **FlareSolverr always-ready:** Moku força `MOKU_AUTO_FLARESOLVERR=1`; Tsunagu já possui gestão demand-driven e timeout ocioso. Não alterar padrão até validar a primeira resolução Cloudflare. A configuração sempre pronta foi uma preferência operacional anterior para evitar desafios falhos.
+5. **Seek/Chapter Picker:** permanece bloqueador funcional e deve receber validação integrada, com cenários de clique/arraste, limites de capítulo, Long Strip e Double.
+6. **Identidade de extensões:** ADR está parcialmente implementada, mas banco/API/sandbox/prefs/cookies/backup ainda não fecham o isolamento. Não fazer migration de produção nem ativar Sync V2 ainda.
+
+### O que não remover
+
+Não apagar testes existentes, cache do leitor, carga preguiçosa, proteções contra resultados obsoletos, controle de concorrência, ou métricas úteis por parecerem complexos. A limpeza deve remover trabalho duplicado/adiantado ou simplificar caminho provadamente desnecessário, com testes.
+
+## Trabalho já iniciado nesta retomada
+
+### Moku
+
+- Commit `db1192e`: alterado `.github/workflows/windows-test-build.yml`. As propriedades de retry do Gradle agora são passadas por `GRADLE_OPTS`, evitando que PowerShell encaminhe `-D...` como nome de tarefa.
+- Run Moku Desktop Validation `51748820871`: **success**.
+- Windows Test Installer run `51748820870`: **em execução no último snapshot**. Verificar conclusão e logs; ainda não existe confirmação de Setup funcional ou artefato liberado.
+
+### Tsunagu
+
+- Commit `78f1f5d` iniciou o lookup sem transação.
+- Commit `7713bbce` alinhou a projeção SQL com o código gerado.
+- Alterados `backend/internal/db/queries/extensions.sql`, `backend/internal/db/sqlcgen/extensions.sql.go`, `backend/internal/sync/sync.go` e `backend/internal/sync/extension_package_identity_test.go`.
+- Teste novo mantém uma transação de escrita ativa e verifica que o lookup somente leitura não espera pelo lock.
+- A CI do head final ainda precisa ser consultada. Não afirmar sucesso sem Actions verde.
+
+## Próximos passos exatos
+
+1. Consultar o resultado do Windows Test Installer run `51748820870` e a CI do Tsunagu head `7713bbce`; corrigir erros a partir dos logs.
+2. Conseguir um Setup Moku Test x64 isolado e verificar backend, JAR, JRE, identificador, hooks NSIS e artefato antes de qualquer teste manual.
+3. Registrar baseline fria/quente no Windows: primeiro conteúdo/capa da biblioteca, biblioteca completa, abertura e primeira página, seek, GraphQL p50/p95, CPU/RAM e disco em repouso.
+4. Implementar a busca lazy de `downloadFolderPath`, com testes, sem mudar semântica; medir.
+5. Auditar o prune local com os novos contadores já disponíveis e reduzir leitura só se a evidência justificar.
+6. Testar FlareSolverr demand-driven em extensão Cloudflare, mantendo a preferência atual até prova.
+7. Fechar P0 do leitor e então portar melhorias selecionadas de thumbnail/memória do upstream.
+8. Retomar identidade composta somente com protótipo de isolamento de preferências/cookies e aceitação ponta a ponta; backup V3 precisa suportar pacotes repetidos antes de liberar coexistência.
+
+## Contexto técnico essencial
+
+- Moku: Svelte 5/WebView2 + Tauri/Rust. Tsunagu: Go + GraphQL + SQLite WAL. Sandbox: JVM/Kotlin com classloader por extensão.
+- Prioridade máxima permanente: responsividade e reprodução estável; RAM baixa não é objetivo isolado. Evitar carga/polling/trabalho de fundo que disputa SQLite, CPU ou disco com leitura e navegação.
+- Usuário usa Windows 10, Ryzen 5 2400G, RTX 2060, 16 GB RAM 2400 MHz e sistema em HDD externo; não sugerir compras de hardware.
+- Upscale e tradução: avaliar motores externos no PC primeiro (Upscayl/Koharu etc.), sem embutir modelos e sem executar processamento no caminho crítico do leitor. Prepare Chapters fica para depois.
+
+## Sobre o histórico
+
+Este resumo preserva decisões, estado técnico, commits, CI, riscos e próximos passos desta conversa. **Não é a transcrição literal de cada mensagem.** A história mais antiga e os detalhes de implementações/testes continuam no `PROJECT_CONTEXT.md`, `PROJECT_CONTEXT_ARCHIVE_2026-12-20.md` e `USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md`. Não pedir ao usuário para recontar o que já está registrado.

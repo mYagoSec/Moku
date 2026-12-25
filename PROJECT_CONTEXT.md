@@ -1,7 +1,7 @@
 # PROJECT_CONTEXT.md — Moku + Tsunagu (contexto ativo)
 
 **Revisado em:** 25/12/2026  
-**Objetivo deste arquivo:** ponto de entrada curto e autoritativo para continuar o desenvolvimento. Leia este arquivo e o README do repositório antes de trabalhar. O histórico detalhado foi preservado integralmente em [PROJECT_CONTEXT_ARCHIVE_2026-12-20.md](PROJECT_CONTEXT_ARCHIVE_2026-12-20.md); consulte-o somente quando precisar recuperar uma decisão, implementação ou teste histórico específico.
+**Ponto de entrada recomendado:** comece por [CURRENT_HANDOFF.md](CURRENT_HANDOFF.md), que resume em linguagem direta o estado atual, as decisões recentes e a próxima tarefa. Depois leia este arquivo e o README antes de trabalhar; no Moku, leia também `USER_FEEDBACK_AND_REMEDIATION_PLAN.md`. Este `PROJECT_CONTEXT.md` é o registro técnico cumulativo, não uma transcrição literal dos chats. O histórico anterior também está preservado em [PROJECT_CONTEXT_ARCHIVE_2026-12-20.md](PROJECT_CONTEXT_ARCHIVE_2026-12-20.md).
 
 ## 1. Objetivo e requisito central de qualidade
 
@@ -3483,3 +3483,52 @@ Após CI integralmente verde, a próxima sessão agregada no Moku Test deve incl
 - Isolar os hooks do instalador de teste para não finalizar processos nem criar/remover a regra de firewall da instalação normal.
 - Antes da entrega, verificar que o instalador contém o backend Windows, `sandbox.jar` e JRE, usa o identificador/configuração de Moku Test e não contém ZIP aninhado ou pacote de release. A validação manual de desempenho só começa depois dessa build.
 - Nenhum instalador foi gerado nesta etapa. Nenhum recurso, banco, perfil, backup ou dado do Suwayomi foi modificado; PR #1 do Tsunagu continua aberta/draft e sem merge.
+
+## 108. Auditoria externa, limpeza técnica e continuidade de sessão (25/12/2026)
+
+### Registro e preservação do histórico
+
+- O usuário compartilhou a auditoria técnica produzida pelo Claude em 25/12/2026. O relatório foi lido integralmente a partir do conteúdo colado no chat e confrontado com os commits correntes dos dois forks.
+- Esta seção e `CURRENT_HANDOFF.md` registram decisões, evidências, commits, limites e próximas tarefas desta conversa. **Não são uma transcrição palavra por palavra do chat.** Não afirmar que cada mensagem foi arquivada literalmente.
+- Os dois `PROJECT_CONTEXT.md` devem permanecer byte a byte idênticos. Atualizar ambos no mesmo marco e conferir seus blob SHAs.
+
+### Conclusão de direção
+
+- Não há recomeço nem descarte do trabalho anterior. A prioridade passa a ser consolidar a base existente antes de adicionar novas funcionalidades: retirar trabalho desnecessário comprovado, corrigir regressões P0 e medir o resultado no Windows.
+- Não fazer uma faxina de linhas de código por estética. Preservar testes, cache, carga preguiçosa, proteção contra resultados obsoletos, limites de concorrência e instrumentação útil até haver prova de que são redundantes ou incorretos.
+- Nenhuma alegação de ganho de velocidade pode ser feita apenas com leitura do código ou benchmarks sintéticos. Comparar sessão integrada Windows com baseline fria/quente.
+
+### Auditoria independente — achados conferidos
+
+- `downloadFolderPath`: a listagem da Biblioteca solicita o campo em `LIST_ITEM_FIELDS`, embora a necessidade principal seja abrir a pasta apenas após ação do usuário. Candidato prioritário a lazy lookup. Preservar o comportamento de novels, mangás e obras sem downloads; a query de detalhes em `discovery.ts` é separada e não deve ser removida por engano. Os números de 105/425 ms e 0,3 ms no relatório são sintéticos e não equivalem a benchmark Windows ou comparação semanticamente idêntica.
+- SQLite `ResolveUniqueExtensionByPackageName`: confirmado que a implementação antiga abre uma transação, embora faça uma leitura, e o driver desktop usa `_txlock=immediate`. Foi substituída nesta sessão por uma leitura limitada a duas linhas; o retorno continua detectando 0, 1 ou múltiplos matches e hidrata `runtime_id`. Adicionado teste com writer concorrente. Validar em CI.
+- FlareSolverr: confirmado que Moku define `MOKU_AUTO_FLARESOLVERR=1` e que Tsunagu já possui caminho demand-driven e encerramento por ociosidade. **Não mudar o padrão sem testar Cloudflare**; o always-ready foi uma preferência operacional anterior para evitar falha na primeira tentativa.
+- Scanner local: confirmado que o prune lista caminhos de várias tabelas e depois verifica o root local. Primeiro comparar `prune_db_read_ms`, linhas examinadas e filesystem no Windows; só então filtrar SQL/adiar. Não alterar a semântica de preservação de downloads.
+- Backup/identidade: confirmado que `.mokubackup` V3 ainda rejeita extensões repetidas por `packageName` e nomeia binários com esse campo. Identidade composta permanece incompleta; sem migration, sem Sync V2 e sem prometer coexistência ponta a ponta até isolamento e backup serem concluídos.
+
+### Trabalho iniciado nesta sessão
+
+- Moku `db1192e6076862976dd77175c085f119d862e113`: corrigido `.github/workflows/windows-test-build.yml` para passar retries Gradle por `GRADLE_OPTS`, não por argumentos `-D` diretamente enviados pelo PowerShell. A execução do instalador deve confirmar o resultado; não considerar resolvido antes de NSIS x64 e artefato íntegro.
+- Tsunagu `78f1f5d4992e68bc976c765a4b8968161590691b`, seguido de `7713bbce91653f8939becc26d73efe0908d9bef9`: lookup de packageName movido para query única sem transação; SQL e código sqlcgen alinhados por projeção explícita; teste de concorrência incluído.
+- Moku Desktop Validation do commit de workflow: run `51748820871` passou. Windows Test Installer run `51748820870` estava em execução no último snapshot; consultar novamente antes de relatar.
+- A CI do Tsunagu para o head final `7713bbce...` ainda precisa ser confirmada pelo GitHub Actions. Não inferir sucesso de runs anteriores nem do commit intermediário.
+
+### Próxima ordem de trabalho
+
+1. Fechar CI do Tsunagu e build Windows do Moku Test; se falhar, inspecionar log da etapa exata e corrigir sem contornar a validação.
+2. Obter instalador isolado e estabelecer baseline Windows fria/quente antes de otimizações perceptíveis.
+3. Implementar lazy `downloadFolderPath` na lista da Biblioteca e resolver caminho apenas no clique; acrescentar teste de GraphQL/seleção de campo e manter detalhe compatível.
+4. Medir e reduzir o trabalho do prune local com filtro seguro pelo root; medir antes/depois.
+5. Investigar modo FlareSolverr sob demanda com teste real de primeira resolução Cloudflare, mantendo o default atual até prova.
+6. Fechar seek/Chapter Picker P0 com casos de clique, arraste, fim/início de capítulo, Long Strip e Double.
+7. Portar melhorias selecionadas de thumbnails e limites de memória do upstream, uma frente por vez.
+8. Só depois concluir identidade composta (preferências, cookies, runtime, API, backup/restauração e testes); não ativar Sync V2 antecipadamente.
+9. Upscale, tradução e Prepare Chapters continuam planejados e externos ao caminho crítico do leitor.
+
+### Restrições permanentes e segurança
+
+- Só `mYagoSec/Moku` e `mYagoSec/Tsunagu`, branch `work/windows-desktop`. Não alterar `main`, upstreams nem repositório original.
+- Tsunagu PR #1 permanece aberta como draft, base `main`, sem merge.
+- Não alterar dados originais do Suwayomi, banco/perfil real, backups ou arquivos pessoais. Builds de teste devem usar identificador, dados e hooks isolados; somente Setup Windows x64, sem ZIP portátil.
+- Não publicar releases/tags nem criar migration de produção nesta fase.
+- O usuário quer trabalho em blocos coesos, com testes, CI e handoff após os marcos; não pedir repetidamente para testar alterações pequenas.

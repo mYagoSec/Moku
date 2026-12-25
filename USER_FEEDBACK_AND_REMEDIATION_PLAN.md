@@ -1,7 +1,7 @@
 # Moku Test #18 — plano ativo de correção de desempenho e regressões
 
 **Atualizado:** 25/12/2026  
-**Status:** O plano do Test #18 continua ativo; os P0 de Biblioteca, startup/Ready, busca/Popular, fontes/capas e seek/Chapter Picker seguem aguardando validação integrada no Windows. No Tsunagu, a descoberta de capas reutiliza a listagem do título (head `a082aff5`) e o prune agora exporta contagens e tempos separados por fase (head `549a474c`). No Moku, o Performance JSON recebe esses mesmos campos sanitizados (head `9062e054`); os Actions do bloco de diagnóstico estavam em execução no último snapshot. A instrumentação anterior e a otimização da capa já tiveram CI integral verde. A PR #1 do Tsunagu permanece aberta como draft, base `main`, sem merge. Sem Setup/instalador, migration ou alteração de dados Suwayomi.
+**Status:** O plano do Test #18 continua ativo; os P0 de Biblioteca, startup/Ready, busca/Popular, fontes/capas e seek/Chapter Picker seguem aguardando validação integrada no Windows. A auditoria técnica de 25/12/2026 abriu uma frente de limpeza controlada: lookup SQLite somente leitura implementado no Tsunagu e workflow Windows de Moku Test corrigido para validar Gradle via `GRADLE_OPTS`. Os novos Actions ainda precisam ser confirmados. Nenhuma otimização é considerada ganho antes de baseline fria/quente no Windows. A PR #1 do Tsunagu permanece aberta como draft, base `main`, sem merge. Sem migration ou alteração de dados Suwayomi.
 **Última build de teste documentada:** Moku Test 0.16.0, Moku `b948c977f148bce04a0f2dc08c7d0ddd7d712595`, Tsunagu `4b38a4907a0f15e7301f18a18dd349b326761e9a`.
 
 > O histórico do plano anterior, incluindo feedbacks, implementações, commits e validações dos testes anteriores, foi preservado integralmente em [USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md](USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md). Este arquivo contém somente o problema ativo do teste #18. O estado geral, as regras permanentes e o baseline completo estão no [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
@@ -1969,3 +1969,33 @@ Quando o CI do SHA final ficar verde, combinar uma única rodada no Moku Test co
 - Moku Performance JSON parseia os novos campos; registros antigos continuam aceitos com zeros. A correção de escapes duplicados no parser está no commit final 9062e054.
 - Heads finais do bloco: Tsunagu 549a474c, Moku 9062e054. Moku Action 51735008686 concluiu **success integral** em Svelte/TypeScript, traduções, unit tests e build estático. Tsunagu push 51735066527 e PR 51735074346 também concluíram **success integral**, com backend build/vet/test, cross-compile e Gradle.
 - Esta etapa mede, não otimiza nem reprograma o prune. Próxima ação: gerar uma build Windows de teste isolada a partir dos dois forks (sem release, tag ou escrita em main), então comparar contagens consultadas com as linhas dentro do root e os tempos por fase em uma sessão integrada Moku Test; decidir por streaming/filtro somente com evidência. Sem Setup nesta etapa, migration ou alteração em dados do usuário/Suwayomi.
+
+## 8. Auditoria técnica de 25/12/2026 — limpeza controlada antes de expansão
+
+### Decisão de trabalho
+
+O usuário aprovou uma etapa de limpeza antes de adicionar mais funcionalidades. A intenção é remover trabalho desnecessário confirmado, não apagar código por estética nem reduzir testes/proteções. Preservar caches, lazy-loading, cancelamento/stale guards, controle de concorrência e métricas úteis.
+
+### Achados e direção
+
+- Biblioteca: `LIST_ITEM_FIELDS` pede `downloadFolderPath`, embora o uso principal seja abrir a pasta no clique. Próxima correção: lazy lookup; preservar novels, manga, sem-download e detalhe de obra. Não usar o benchmark sintético do relatório como ganho esperado.
+- SQLite: `ResolveUniqueExtensionByPackageName` usava `BeginTx` com driver `_txlock=immediate` somente para leitura. Tsunagu `78f1f5d` + `7713bbce` substitui por SELECT limitado a 2, mantendo a ambiguidade e o runtime ID, com teste sob writer concorrente. CI pendente no último registro.
+- Scanner local: medir prune e filtrar consultas por root local somente após comparar contagens/tempos e provar equivalência.
+- FlareSolverr: testar demand-driven mantendo always-ready por padrão até a primeira resolução Cloudflare funcionar. Não terminar processo que o Tsunagu não possui.
+- Leitor: seek/Chapter Picker continua P0 e precisa de validação Windows integrada.
+
+### Estado da build
+
+- Moku `db1192e`: Gradle retry options passadas em `GRADLE_OPTS` no workflow Windows; Moku Desktop Validation run `51748820871` passou, Windows Test Installer run `51748820870` estava em execução. Não declarar instalador pronto até obter NSIS x64 e verificar o artefato.
+- Depois do instalador, recolher baseline fria/quente e executar as correções por blocos coerentes.
+
+### Próxima sequência
+
+1. Fechar CI/build Windows e produzir Setup isolado.
+2. Baseline integrada.
+3. Lazy `downloadFolderPath`.
+4. Prune local guiado por métricas.
+5. FlareSolverr sob demanda experimental.
+6. Seek/Chapter Picker e melhorias selecionadas de thumbnail/memória.
+7. Identidade composta completa (incluindo preferências, cookies e backup), sem migration/Sync V2 antes dos testes ponta a ponta.
+8. Upscale/tradução/Prepare Chapters continuam no roadmap futuro, fora do caminho crítico.
