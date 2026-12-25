@@ -3683,7 +3683,7 @@ Nenhuma migration de produção, alteração de dados reais do Suwayomi, mudanç
 
 - O usuário testou a última build Windows Moku Test #32 e ficou muito satisfeito; considerou a build muito melhor, com destaque especial para a busca global e para a migração. Disse que pretende começar a usar o programa.
 - A busca global e os fluxos de migração são resultados positivos a preservar. O carregamento progressivo da pesquisa foi percebido como grande melhoria: resultados passaram a aparecer sem a espera longa das versões antigas.
-- Esta é uma avaliação qualitativa. Ainda não foram recebidos o Session Performance Measurements JSON, o Backend Log integral nem a captura de tela da Home desta sessão.
+- Esta é uma avaliação qualitativa. Nesta retomada foram recebidos o screenshot da Home, o Session Performance Measurements JSON e um trecho do Backend Log; a análise detalhada e os commits estão registrados na atualização de 25/12/2026 ao final deste arquivo.
 
 ### Desempenho observado nesta sessão
 
@@ -3738,3 +3738,41 @@ O JSON baseline anterior já foi recebido e está documentado; não pedir reenvi
 6. Manter Hero expandido, destaques rotativos, integração MAL, WebView de login e catálogo oficial de capítulos no roadmap futuro, sem misturá-los ao bloco de correções imediatas.
 
 Nenhuma alteração funcional foi feita com base apenas nesta avaliação; nenhuma build nova foi gerada. O objetivo deste registro é preservar o feedback e guiar a próxima rodada com evidências.
+
+
+## Atualização — evidências da sessão #32 e primeiro bloco de correções (25/12/2026)
+
+### Diagnóstico dos artefatos recebidos
+
+- Recebidos: screenshot da Home, Session Performance Measurements JSON e trecho de Backend Log colado na conversa. A imagem confirma o heatmap muito pequeno no canto inferior esquerdo do painel. O trecho de log termina durante atividade de sincronização; tratá-lo como o material disponibilizado, sem presumir que contém todo o Copy All.
+- JSON: **1.648 requests / 164 falhas**. `Search` teve 320 chamadas, 95 falhas, média 4,36 s e máximo 79,65 s (última 48,53 s). `PopularManga` teve 336 chamadas, 68 falhas, média 2,52 s e máximo 36,86 s. Não misturar falhas de `PopularManga` com falhas da busca global nem inferir uma causa única.
+- `Library`: 32 chamadas, sem falhas registradas, média 10,37 s, máximo **176,85 s**, última 2,12 s. No log, o SQL da listagem foi aproximadamente 1,40 s (421 ms de count, 1 ms de página de IDs, 976 ms de hidratação). O GraphQL total foi 176,83 s. Isso aponta para resolvers/DataLoaders auxiliares, não para a query raiz de IDs.
+- Na mesma operação, `LibraryChapterMetricsByMedia` teve lotes de 165,68 s e 175,39 s; `LatestChapterByMedia` teve dois lotes perto de 61,5 s. O pool de SQLite reportou somente 252 ms de espera acumulada no primeiro `Library`; isso não explica sozinho a duração. As somas de `graphql_field_perf` são tempos agregados entre chamadas e podem se sobrepor, não devem ser somadas como tempo de parede.
+- Os loads posteriores foram muito menores: o `Library` no log chegou a cerca de 7,17 s e o frontend registrou amostras de `library.load` entre 1,87–2,72 s; a última amostra foi 2,14 s. Há uma diferença marcante entre carga fria e quente.
+- Startup: schema pronto em 34,49 s; a migration `0042_source_repository_provenance` levou 29,28 s. É custo de migração inicial/upgrade, não evidência de que cada abertura repetirá esse tempo.
+- Concorrência observada no trecho: sincronização de repositórios por ~75,95 s (incluindo ~61,72 s de upserts para 1.767 extensões num repositório), várias operações `syncSourceChapters` e pedidos de capas locais que chegaram a ~18,5 s apesar de `cache_hit`. É plausível que trabalho simultâneo e armazenamento contribuam para a latência fria, mas o trecho ainda não estabelece causalidade por operação.
+- `ExtensionLibrary` no JSON: média 6,66 s, máximo 42,23 s. A tela já inicia `loadExtensionLibrarySnapshot()` no carregamento e preenche os contadores de forma assíncrona; o estado inicial com zero é enquanto o snapshot ainda não chegou. Não duplicar a consulta nem prender toda a tela nessa espera. Investigar depois uma agregação leve de contagens/cache.
+- O JSON registrou cinco interações de seek: quatro `applied` e uma `same_slot`, sem divergência de slot. Não há evidência nesta sessão para mudar o mapeamento do leitor.
+
+### Implementações commitadas — ainda sem build integrada para uso
+
+**Moku** — commit `312629def621b242e8c053429785a621ce9b1441` na branch `work/windows-desktop`:
+- Heatmap: remove o teto artificial de 10 px e permite células até 16 px, respeitando a área calculada; testes ajustados e ampliados.
+- Estatística renomeada para `Chapters` em inglês e chinês, preservando o valor.
+- Biblioteca: mudar de pasta zera o scroll da lista virtualizada.
+- Source: clicar no backdrop fecha o diálogo de pasta, exceto enquanto a gravação está em andamento.
+- Desktop Validation #828 (`51763544794`): **success**. O Windows Test Installer #33 (`51763544767`) foi iniciado automaticamente pelo workflow do branch; não entregar esse artefato nem tratar como build de teste concluída.
+
+**Tsunagu** — commit `84fe2fbe8f8b6fcd2d4f0cee8099a8b4523ab946` na branch `work/windows-desktop`:
+- `LatestChapterByMediaIDs` passou de uma subconsulta correlacionada ao capítulo candidato para um lookup dirigido pela linha de fonte ativa de cada obra.
+- Migration `0043_latest_chapter_lookup_index.sql` cria `idx_chapters_source_number_order` para apoiar o lookup ordenado.
+- Teste novo verifica fonte ativa, desempate por `source_order` e uso do índice pelo plano de consulta; benchmark novo cobre 12/48/100 obras em fixture descartável.
+- Em experimento SQLite sintético local (456 obras × 300 capítulos), o SQL antigo ficou aproximadamente em 0,19–0,27 s; a consulta reescrita sem índice ficou em 0,087–0,114 s e com o índice em ~0,0025–0,008 s. É um diagnóstico de fixture sintética, não promessa nem medição do banco do usuário.
+- A query `LibraryChapterMetricsByMediaIDs` continua sem alteração: uma reescrita simples do filtro de fonte para JOIN não melhorou a fixture. O pico de 165–175 s exige investigação mais profunda, perfil com banco real e validação da nova CI antes de uma mudança ampla.
+
+### CI e limites
+
+- Moku Desktop Validation #828: **success**. Windows Installer #33: em andamento no último estado consultado.
+- Tsunagu push CI #1296 (`51764010759`) e PR CI #1297 (`51764015909`): ambos em andamento no último estado consultado. PR #1 permanece aberta, draft, base `main`, sem merge.
+- Preservar Search e migração; não mexer nos seus fluxos neste bloco.
+- Nenhum Setup novo está aprovado para distribuição. Não alterar `main`, upstreams nem dados originais do Suwayomi.

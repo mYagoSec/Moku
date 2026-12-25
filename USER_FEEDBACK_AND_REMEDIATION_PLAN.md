@@ -1,6 +1,6 @@
 # Moku Test #18 — plano ativo de correção de desempenho e regressões
-**Atualizado:** 25/12/2026 — feedback pós-build Moku Test #32
-**Status:** O usuário testou o Setup #32, gostou muito e pretende começar a usar o Moku. Search e migração receberam avaliação especialmente positiva. Feedback novo registrado: primeira Biblioteca lenta/vazia; reuso imediato de capas na ficha; fluidez/soft scrolling; latência intermitente de Search/fichas; contadores de extensões; ajustes de Home/ActivityHeatmap; scroll independente por pasta e preservado em Search; fechamento do Directory Library por clique externo. A causa da lentidão não foi estabelecida. Aguardamos JSON Session Performance, Backend Log integral e screenshot do ActivityHeatmap para priorizar a rodada de correções. Hero/destaques rotativos, MAL/AniList, WebView de login e catálogo de capítulos ficam no roadmap futuro. Downloads não serão removidos.
+**Atualizado:** 25/12/2026 — análise do JSON/screenshot/log da sessão #32 e correções iniciais commitadas
+**Status:** O usuário testou o Setup #32, gostou muito e pretende começar a usar o Moku. Search e migração receberam avaliação especialmente positiva. Feedback novo registrado: primeira Biblioteca lenta/vazia; reuso imediato de capas na ficha; fluidez/soft scrolling; latência intermitente de Search/fichas; contadores de extensões; ajustes de Home/ActivityHeatmap; scroll independente por pasta e preservado em Search; fechamento do Directory Library por clique externo. A causa completa da lentidão ainda não está estabelecida. Recebidos screenshot, JSON Session Performance e trecho do Backend Log; a primeira medição identificou DataLoaders de Library muito lentos e um caminho ineficiente de LatestChapter. O log fornecido termina durante sincronização e não será tratado como Copy All completo. Hero/destaques rotativos, MAL/AniList, WebView de login e catálogo de capítulos ficam no roadmap futuro. Downloads não serão removidos.
 **Última build Windows de teste validada estaticamente:** Moku Test 0.16.0 / Installer #32; Moku `72616b4a46036a4def17232c354f3eb0b718ce3a`, Tsunagu `04c14b1db4ded4c476e48aab93134d7f088eac0b`. Runtime continua pendente.
 
 > O histórico do plano anterior, incluindo feedbacks, implementações, commits e validações dos testes anteriores, foi preservado integralmente em [USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md](USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md). Este arquivo contém somente o problema ativo do teste #18. O estado geral, as regras permanentes e o baseline completo estão no [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
@@ -2132,3 +2132,32 @@ Não remover recursos de download. O usuário não baixa obras para leitura corr
 3. Implementar um bloco agregado de ajustes locais: scroll por pasta vs Search, capa e cache, popover dismiss, contadores de extensão e rótulo Chapters.
 4. Ajustar ActivityHeatmap pelo screenshot e testar soft scrolling com perfil/virtualização.
 5. Manter roadmap futuro separado; não gerar Setup por pequenos ajustes.
+
+
+## 14. Evidências da sessão #32 e primeiro bloco de correções — 25/12/2026
+
+### Diagnóstico com dados reais da sessão
+
+- JSON recebido: 1.648 requests, 164 falhas. Search: 320 chamadas, 95 falhas, média 4,36 s, máximo 79,65 s, última 48,53 s. PopularManga: 336 chamadas, 68 falhas, média 2,52 s, máximo 36,86 s. Não atribuir falhas de fontes do Popular à Global Search nem alterar Search sem evidência mais específica.
+- Library: 32 chamadas, nenhuma falha registrada, média 10,37 s, máximo 176,85 s, última 2,12 s. No backend, a query principal da lista ficou em ~1,40 s; o GraphQL da listagem atingiu 176,83 s.
+- Resolver/DataLoader `LibraryChapterMetricsByMedia`: lotes ~165,68 s e ~175,39 s. `LatestChapterByMedia`: lotes ~61,48 s e ~61,65 s. Espera acumulada do pool no primeiro GraphQL Library foi 252 ms. Isso afasta a query raiz/pool como explicação suficiente. O tempo agregado por campo no `graphql_field_perf` não é tempo de parede somável.
+- Carga quente cai substancialmente: frontend `library.load` mediu aproximadamente 1,87–2,72 s; uma amostra tardia do backend Library ficou em ~7,17 s.
+- Startup DB: 34,49 s, incluindo migration 0042 em 29,28 s; custo de atualização do schema, não de cada chamada futura.
+- No trecho do log, repository sync levou ~75,95 s, com ~61,72 s de upserts para 1.767 extensões; vários lotes de sync de capítulos e pedidos de capas locais também ocorreram. Capa local marcada `cache_hit` chegou a ~18,5 s. Esses trabalhos são concorrentes potenciais, mas não provam causalidade sem trace/correlação melhor. O trecho do Backend Log termina no meio de atividade e não deve ser descrito como integral.
+- ExtensionLibrary teve média 6,66 s e máximo 42,23 s. A UI já pede o snapshot no mount e aplica os contadores de modo assíncrono; a percepção de que só carrega após um clique corresponde ao tempo em que os cards ainda exibem zero enquanto o snapshot está pendente. Próximo passo deve avaliar uma contagem agregada leve ou cache, não duplicar requests nem bloquear a tela.
+- Cinco eventos de seek no JSON: quatro aplicados e um mesmo slot, sem divergência de slot. Não há prova para alterar o comportamento do seek.
+
+### Correções já commitadas
+
+- Moku `312629def621b242e8c053429785a621ce9b1441`: heatmap permite células até 16 px, rótulo Chapters, reset de scroll ao mudar de pasta e clique no backdrop para fechar diálogo Source. Moku Desktop Validation #828 passou. Sem build distribuída; Installer #33 é workflow automático e ainda estava em andamento.
+- Tsunagu `84fe2fbe8f8b6fcd2d4f0cee8099a8b4523ab946`: reescrita de `LatestChapterByMediaIDs` para dirigir o lookup pela fonte ativa, migration 0043 com índice `(source_id, number DESC, source_order DESC)`, teste de semântica/plano e benchmark. CI push #1296 e PR #1297 estavam em andamento no último estado consultado.
+- Benchmark exploratório em SQLite sintético (456 obras × 300 capítulos) mostrou queda de aproximadamente 0,19–0,27 s no SQL antigo para ~0,0025–0,008 s com o índice novo. Não usar isso como afirmação de ganho no banco real.
+- `LibraryChapterMetricsByMediaIDs` permanece inalterado. A versão simples com JOIN na fixture não melhorou; será necessário investigar o plano/concorrência com dados e benchmark mais representativos antes de reescrever.
+
+### Ordem de continuação
+
+1. Obter CI verde dos commits Moku/Tsunagu e confirmar que migration/SQLC/backend compilam; não distribuir Installer #33.
+2. Medir após a correção o loader `LatestChapterByMedia` e a carga fria/quente da Library.
+3. Investigar separadamente o custo do DataLoader `LibraryChapterMetricsByMedia` e a contenção com sync/repository apply, sem alterar a query agregada ainda.
+4. Exibir estado de carregamento de contadores da Extension Library ou desenhar uma consulta agregada/cache que retorne só package/count, sem esperar pelo snapshot completo.
+5. Continuar preservando Search e migração. Reavaliar capa persistida na ficha, fluidez longa da Library e popup Directory depois de validar o bloco atual.
