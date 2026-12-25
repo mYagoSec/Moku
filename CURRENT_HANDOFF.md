@@ -72,3 +72,23 @@ Não apagar testes existentes, cache do leitor, carga preguiçosa, proteções c
 ## Sobre o histórico
 
 Este resumo preserva decisões, estado técnico, commits, CI, riscos e próximos passos desta conversa. **Não é a transcrição literal de cada mensagem.** A história mais antiga e os detalhes de implementações/testes continuam no `PROJECT_CONTEXT.md`, `PROJECT_CONTEXT_ARCHIVE_2026-12-20.md` e `USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md`. Não pedir ao usuário para recontar o que já está registrado.
+
+## Atualização do bloco de trabalho — 25/12/2026
+
+### Verificações mais recentes
+
+- Moku Windows Test Installer #31 (`51748820870`): Gradle sandbox JAR, jlink runtime e validação dos componentes staged passaram. A compilação Tauri/Windows ainda estava rodando no último snapshot; nenhum instalador foi liberado.
+- Moku Desktop Validation #817 (`51748820871`): passou.
+- Moku Docs/Validation #818 (`51749243934`): verificações Svelte/TypeScript, traduções, testes unitários e build de produção passaram.
+- Tsunagu CI #1284 (`51748991497`): testes do sandbox passaram, build/vet/test do backend passaram, cross-compile estava em andamento.
+- PR #1 Tsunagu continua aberta como draft, base `main`, sem merge.
+
+### Cuidados técnicos confirmados
+
+- Não filtrar prune somente por prefixo simples: caminhos CBZ/ZIP e DOCX são encapsulados e precisam ser desempacotados conforme `ZipPagePath`/`DocxBookPath` antes de aplicar `inRoot`. Manter dados fora da biblioteca intactos.
+- Não usar a query GraphQL `media(id)` para obter a pasta sob demanda: ela chama `EnsureHydrated`, agenda `EnsureChapters` e marca `TouchMediaViewed`. A busca lazy deve ser dedicada e sem esses efeitos.
+- A primeira otimização SQLite não altera `_txlock=immediate` global; remove somente a transação desnecessária do lookup de compatibilidade.
+
+### Estado
+
+A correção de Gradle superou a etapa em que falhava antes, mas ainda aguardamos o resultado final do instalador. O backend test/vet passou, mas o cross-compile precisa concluir. Não iniciar baseline manual até o Setup Moku Test passar pelas verificações finais de integridade.

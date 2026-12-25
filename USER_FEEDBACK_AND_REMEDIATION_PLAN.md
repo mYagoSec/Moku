@@ -1999,3 +1999,11 @@ O usuário aprovou uma etapa de limpeza antes de adicionar mais funcionalidades.
 6. Seek/Chapter Picker e melhorias selecionadas de thumbnail/memória.
 7. Identidade composta completa (incluindo preferências, cookies e backup), sem migration/Sync V2 antes dos testes ponta a ponta.
 8. Upscale/tradução/Prepare Chapters continuam no roadmap futuro, fora do caminho crítico.
+
+### Atualização de validação — 25/12/2026
+
+- Moku Desktop Validation #817 passou; Moku Docs/Validation #818 também concluiu Svelte/TypeScript, traduções, unit tests e build de produção.
+- Moku Windows Test Installer #31 passou pela compilação Go, Gradle sandbox JAR, jlink e validação de componentes; Tauri Windows ainda estava em execução. Não divulgar instalador ainda.
+- Tsunagu CI #1284: sandbox tests e backend build/vet/test passaram; cross-compile ainda estava rodando.
+- Scanner: paths ZIP/CBZ e DOCX são encapsulados; preservar `ZipPagePath` e `DocxBookPath` sem filtragem SQL ingênua.
+- Lazy path: `media(id)` causa EnsureChapters/EnsureHydrated/TouchMediaViewed; requer uma operação de lookup dedicada e neutra antes de remover `downloadFolderPath` da listagem.

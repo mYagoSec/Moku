@@ -3532,3 +3532,29 @@ Após CI integralmente verde, a próxima sessão agregada no Moku Test deve incl
 - Não alterar dados originais do Suwayomi, banco/perfil real, backups ou arquivos pessoais. Builds de teste devem usar identificador, dados e hooks isolados; somente Setup Windows x64, sem ZIP portátil.
 - Não publicar releases/tags nem criar migration de produção nesta fase.
 - O usuário quer trabalho em blocos coesos, com testes, CI e handoff após os marcos; não pedir repetidamente para testar alterações pequenas.
+
+## 109. Verificação do primeiro bloco de limpeza e ressalvas para as próximas otimizações (25/12/2026)
+
+### CI e build — checkpoint observado
+
+- Moku Windows Test Installer run `51748820870` (#31): checkout, Go backend, JAR do sandbox, JRE reduzido via jlink e validação dos componentes staged concluíram com sucesso. A etapa `Build isolated Windows desktop app` (Tauri/Windows) continuava em andamento; **ainda não há instalador/artefato confirmado**.
+- Moku Desktop Validation run `51748820871` (#817): success.
+- Moku handoff/docs validation run `51749243934` (#818): frontend diagnostics, translation checks, unit tests e production build concluíram com sucesso.
+- Tsunagu CI run `51748991497` (#1284): sandbox tests passaram; backend `build / vet / test` passou e a etapa de cross-compile estava em andamento. Não registrar CI como integralmente verde até o job concluir.
+- Tsunagu PR #1 foi rechecado: permanece open + draft, base `main`, head `work/windows-desktop`, sem merge.
+
+### Ressalvas adicionadas antes de mexer nos caminhos
+
+- Scanner local: `local_path` não contém somente caminhos de arquivos comuns. `ZipPagePath` encapsula caminho de CBZ/ZIP e `DocxBookPath` encapsula caminho DOCX. `pruner.gone` desempacota esses formatos antes de aplicar `inRoot`. Um filtro SQL ingênuo por prefixo pode excluir caminhos locais arquivados/DOCX ou alterar a semântica. Nenhum filtro foi implementado nesta sessão. Manter os testes de dados fora da raiz, CBZ corrompido, arquivo removido e contadores por tipo.
+- `downloadFolderPath`: o campo é calculado por DataLoader somente quando GraphQL solicita o campo; a listagem Moku atualmente o solicita para cada item. A consulta raiz existente `media(id)` não é apropriada como lookup lazy porque dispara `EnsureChapters`, `EnsureHydrated` e `TouchMediaViewed`. A solução correta precisa buscar só o caminho sem marcar visualização nem iniciar sync de capítulos; não remover o campo da listagem até a alternativa estar implementada e testada.
+
+### Primeiro corte realizado
+
+- Tsunagu: `ResolveUniqueExtensionByPackageName` agora busca até duas linhas completas com uma única consulta somente leitura e mantém erro para pacotes ambíguos, retorno único e hidratação do runtime ID. Teste concorrente mantém uma escrita ativa e exige que a leitura não espere pelo lock.
+- O driver continua com `_txlock=immediate` para transações que realmente escrevem; não alterar o default global do SQLite.
+- Moku: workflow Windows encaminha propriedades Gradle via `GRADLE_OPTS`; a falha anterior de Gradle como nome de tarefa não se repetiu. A etapa Tauri ainda precisa fechar para validar o instalador.
+
+### Regra da próxima rodada
+
+- Finalizar os dois Actions antes de declarar o marco completo.
+- Baseline fria/quente no Windows vem antes de afirmar ganho de desempenho. A próxima otimização de biblioteca exige query lazy dedicada e testes de que abrir pasta não atualiza histórico/chapters; a otimização do prune exige equivalência para caminhos comuns, ZIP/CBZ, DOCX, caminho fora da raiz, raiz ausente e Windows case/separator handling.
