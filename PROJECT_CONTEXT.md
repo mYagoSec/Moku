@@ -3776,3 +3776,11 @@ Nenhuma alteração funcional foi feita com base apenas nesta avaliação; nenhu
 - Tsunagu push CI #1296 (`51764010759`) e PR CI #1297 (`51764015909`): ambos em andamento no último estado consultado. PR #1 permanece aberta, draft, base `main`, sem merge.
 - Preservar Search e migração; não mexer nos seus fluxos neste bloco.
 - Nenhum Setup novo está aprovado para distribuição. Não alterar `main`, upstreams nem dados originais do Suwayomi.
+
+
+## CI correction after backend test — 25/12/2026
+
+- First Tsunagu push/PR validations for backend commit `84fe2fbe8f8b6fcd2d4f0cee8099a8b4523ab946` failed at the new test `TestLatestChapterByMediaIDsUsesActiveSourceAndNewestOrder`. The migration applied successfully; the generated SQL string had omitted the trailing `?` marker used by the sqlc slice-expansion helper, so the media ID placeholder was not expanded and the test returned zero rows.
+- Corrected only the generated query marker in commit `acfe33c7098671b92c1636573c8f0d717454268b` (branch `work/windows-desktop`): `IN (/*SLICE:media_ids*/?)`. The source SQL already uses `sqlc.slice('media_ids')`; the test also checks active-source selection, ordering and the new index.
+- New Tsunagu push CI #1299 (`51764703017`) and PR CI #1300 (`51764707739`) are running against `acfe33c`. The previous failure is a fixed test-fixture/generated-code integration error, not a migration failure; final status remains pending.
+- A disposable SQLite simulation with 456 media and ~76k chapters ran the LibraryChapterMetrics query in ~0.33s under an in-memory fixture, with the expected indexes in the query plan. This does **not** reproduce the user's real file-backed database, storage latency, WAL/checkpoint behavior, or concurrent writers; it is not evidence that the production query is fast. Keep `LibraryChapterMetricsByMediaIDs` unchanged until we can isolate the real lock/storage/query-plan cause.
