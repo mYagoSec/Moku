@@ -3455,8 +3455,31 @@ Após CI integralmente verde, a próxima sessão agregada no Moku Test deve incl
 
 ### CI, limites e próxima medição
 
-- Tsunagu head de código atual 549a474cf772fe18ba9976be60a4d1acd33e8751; Actions push 51735066527 e PR 51735074346 estavam em execução no último snapshot, backend e sandbox sem falhas reportadas.
+- Tsunagu head de código 549a474cf772fe18ba9976be60a4d1acd33e8751; Actions push 51735066527 e PR 51735074346 concluíram **success integral**, com backend build/vet/test, cross-compile e Gradle.
 - Moku head de código 9062e05480bf97fd1186ec2c0e2d3b9b84162ec8; Action 51735008686 concluiu **success integral**, incluindo Svelte/TypeScript, traduções, unit tests e build estático de produção. A Action documental do head mais novo é independente e não substitui esse resultado.
 - Os commits intermediários com parser ainda contendo escapes duplicados foram supersedidos; a validação válida deve ser a Action do head final 9062e05.
 - Esta rodada somente acrescenta instrumentação e exportação; não declara menor latência nem altera o agendamento do RescanLocalMedia. Sem Setup, migration, modificação de banco/perfil Moku Test, backup ou dados originais do Suwayomi.
-- Próximo passo: fechar os Actions do head final; depois medir uma sessão fria/quente agregada no perfil Moku Test isolado. Comparar os totais de linhas examinadas com as linhas efetivamente dentro do root, prune_db_read_ms, prune_fs_check_ms, prune_db_write_ms, prune_ms, CPU/RAM e tempos de Library/RescanLocalMedia. Só então decidir se a consulta precisa ser filtrada, transmitida em streaming ou mantida como está.
+- Próximo passo: preparar uma build Windows de teste específica e isolada para os forks; em seguida, medir uma sessão fria/quente agregada no perfil Moku Test. Comparar os totais de linhas examinadas com as linhas efetivamente dentro do root, prune_db_read_ms, prune_fs_check_ms, prune_db_write_ms, prune_ms, CPU/RAM e tempos de Library/RescanLocalMedia. Só então decidir se a consulta precisa ser filtrada, transmitida em streaming ou mantida como está.
+
+
+## 107. CI integral verde e auditoria do caminho seguro para build Windows de teste (25/12/2026)
+
+### Validação automática concluída
+
+- Moku código `9062e05480bf97fd1186ec2c0e2d3b9b84162ec8`, Action push `51735008686`: **success integral** em diagnósticos Svelte/TypeScript, verificações de tradução da interface, testes unitários e build estático de produção.
+- Tsunagu código `549a474cf772fe18ba9976be60a4d1acd33e8751`: Action push `51735066527` e PR `51735074346` concluíram **success integral**. Ambos passaram backend build/vet/test, cross-compile e Gradle; a etapa de benchmark condicional foi corretamente ignorada porque o commit não era um commit diagnóstico de benchmark.
+- Esses resultados validam os conjuntos correspondentes, mas não equivalem a compilar ou executar o instalador Tauri Windows. A CI do Moku atual só faz build estático do frontend.
+
+### Auditoria do empacotamento Windows
+
+- O workflow existente `.github/workflows/release.yml` não pode ser usado para a build do fork: o job `prepare` faz checkout explícito de `main`, altera versões, cria commit/tag, faz push para `main` e publica um draft release. O job Windows também baixa os artefatos do repositório original `moku-project/Tsunagu`, não do fork `mYagoSec/Tsunagu`. **Não executar esse workflow para testes dos forks.**
+- `src-tauri/tauri.windows.conf.json` já define o nome e o identificador separados de Moku Test, o que permite diretório de configuração independente.
+- O hook NSIS herdado `src-tauri/installer-hooks.nsh` encerra processos pelo nome global `Moku.exe`/`tsunagu.exe` e manipula a regra de firewall compartilhada `Moku Sync`. Uma build de teste não deve herdar essas ações, pois podem interferir com a instalação normal. O instalador de teste precisa usar hooks próprios sem efeitos globais.
+- O CI padrão do Tsunagu já prova build/vet/test, cross-compile do servidor e testes do sandbox; ainda precisamos empacotar o servidor, `sandbox.jar`, runtime Java reduzido e frontend Tauri em um instalador NSIS x64 na mesma execução Windows.
+
+### Decisão e próximo marco
+
+- Criar um caminho de build de teste dedicado, restrito à branch `work/windows-desktop`, que compila Moku e Tsunagu dos forks, produz apenas um artefato de Actions e não cria tag/release nem escreve em `main` ou upstream.
+- Isolar os hooks do instalador de teste para não finalizar processos nem criar/remover a regra de firewall da instalação normal.
+- Antes da entrega, verificar que o instalador contém o backend Windows, `sandbox.jar` e JRE, usa o identificador/configuração de Moku Test e não contém ZIP aninhado ou pacote de release. A validação manual de desempenho só começa depois dessa build.
+- Nenhum instalador foi gerado nesta etapa. Nenhum recurso, banco, perfil, backup ou dado do Suwayomi foi modificado; PR #1 do Tsunagu continua aberta/draft e sem merge.
