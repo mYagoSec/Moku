@@ -122,9 +122,23 @@ jobs:
           New-Item -ItemType Directory -Force -Path $resourceDir | Out-Null
           Push-Location $sandboxSource
           try {
-            # Pass Gradle system properties before task names; PowerShell/Windows batch forwarding otherwise strips the -D prefix.
-            gradle --no-daemon -Dorg.gradle.internal.repository.max.tentatives=6 -Dorg.gradle.internal.repository.initial.backoff=2000 shadowJar -x test
-            if ($LASTEXITCODE -ne 0) { throw "Gradle sandbox build failed with exit code $LASTEXITCODE." }
+            # Gradle's Windows batch launcher can strip the leading dash from -D arguments
+            # forwarded by PowerShell. Supply retry settings through the documented JVM
+            # options environment variable so they never become Gradle task names.
+            $previousGradleOpts = $env:GRADLE_OPTS
+            $retryGradleOpts = "-Dorg.gradle.internal.repository.max.tentatives=6 -Dorg.gradle.internal.repository.initial.backoff=2000"
+            $env:GRADLE_OPTS = (@($previousGradleOpts, $retryGradleOpts) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) -join " "
+            try {
+              gradle --no-daemon shadowJar -x test
+              if ($LASTEXITCODE -ne 0) { throw "Gradle sandbox build failed with exit code $LASTEXITCODE." }
+            }
+            finally {
+              if ($null -eq $previousGradleOpts) {
+                Remove-Item Env:GRADLE_OPTS -ErrorAction SilentlyContinue
+              } else {
+                $env:GRADLE_OPTS = $previousGradleOpts
+              }
+            }
             $jars = @(Get-ChildItem (Join-Path $sandboxSource "build/libs") -Filter "*-all.jar" -File)
             if ($jars.Count -ne 1) { throw "Expected one sandbox shadow JAR; found $($jars.Count)." }
             Copy-Item $jars[0].FullName (Join-Path $resourceDir "sandbox.jar") -Force
