@@ -1,7 +1,7 @@
 # Moku Test #18 — plano ativo de correção de desempenho e regressões
 **Atualizado:** 25/12/2026 — análise do JSON/screenshot/log da sessão #32 e correções iniciais commitadas
 **Status:** O usuário testou o Setup #32, gostou muito e pretende começar a usar o Moku. Search e migração receberam avaliação especialmente positiva. Feedback novo registrado: primeira Biblioteca lenta/vazia; reuso imediato de capas na ficha; fluidez/soft scrolling; latência intermitente de Search/fichas; contadores de extensões; ajustes de Home/ActivityHeatmap; scroll independente por pasta e preservado em Search; fechamento do Directory Library por clique externo. A causa completa da lentidão ainda não está estabelecida. Recebidos screenshot, JSON Session Performance e trecho do Backend Log; a primeira medição identificou DataLoaders de Library muito lentos e um caminho ineficiente de LatestChapter. O log fornecido termina durante sincronização e não será tratado como Copy All completo. Hero/destaques rotativos, MAL/AniList, WebView de login e catálogo de capítulos ficam no roadmap futuro. Downloads não serão removidos.
-**Última build Windows de teste validada estaticamente:** Moku Test 0.16.0 / Installer #32; Moku `72616b4a46036a4def17232c354f3eb0b718ce3a`, Tsunagu `04c14b1db4ded4c476e48aab93134d7f088eac0b`. Runtime continua pendente.
+**Última build Windows de teste validada estaticamente:** Moku Test 0.16.0 / Installer #35; Moku `f2b41912f47acd9e371dd4776b9ac47252bd0bd0`, Tsunagu `06ba84901d3f42dbd79746e7759b8861eeb85400`. Setup x64, manifesto e SHA-256 conferidos; validação runtime no PC do usuário ainda pendente.
 
 > O histórico do plano anterior, incluindo feedbacks, implementações, commits e validações dos testes anteriores, foi preservado integralmente em [USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md](USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md). Este arquivo contém somente o problema ativo do teste #18. O estado geral, as regras permanentes e o baseline completo estão no [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
 
@@ -2195,3 +2195,15 @@ Não remover recursos de download. O usuário não baixa obras para leitura corr
 - Tsunagu #1299 push e #1300 PR: success (Gradle sandbox tests, `go build`, `go vet`, `go test` e cross-compile).
 - Moku Installer #34 foi cancelado após commit adicional; Installer #35, para `f2b4191`, está em andamento. Só distribuir após confirmar o manifesto com o SHA correto de Tsunagu.
 - Próxima validação manual depois da build final: (1) Home com rótulos Dec/Jan/Mar em tamanho normal; (2) abrir uma obra e iniciar um capítulo, confirmar que Discord mostra título + capítulo + tempo e capa; (3) navegar para outro capítulo e confirmar atualização; (4) testar com Discord fechado e depois aberto, para verificar reconexão. Não é necessário reinstalar/apagar perfil antes de receber o Setup validado.
+
+
+## 16. Build Moku Test #35 e gates de consolidação — 25/12/2026
+
+- Installer #35 / Actions run `51767431977`: **success**. Artefato `17841297710`, expirando em 08/01/2027. Moku `f2b4191`, Tsunagu `06ba849`; `MOKU_TEST_BUILD: 1`; hooks NSIS isolados.
+- Setup x64 `Moku-Test_0.16.0_x64-setup.exe`; SHA-256 conferido com sidecar: `b8778bd72754099826e75c72f31fdc56bfc67ec8953088039042ff37e3b6b790`. O ZIP de Actions contém exatamente três arquivos (Setup, sidecar e manifest), sem ZIP aninhado.
+- Moku Desktop Validation #833 e #834: success. Tsunagu CI #1302 e #1303: success. PR #1 permanece open/draft, sem merge.
+- Correções recentes do heatmap e do Discord Rich Presence estão incluídas no Setup, mas precisam de confirmação runtime no Windows/Discord.
+- Itens ainda abertos: seek/Chapter Picker; Biblioteca fria/quente e DataLoader `LibraryChapterMetricsByMedia`; Search/Popular intermitente sem regressão; fluidez de listas; capas imediatas/preview/propagação para Home; preservar scroll de Search ao voltar da ficha; estado de loading dos contadores Extension Library; teste Cloudflare/FlareSolverr; startup/scanner/prune e CPU/disco.
+- Próximo gate: uma sessão integrada no Moku Test #35, sem apagar perfil nem tocar no Moku normal/Suwayomi, cobrindo os itens acima e exportando Performance Measurements JSON + Backend Log integral (Copy All) da mesma sessão.
+- Upscale: depois do P0 do leitor e do teste de fluidez, fazer PoC de uma página via CLI Upscayl, modelo Anime e Vulkan detectados. Translation e Prepare Chapters vêm depois da política de derivados/original, cache por hash, comparação visual e controle de recursos. Prepare Chapters é a fila comum de download original/upscale/tradução por intervalo, com pause/cancel/retry e limites de CPU/GPU/RAM/disco.
+- Identidade composta/backup V3/Sync V2 continua trilha separada e bloqueada para produção; não é necessário concluir essa trilha antes de uma PoC local de upscale.
