@@ -2015,3 +2015,19 @@ O usuário aprovou uma etapa de limpeza antes de adicionar mais funcionalidades.
 - Moku Desktop Validation #820 passou; Moku Windows Installer #32 está pendente; Tsunagu CI #1288 sandbox passou e backend ainda estava em execução no registro inicial.
 - Não usar fallback para `media(id)` em Tsunagu antigo: a query marca visualização e agenda atualização de capítulos.
 - Medir a redução de trabalho no Windows depois da build atualizada, sem estimar ganho por teste sintético.
+
+
+## 10. Validação CI do caminho lazy de pasta de downloads — 25/12/2026
+
+### Estado observado
+
+- Moku Desktop Validation #820 e Docs/Validation #819: **success**.
+- Windows Test Installer #32 (`51751070475`): Go/Tsunagu, sandbox Gradle JAR, runtime jlink e staged component validation: **success**; Tauri Windows ainda **in_progress**, sem artefato no último snapshot.
+- Tsunagu push #1288 (`51751015825`): backend build/vet/test, cross-compile e sandbox: **success integral**.
+- Tsunagu PR atual no head `c5ea09750183e81b3cd20b875f8a097ba1652c5d`, run `51751420586`: sandbox e backend build/vet/test **success**; cross-compile **in_progress** no último snapshot.
+- As referências exatas do código continuam Moku `72616b4a46036a4def17232c354f3eb0b718ce3a` e Tsunagu `04c14b1db4ded4c476e48aab93134d7f088eac0b`; heads documentais: Moku `984cd358c1fe0785d29dd79e7daee91de1420847`, Tsunagu `c5ea09750183e81b3cd20b875f8a097ba1652c5d`.
+- A configuração do Setup Moku Test usa identificador Tauri separado e hooks NSIS sem ações globais.
+
+### Próxima decisão
+
+Não declarar o Setup pronto enquanto Tauri e artifact upload não concluírem. Após a build, verificar manifesto/checksum/SHA dos dois forks e entregar o instalador isolado. Baseline Windows deve vir antes de qualquer otimização de scanner/prune ou alteração no FlareSolverr; sem métrica comparável, não alegar ganho de performance.

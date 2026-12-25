@@ -9,10 +9,10 @@ Não estamos recomeçando. Estamos entrando numa fase de consolidação: elimina
 
 ## Repositórios e limites
 
-| Repositório | Branch | Checkpoint conhecido |
+| Repositório | Branch | Head atual |
 |---|---|---|
-| [mYagoSec/Moku](https://github.com/mYagoSec/Moku) | `work/windows-desktop` | `db1192e6076862976dd77175c085f119d862e113` |
-| [mYagoSec/Tsunagu](https://github.com/mYagoSec/Tsunagu) | `work/windows-desktop` | `7713bbce91653f8939becc26d73efe0908d9bef9` |
+| [mYagoSec/Moku](https://github.com/mYagoSec/Moku) | `work/windows-desktop` | `984cd358c1fe0785d29dd79e7daee91de1420847` (build funcional: `72616b4a`) |
+| [mYagoSec/Tsunagu](https://github.com/mYagoSec/Tsunagu) | `work/windows-desktop` | `c5ea09750183e81b3cd20b875f8a097ba1652c5d` (código funcional: `04c14b1d`) |
 
 **Regras:** não tocar em `main`, upstreams ou nos dados originais do Suwayomi. Tsunagu PR #1 continua aberta como draft e não pode ser mesclada. Moku Test é separado da instalação normal; builds Windows são Setup x64 isolados, sem Portable ZIP, tags ou releases.
 
@@ -111,3 +111,24 @@ A correção de Gradle superou a etapa em que falhava antes, mas ainda aguardamo
 ### Observação de compatibilidade
 
 O novo endpoint precisa existir no Tsunagu conectado. Em servidores antigos, o clique falha com o aviso de localização; **não fazer fallback automático para `media(id)`**, porque essa consulta marca a obra como vista e inicia o fluxo de capítulos. O campo de detalhe continua no GraphQL para clientes compatíveis; a listagem agora é leve.
+
+
+## Atualização de retomada — 25/12/2026 — CI e Setup Moku Test
+
+### Resultado mais recente
+
+- **Tsunagu push #1288: success integral** no commit `04c14b1db4ded4c476e48aab93134d7f088eac0b`: backend build/vet/test, cross-compile e sandbox.
+- **Tsunagu PR atual #1:** run `51751420586` no head `c5ea09750183e81b3cd20b875f8a097ba1652c5d`; sandbox e backend build/vet/test passaram, cross-compile estava em andamento no último snapshot.
+- **Moku Desktop Validation #820** e **Docs/Validation #819** passaram.
+- **Moku Windows Test Installer #32** (`51751070475`) passou por Go backend, Gradle sandbox JAR, jlink Java runtime e validação dos componentes. Tauri Windows ainda estava compilando; nenhum artefato estava disponível no último snapshot.
+- Moku branch head `984cd358c1fe0785d29dd79e7daee91de1420847`; o código funcional desta build é `72616b4a46036a4def17232c354f3eb0b718ce3a`. Tsunagu branch head `c5ea09750183e81b3cd20b875f8a097ba1652c5d`; alteração funcional `04c14b1db4ded4c476e48aab93134d7f088eac0b`.
+
+### O que falta antes do teste no PC
+
+1. Aguardar a conclusão do run Moku #32 e o upload do artefato.
+2. Baixar o artefato do próprio run; conferir `BUILD-MANIFEST.txt`, SHA-256 e os dois SHAs compilados. Confirmar que há exatamente um Setup x64 e que o arquivo corresponde ao checksum.
+3. Só depois instalar Moku Test, mantendo a instalação normal e os dados do Suwayomi intactos.
+4. Fazer uma rodada integrada de baseline fria/quente (biblioteca, capas, abertura/primeira página, seek, CPU/RAM/disco e repouso).
+5. Usar os dados para decidir sobre scanner/prune e demais otimizações. Não alterar esses caminhos antes da baseline.
+
+**Nenhum artefato foi entregue neste snapshot.** PR #1 permanece draft, base `main`, sem merge. Sem tags/releases, migration ou alteração em dados reais.

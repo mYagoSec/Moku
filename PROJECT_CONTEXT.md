@@ -3582,3 +3582,34 @@ Após CI integralmente verde, a próxima sessão agregada no Moku Test deve incl
 - A listagem continua trazendo `downloadCount`, mas deixa de buscar o caminho de pasta de todos os títulos. A consulta do caminho ocorre apenas sob ação explícita de abrir pasta.
 - O caminho não é colocado em cache global no cliente; evita servir path obsoleto depois que downloads são movidos/removidos. Os detalhes ainda podem devolver o campo no seu carregamento normal.
 - Medir no Windows depois do Setup: comparar query Library antes/depois e observar `DownloadFolderPath` só em ações de clique. Não alegar redução de tempo perceptível até obter medidas equivalentes.
+
+
+## Atualização de validação — 25/12/2026 — CI da pasta de downloads sob demanda
+
+### Código e branches
+
+- Moku: branch `work/windows-desktop`, head documental atual antes deste registro `984cd358c1fe0785d29dd79e7daee91de1420847`; alteração funcional sob build Windows `72616b4a46036a4def17232c354f3eb0b718ce3a`.
+- Tsunagu: branch `work/windows-desktop`, head documental atual antes deste registro `c5ea09750183e81b3cd20b875f8a097ba1652c5d`; alteração funcional `04c14b1db4ded4c476e48aab93134d7f088eac0b`.
+- Os dois `PROJECT_CONTEXT.md` e os dois `CURRENT_HANDOFF.md` foram conferidos byte a byte antes desta atualização.
+
+### CI confirmado
+
+- Moku Desktop Validation #820 (`51751070534`): **success**.
+- Moku Docs/Validation #819 (`51751406592`): **success**.
+- Moku Windows Test Installer #32 (`51751070475`), head funcional `72616b4a`: compilação Go do Tsunagu, build Gradle do sandbox JAR, criação/verificação do runtime Java reduzido e validação dos componentes staged concluíram **success**. A etapa Tauri Windows ainda estava **in_progress** no último snapshot; nenhum artefato havia sido publicado. Não declarar Setup concluído antes de verificar o run final.
+- Tsunagu CI push #1288 (`51751015825`), commit funcional `04c14b1d`: backend `build/vet/test`, cross-compile e Gradle sandbox concluíram **success integral**.
+- Tsunagu CI do PR no head atual `c5ea09750183e81b3cd20b875f8a097ba1652c5d`, run `51751420586`: sandbox e backend `build/vet/test` concluíram **success**; cross-compile ainda estava **in_progress** no último snapshot. O push verde do commit de código não substitui a checagem do head atual do PR.
+
+### Isolamento do instalador Moku Test
+
+- Configuração Windows usa productName `Moku Test` e identificador `io.github.MokuProject.Moku.Test`, separado do identificador do Moku normal.
+- Target de build: `x86_64-pc-windows-msvc`.
+- Hooks `installer-hooks-test.nsh` não executam encerramento de processos normais nem alteram firewall compartilhado.
+- O workflow só publica o artefato após encontrar exatamente um instalador NSIS, gerar SHA-256 e escrever `BUILD-MANIFEST.txt` com os SHAs Moku/Tsunagu.
+
+### Limite atual e próxima etapa
+
+- Nenhum ganho de desempenho foi presumido ou medido ainda.
+- Não iniciar otimização do scanner/prune nem mudar o modo do FlareSolverr antes da baseline Windows.
+- Próximo marco: concluir Moku Installer #32, baixar e inspecionar o artefato, conferir nome/arquitetura/manifesto/checksum e confirmar os SHAs compilados. Só então entregar o Setup Moku Test para validação manual isolada e coletar baseline fria/quente.
+- Tsunagu PR #1 permanece aberta como draft, base `main`; não fazer merge. Nenhuma tag, release, migration ou alteração em dados reais do Suwayomi.
