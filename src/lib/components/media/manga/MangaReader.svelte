@@ -582,7 +582,8 @@
     const ch    = displayChapter;
     const manga = readerState.activeManga;
     const idle  = appState.idleSplash;
-    if (ch && manga && !idle) {
+    const discordRpcEnabled = settingsState.settings.discordRpc;
+    if (discordRpcEnabled && ch && manga && !idle) {
       untrack(() => setReading(manga, ch).catch(() => {}));
     }
   });

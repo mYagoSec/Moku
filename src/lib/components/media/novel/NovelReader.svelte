@@ -33,7 +33,8 @@
   const mediaId = $derived(manga?.id ?? "");
 
   $effect(() => {
-    if (manga && chapter) setReading(manga, chapter).catch(() => {});
+    const discordRpcEnabled = settingsState.settings.discordRpc;
+    if (discordRpcEnabled && manga && chapter) setReading(manga, chapter).catch(() => {});
   });
   onDestroy(() => { clearReading().catch(() => {}); });
 

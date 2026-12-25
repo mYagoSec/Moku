@@ -216,7 +216,9 @@
 		if (settingsState.settings.discordRpc) {
 			discord
 				.initRpc()
-				.then(() => discord.setIdle())
+				.then(() => {
+					if (!isMediaRoute) return discord.setIdle()
+				})
 				.catch(() => {})
 		} else {
 			discord.destroyRpc().catch(() => {})
