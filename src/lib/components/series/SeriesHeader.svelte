@@ -123,7 +123,7 @@
 
   <div class="cover-wrap">
     <button class="cover-btn" onclick={() => { if (manga) seriesState.previewManga = manga }} title={t('series.header.quickPreview')} disabled={!manga}>
-      <Thumbnail src={resolvedCover(manga?.id ?? seriesState.activeManga?.id ?? "", manga?.thumbnailUrl ?? seriesState.activeManga?.thumbnailUrl ?? "")} alt={manga?.title ?? seriesState.activeManga?.title ?? ""} class="cover" id={manga?.id ?? seriesState.activeManga?.id} contentType={manga?.contentType ?? seriesState.activeManga?.contentType} loading="eager" priority={1} />
+      <Thumbnail src={resolvedCover(manga?.id ?? seriesState.activeManga?.id ?? "", manga?.thumbnailUrl ?? seriesState.activeManga?.thumbnailUrl ?? "")} fallbackSrc={manga?.metadata?.coverUrl ?? seriesState.activeManga?.metadata?.coverUrl} alt={manga?.title ?? seriesState.activeManga?.title ?? ""} class="cover" id={manga?.id ?? seriesState.activeManga?.id} contentType={manga?.contentType ?? seriesState.activeManga?.contentType} loading="eager" priority={1} />
     </button>
   </div>
 
