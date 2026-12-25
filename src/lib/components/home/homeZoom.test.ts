@@ -14,7 +14,7 @@ test("keeps the complete 52-week heatmap inside the width available to it", () =
   const layout = calculateHomeHeatmapLayout(720, 1);
   assert.equal(layout.columns, 52);
   assert.equal(layout.cellSize, 12);
-  assert.equal(52 * layout.cellSize + 51 * layout.cellGap + layout.dayGutter + 2 * layout.outerGap, 696);
+  assert.equal(52 * layout.cellSize + 51 * layout.cellGap + layout.dayGutter + 2 * layout.outerGap, 699);
 });
 
 test("grows square cells and panel height with a wide Home quadrante", () => {

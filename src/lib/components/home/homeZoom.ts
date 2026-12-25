@@ -51,6 +51,6 @@ export function calculateHomeHeatmapLayout(width: number, zoomValue: number): Ho
     dayGutter: physicalDayGutter / zoom,
     outerGap: physicalOuterGap / zoom,
     padding: physicalPadding / zoom,
-    height: Math.ceil(physicalHeight / zoom),
+    height: physicalHeight / zoom,
   };
 }
