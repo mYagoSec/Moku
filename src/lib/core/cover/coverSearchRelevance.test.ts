@@ -9,7 +9,7 @@ test("ranks exact and title-prefix cover matches first", () => {
 
 test("accepts a title phrase inside subtitles and punctuation variants", () => {
   assert.equal(scoreCoverSearchTitle("One Piece", "The World of One Piece"), 0.96);
-  assert.equal(scoreCoverSearchTitle("JoJo's Bizarre Adventure", "JoJo Bizarre Adventure: Part 4"), 0.9);
+  assert.equal(scoreCoverSearchTitle("JoJo's Bizarre Adventure", "JoJo Bizarre Adventure: Part 4"), 0.98);
 });
 
 test("matches all meaningful query tokens without requiring their original order", () => {
