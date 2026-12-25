@@ -7,6 +7,11 @@
       "resources/tsunagu": null,
       "resources/tsunagu.exe": "tsunagu.exe",
       "resources/sandbox": "sandbox"
+    },
+    "windows": {
+      "nsis": {
+        "installerHooks": "installer-hooks-test.nsh"
+      }
     }
   }
 }
