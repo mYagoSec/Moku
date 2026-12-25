@@ -8,7 +8,7 @@ function normalizeTitle(value: string): string {
     .normalize("NFKD")
     .replace(/[\p{M}]/gu, "")
     .toLowerCase()
-    .replace(/['’]s\\b/g, "")
+    .replace(/['’]s\b/g, "")
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim()
     .replace(/\s+/g, " ");
