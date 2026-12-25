@@ -3456,7 +3456,7 @@ Após CI integralmente verde, a próxima sessão agregada no Moku Test deve incl
 ### CI, limites e próxima medição
 
 - Tsunagu head de código atual 549a474cf772fe18ba9976be60a4d1acd33e8751; Actions push 51735066527 e PR 51735074346 estavam em execução no último snapshot, backend e sandbox sem falhas reportadas.
-- Moku head atual 9062e05480bf97fd1186ec2c0e2d3b9b84162ec8; Action 51735008686 já havia passado Svelte/TypeScript, traduções e unit tests, com build estático de produção ainda em execução.
+- Moku head de código 9062e05480bf97fd1186ec2c0e2d3b9b84162ec8; Action 51735008686 concluiu **success integral**, incluindo Svelte/TypeScript, traduções, unit tests e build estático de produção. A Action documental do head mais novo é independente e não substitui esse resultado.
 - Os commits intermediários com parser ainda contendo escapes duplicados foram supersedidos; a validação válida deve ser a Action do head final 9062e05.
 - Esta rodada somente acrescenta instrumentação e exportação; não declara menor latência nem altera o agendamento do RescanLocalMedia. Sem Setup, migration, modificação de banco/perfil Moku Test, backup ou dados originais do Suwayomi.
 - Próximo passo: fechar os Actions do head final; depois medir uma sessão fria/quente agregada no perfil Moku Test isolado. Comparar os totais de linhas examinadas com as linhas efetivamente dentro do root, prune_db_read_ms, prune_fs_check_ms, prune_db_write_ms, prune_ms, CPU/RAM e tempos de Library/RescanLocalMedia. Só então decidir se a consulta precisa ser filtrada, transmitida em streaming ou mantida como está.
