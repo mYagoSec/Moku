@@ -230,6 +230,15 @@ import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourc
       if (!id) throw new Error(t('series.detail.unknownError'))
       if (hasSource) adoptLegacyKeys([[`${extensionId}:${sourceEntryId}`, id]])
       mediaId = id
+      // Reuse the Library row immediately while the authoritative metadata request
+      // refreshes it. The row already owns the cached cover URL that the user just saw.
+      const librarySnapshot = libraryState.items.find(item => item.id === id)
+      if (librarySnapshot) {
+        manga = librarySnapshot
+        seriesState.activeManga = librarySnapshot
+        trackLinks = librarySnapshot.trackLinks ?? []
+        loadingManga = false
+      }
       // An empty library can be fully loaded. Only defer source sync while the load is in progress.
       const inLibrary = libraryState.loading ? undefined : isInLibrary({ id, inLibrary: false })
       // Render the title as soon as its stored metadata is ready. Remote chapter

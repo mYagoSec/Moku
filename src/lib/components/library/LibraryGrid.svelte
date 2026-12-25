@@ -411,6 +411,7 @@
   .content {
     flex: 1; overflow-y: scroll;
     padding: var(--sp-5) var(--sp-6) var(--sp-6);
+    overflow-anchor: none;
     -webkit-overflow-scrolling: touch;
     scrollbar-gutter: stable;
     scrollbar-width: thin;

@@ -5,6 +5,9 @@ export interface HomeHeatmapLayout {
   dayGutter: number;
   outerGap: number;
   padding: number;
+  monthHeight: number;
+  legendHeight: number;
+  legendPadding: number;
   height: number;
 }
 
@@ -18,9 +21,9 @@ export function homeZoomCompensation(value: number): number {
 }
 
 /**
- * Keeps all 52 weeks visible and sizes square cells from the real container width.
- * The component height follows the resulting seven-row grid, instead of relying on
- * a fixed-height Home panel that leaves unused horizontal space on wide windows.
+ * Keeps all 52 weeks visible while using the complete measured panel width.
+ * The spacing grows on wider layouts so daily cells remain visually distinct;
+ * the component height is calculated from the actual seven-row grid and labels.
  *
  * Width is read from getBoundingClientRect(), so it is already in rendered pixels.
  * Returned dimensions are converted back to CSS pixels for the document zoom.
@@ -29,20 +32,30 @@ export function calculateHomeHeatmapLayout(width: number, zoomValue: number): Ho
   const zoom = homeZoomCompensation(zoomValue);
   const rows = 7;
   const columns = 52;
-  const physicalCellGap = 1;
-  const physicalDayGutter = 20;
-  const physicalOuterGap = 2;
-  const physicalPadding = 1;
-  const physicalLegendHeight = 12;
-  const physicalMonthHeight = 10;
-
   const safeWidth = Number.isFinite(width) ? Math.max(0, width) : 0;
-  const usableWidth = Math.max(0, safeWidth - physicalDayGutter -
-    2 * physicalOuterGap - 2 * physicalPadding - (columns - 1) * physicalCellGap);
-  const physicalCellSize = Math.max(1, Math.floor(usableWidth / columns));
 
-  const physicalHeight = rows * physicalCellSize + physicalLegendHeight + physicalMonthHeight +
-    2 * physicalOuterGap + (rows - 1) * physicalCellGap + 2 * physicalPadding;
+  const physicalCellGap = Math.min(2, Math.max(1, safeWidth / (columns * 8)));
+  const physicalDayGutter = 26;
+  const physicalOuterGap = 3;
+  const physicalPadding = 1;
+  const physicalMonthHeight = 14;
+  const physicalLegendHeight = 16;
+  const physicalLegendPadding = 2;
+
+  // The rows share the same left gutter and gap. Let fractional square sizes use
+  // the width exactly instead of flooring every cell and leaving a dead strip.
+  const usableGridWidth = Math.max(0, safeWidth - physicalDayGutter - physicalOuterGap);
+  const physicalCellSize = Math.max(
+    1,
+    (usableGridWidth - (columns - 1) * physicalCellGap) / columns,
+  );
+
+  // The cell grid has one pixel of vertical padding on both sides. Month and
+  // legend labels get explicit line boxes so their text cannot be clipped.
+  const physicalGridHeight = rows * physicalCellSize +
+    (rows - 1) * physicalCellGap + 2 * physicalPadding;
+  const physicalHeight = physicalMonthHeight + 2 * physicalOuterGap +
+    physicalGridHeight + physicalLegendHeight;
 
   return {
     cellSize: physicalCellSize / zoom,
@@ -51,6 +64,9 @@ export function calculateHomeHeatmapLayout(width: number, zoomValue: number): Ho
     dayGutter: physicalDayGutter / zoom,
     outerGap: physicalOuterGap / zoom,
     padding: physicalPadding / zoom,
+    monthHeight: physicalMonthHeight / zoom,
+    legendHeight: physicalLegendHeight / zoom,
+    legendPadding: physicalLegendPadding / zoom,
     height: physicalHeight / zoom,
   };
 }

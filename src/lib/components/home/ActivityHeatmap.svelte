@@ -55,13 +55,16 @@
   }
 
   let wrapEl: HTMLElement
-  let wrapHeight = $state(118)
+  let wrapHeight = $state(130)
   let cellSize = $state(12)
   let numWeeks = $state(52)
-  let cellGap = $state(1)
-  let dayGutter = $state(20)
-  let outerGap = $state(2)
+  let cellGap = $state(1.5)
+  let dayGutter = $state(26)
+  let outerGap = $state(3)
   let heatmapPadding = $state(1)
+  let monthHeight = $state(14)
+  let legendHeight = $state(16)
+  let legendPadding = $state(2)
   const zoomFactor = $derived(homeZoomCompensation(settingsState.settings.uiZoom ?? 1))
 
   function updateHeatmapLayout() {
@@ -75,6 +78,9 @@
     dayGutter = layout.dayGutter
     outerGap = layout.outerGap
     heatmapPadding = layout.padding
+    monthHeight = layout.monthHeight
+    legendHeight = layout.legendHeight
+    legendPadding = layout.legendPadding
   }
 
   $effect(() => {
@@ -116,7 +122,7 @@
   const DAY_LABELS: (MessageKey | null)[] = ['home.heatmap.daySun', null, 'home.heatmap.dayTue', null, 'home.heatmap.dayThu', null, 'home.heatmap.daySat']
 </script>
 
-<div class="heatmap-wrap" bind:this={wrapEl} style="height:{wrapHeight}px; --cell:{cellSize}px; --cols:{numWeeks}; --cell-gap:{cellGap}px; --day-gutter:{dayGutter}px; --outer-gap:{outerGap}px; --heatmap-padding:{heatmapPadding}px;">
+<div class="heatmap-wrap" bind:this={wrapEl} style="height:{wrapHeight}px; --cell:{cellSize}px; --cols:{numWeeks}; --cell-gap:{cellGap}px; --day-gutter:{dayGutter}px; --outer-gap:{outerGap}px; --heatmap-padding:{heatmapPadding}px; --month-height:{monthHeight}px; --legend-height:{legendHeight}px; --legend-padding:{legendPadding}px;">
   <div class="month-row">
     <div class="day-gutter"></div>
     <div class="month-cells">
@@ -170,41 +176,92 @@
 
 <style>
   .heatmap-wrap {
-    display: flex; flex-direction: column; justify-content: center;
-    gap: var(--outer-gap); width: 100%; flex: 0 0 auto;
-    min-width: 0; min-height: 0; overflow: hidden; box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: var(--outer-gap);
+    width: 100%;
+    flex: 0 0 auto;
+    min-width: 0;
+    min-height: 0;
+    overflow: visible;
+    box-sizing: border-box;
   }
 
-  .month-row { display: flex; gap: var(--outer-gap); flex-shrink: 0; }
+  .month-row {
+    display: flex;
+    align-items: center;
+    gap: var(--outer-gap);
+    height: var(--month-height);
+    flex-shrink: 0;
+  }
   .day-gutter { width: var(--day-gutter); flex-shrink: 0; }
   .month-cells {
-    display: grid; grid-template-columns: repeat(var(--cols), var(--cell));
-    gap: var(--cell-gap); overflow: visible; min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(var(--cols), minmax(0, var(--cell)));
+    gap: var(--cell-gap);
+    align-items: center;
+    height: 100%;
+    overflow: visible;
+    min-width: 0;
   }
   .month-label {
-    font-family: var(--font-ui); font-size: 9px; color: var(--text-faint);
-    letter-spacing: 0; padding-left: var(--heatmap-padding); white-space: nowrap; overflow: hidden; min-width: 0;
+    height: var(--month-height);
+    line-height: var(--month-height);
+    font-family: var(--font-ui);
+    font-size: 10px;
+    color: var(--text-faint);
+    letter-spacing: 0;
+    padding-left: var(--heatmap-padding);
+    white-space: nowrap;
+    overflow: hidden;
+    min-width: 0;
   }
 
-  .grid-row { display: flex; gap: var(--outer-gap); align-items: flex-start; flex-shrink: 0; }
-  .day-labels { display: flex; flex-direction: column; gap: var(--cell-gap); flex-shrink: 0; width: var(--day-gutter); }
+  .grid-row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--outer-gap);
+    flex-shrink: 0;
+  }
+  .day-labels {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cell-gap);
+    flex-shrink: 0;
+    width: var(--day-gutter);
+  }
   .day-label {
-    font-family: var(--font-ui); font-size: 8px; color: var(--text-faint);
-    letter-spacing: var(--tracking-wide); height: var(--cell); line-height: var(--cell); text-align: right;
+    height: var(--cell);
+    line-height: var(--cell);
+    font-family: var(--font-ui);
+    font-size: 9px;
+    color: var(--text-faint);
+    letter-spacing: 0;
+    text-align: right;
   }
 
   .cell-grid {
-    display: grid; grid-template-columns: repeat(var(--cols), var(--cell));
-    gap: var(--cell-gap); overflow: visible; padding: var(--heatmap-padding); margin: calc(0px - var(--heatmap-padding));
+    display: grid;
+    grid-template-columns: repeat(var(--cols), minmax(0, var(--cell)));
+    gap: var(--cell-gap);
+    overflow: visible;
+    padding: var(--heatmap-padding);
+    margin: calc(0px - var(--heatmap-padding));
   }
   .week-col { display: flex; flex-direction: column; gap: var(--cell-gap); }
 
   .cell {
-    width: var(--cell); height: var(--cell); border-radius: 2px;
-    border: none; padding: 0; cursor: pointer;
+    width: var(--cell);
+    height: var(--cell);
+    box-sizing: border-box;
+    border-radius: 3px;
+    border: none;
+    padding: 0;
+    cursor: pointer;
     transition: filter var(--t-fast), transform var(--t-fast);
   }
-  .cell:hover:not(.cell-future) { filter: brightness(1.5); transform: scale(1.2); z-index: 1; position: relative; }
+  .cell:hover:not(.cell-future) { filter: brightness(1.5); transform: scale(1.16); z-index: 1; position: relative; }
 
   .intensity-0 { background: var(--bg-subtle);     border: 1px solid var(--border-dim); }
   .intensity-1 { background: var(--accent-muted);  border: 1px solid var(--accent-dim); }
@@ -215,9 +272,34 @@
   .cell-today  { outline: 1.5px solid var(--accent-fg); outline-offset: 1px; }
   .cell-future { opacity: 0.2; cursor: default; pointer-events: none; }
 
-  .legend { display: flex; align-items: center; gap: var(--cell-gap); justify-content: flex-start; flex-shrink: 0; padding-top: var(--heatmap-padding); }
-  .legend-cell { width: calc(10px / var(--home-zoom-compensation, 1)); height: calc(10px / var(--home-zoom-compensation, 1)); border-radius: 2px; flex-shrink: 0; }
-  .legend-label { flex: 0 0 auto; font-family: var(--font-ui); font-size: 10px; color: var(--text-faint); letter-spacing: var(--tracking-wide); }
+  .legend {
+    display: flex;
+    align-items: center;
+    gap: var(--cell-gap);
+    justify-content: flex-start;
+    flex-shrink: 0;
+    height: var(--legend-height);
+    padding-top: var(--legend-padding);
+    box-sizing: border-box;
+    line-height: calc(var(--legend-height) - var(--legend-padding));
+  }
+  .legend-cell {
+    display: block;
+    width: calc(10px / var(--home-zoom-compensation, 1));
+    height: calc(10px / var(--home-zoom-compensation, 1));
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+  .legend-label {
+    flex: 0 0 auto;
+    height: 100%;
+    line-height: inherit;
+    font-family: var(--font-ui);
+    font-size: 10px;
+    color: var(--text-faint);
+    letter-spacing: var(--tracking-wide);
+    white-space: nowrap;
+  }
 
   :global(.moku-heatmap-tip) {
     position: fixed; transform: translate(-50%, -100%);

@@ -225,6 +225,9 @@
           </div>
         {/if}
       </div>
+      {#if totalCount > 0}
+        <span class="chapter-total">{t('series.sources.chapters', { count: totalCount })}</span>
+      {/if}
       <button class="icon-btn" class:active={viewMode === 'grid'} onclick={onViewModeToggle} title={viewMode === 'list' ? t('series.actions.gridView') : t('series.actions.listView')}>
         {#if viewMode === 'list'}<SquaresFour size={14} weight="light" />{:else}<List size={14} weight="light" />{/if}
       </button>
@@ -507,6 +510,14 @@
   }
   .sort-btn:hover { color: var(--text-secondary); background: var(--bg-raised); }
   .sort-wrap { position: relative; }
+  .chapter-total {
+    color: var(--text-faint);
+    font-family: var(--font-ui);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    padding: 0 2px;
+  }
   .sort-menu {
     position: absolute; top: calc(100% + 4px); left: 0; min-width: 160px;
     background: var(--bg-raised); border: 1px solid var(--border-base);
