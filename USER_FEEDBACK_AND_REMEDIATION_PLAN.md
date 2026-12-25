@@ -1,7 +1,7 @@
 # Moku Test #18 — plano ativo de correção de desempenho e regressões
 
-**Atualizado:** 22/12/2026  
-**Status:** O Moku agora compartilha chamadas simultâneas idênticas do inventário de capítulos por mídia e parâmetros, no commit `d22636be0c6ed8b44f5500da9187976a34b393ad`. A Action `51197684434` concluiu **success integral** (Svelte/TypeScript, i18n, testes unitários e build estático). O diagnóstico de seek/seleção (Section 47) segue disponível e a validação manual Windows permanece pendente. A PR #1 do Tsunagu continua aberta como draft, base `main`, sem merge; sua última Action de PR `51195357646` concluiu **success** em backend e sandbox. Sem Setup/instalador ou alteração de dados Suwayomi.
+**Atualizado:** 25/12/2026  
+**Status:** O plano do Test #18 continua ativo; os P0 de Biblioteca, startup/Ready, busca/Popular, fontes/capas e seek/Chapter Picker seguem aguardando validação integrada no Windows. No Tsunagu, o scanner local foi ajustado para reutilizar a listagem do diretório ao localizar capas (head `a082aff5f20eb3470ad78ecc5281a4fca1387d79`); Actions push `51732287540` e PR `51732294367` estavam **in_progress** no último registro. A instrumentação de fases e a eliminação de UPDATEs redundantes anteriores continuam com CI verde. A PR #1 do Tsunagu permanece aberta como draft, base `main`, sem merge. Sem Setup/instalador, migration ou alteração de dados Suwayomi.
 **Última build de teste documentada:** Moku Test 0.16.0, Moku `b948c977f148bce04a0f2dc08c7d0ddd7d712595`, Tsunagu `4b38a4907a0f15e7301f18a18dd349b326761e9a`.
 
 > O histórico do plano anterior, incluindo feedbacks, implementações, commits e validações dos testes anteriores, foi preservado integralmente em [USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md](USER_FEEDBACK_AND_REMEDIATION_ARCHIVE_2026-12-20.md). Este arquivo contém somente o problema ativo do teste #18. O estado geral, as regras permanentes e o baseline completo estão no [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
@@ -1940,3 +1940,24 @@ Quando o CI do SHA final ficar verde, combinar uma única rodada no Moku Test co
 - Tsunagu #1267 (51679791132, push) e #1268 (51679795716, PR) no SHA `11618fbaef1b1049866c07756cecf515117936b8`: **success integral** em backend build/vet/test, cross-compile e sandbox/Gradle.
 - Sem Setup; sem alterações em bancos, perfis, backup ou dados do Suwayomi. PR #1 aberta/draft, sem merge.
 - Próximo passo após CI: uma rodada integrada no Moku Test com boot frio, Library e RescanLocalMedia; comparar os tempos por fase e contenção SQLite antes de qualquer alteração no agendamento do scanner.
+
+## 67. Varredura local — reuso da listagem ao localizar capas (25/12/2026)
+
+### Custo observado no caminho de código
+
+- O Tsunagu fazia até cinco `os.Stat` sequenciais em `findCover` para cada título e depois lia o mesmo diretório com `os.ReadDir` para enumerar capítulos. A busca repetida acontecia também quando a pasta não tinha capa.
+- Esta correção trata somente esse I/O redundante. Não altera o agendamento da revarredura, os stamps, o inventário, a ordenação ou a persistência de capítulos.
+
+### Correção e regressão coberta
+
+- Commit Tsunagu `f1314f66`: `ingestKind` agora lê o diretório uma vez e reutiliza as entradas para escolher a capa e para listar capítulos. `findCoverFromEntries` conserva a ordem JPG → JPEG → PNG → WebP → AVIF e verifica o caminho com `os.Stat` apenas para candidatos presentes.
+- Em caso de erro na leitura, permanece o fallback `findCover`; entradas parciais não são descartadas. A alteração não tenta inferir capas nem muda o comportamento de links simbólicos.
+- O teste `TestScanSkipsUnchangedMediaWritesAndPersistsCoverChanges` passou a conferir a prioridade de `cover.jpg` sobre `cover.png`, depois a remoção do JPG e a seleção do PNG. A alteração de capa ainda deve gerar um único UPDATE enquanto o stamp dos capítulos permanece inalterado.
+- Commits cumulativos: `f1314f66`, `e54e6a16`, `63b9a3b9` e `a082aff5` (correção da variável de teste).
+
+### CI, limites e próxima etapa
+
+- Head Tsunagu `a082aff5f20eb3470ad78ecc5281a4fca1387d79`; Actions push `51732287540` e PR `51732294367` estavam **in_progress** no fechamento desta atualização. Não tratar as execuções dos heads intermediários como validação final.
+- A otimização reduz chamadas de metadados de filesystem no caminho sem capa, mas ainda não foi medida em milissegundos e não tem benchmark antes/depois. A validação integrada de Windows continua pendente.
+- Não houve Setup, mudança de schema/migration, leitura ou alteração de banco/perfil real, backup ou dados originais do Suwayomi.
+- Próximo passo: concluir Actions do head final e depois comparar scanner frio/quente no perfil Moku Test isolado junto de Biblioteca e RescanLocalMedia, usando Backend Log e Performance JSON da mesma sessão. Continuam pendentes, em uma única rodada agregada, seek/Chapter Picker, startup/Ready, busca/Popular, FlareSolverr/capas e backup round-trip.
