@@ -92,3 +92,22 @@ Este resumo preserva decisões, estado técnico, commits, CI, riscos e próximos
 ### Estado
 
 A correção de Gradle superou a etapa em que falhava antes, mas ainda aguardamos o resultado final do instalador. O backend test/vet passou, mas o cross-compile precisa concluir. Não iniciar baseline manual até o Setup Moku Test passar pelas verificações finais de integridade.
+
+## Próximo marco — pasta de downloads sob demanda (25/12/2026)
+
+### Implementação commitada
+
+- Moku `72616b4a46036a4def17232c354f3eb0b718ce3a`: remove `downloadFolderPath` da query paginada da biblioteca e do OrphanedDownloads; mantém o campo na consulta de detalhe. A ação Abrir pasta busca o caminho só no clique.
+- Tsunagu `04c14b1db4ded4c476e48aab93134d7f088eac0b`: novo GET autenticado `/api/library/download-folder-path/{mediaID}`; SELECT read-only, sem histórico de visualização ou sincronização de capítulos.
+- Regra de pasta compartilhada entre REST e o resolver GraphQL existente; testes para manga, CBZ, novel, anime, sem download e HTTP inválido.
+
+### CI atualizado
+
+- Moku Desktop Validation #820 (`51751070534`): passou.
+- Moku Windows Installer #32 (`51751070475`): em andamento no último snapshot. Não usar o artefato antigo.
+- Moku Windows Installer #31 (`51748820870`): terminou success e gerou artefato, mas usa head anterior à mudança de pasta sob demanda.
+- Tsunagu CI #1288 (`51751015825`): sandbox success; backend build/vet/test ainda em execução no último snapshot.
+
+### Observação de compatibilidade
+
+O novo endpoint precisa existir no Tsunagu conectado. Em servidores antigos, o clique falha com o aviso de localização; **não fazer fallback automático para `media(id)`**, porque essa consulta marca a obra como vista e inicia o fluxo de capítulos. O campo de detalhe continua no GraphQL para clientes compatíveis; a listagem agora é leve.

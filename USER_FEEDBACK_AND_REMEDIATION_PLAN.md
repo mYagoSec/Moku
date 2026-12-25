@@ -2007,3 +2007,11 @@ O usuário aprovou uma etapa de limpeza antes de adicionar mais funcionalidades.
 - Tsunagu CI #1284: sandbox tests e backend build/vet/test passaram; cross-compile ainda estava rodando.
 - Scanner: paths ZIP/CBZ e DOCX são encapsulados; preservar `ZipPagePath` e `DocxBookPath` sem filtragem SQL ingênua.
 - Lazy path: `media(id)` causa EnsureChapters/EnsureHydrated/TouchMediaViewed; requer uma operação de lookup dedicada e neutra antes de remover `downloadFolderPath` da listagem.
+
+## 9. Caminho da pasta de downloads sob demanda — 25/12/2026
+
+- Moku `72616b4a`: retirou `downloadFolderPath` da consulta paginada Library/OrphanedDownloads; detalhe preserva o campo. A ação Abrir pasta chama o caminho sob demanda.
+- Tsunagu `04c14b1d`: novo GET autenticado `/api/library/download-folder-path/{mediaID}`, sem efeitos colaterais de view/chapter. Regra de cálculo compartilhada com GraphQL; testes para manga, CBZ, novel, anime, sem download e inputs inválidos.
+- Moku Desktop Validation #820 passou; Moku Windows Installer #32 está pendente; Tsunagu CI #1288 sandbox passou e backend ainda estava em execução no registro inicial.
+- Não usar fallback para `media(id)` em Tsunagu antigo: a query marca visualização e agenda atualização de capítulos.
+- Medir a redução de trabalho no Windows depois da build atualizada, sem estimar ganho por teste sintético.

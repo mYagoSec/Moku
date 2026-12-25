@@ -3558,3 +3558,27 @@ Após CI integralmente verde, a próxima sessão agregada no Moku Test deve incl
 
 - Finalizar os dois Actions antes de declarar o marco completo.
 - Baseline fria/quente no Windows vem antes de afirmar ganho de desempenho. A próxima otimização de biblioteca exige query lazy dedicada e testes de que abrir pasta não atualiza histórico/chapters; a otimização do prune exige equivalência para caminhos comuns, ZIP/CBZ, DOCX, caminho fora da raiz, raiz ausente e Windows case/separator handling.
+
+## 110. Caminho da pasta de downloads sob demanda (25/12/2026)
+
+### Implementação
+
+- Moku `72616b4a46036a4def17232c354f3eb0b718ce3a`: removeu `downloadFolderPath` de `LIST_ITEM_FIELDS`, usado nas consultas paginadas de Library e OrphanedDownloads. O campo permanece em `queryLibraryEntry` para telas de detalhe.
+- A ação `openMangaFolder` busca o caminho somente quando o usuário escolhe abrir a pasta e não tem um caminho já disponível no objeto. Erros de API preservam o toast de localização; resposta sem caminho mantém as mensagens de pasta inexistente/downloads ausentes.
+- Tsunagu `04c14b1db4ded4c476e48aab93134d7f088eac0b`: adicionou GET autenticado `/api/library/download-folder-path/{mediaID}`. A rota chama `AnyDownloadedPathByMediaIDs` em leitura simples, não inicia `EnsureHydrated`, não agenda `EnsureChapters` e não chama `TouchMediaViewed`.
+- A função compartilhada `localsource.DownloadFolderFromPath` mantém uma só regra de diretório para o novo handler REST e para o resolver GraphQL já existente; cobre manga comum/CBZ, novels e anime. O endpoint retorna JSON com `folderPath: null` se não houver caminho.
+- Testes adicionados para as quatro formas de caminho, incluindo CBZ, para a rota REST com e sem download e para entradas HTTP inválidas.
+- O endpoint está sob `/api` e continua protegido pelo middleware de autenticação global. Não abrir permissão pública nem retornar caminho de outro mediaId.
+
+### Validação observada
+
+- Moku Desktop Validation #820 (`51751070534`): success, incluindo Svelte/TypeScript, i18n, unit tests e build de produção.
+- Moku Windows Installer #32 (`51751070475`): em execução; build deve empacotar o Tsunagu atual depois de resolver o SHA da branch. Não liberar até Setup x64, manifest e upload final passarem.
+- Moku Windows Installer #31 (`51748820870`) concluiu success e publicou um artefato de 124,745,297 bytes, mas seu head é anterior à busca lazy (`db1192e...`). É uma confirmação do pipeline, não o instalador desta mudança.
+- Tsunagu CI #1288 (`51751015825`): sandbox concluiu success; backend `build / vet / test` estava em execução no snapshot. Não declarar a CI completa até backend tests e cross-compile passarem.
+
+### Decisão de desempenho
+
+- A listagem continua trazendo `downloadCount`, mas deixa de buscar o caminho de pasta de todos os títulos. A consulta do caminho ocorre apenas sob ação explícita de abrir pasta.
+- O caminho não é colocado em cache global no cliente; evita servir path obsoleto depois que downloads são movidos/removidos. Os detalhes ainda podem devolver o campo no seu carregamento normal.
+- Medir no Windows depois do Setup: comparar query Library antes/depois e observar `DownloadFolderPath` só em ações de clique. Não alegar redução de tempo perceptível até obter medidas equivalentes.
