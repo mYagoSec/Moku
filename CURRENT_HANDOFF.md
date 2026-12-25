@@ -11,8 +11,8 @@ Não estamos recomeçando. Estamos entrando numa fase de consolidação: elimina
 
 | Repositório | Branch | Código funcional incluído no Setup atual |
 |---|---|---|
-| [mYagoSec/Moku](https://github.com/mYagoSec/Moku) | `work/windows-desktop` | `72616b4a46036a4def17232c354f3eb0b718ce3a` |
-| [mYagoSec/Tsunagu](https://github.com/mYagoSec/Tsunagu) | `work/windows-desktop` | `04c14b1db4ded4c476e48aab93134d7f088eac0b` |
+| [mYagoSec/Moku](https://github.com/mYagoSec/Moku) | `work/windows-desktop` | `f2b41912f47acd9e371dd4776b9ac47252bd0bd0` |
+| [mYagoSec/Tsunagu](https://github.com/mYagoSec/Tsunagu) | `work/windows-desktop` | `06ba84901d3f42dbd79746e7759b8861eeb85400` |
 
 **Regras:** não tocar em `main`, upstreams ou nos dados originais do Suwayomi. Tsunagu PR #1 continua aberta como draft e não pode ser mesclada. Moku Test é separado da instalação normal; builds Windows são Setup x64 isolados, sem Portable ZIP, tags ou releases.
 
@@ -298,3 +298,59 @@ Solicitar o screenshot da Home/ActivityHeatmap, o arquivo completo Session Perfo
 - O instalador #35 (`51767431977`) está em andamento para `f2b4191). Seu manifesto ainda precisa confirmar o SHA exato de Tsunagu e o sucesso da compilação; não compartilhar nem instalar antes dessa conferência.
 - Tsunagu push CI #1299 (`51764703017`) e PR CI #1300 (`51764707739`) para `acfe33c7098671b92c1636573c8f0d717454268b`: **success** nos jobs sandbox, backend e cross-compile. PR #1 continua open + draft, base `main`, sem merge.
 - Nenhuma mudança foi feita em `main`, upstream, Search ou nos dados originais do Suwayomi.
+
+
+## 16. Consolidação, build #35 e gates antes do upscale/tradução — 25/12/2026
+
+### Build integrada mais recente
+
+- Moku Windows Test Installer #35 — run `51767431977`: **success**. Moku Desktop Validation #833 (`51767431878`) e #834 (`51767672532`): **success**.
+- Artefato Actions ID `17841297710`, nome `Moku-Test-Windows-x64-f2b41912f47acd9e371dd4776b9ac47252bd0bd0`, tamanho 124.745.440 bytes, expira em 08/01/2027.
+- Conteúdo do ZIP inspecionado após download: exatamente `Moku-Test_0.16.0_x64-setup.exe`, o sidecar `.sha256` e `BUILD-MANIFEST.txt`; nenhum ZIP aninhado ou outra entrada. Manifesto: Moku `f2b41912f47acd9e371dd4776b9ac47252bd0bd0`, Tsunagu `06ba84901d3f42dbd79746e7759b8861eeb85400`, `MOKU_TEST_BUILD: 1`, hooks `installer-hooks-test.nsh` sem ações globais. SHA-256 do Setup conferido contra o sidecar: `b8778bd72754099826e75c72f31fdc56bfc67ec8953088039042ff37e3b6b790`.
+- Tsunagu CI #1302 (`51765401848`) no commit `06ba849` e #1303 (`51767684248`) no head documental `052854e`: **success**. O primeiro contém a correção de backend `acfe33c` e está no histórico do commit compilado.
+- Tsunagu PR #1 permanece open + draft, base `main`, sem merge. Sync V2 e migration composta de produção continuam bloqueados.
+
+### Estado dos itens encontrados pela auditoria Claude
+
+**Implementado no código e incluído no histórico da build:**
+- Busca lazy de `downloadFolderPath`: a listagem não carrega caminhos de todas as obras; endpoint REST separado consulta só ao clicar, sem EnsureChapters/TouchMediaViewed.
+- Lookup de compatibilidade SQLite `ResolveUniqueExtensionByPackageName`: query read-only limitada a dois matches, sem abrir transação `immediate` para leitura; mantém detecção de ambiguidade e teste com writer concorrente.
+- Busca automática/preload em lote das extensões foi retirada do caminho de boot; o sandbox carrega sob demanda. A CI valida a implementação, mas o impacto no boot ainda precisa de medição Windows.
+- Instrumentação da revarredura local e do prune foi adicionada (tempos/contagens agregados), sem mudar a semântica de preservação.
+- Correção da invalidação global de URLs/blob cache do leitor: a navegação normal deixa de limpar recursos válidos de outros capítulos, mantendo os limites LRU e a invalidação por capítulo.
+- ActivityHeatmap recebe células maiores, rótulos completos de mês (Dez/Jan/Fev etc.) e span por semanas; o rótulo de estatística é `Chapters`.
+- Mudar de pasta na Biblioteca retorna ao topo; diálogo de escolha de pasta em Source fecha pelo backdrop.
+- `LatestChapterByMediaIDs` usa lookup pela fonte ativa e índice da migration 0043; testes de semântica/plano passaram no backend/sandbox CI.
+- Discord Rich Presence passa a expor rejeições, tentar fallback de imagem, proteger a presença de leitura contra corrida no handshake e atualizar ao ligar a opção com leitor aberto.
+
+**Ainda exige validação manual ou correção:**
+- Seek e Chapter Picker seguem P0 aberto: o exame estático não reproduziu o salto; precisa matriz integrada Windows (Single/Double, Long Strip, RTL/LTR, clique/arraste, limites e mudança de capítulo durante o gesto).
+- Biblioteca fria/quente: a sessão #32 chegou a 176,85 s em Library; os DataLoaders `LibraryChapterMetricsByMedia` foram os grandes suspeitos (~165–175 s), e `LatestChapterByMedia` teve lotes perto de 61,5 s. O segundo caminho recebeu otimização; `LibraryChapterMetricsByMedia` continua sem reescrita validada. Repetir com perfil real e log completo antes de alterar.
+- Busca/Popular: preservar o comportamento atual, que recebeu elogio. A sessão #32 mostrou picos/falhas intermitentes, mas não prova uma causa única nem justifica reescrita especulativa.
+- Startup, sync de repositórios, prune/scanner local, CPU/disco e FlareSolverr ainda exigem comparação fria/quente e teste real da primeira resolução Cloudflare. Não trocar o padrão always-ready sem testar a fonte protegida.
+- Home heatmap: meses foram corrigidos e células aumentadas no código; conferir no painel em escala normal se tamanho, alinhamento e preenchimento ficaram visualmente bons.
+- Discord: teste no Windows ainda precisa confirmar estado Reading + título + capítulo + capa + timer, troca de capítulo, retorno a Browsing e reconexão com Discord fechado/aberto.
+- Capas da ficha: reusar imediatamente a imagem já conhecida/cacheada da Biblioteca/Search; preview ampliado somente leitura; propagar troca de capa à Home/Recent Activity. Ainda pendente.
+- Biblioteca/Search: Search deve preservar resultados e scroll ao abrir/voltar de ficha; mudar pasta da Biblioteca deve resetar ao topo (já implementado). Soft scrolling/virtualização longa ainda requer teste e possível ajuste.
+- Extension Library: o snapshot de contagens já inicia no mount, mas a UI fica com zeros enquanto o snapshot assíncrono chega (até 42 s no JSON #32). Corrigir estado de carregamento/consulta leve/cache sem duplicar requests nem bloquear a tela.
+- Confirmar visualmente e por teste as mudanças pequenas de Chapters e backdrop do diálogo Source.
+
+### Próximo gate manual recomendado — uma única rodada no Moku Test #35
+
+1. Instalar/abrir somente Moku Test, mantendo Moku normal e dados do Suwayomi intactos; não apagar perfil nem reinstalar do zero.
+2. Boot frio e quente: primeira Biblioteca, tempo até primeiro conteúdo útil, carga completa, capas e contador de extensão. Observar CPU, RAM e disco, incluindo repouso.
+3. Navegar Library → Search/Popular → ficha → voltar: validar capa imediata, estado/scroll da Search, pasta resetando ao topo e abertura progressiva da ficha.
+4. Testar seek/Chapter Picker no conjunto Single/Double/Long Strip, RTL/LTR e clique/arraste, incluindo os alvos históricos 20/33, 28 e 34/46; conferir capítulo/página realmente aberto.
+5. Testar Discord Rich Presence com capítulo aberto, mudança de capítulo, fechar leitor, toggle da configuração e reconexão do Discord.
+6. Testar uma fonte Cloudflare na primeira resolução; testar extensão fria e um ciclo de instalar/atualizar/remover somente se isso couber naturalmente na sessão.
+7. Exportar Session Performance Measurements JSON e Backend Log integral (Copy All) da mesma sessão; anexar screenshot da Home se o heatmap ainda parecer desproporcional.
+
+### Critérios para abrir upscale, tradução e Prepare Chapters
+
+- Não precisamos esperar que cada ajuste visual futuro esteja perfeito, mas antes da implementação integrada devemos fechar o P0 do leitor/seek, verificar que a Biblioteca fria/quente não tem mais um gargalo impeditivo, preservar Search/migração e comprovar que trabalho em background não degrada leitura/scroll.
+- Fazer primeiro uma prova de conceito de upscale de uma página/capítulo curto com o Upscayl instalado via CLI, modelo Anime detectado e Vulkan verificado; medir qualidade, tempo, VRAM/RAM, CPU e I/O no hardware atual. Não embutir modelos grandes nem automatizar GUI.
+- Antes de escalar, corrigir/entender a perda de nitidez reportada ao mudar zoom. Implementar comparação original/derivado, cache por hash + engine/modelo/versão/parâmetros e modo Tamanho visual original sem substituir o original.
+- `Prepare Chapters` é o guarda-chuva de Downloads/Preparação: download original, upscale, tradução ou cadeia combinada, com estados por capítulo/etapa, pause/cancel/retry, concorrência conservadora, retomada e limites de CPU/GPU/RAM/disco. Começar manual por intervalos pequenos; prefetch automático é posterior.
+- Tradução integrada vem depois do upscale: detectar/segmentar texto, OCR, tradução contextual/glossário, inpainting e lettering PT-BR na resolução final. Processar offline/background; nunca no caminho crítico de virar página; preservar sempre original e derivados separadamente.
+- Identidade composta de extensões/backup V3/Sync V2 é uma trilha arquitetural separada. A PR #1 do Tsunagu continua draft; não fazer migration de produção nem ativar Sync V2 antes da matriz sintética e do round-trip estarem fechados. Isso não precisa impedir a prova de conceito local de upscale, mas impede prometer coexistência de pacotes duplicados/sync robusto.
+
