@@ -8,6 +8,7 @@ import { AuthRequiredError } from '#lib/graphql/client.ts'
 import { loadPersistedToken, loadTokenFor, resetUnauthorized, setAuthToken } from '#lib/state/auth.svelte.ts'
 import { t } from '#lib/i18n/index.svelte.ts'
 import { scheduleIdleTask } from '#lib/core/idleMaintenance.ts'
+import { libraryState } from '#lib/state/library.svelte.ts'
 
 
 const MAX_ATTEMPTS = 40
@@ -195,7 +196,7 @@ function handleProbeSuccess(gen: number) {
 		}, {
 			idleMs: 20_000,
 			maxWaitMs: 180_000,
-			shouldDefer: () => location.pathname.startsWith('/media') || location.pathname.startsWith('/library'),
+			shouldDefer: () => location.pathname !== '/' || libraryState.loading,
 		})
 	}
 	// Repository index refresh is deferred until the Extensions screen is opened.
