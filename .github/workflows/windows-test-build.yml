@@ -119,7 +119,27 @@ jobs:
               }
 
               $changedFiles = @($comparison.files)
-              $nonDocumentation = @($changedFiles | Where-Object { $_.filename -notmatch '(?i)\.md        with:
+              $nonDocumentation = @($changedFiles | Where-Object {
+                -not $_.filename.EndsWith(".md", [System.StringComparison]::OrdinalIgnoreCase)
+              })
+              if ($comparison.total_commits -eq 0 -or ($changedFiles.Count -gt 0 -and $nonDocumentation.Count -eq 0)) {
+                "run_id=$($latestSuccessfulPush.id)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+                "event=push-docs-only-ancestor" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+                "tested_sha=$($latestSuccessfulPush.head_sha)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+                Write-Host "Tsunagu code is covered by successful push CI run $($latestSuccessfulPush.id); only Markdown files changed afterward."
+                exit 0
+              }
+            }
+
+            Write-Host "No successful CI covers the pinned Tsunagu code yet; waiting for a matching run."
+            Start-Sleep -Seconds 45
+          }
+
+          throw "Timed out waiting for successful Tsunagu CI coverage of pinned revision $env:TSUNAGU_SHA."
+
+      - name: Checkout the exact Tsunagu fork revision
+        uses: actions/checkout@v4
+        with:
           repository: mYagoSec/Tsunagu
           ref: ${{ steps.tsunagu.outputs.sha }}
           path: tsunagu-src
