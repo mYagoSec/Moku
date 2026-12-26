@@ -178,3 +178,18 @@ test("deduplicates exact normalized titles across different highlight feeds", ()
   assert.deepEqual(result.map((entry) => entry.manga.id), ["library-id"]);
   assert.equal(result[0].kind, "pinned");
 });
+
+test("uses a stable feed priority independent of checkbox selection order", () => {
+  const libraryTitle = { ...manga("library-id"), title: "The Work" };
+  const popularDuplicate = { ...manga("popular-id"), title: "the work!" };
+  const result = buildHomeHighlightItems({
+    settings: normalizeHomeHighlightsSettings({
+      enabledSources: ["popularNow", "lastRead"],
+    }),
+    libraryItems: [libraryTitle],
+    sessions: [session("library-id", 900)],
+    popularItems: [popularDuplicate],
+  });
+  assert.deepEqual(result.map((entry) => entry.manga.id), ["library-id"]);
+  assert.equal(result[0].kind, "continue");
+});
