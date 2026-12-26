@@ -162,3 +162,19 @@ test("does not display a pinned title after it leaves the library", () => {
   });
   assert.deepEqual(result, []);
 });
+
+test("deduplicates exact normalized titles across different highlight feeds", () => {
+  const pinned = { ...manga("library-id"), title: "The Same Work" };
+  const duplicatePopular = { ...manga("popular-id"), title: "  the same   work! " };
+  const result = buildHomeHighlightItems({
+    settings: normalizeHomeHighlightsSettings({
+      enabledSources: ["popularNow"],
+      pinnedMediaIds: ["library-id"],
+    }),
+    libraryItems: [pinned],
+    sessions: [],
+    popularItems: [duplicatePopular],
+  });
+  assert.deepEqual(result.map((entry) => entry.manga.id), ["library-id"]);
+  assert.equal(result[0].kind, "pinned");
+});

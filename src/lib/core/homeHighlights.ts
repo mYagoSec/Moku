@@ -120,6 +120,10 @@ function sessionToManga(session: ReadSession): Manga {
   };
 }
 
+function normalizedHomeTitleKey(value: string): string {
+  return value.normalize("NFKC").trim().toLocaleLowerCase().replace(/[\\s\\p{P}\\p{S}]+/gu, " ").trim();
+}
+
 function stableHash(value: string, seed: number): number {
   let hash = (0x811c9dc5 ^ (seed >>> 0)) >>> 0;
   for (let index = 0; index < value.length; index++) {
@@ -173,10 +177,14 @@ export function buildHomeHighlightItems(input: {
 
   const result: HomeHighlightItem[] = [];
   const seen = new Set<string>();
+  const seenTitles = new Set<string>();
 
   const add = (candidate: Manga | undefined, kind: HomeHighlightItem["kind"]) => {
     if (!candidate || !candidate.id || seen.has(candidate.id) || result.length >= limit) return;
+    const titleKey = normalizedHomeTitleKey(candidate.title);
+    if (titleKey && seenTitles.has(titleKey)) return;
     seen.add(candidate.id);
+    if (titleKey) seenTitles.add(titleKey);
     result.push({
       manga: candidate,
       kind,
