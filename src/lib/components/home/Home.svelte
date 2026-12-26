@@ -288,7 +288,7 @@
 
   $effect(() => {
     const interval = homeConfig.rotationIntervalSeconds
-    if (interval <= 0 || resolvedSlots.length < 2 || heroPaused) return
+    if (interval <= 0 || resolvedSlots.length < 2 || heroPaused || settingsOpen) return
     const timer = window.setInterval(() => {
       shouldLoadHeroChapters = false
       activeIdx = (activeIdx + 1) % Math.max(1, resolvedSlots.length)

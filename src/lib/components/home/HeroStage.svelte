@@ -102,7 +102,9 @@
   }
 </script>
 
-<div class="hero-stage" role="group" aria-label={t('home.settings.title')} onmouseenter={onmouseenter} onmouseleave={onmouseleave}>
+<div class="hero-stage" role="group" aria-label={t('home.settings.title')}
+  onmouseenter={onmouseenter} onmouseleave={onmouseleave}
+  onfocusin={onmouseenter} onfocusout={onmouseleave}>
   {#key heroBackdropUrl}
     {#if ambienceEnabled && heroBackdropUrl}
       <CoverAmbience src={heroBackdropUrl} mediaId={heroMangaId} variant="home" />
@@ -169,7 +171,7 @@
         </p>
       {/if}
 
-      {#if heroManga?.description}
+      {#if heroDescription}
         <div class="hero-desc md" class:clipped={descClipped} use:externalLinks use:trackClip>{@html renderMarkdown(heroDescription ?? '')}</div>
       {/if}
 
