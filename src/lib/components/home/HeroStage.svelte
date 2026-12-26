@@ -26,6 +26,8 @@
     heroThumb,
     heroTitle,
     heroManga,
+    heroDescription,
+    ambienceEnabled,
     heroEntry,
     heroResume,
     heroMangaId,
@@ -52,6 +54,8 @@
     heroThumb:           string
     heroTitle:           string
     heroManga:           Manga | null | undefined
+    heroDescription: string | null
+    ambienceEnabled: boolean
     heroEntry:           ReadSession | null
     heroResume:          ResumeTarget | null
     heroMangaId:         string | null
@@ -99,10 +103,10 @@
 
 <div class="hero-stage" onmouseenter={onmouseenter} onmouseleave={onmouseleave}>
   {#key heroBackdropUrl}
-    {#if heroBackdropUrl}
+    {#if ambienceEnabled && heroBackdropUrl}
       <div class="hero-backdrop" style="background-image:url({heroBackdropUrl})"></div>
     {:else}
-      <div class="hero-backdrop hero-bd-empty"></div>
+      <div class="hero-backdrop hero-bd-empty" class:hero-ambience-off={!ambienceEnabled}></div>
     {/if}
   {/key}
   <div class="hero-scrim"></div>
@@ -165,7 +169,7 @@
       {/if}
 
       {#if heroManga?.description}
-        <div class="hero-desc md" class:clipped={descClipped} use:externalLinks use:trackClip>{@html renderMarkdown(heroManga.description)}</div>
+        <div class="hero-desc md" class:clipped={descClipped} use:externalLinks use:trackClip>{@html renderMarkdown(heroDescription ?? '')}</div>
       {/if}
 
       <div class="hero-actions">
@@ -292,6 +296,7 @@
     animation: backdropIn 0.5s ease both;
   }
   .hero-bd-empty { background: var(--bg-void); filter: none; }
+  .hero-bd-empty.hero-ambience-off { display: none; }
 
   .hero-scrim {
     position: absolute;
