@@ -671,3 +671,28 @@ Windows Test Installer run `51904469491` terminou `success`, mas seu log prova q
 - Nenhuma alteração a `main`, upstream ou dados Suwayomi; nenhuma alteração no Moku normal/perfil principal. Nenhum merge do PR #1 Tsunagu.
 - `PROJECT_CONTEXT.md` e `CURRENT_HANDOFF.md` dos dois forks permanecem byte a byte idênticos.
 - Não declarar o comportamento visual corrigido antes da confirmação manual.
+
+
+## Continuidade — review importado da build anterior (26/12/2026)
+
+### O que foi conferido
+- Performance JSON gerado às 01:45:57 BRT e backend log foram ligados à cronologia do branch. Os logs não contêm o SHA exato da build testada; não afirmar que era um SHA específico sem manifesto.
+- A revisão aconteceu antes dos commits Moku `1786e6c`, `744cad0`, `e536a85`, `fb6aeea`, `437476b` e Tsunagu `06eabcd`, `2d29aea`, `5bd1b3b`, `bce21f7`. Essas mudanças posteriores fazem parte da base do Setup Moku Test `747e88a` (Tsunagu `e549a5d`), que o usuário ainda não testou.
+- O commit Moku `747e88a` é somente Cover Picker/Home cover propagation e não contém reversão dos fixes de variante, Popular, migração ou backend.
+
+### Próxima linha de trabalho
+1. Não tratar o review como feedback da build `747e88a`; ele pertence a uma build anterior. Não pedir repetição dos problemas na build antiga.
+2. Auditar e preparar correções apenas para pendências ainda abertas no código: diagnóstico por source das falhas Popular/Latest, latência dos loaders de métricas da Biblioteca, scroll no fim da lista e timeout/caching de capas. Preservar as correções de variante exata, Preview, migração e Heatmap já presentes.
+3. Fazer uma rodada de CI após o bloco coerente. Não gerar Setup para pequenas alterações. O Setup `747e88a` já está verificado, mas ainda não tem aceitação manual do usuário.
+4. Quando a rodada integrada for feita, incluir o caso Berserk/MangaBall e variantes PT-BR/EN/ALL, Popular Preview/Shuffle, migração de unavailable sources, Heatmap com zoom, scroll até o fim e imagens Discord/capa numa validação única.
+
+### Sinais quantitativos a preservar como baseline
+- 1.163 requests / 62 falhas; PopularManga 39/323, ResolveMediaEntry 12/100, LatestUpdates 11/91.
+- Library load 3.455 ms; GraphQL Library 1.765–2.249 ms; loaders de métricas 1.407–2.204 ms; frame gap do scroll 323,7 ms.
+- MangaDex PT-BR 4.673 ms; StorageInfo 12.023 ms; dois fetches de capa em `static.mfcdn.cc` expiraram em 15 s.
+- Backend resolve Berserk: media 13188, MangaBall `all`, source ID `1448906013733277368`, `sql: no rows in result set`.
+
+### Proteções
+- Perfil Moku Test isolado apenas; não apagar/resetar/importar dados e não tocar no Moku normal ou Suwayomi original.
+- Sem merge do PR #1 do Tsunagu; sem alterações em main/upstream.
+- `PROJECT_CONTEXT.md` e `CURRENT_HANDOFF.md` dos dois forks devem continuar byte a byte idênticos.
