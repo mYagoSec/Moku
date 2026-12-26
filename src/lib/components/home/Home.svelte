@@ -119,7 +119,7 @@
       : libraryManga
   )
 
-  const resolvedSlots = $derived.by(() => {
+  const resolvedSlots = $derived.by((): HeroSlot[] => {
     const items = buildHomeHighlightItems({
       settings: homeConfig,
       libraryItems: manga,
@@ -160,17 +160,18 @@
   $effect(() => {
     const activeManga = heroManga
     const identity = heroIdentity
-    const cachedDescription = heroDescriptionCache[identity]
+    const hasCachedDescription = Object.prototype.hasOwnProperty.call(heroDescriptionCache, identity)
     const inFlight = heroDescriptionRequest
-    if (!activeManga || activeManga.description?.trim() || cachedDescription || inFlight) return
+    if (!activeManga || activeManga.description?.trim() || hasCachedDescription || inFlight) return
 
     heroDescriptionRequest = identity
     void loadSeriesMetadata(activeManga)
       .then((metadata) => {
-        if (metadata.description?.trim()) heroDescriptionCache[identity] = metadata.description
+        heroDescriptionCache[identity] = metadata.description?.trim() ?? ''
       })
       .catch(() => {
-        // Description is optional metadata; never block or fail the Home hero.
+        // Remember the miss so a source without descriptions is not retried on every rotation.
+        heroDescriptionCache[identity] = ''
       })
       .finally(() => {
         if (heroDescriptionRequest === identity) heroDescriptionRequest = null

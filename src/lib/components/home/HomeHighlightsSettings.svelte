@@ -6,8 +6,8 @@
   import type { Folder } from "#lib/server-adapters/types.ts";
   import type { Source } from "#lib/types/extension.ts";
   import {
+    DEFAULT_HOME_HIGHLIGHTS_SETTINGS,
     HOME_HIGHLIGHT_PIN_LIMIT,
-    HOME_HIGHLIGHT_SOURCES,
     normalizeHomeHighlightsSettings,
     type HomeHighlightSource,
     type HomeHighlightsSettings,
@@ -35,21 +35,24 @@
     onsave: (next: HomeHighlightsSettings) => void;
   } = $props();
 
-  let draft = $state(normalizeHomeHighlightsSettings(config));
+  let draft = $state(normalizeHomeHighlightsSettings(DEFAULT_HOME_HIGHLIGHTS_SETTINGS));
+  $effect(() => {
+    draft = normalizeHomeHighlightsSettings(config);
+  });
   let availableSources = $state<Source[]>([]);
   let sourceLoading = $state(true);
   let sourceError = $state(false);
   let pinQuery = $state("");
   let sourceQuery = $state("");
 
-  const sourceOptions: { id: HomeHighlightSource; label: string }[] = [
+  const sourceOptions = $derived<{ id: HomeHighlightSource; label: string }[]>([
     { id: "lastRead", label: t("home.settings.source.lastRead") },
     { id: "latestAdded", label: t("home.settings.source.latestAdded") },
     { id: "popularNow", label: t("home.settings.source.popularNow") },
     { id: "random", label: t("home.settings.source.random") },
     { id: "mostRead", label: t("home.settings.source.mostRead") },
     { id: "library", label: t("home.settings.source.library") },
-  ];
+  ]);
 
   const pinCandidates = $derived(
     pinQuery.trim()
@@ -58,12 +61,6 @@
           manga.title.toLocaleLowerCase().includes(pinQuery.trim().toLocaleLowerCase())
         ).slice(0, 12)
       : [],
-  );
-
-  const pinnedManga = $derived(
-    draft.pinnedMediaIds
-      .map((id) => libraryManga.find((manga) => manga.id === id))
-      .filter((manga): manga is Manga => !!manga),
   );
 
   const filteredSources = $derived(
@@ -151,7 +148,7 @@
   onclick={(event) => { if (event.target === event.currentTarget) onclose(); }}
   onkeydown={(event) => { if (event.key === "Escape") onclose(); }}
 >
-  <section class="home-settings" role="dialog" aria-modal="true" aria-label={t("home.settings.title")}>
+  <div class="home-settings" role="dialog" aria-modal="true" aria-label={t("home.settings.title")} tabindex="-1">
     <header class="settings-header">
       <div class="settings-heading">
         <span class="settings-icon"><Gear size={16} weight="regular" /></span>
@@ -328,7 +325,7 @@
       <button type="button" class="secondary-button" onclick={onclose}>{t("home.settings.cancel")}</button>
       <button type="button" class="primary-button" onclick={save}>{t("home.settings.save")}</button>
     </footer>
-  </section>
+  </div>
 </div>
 
 <style>
@@ -399,14 +396,14 @@
   .remove-pin { border: 0; background: none; color: var(--text-muted); cursor: pointer; padding: 3px; }
   .remove-pin:hover { color: var(--color-error); }
   .candidate-row { display: flex; justify-content: space-between; width: 100%; border: 0; background: none; color: var(--text-secondary); text-align: left; font-size: var(--text-xs); cursor: pointer; }
-  .candidate-row svg { flex: 0 0 auto; color: var(--accent-fg); }
+  .candidate-row :global(svg) { flex: 0 0 auto; color: var(--accent-fg); }
   .settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
   .settings-footer { display: flex; justify-content: flex-end; gap: 9px; padding: 14px 22px; border-top: 1px solid var(--border-dim); flex-shrink: 0; }
   .settings-footer button { padding: 8px 16px; border-radius: var(--radius-md); font-size: var(--text-xs); cursor: pointer; }
   .secondary-button { border: 1px solid var(--border-base); background: var(--bg-raised); color: var(--text-secondary); }
   .primary-button { border: 1px solid var(--accent-dim); background: var(--accent-muted); color: var(--accent-fg); }
   .primary-button:hover { filter: brightness(1.15); }
-  .spin { animation: spin 1s linear infinite; }
+  :global(.spin) { animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   @media (max-width: 560px) {
     .home-settings-backdrop { padding: 10px; }

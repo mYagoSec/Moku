@@ -101,7 +101,7 @@
   }
 </script>
 
-<div class="hero-stage" onmouseenter={onmouseenter} onmouseleave={onmouseleave}>
+<div class="hero-stage" role="group" aria-label={t('home.settings.title')} onmouseenter={onmouseenter} onmouseleave={onmouseleave}>
   {#key heroBackdropUrl}
     {#if ambienceEnabled && heroBackdropUrl}
       <div class="hero-backdrop" style="background-image:url({heroBackdropUrl})"></div>
