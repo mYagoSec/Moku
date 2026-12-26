@@ -13,6 +13,7 @@
   import ActivityFeed    from '#lib/components/home/ActivityFeed.svelte'
   import ActivityHeatmap from '#lib/components/home/ActivityHeatmap.svelte'
   import ActivityDayDetail from '#lib/components/home/ActivityDayDetail.svelte'
+  import ActivityMonthDetail from '#lib/components/home/ActivityMonthDetail.svelte'
   import StatsGrid       from '#lib/components/home/StatsGrid.svelte'
   import { Clock } from 'phosphor-svelte'
   import type { Manga, Chapter } from '#lib/types/index.ts'
@@ -20,6 +21,10 @@
 
   const TOTAL_SLOTS = 4
   let selectedActivityDate = $state<string | null>(null)
+  let selectedActivityMonth = $state<string | null>(null)
+  const selectedMonthChapterCount = $derived(selectedActivityMonth
+    ? Object.entries(historyState.dailyReadCounts).reduce((sum, [date, count]) => sum + (date.startsWith(selectedActivityMonth + '-') ? count : 0), 0)
+    : 0)
 
   interface HeroSlot {
     kind: 'continue' | 'pinned' | 'empty'
@@ -205,7 +210,11 @@
         <div class="col-divider"></div>
         <div class="activity-panel">
           <span class="panel-label"><Clock size={10} weight="bold" /> {t('home.activity')}</span>
-          <ActivityHeatmap dailyReadCounts={historyState.dailyReadCounts} onselectdate={(date) => selectedActivityDate = date} />
+          <ActivityHeatmap
+            dailyReadCounts={historyState.dailyReadCounts}
+            onselectdate={(date) => { selectedActivityMonth = null; selectedActivityDate = date }}
+            onselectmonth={(month) => { selectedActivityDate = null; selectedActivityMonth = month }}
+          />
         </div>
       </div>
 
@@ -225,6 +234,18 @@
     onclose={() => selectedActivityDate = null}
     onopenchapter={(mangaId, chapterId) => {
       selectedActivityDate = null
+      goto(`/media/${encodeURIComponent(mangaId)}/${encodeURIComponent(chapterId)}`)
+    }}
+  />
+{/if}
+
+{#if selectedActivityMonth}
+  <ActivityMonthDetail
+    month={selectedActivityMonth}
+    chapterCount={selectedMonthChapterCount}
+    onclose={() => selectedActivityMonth = null}
+    onopenchapter={(mangaId, chapterId) => {
+      selectedActivityMonth = null
       goto(`/media/${encodeURIComponent(mangaId)}/${encodeURIComponent(chapterId)}`)
     }}
   />
