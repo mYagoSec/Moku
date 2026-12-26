@@ -55,7 +55,7 @@
   let viewportHeight = $state(800)
   let columns = $state(1)
   let rowHeight = $state(300)
-  let scrollFramePending = false
+  let scrollFrameRequest: number | null = null
   let scrollDiagnosticsTimer: ReturnType<typeof setTimeout> | null = null
   let scrollDiagnosticStartedAt: number | null = null
   let scrollDiagnosticLastFrameAt = 0
@@ -75,6 +75,10 @@
 
   function finishScrollDiagnostics() {
     scrollDiagnosticsTimer = null
+    if (scrollFrameRequest !== null) {
+      cancelAnimationFrame(scrollFrameRequest)
+      scrollFrameRequest = null
+    }
     if (scrollDiagnosticStartedAt !== null && scrollDiagnosticLastFrameAt > 0) {
       recordPerformanceSample(
         'library.scroll.frame_gap',
@@ -89,37 +93,42 @@
     scrollDiagnosticSlowFrames = 0
   }
 
+  // Sample the animation-frame cadence continuously while scrolling. Sampling
+  // only on scroll events confuses pauses between wheel/touch events with blocked frames.
+  function sampleScrollFrame() {
+    scrollFrameRequest = null
+    const now = performanceNow()
+    if (scrollDiagnosticStartedAt === null) scrollDiagnosticStartedAt = now
+    if (scrollDiagnosticLastFrameAt > 0) {
+      const frameGap = Math.max(0, now - scrollDiagnosticLastFrameAt)
+      scrollDiagnosticMaxFrameGapMs = Math.max(scrollDiagnosticMaxFrameGapMs, frameGap)
+      if (frameGap >= 32) scrollDiagnosticSlowFrames++
+    }
+    scrollDiagnosticLastFrameAt = now
+
+    if (contentEl) {
+      const nextScrollTop = contentEl.scrollTop
+      if (shouldUpdateLibraryVirtualWindow(scrollTop, nextScrollTop, rowHeight)) {
+        scrollTop = nextScrollTop
+      }
+    }
+
+    if (scrollDiagnosticsTimer !== null) {
+      scrollFrameRequest = requestAnimationFrame(sampleScrollFrame)
+    }
+  }
+
   function onContentScroll() {
     if (scrollDiagnosticsTimer !== null) clearTimeout(scrollDiagnosticsTimer)
     scrollDiagnosticsTimer = setTimeout(finishScrollDiagnostics, 450)
-
-    if (scrollFramePending) return
-    scrollFramePending = true
-    requestAnimationFrame(() => {
-      scrollFramePending = false
-      const now = performanceNow()
-      if (scrollDiagnosticStartedAt === null) scrollDiagnosticStartedAt = now
-      if (scrollDiagnosticLastFrameAt > 0) {
-        const frameGap = Math.max(0, now - scrollDiagnosticLastFrameAt)
-        scrollDiagnosticMaxFrameGapMs = Math.max(scrollDiagnosticMaxFrameGapMs, frameGap)
-        if (frameGap >= 32) scrollDiagnosticSlowFrames++
-      }
-      scrollDiagnosticLastFrameAt = now
-
-      if (contentEl) {
-        const nextScrollTop = contentEl.scrollTop
-        if (shouldUpdateLibraryVirtualWindow(scrollTop, nextScrollTop, rowHeight)) {
-          scrollTop = nextScrollTop
-        }
-      }
-    })
+    if (scrollFrameRequest === null) {
+      scrollFrameRequest = requestAnimationFrame(sampleScrollFrame)
+    }
   }
 
   onDestroy(() => {
-    if (scrollDiagnosticsTimer !== null) {
-      clearTimeout(scrollDiagnosticsTimer)
-      finishScrollDiagnostics()
-    }
+    if (scrollDiagnosticsTimer !== null) clearTimeout(scrollDiagnosticsTimer)
+    finishScrollDiagnostics()
   })
 
   $effect(() => {
