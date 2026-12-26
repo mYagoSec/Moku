@@ -640,3 +640,34 @@ Windows Test Installer run `51904469491` terminou `success`, mas seu log prova q
 - main/upstream e PR #1 não foram mesclados; dados do Suwayomi, Moku normal e perfil principal permanecem intocados.
 - PROJECT_CONTEXT.md e CURRENT_HANDOFF.md dos dois forks permanecem byte a byte idênticos.
 - O artifact antigo de 51904469491 não é candidato, pois pinou o Tsunagu 624b726 com CI falha.
+
+## Checkpoint final — Cover Picker/Home corrigidos; Setup verificado (26/12/2026)
+
+### Código e CI
+- Moku branch `work/windows-desktop`, commit `747e88adb84e24f9da2bff54b9eddce1b0615205`: `fix: tighten cover search and propagate refreshed covers`.
+- Moku Desktop Validation run `51909088809`: **success** (Svelte/TypeScript, i18n, unit tests e production build).
+- Tsunagu fixado pelo instalador no SHA `e549a5d0d41144aa180496407fcac3c1ae1a3891`; CI run `51907920614`: **success**. O gate do Moku aceitou esse SHA exato.
+- Moku Windows Test Installer run `51909088781`: **success**, todas as etapas concluídas. NSIS confirmou `Target: x64` e gerou versão 0.16.0.
+
+### Artefato conferido
+- GitHub artifact ID: `17896273835` — `Moku-Test-Windows-x64-747e88adb84e24f9da2bff54b9eddce1b0615205`, 124.753.155 bytes, validade até 09/01/2027 06:35:41Z.
+- ZIP baixado e testado: contém exatamente `BUILD-MANIFEST.txt`, `Moku-Test_0.16.0_x64-setup.exe` e `Moku-Test_0.16.0_x64-setup.exe.sha256`; `unzip -t` sem erros.
+- Setup SHA-256: `259413b51340a147e4b2e0271edd397a294203fccf1e42d75a270f7ce21ec1fb` — bate com manifesto e sidecar. ZIP SHA-256: `bccb5f00640679c910492644e175e34ac4edfea52bfa00e905ebe6744d628968`.
+- Manifesto registra Moku SHA `747e88a`, Tsunagu SHA `e549a5d`, CI run `51907920614` e conclusão `success`, branch correta e `MOKU_TEST_BUILD=1`.
+
+### Mudanças a validar em runtime
+- Cover Picker: resultado agora exige ordem dos termos e pequena lacuna; testes novos rejeitam `Blue Lock` → `Lock Blue Academy` e resultados excessivamente distantes.
+- Ao aplicar capa, a ficha usa o `thumbnailUrl` real do backend e atualiza a row da Biblioteca. Hero/backdrop da Home e `Thumbnail` compartilham cache-busting por media ID.
+- `Refetch source` limpa override do backend e preferência local antes de buscar a capa original da source.
+
+### Próxima ação no Windows
+1. Instalar somente no perfil isolado **Moku Test**. Antes, fechar Moku normal e confirmar que `Moku.exe`/`tsunagu.exe` terminaram. Não apagar perfil, não reinstalar do zero e não tocar no Moku normal.
+2. Testar Cover Picker com `Naruto`, `One Piece`, `JoJo` e uma consulta sem relação; confirmar que os resultados são pertinentes e na ordem correta.
+3. Trocar a capa: validar detalhe, Biblioteca, Recent Activity, Hero e backdrop sem reiniciar. Depois acionar `refetch source` e confirmar que o override local/servidor foi removido e a capa da extensão voltou.
+4. Agrupar com a aceitação pendente: PT-BR/EN/ALL; Saúde ALL/EN/PT-BR; Popular/Shuffle; migração de sources indisponíveis; Heatmap; scroll; manutenção ociosa; Discord READY/reconexão e capa customizada; seek/Chapter Picker.
+5. Se algo falhar, coletar screenshot/reprodução e Performance Measurements JSON quando for sintoma de scroll/performance. Não coletar Backend Log sem indicação de problema backend.
+
+### Integridade
+- Nenhuma alteração a `main`, upstream ou dados Suwayomi; nenhuma alteração no Moku normal/perfil principal. Nenhum merge do PR #1 Tsunagu.
+- `PROJECT_CONTEXT.md` e `CURRENT_HANDOFF.md` dos dois forks permanecem byte a byte idênticos.
+- Não declarar o comportamento visual corrigido antes da confirmação manual.
