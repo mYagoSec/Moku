@@ -716,7 +716,14 @@
     {manga}
     anilistCoverUrl={manga.metadata?.coverUrl ?? null}
     sourceCovers={(manga.sources ?? []).filter(s => !s.active && s.coverUrl).map(s => ({ url: s.coverUrl as string, label: s.extensionName }))}
-    onApplied={(url) => { if (manga) manga.thumbnailUrl = url ?? manga.thumbnailUrl; refreshTitle() }}
+    onApplied={(url) => {
+      if (manga) {
+        const thumbnailUrl = url ?? "";
+        manga.thumbnailUrl = thumbnailUrl;
+        libraryState.patchItem(manga.id, () => ({ thumbnailUrl }));
+      }
+      refreshTitle();
+    }}
     onClose={() => coverPickerOpen = false}
   />
 {/if}

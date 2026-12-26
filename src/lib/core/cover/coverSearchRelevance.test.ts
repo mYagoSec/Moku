@@ -12,8 +12,14 @@ test("accepts a title phrase inside subtitles and punctuation variants", () => {
   assert.equal(scoreCoverSearchTitle("JoJo's Bizarre Adventure", "JoJo Bizarre Adventure: Part 4"), 0.98);
 });
 
-test("matches all meaningful query tokens without requiring their original order", () => {
-  assert.equal(scoreCoverSearchTitle("Beginning the End", "The Beginning After the End"), 0.9);
+test("matches meaningful query terms in order with a small subtitle gap", () => {
+  assert.equal(scoreCoverSearchTitle("Beginning the End", "The Beginning After the End"), 0.81);
+  assert.equal(scoreCoverSearchTitle("Dragon Ball Z", "Dragon Ball Super Z"), 0.87);
+});
+
+test("rejects reversed terms and titles with excessive gaps", () => {
+  assert.equal(scoreCoverSearchTitle("Blue Lock", "Lock Blue Academy"), 0);
+  assert.equal(scoreCoverSearchTitle("Beginning End", "Beginning of an Unexpected End"), 0);
 });
 
 test("rejects unrelated results and accidental partial-word matches", () => {

@@ -30,8 +30,28 @@ export function scoreCoverSearchTitle(query: string, title: string): number {
   const queryTokens = normalizedQuery.split(" ");
   const meaningfulTokens = queryTokens.filter(token => !STOP_WORDS.has(token));
   const requiredTokens = meaningfulTokens.length > 0 ? meaningfulTokens : queryTokens;
-  const titleTokens = new Set(normalizedTitle.split(" "));
+  const titleTokens = normalizedTitle.split(" ");
 
-  if (requiredTokens.every(token => titleTokens.has(token))) return 0.9;
-  return 0;
+  // Search terms must appear in the same order. Allow up to two intervening
+  // title words per step (e.g. "Beginning the End" → "The Beginning After the End"),
+  // but never accept a result merely because all words appear in a different order.
+  let cursor = 0;
+  let skippedWords = 0;
+  for (const token of requiredTokens) {
+    let match = -1;
+    for (let i = cursor; i < titleTokens.length; i++) {
+      if (titleTokens[i] === token) {
+        match = i;
+        break;
+      }
+    }
+    if (match < 0) return 0;
+
+    const gap = match - cursor;
+    if (gap > 2) return 0;
+    skippedWords += gap;
+    cursor = match + 1;
+  }
+
+  return Math.max(0.78, 0.9 - skippedWords * 0.03);
 }

@@ -3,6 +3,7 @@
   import { serverImageUrl } from "#lib/core/net/serverFetch.ts";
   import { appState } from "#lib/state/app.svelte.ts";
   import { coverBustToken } from "#lib/core/cover/coverBust.svelte.ts";
+  import { withCoverBust } from "#lib/core/cover/coverBustUrl.ts";
 
 
 
@@ -57,10 +58,7 @@
 
   function withBust(url: string): string {
     const key = coverKey(url);
-    if (key == null) return url;
-    const sep = url.includes('?') ? '&' : '?';
-    const v = coverBustToken(key);
-    return `${url}${sep}id=${key}${v ? `&v=${v}` : ''}`;
+    return key == null ? url : withCoverBust(url, key, coverBustToken(key));
   }
 
   function plainThumbUrl(path: string | null | undefined): string {

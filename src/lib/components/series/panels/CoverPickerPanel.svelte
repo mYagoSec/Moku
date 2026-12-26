@@ -90,18 +90,16 @@
 
     saving = true;
     try {
-      await tsunagu.setMediaCover(manga.id, url);
+      const saved = await tsunagu.setMediaCover(manga.id, url);
+      seriesState.setPref(manga.id, "coverUrl", (reset ? undefined : url) as any);
+      bustCover(manga.id);
+      onApplied?.(saved.thumbnailUrl ?? (url ?? ""));
+      onClose();
     } catch (e: any) {
       addToast({ kind: "error", title: t("series.coverPicker.setFailed"), body: e?.message ?? String(e) });
-      return;
     } finally {
       saving = false;
     }
-
-    seriesState.setPref(manga.id, "coverUrl", (reset ? undefined : url) as any);
-    bustCover(manga.id);
-    onApplied?.(url);
-    onClose();
   }
 
   let refetching = $state(false);
@@ -235,10 +233,16 @@
     if (refetching) return;
     refetching = true;
     try {
-      const res = await tsunagu.refetchMediaCover(manga.id);
+      // Clear both override layers before asking the source for its current cover.
+      const cleared = await tsunagu.setMediaCover(manga.id, null);
+      seriesState.setPref(manga.id, "coverUrl", undefined as any);
+      bustCover(manga.id);
+      onApplied?.(cleared.thumbnailUrl ?? "");
+
+      const refreshed = await tsunagu.refetchMediaCover(manga.id);
       bustCover(manga.id);
       addToast({ kind: "success", title: t("series.coverPicker.refetched") });
-      onApplied?.(res.thumbnailUrl ?? null);
+      onApplied?.(refreshed.thumbnailUrl ?? cleared.thumbnailUrl ?? "");
       onClose();
     } catch (e: any) {
       addToast({ kind: "error", title: t("series.coverPicker.refetchFailed"), body: e?.message ?? String(e) });

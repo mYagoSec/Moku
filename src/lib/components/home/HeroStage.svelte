@@ -5,6 +5,9 @@
   import { timeAgo } from '#lib/core/util.ts'
   import { renderMarkdown, externalLinks } from '#lib/core/markdown.ts'
   import Thumbnail from '#lib/components/shared/manga/Thumbnail.svelte'
+  import { serverImageUrl } from '#lib/core/net/serverFetch.ts'
+  import { coverBustToken } from '#lib/core/cover/coverBust.svelte.ts'
+  import { withCoverBust } from '#lib/core/cover/coverBustUrl.ts'
   import type { Manga } from '#lib/types/index.ts'
   import type { Chapter } from '#lib/types/index.ts'
   import type { ReadSession } from '#lib/types/history.ts'
@@ -64,6 +67,9 @@
   } = $props()
 
   const activeSlot  = $derived(resolvedSlots[activeIdx])
+  const heroBackdropUrl = $derived(heroThumb
+    ? withCoverBust(serverImageUrl(heroThumb), heroMangaId, coverBustToken(heroMangaId))
+    : '')
   const TOTAL_SLOTS = 4
 
   function fmtChapterDate(v: string | number | null | undefined): string {
@@ -85,9 +91,9 @@
 </script>
 
 <div class="hero-stage">
-  {#key heroThumb}
-    {#if heroThumb}
-      <div class="hero-backdrop" style="background-image:url({heroThumb})"></div>
+  {#key heroBackdropUrl}
+    {#if heroBackdropUrl}
+      <div class="hero-backdrop" style="background-image:url({heroBackdropUrl})"></div>
     {:else}
       <div class="hero-backdrop hero-bd-empty"></div>
     {/if}
@@ -101,7 +107,7 @@
     aria-label={heroTitle ? t('home.hero.viewTitle', { title: heroTitle }) : t('home.hero.noneSelected')}
   >
     {#if heroThumb}
-      <Thumbnail src={heroThumb} alt={heroTitle} class="hero-cover" contentType={heroManga?.contentType} />
+      <Thumbnail src={heroThumb} id={heroMangaId ?? undefined} alt={heroTitle} class="hero-cover" contentType={heroManga?.contentType} />
       {#if activeSlot?.kind === 'continue'}
         <div class="cover-resume-hint"><BookOpen size={20} weight="light" /></div>
       {/if}
