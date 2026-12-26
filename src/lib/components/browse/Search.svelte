@@ -294,9 +294,8 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
     filterEnabledSources(allSources, settingsState.settings.disabledPopularSourceIds)
   );
 
-  const restoredPopularSession = urlTab === "keyword" && !urlQuery.trim()
-    ? readPopularResultsSnapshot()
-    : null;
+  // Preserve the Popular session even while a temporary global search is active.
+  const restoredPopularSession = urlTab === "keyword" ? readPopularResultsSnapshot() : null;
   let popular_restoring = restoredPopularSession !== null;
 
   const availableLangs   = $derived(globalSourceLanguages.extensionLanguageOrder.filter((lang) => allSources.some((source) => source.lang === lang)));
@@ -791,7 +790,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
 
   onDestroy(() => {
     sourcesAbort?.abort();
-    if (urlQuery.trim() === "" && popular_sourcePool.length > 0) {
+    if (popular_sourcePool.length > 0) {
       const pages = popular_batchInFlight ? popular_batchStartPages : popular_nextPageBySource;
       const cursor = popular_batchInFlight ? popular_batchStartCursor : popular_sourceCursor;
       savePopularResultsSnapshot({

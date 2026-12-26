@@ -117,7 +117,7 @@ function mapChapter(
 		mangaId,
 		uploadDate: c.uploadedAt,
 		scanlator: c.scanlator ?? null,
-		sourceLanguage: sourceLanguage ?? null,
+		sourceLanguage: sourceLanguage && sourceLanguage !== "unknown" ? sourceLanguage : null,
 	}
 }
 

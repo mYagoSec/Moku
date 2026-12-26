@@ -61,7 +61,7 @@
   }: Props = $props();
 
   const snapshotScope = untrack(() => searchScope);
-  const restoredPopularView = untrack(() => query.trim() ? null : readPopularViewSnapshot());
+  const restoredPopularView = untrack(() => readPopularViewSnapshot());
   const restoredKeywordSearch = untrack(() => readKeywordSearchSnapshot(query, snapshotScope));
   let restoringKeywordSearch = restoredKeywordSearch !== null;
 
@@ -705,16 +705,12 @@
     } else {
       clearKeywordSearchSnapshot(snapshotScope);
     }
-    if (!kw_localQuery.trim() && !query.trim()) {
-      savePopularViewSnapshot({
-        renderCount: pop_renderCount,
-        shuffled: pop_shuffled,
-        shuffledIds: pop_shuffledIds,
-        scrollTop: pop_resultsEl?.scrollTop ?? pop_restoreScrollTop ?? 0,
-      });
-    } else {
-      clearPopularViewSnapshot();
-    }
+    savePopularViewSnapshot({
+      renderCount: pop_renderCount,
+      shuffled: pop_shuffled,
+      shuffledIds: pop_shuffledIds,
+      scrollTop: pop_resultsEl?.scrollTop ?? pop_restoreScrollTop ?? 0,
+    });
     kw_abortCtrl?.abort();
     kw_observer?.disconnect();
     pop_renderObserver?.disconnect();
