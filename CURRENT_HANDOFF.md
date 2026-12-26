@@ -696,3 +696,32 @@ Windows Test Installer run `51904469491` terminou `success`, mas seu log prova q
 - Perfil Moku Test isolado apenas; não apagar/resetar/importar dados e não tocar no Moku normal ou Suwayomi original.
 - Sem merge do PR #1 do Tsunagu; sem alterações em main/upstream.
 - `PROJECT_CONTEXT.md` e `CURRENT_HANDOFF.md` dos dois forks devem continuar byte a byte idênticos.
+
+
+## Checkpoint de continuidade — diagnóstico por source e otimização da Biblioteca (26/12/2026)
+
+### Código no branch
+- Moku HEAD `6d6c7701757bc570ca8f5cf49bf03c44872a86ca`: Popular global interleave com concorrência 4 e teste; scroll frame sampler contínuo; Performance JSON schema v3 com resumo por source e operação.
+- Tsunagu HEAD `e7b7774d1cdb6f6f7faf3a3f4a89f9f32cd4e7ed`: migration 0044 para índice composto de capítulos por media/source/number; teste de migration; benchmark diagnóstico.
+- As correções anteriores de Heatmap, variante do Preview, fontes indisponíveis/migração e recuperação de source variante do Berserk continuam incluídas. Não regredir esses commits.
+
+### Validação automática
+- Moku Desktop Validation run `51916134413`: success no SHA Moku `6d6c770`.
+- Tsunagu CI push run `51915419149` e PR run `51915424039`: success no SHA exato `e7b7774`, incluindo benchmark e cross-compile.
+- Moku Windows Installer run `51916134419`: gate de CI Tsunagu e componentes Go/Rust/frontend/sandbox/runtime passaram. No último checkpoint, Tauri Windows ainda estava compilando; nenhum Setup foi aprovado/entregue neste ponto. Retomar pelo passo Tauri, depois manifesto, upload e inspeção de artefato.
+
+### Baseline e ressalvas
+- Review anterior: 1.163 requests / 62 falhas; PopularManga 39/323, ResolveMediaEntry 12/100, LatestUpdates 11/91; Library 3.455 ms; DataLoader metrics 1,4–2,2 s; frame-gap 323,7 ms (métrica anterior baseada em eventos, não RAF); Berserk/MangaBall falhou com SQL no rows.
+- Benchmark sintético: loader agregado mediana ~56,38 ms/48 mídias e ~116,53 ms/100, vs quatro queries ~1.083,37 ms e ~2.282,12 ms. Fixture de uma source por mídia; não é medida do banco real nem isolamento do índice.
+- Popular espera o source pool completo para intercalar; verificar time-to-first-card. Scroll instrumentation nova não é correção do scroll. O índice é aditivo e precisa ser validado no perfil real, sem atribuir a ele toda a melhoria do benchmark.
+
+### Próximos passos
+1. Fechar/validar o Setup do run `51916134419` e conferir que seu manifesto fixa Moku `6d6c770`, Tsunagu `e7b7774` e CI Tsunagu `51915419149` ou `51915424039` no SHA exato.
+2. Inspecionar ZIP, conteúdo, manifest, sidecar SHA-256 e binário x64 antes de compartilhar.
+3. Executar uma única rodada manual no perfil Moku Test isolado: PT-BR/EN/ALL + Berserk/MangaBall; Popular Preview/ordenação/Shuffle; migração de sources indisponíveis; Heatmap/zoom; scroll até o fim e volta; primeira carga de extensões; Discord e latência de capas.
+4. Exportar Performance JSON v3 e Backend Log após a rodada se os problemas persistirem. O JSON agora identifica Popular/Latest/Search por source; não inclui erros brutos.
+
+### Proteções
+- Não mexer no perfil Moku principal, no Suwayomi original ou em dados de biblioteca; nada de reinstalação destrutiva/import/export.
+- Sem alterações em main/upstream e sem merge de PR #1.
+- PROJECT_CONTEXT.md e CURRENT_HANDOFF.md devem continuar byte a byte idênticos nos dois forks.
