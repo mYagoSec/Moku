@@ -83,6 +83,7 @@
     filter: blur(26px) saturate(1.8) brightness(0.42);
     transform: scale(1.08);
     opacity: 0.82;
+    animation: cover-ambience-in 420ms ease both;
   }
 
   .cover-ambience::after {
@@ -90,6 +91,14 @@
     position: absolute;
     inset: 0;
     pointer-events: none;
+  }
+
+  @keyframes cover-ambience-in {
+    from { opacity: 0; }
+    to { opacity: 0.82; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cover-ambience img { animation: none; }
   }
 
   .cover-ambience.home { inset: -14px; }

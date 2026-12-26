@@ -327,7 +327,7 @@
       onopensettings={() => settingsOpen = true}
       onpin={pinActiveHero}
       onunpin={unpinActiveHero}
-      canpin={!homeConfig.pinnedMediaIds.includes(heroMangaId ?? '') && homeConfig.pinnedMediaIds.length < 5}
+      canpin={!!heroManga?.inLibrary && !homeConfig.pinnedMediaIds.includes(heroMangaId ?? '') && homeConfig.pinnedMediaIds.length < 5}
       onviewall={viewSeries}
       onmouseenter={() => heroPaused = true}
       onmouseleave={() => heroPaused = false}

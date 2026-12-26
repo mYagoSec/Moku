@@ -189,7 +189,7 @@
           <button class="hero-cta-ghost" onclick={onunpin}>
             <XIcon size={10} weight="bold" /> {t('home.hero.unpin')}
           </button>
-        {:else if heroManga}
+        {:else if heroManga?.inLibrary}
           <button class="hero-cta-ghost" onclick={onpin}
             title={canpin ? t('home.hero.pin') : t('home.settings.pinLimitReached')}>
             <PushPin size={10} weight="light" /> {t('home.hero.pin')}
