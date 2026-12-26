@@ -174,6 +174,7 @@ import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/pe
       selectedLanguage,
       settingsState.settings.enabledExtensionLangs ?? ["all", "en", "pt-br"],
       settingsState.settings.extensionLanguageOrder ?? ["pt-br", "en", "all"],
+      installed,
     );
     await seriesState.loadChapters(
       focal.id,

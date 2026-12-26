@@ -301,6 +301,7 @@
           selectedLanguage,
           settingsState.settings.enabledExtensionLangs ?? ["all", "en", "pt-br"],
           settingsState.settings.extensionLanguageOrder ?? ["pt-br", "en", "all"],
+          installed,
         )
       }
 
