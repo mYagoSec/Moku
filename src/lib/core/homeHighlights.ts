@@ -9,7 +9,7 @@ export type HomeHighlightSource =
   | "mostRead"
   | "library";
 
-export type HomeAmbienceMode = "off" | "home" | "home-preview" | "all-title-pages";
+export type HomeAmbienceMode = "off" | "home";
 
 export interface HomeHighlightsSettings {
   itemLimit: number;
@@ -36,12 +36,7 @@ export const HOME_HIGHLIGHT_SOURCES: readonly HomeHighlightSource[] = [
   "library",
 ];
 
-export const HOME_AMBIENCE_MODES: readonly HomeAmbienceMode[] = [
-  "off",
-  "home",
-  "home-preview",
-  "all-title-pages",
-];
+export const HOME_AMBIENCE_MODES: readonly HomeAmbienceMode[] = ["off", "home"];
 
 export const HOME_HIGHLIGHT_PIN_LIMIT = 5;
 export const HOME_HIGHLIGHT_ITEM_LIMIT = 10;
@@ -91,9 +86,8 @@ export function normalizeHomeHighlightsSettings(value: unknown): HomeHighlightsS
     ? requestedInterval
     : DEFAULT_HOME_HIGHLIGHTS_SETTINGS.rotationIntervalSeconds;
 
-  const ambienceMode = HOME_AMBIENCE_MODES.includes(input.ambienceMode as HomeAmbienceMode)
-    ? input.ambienceMode as HomeAmbienceMode
-    : DEFAULT_HOME_HIGHLIGHTS_SETTINGS.ambienceMode;
+  // Older settings included preview/title-page modes. Keep ambience on Home only.
+  const ambienceMode: HomeAmbienceMode = input.ambienceMode === "off" ? "off" : "home";
 
   const folderId = typeof input.libraryFolderId === "string" && input.libraryFolderId.trim()
     ? input.libraryFolderId.trim()

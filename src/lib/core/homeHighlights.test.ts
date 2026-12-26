@@ -49,6 +49,9 @@ test("normalizes Home settings and enforces the ten-item/five-pin limits", () =>
   assert.deepEqual(value.pinnedMediaIds, ["a", "b", "c", "d", "e"]);
   assert.equal(value.rotationIntervalSeconds, 8);
   assert.equal(value.ambienceMode, "home");
+  assert.equal(normalizeHomeHighlightsSettings({ ambienceMode: "off" }).ambienceMode, "off");
+  assert.equal(normalizeHomeHighlightsSettings({ ambienceMode: "home-preview" }).ambienceMode, "home");
+  assert.equal(normalizeHomeHighlightsSettings({ ambienceMode: "all-title-pages" }).ambienceMode, "home");
 });
 
 test("keeps the existing Home default focused on the recent-reading feed", () => {

@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { Gear, X, PushPin, CircleNotch } from "phosphor-svelte";
   import { t } from "#lib/i18n/index.svelte.ts";
+  import ExtensionIcon from "#lib/components/extensions/ExtensionIcon.svelte";
   import type { Manga } from "#lib/types/manga.ts";
   import type { Folder } from "#lib/server-adapters/types.ts";
   import type { Source } from "#lib/types/extension.ts";
@@ -239,7 +240,7 @@
                     checked={draft.popularSourceIds.includes(source.id)}
                     onchange={(event) => togglePopularSource(source.id, event.currentTarget.checked)}
                   />
-                  {#if source.iconUrl}<img src={source.iconUrl} alt="" />{/if}
+                  <ExtensionIcon src={source.iconUrl} alt={source.displayName} size={18} />
                   <span class="source-name">{source.displayName}</span>
                   <span class="source-language">{source.lang}</span>
                 </label>
@@ -314,8 +315,7 @@
           }}>
             <option value="off">{t("home.settings.ambienceOff")}</option>
             <option value="home">{t("home.settings.ambienceHome")}</option>
-            <option value="home-preview">{t("home.settings.ambienceHomePreview")}</option>
-            <option value="all-title-pages">{t("home.settings.ambienceAllTitlePages")}</option>
+ 
           </select>
         </div>
       </section>
@@ -336,7 +336,7 @@
     backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
   }
   .home-settings {
-    width: min(640px, 100%); max-height: min(88vh, 900px);
+    width: min(640px, 100%); height: min(88vh, 900px); max-height: min(88vh, 900px);
     display: flex; flex-direction: column; overflow: hidden;
     background: var(--bg-surface); border: 1px solid var(--border-base);
     border-radius: var(--radius-xl); box-shadow: 0 24px 70px rgba(0,0,0,0.62);
@@ -355,7 +355,7 @@
     background: transparent; cursor: pointer;
   }
   .close-button:hover { background: var(--bg-raised); color: var(--text-primary); }
-  .settings-body { padding: 8px 22px 18px; overflow-y: auto; min-height: 0; }
+  .settings-body { flex: 1 1 auto; padding: 8px 22px 18px; overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
   .settings-section { padding: 16px 0; border-bottom: 1px solid var(--border-dim); }
   .settings-section:last-child { border-bottom: none; }
   .settings-section h3 { margin: 0; font-size: var(--text-sm); color: var(--text-primary); font-weight: var(--weight-medium); }
