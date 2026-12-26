@@ -135,6 +135,8 @@ export interface ReaderSettings {
 	pageGap: boolean
 	optimizeContrast: boolean
 	offsetDoubleSpreads: boolean
+	fitWithinWindow?: boolean
+	normalizePageSize?: boolean
 	barPosition?: 'top' | 'left' | 'right'
 }
 
@@ -177,6 +179,8 @@ export interface Settings {
 	pageGap: boolean
 	optimizeContrast: boolean
 	offsetDoubleSpreads: boolean
+	fitWithinWindow?: boolean
+	normalizePageSize?: boolean
 	preloadPages: number
 	autoMarkRead: boolean
 	autoNextChapter: boolean
@@ -294,6 +298,8 @@ export const DEFAULT_SETTINGS: Settings = {
 	pageGap: true,
 	optimizeContrast: false,
 	offsetDoubleSpreads: false,
+	fitWithinWindow: false,
+	normalizePageSize: false,
 	preloadPages: 3,
 	autoMarkRead: true,
 	autoNextChapter: true,

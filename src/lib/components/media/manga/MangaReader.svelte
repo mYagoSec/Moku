@@ -171,6 +171,7 @@
     fit === "height"   && "fit-height",
     fit === "screen"   && "fit-screen",
     fit === "original" && "fit-original",
+    effectiveReaderSettings.fitWithinWindow && "fit-window",
     effectiveReaderSettings.optimizeContrast && "optimize-contrast",
   ].filter(Boolean).join(" "));
 
@@ -525,6 +526,8 @@
       pageGap:             effectiveReaderSettings.pageGap ?? true,
       optimizeContrast:    effectiveReaderSettings.optimizeContrast ?? false,
       offsetDoubleSpreads: effectiveReaderSettings.offsetDoubleSpreads ?? false,
+      fitWithinWindow:     effectiveReaderSettings.fitWithinWindow ?? false,
+      normalizePageSize:   effectiveReaderSettings.normalizePageSize ?? false,
     };
   }
 
@@ -894,6 +897,7 @@
     onPageMenu={(x, y, page) => { pageMenu = { x, y, page }; }}
     {style} {imgCls} {effectiveWidth} {effectiveHeight} fitMode={fit} {zoom}
     pageGap={effectiveReaderSettings.pageGap ?? true}
+    normalizePageSize={effectiveReaderSettings.normalizePageSize ?? false}
     offsetDoubleSpreads={effectiveReaderSettings.offsetDoubleSpreads ?? false}
     loading={readerState.loading}
     error={readerState.error}

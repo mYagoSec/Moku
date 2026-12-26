@@ -8,6 +8,7 @@
   import { t }                 from "#lib/i18n/index.svelte.ts";
   import { getStripLoadWindow, stripPageLoadPriority } from "#lib/components/media/manga/lib/stripLoadWindow.ts";
   import { resolveWithRetry, PAGE_RETRY_DELAYS } from "#lib/components/media/manga/lib/pageRetry.ts";
+  import { medianPortraitAspect, shouldNormalizePortraitAspect } from "#lib/components/media/manga/lib/pageNormalization.ts";
 
   export interface StripPage {
     chapterId:   string;
@@ -23,11 +24,12 @@
     imgCls:         string;
     effectiveWidth: number | undefined;
     pageGap:        boolean;
+    normalizePageSize: boolean;
     resolveUrl:     (url: string, priority?: number) => Promise<string>;
     barPosition:    "top" | "left" | "right";
   }
 
-  const { containerEl, flatPages, imgCls, effectiveWidth, pageGap, resolveUrl, barPosition }: Props = $props();
+  const { containerEl, flatPages, imgCls, effectiveWidth, pageGap, normalizePageSize, resolveUrl, barPosition }: Props = $props();
 
 
 
@@ -42,6 +44,7 @@
 
   let centerIdx   = $state(0);
   const aspectMap = new Map<number, number>();
+  const normalizedByChapter = new Map<string, number>();
 
   let slotList: HTMLCollectionOf<HTMLElement> | null = null;
   let slotListFor: HTMLElement | null = null;
@@ -98,10 +101,63 @@
     resolveWithRetry(resolveAndDecode, page.url, priority, () => !current())
       .then(src => {
         if (!src) return;
-        if (current()) resolved[idx] = src;
-        else scheduleRevoke(page.url);
+        if (current()) {
+          captureAnchor();
+          resolved[idx] = src;
+          void tick().then(() => restoreAnchor());
+        } else scheduleRevoke(page.url);
       })
       .catch(() => { if (current()) failed[idx] = true; });
+  }
+
+  function applyNormalizedPageSize(idx: number, targetAspect: number) {
+    const slot = slotAt(idx);
+    const img = slot?.querySelector<HTMLImageElement>("img");
+    const aspect = aspectMap.get(idx);
+    if (!slot || !img || aspect == null || !shouldNormalizePortraitAspect(aspect, targetAspect)) return null;
+    const viewport = containerEl?.getBoundingClientRect();
+    const readY = viewport && containerEl ? viewport.top + containerEl.clientHeight * 0.5 : 0;
+    const before = slot.getBoundingClientRect();
+    img.style.setProperty("height", `calc(var(--effective-width, 100vw) / ${targetAspect})`);
+    img.style.setProperty("width", "auto");
+    img.style.setProperty("max-width", "100%");
+    img.style.setProperty("object-fit", "contain");
+    return { slot, beforeHeight: before.height, aboveReadLine: before.bottom <= readY };
+  }
+
+  function restoreNormalizedPageSizes(snapshots: { slot: HTMLElement; beforeHeight: number; aboveReadLine: boolean }[]) {
+    if (!snapshots.length) return;
+    requestAnimationFrame(() => {
+      if (!containerEl?.isConnected) return;
+      let delta = 0;
+      for (const snapshot of snapshots) {
+        if (!snapshot.aboveReadLine || !snapshot.slot.isConnected) continue;
+        delta += snapshot.slot.getBoundingClientRect().height - snapshot.beforeHeight;
+      }
+      if (Math.abs(delta) > 0.5) containerEl.scrollTop += delta;
+    });
+  }
+
+  function maybeNormalizeChapter(chapterId: string, currentIndex: number) {
+    if (!normalizePageSize || !chapterId) return;
+    let target = normalizedByChapter.get(chapterId);
+    if (target == null) {
+      const ratios = flatPages
+        .map((page, index) => ({ page, index }))
+        .filter(({ page }) => page.chapterId === chapterId && page.localIndex < 12)
+        .map(({ index }) => aspectMap.get(index))
+        .filter((aspect): aspect is number => aspect != null);
+      target = medianPortraitAspect(ratios);
+      if (target == null) return;
+      normalizedByChapter.set(chapterId, target);
+      const snapshots = flatPages
+        .map((page, index) => page.chapterId === chapterId ? applyNormalizedPageSize(index, target!) : null)
+        .filter((snapshot): snapshot is NonNullable<typeof snapshot> => snapshot != null);
+      restoreNormalizedPageSizes(snapshots);
+      return;
+    }
+    const snapshot = applyNormalizedPageSize(currentIndex, target);
+    if (snapshot) restoreNormalizedPageSizes([snapshot]);
   }
 
   function onImgError(idx: number) {
@@ -182,6 +238,7 @@
       resolved   = {};
       centerIdx  = 0;
       aspectMap.clear();
+      normalizedByChapter.clear();
     });
   });
 
@@ -204,20 +261,21 @@
   }
 
   let anchorEl: HTMLElement | null = null;
-  let anchorOffset                 = 0;
+  let anchorOffset = 0;
 
   export function captureAnchor() {
     if (!containerEl) return;
     const readY = containerEl.getBoundingClientRect().top + containerEl.clientHeight * 0.5;
-    const imgs  = containerEl.querySelectorAll<HTMLElement>("img[data-local-page]");
-    let best: HTMLElement | null = null;
-    let bestTop = -Infinity;
-    for (const img of imgs) {
-      const top = img.getBoundingClientRect().top;
-      if (top <= readY && top > bestTop) { bestTop = top; best = img; }
+    const slots = containerEl.querySelectorAll<HTMLElement>(".strip-slot");
+    let next: HTMLElement | null = null, nextTop = Infinity;
+    let previous: HTMLElement | null = null, previousTop = -Infinity;
+    for (const slot of slots) {
+      const top = slot.getBoundingClientRect().top;
+      if (top >= readY && top < nextTop) { nextTop = top; next = slot; }
+      if (top < readY && top > previousTop) { previousTop = top; previous = slot; }
     }
-    anchorEl     = best;
-    anchorOffset = best ? readY - best.getBoundingClientRect().top : 0;
+    anchorEl = next ?? previous;
+    anchorOffset = anchorEl ? anchorEl.getBoundingClientRect().top - readY : 0;
   }
 
   export function restoreAnchor() {
@@ -225,8 +283,8 @@
     requestAnimationFrame(() => {
       if (!anchorEl || !containerEl) return;
       const readY = containerEl.getBoundingClientRect().top + containerEl.clientHeight * 0.5;
-      const delta = (readY - anchorEl.getBoundingClientRect().top) - anchorOffset;
-      containerEl.scrollTop -= delta;
+      const delta = anchorEl.getBoundingClientRect().top - readY - anchorOffset;
+      containerEl.scrollTop += delta;
       anchorEl = null;
     });
   }
@@ -448,6 +506,7 @@
             const aspect = img.naturalWidth / img.naturalHeight;
             slot.style.setProperty("--aspect", String(aspect));
             aspectMap.set(gi, aspect);
+            maybeNormalizeChapter(flatPages[gi]?.chapterId ?? "", gi);
           }
         }}
         onerror={() => onImgError(gi)}

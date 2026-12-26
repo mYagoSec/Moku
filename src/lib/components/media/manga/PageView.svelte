@@ -49,6 +49,7 @@
     fitMode:          FitMode;
     zoom:             number;
     pageGap:          boolean;
+    normalizePageSize: boolean;
     offsetDoubleSpreads: boolean;
     loading:          boolean;
     error:            string | null;
@@ -105,7 +106,7 @@
   const {
     style, imgCls, effectiveWidth, effectiveHeight, fitMode, zoom, pageGap, offsetDoubleSpreads, loading, error, pageReady,
     pageGroups, currentGroup, turning, turnDir, transition, rtl,
-    tapToToggleBar, pinchZoomEnabled, useBlob, barPosition,
+    tapToToggleBar, pinchZoomEnabled, useBlob, barPosition, normalizePageSize,
     onGetZoom, onSetZoom, resolveUrl, onTap, onWheel, onToggleUi, onSwipe, bindContainer,
     onPageChange, onChapterChange, onCenterIdxChange, onMarkRead, onAppend, onCrossBoundary, onRetry, onPageMenu,
   }: Props = $props();
@@ -937,6 +938,7 @@
       {imgCls}
       {effectiveWidth}
       {pageGap}
+      {normalizePageSize}
       {resolveUrl}
       {barPosition}
     />
@@ -973,7 +975,7 @@
 
 <style>
   .viewer { flex: 1; overflow-y: auto; overflow-x: auto; display: flex; flex-direction: column; align-items: safe center; justify-content: safe center; -webkit-overflow-scrolling: touch; position: relative; touch-action: pan-x pan-y; zoom: calc(1 / var(--ui-zoom, 1)); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-  .viewer.strip { justify-content: flex-start; padding: var(--sp-4) 0; }
+  .viewer.strip { justify-content: flex-start; padding: var(--sp-4) 0; overflow-anchor: none; }
   .viewer.paged.zoomed { overflow: hidden; }
   .viewer:focus { outline: none; }
   .viewer.inspect-active { cursor: grab; }
@@ -1026,6 +1028,12 @@
   :global(.fit-screen)   { max-width: var(--effective-width, 100%); max-height: calc(var(--visual-vh, 100vh) - 80px); object-fit: contain; height: auto; }
   :global(.fit-original) { max-width: 100%; width: auto; height: auto; }
   .viewer.zoomed :global(.fit-original) { max-width: none; }
+  :global(.fit-window) {
+    width: auto; height: auto; max-width: min(100%, var(--effective-width, 100%));
+    max-height: calc(var(--visual-vh, 100vh) - 80px); object-fit: contain;
+  }
+  .viewer.strip :global(.fit-window) { width: auto; max-width: min(100%, var(--effective-width, 100%)); }
+  .viewer.zoomed :global(.fit-original.fit-window) { max-width: min(100%, var(--effective-width, 100%)); }
   :global(.strip-gap)    { margin-bottom: 8px; }
 
   .center-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }

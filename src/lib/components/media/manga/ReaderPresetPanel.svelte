@@ -57,6 +57,8 @@
       pageGap:             s.pageGap,
       readerZoomMinFit:    s.readerZoomMinFit,
       optimizeContrast:    s.optimizeContrast,
+      fitWithinWindow:     s.fitWithinWindow ?? false,
+      normalizePageSize:   s.normalizePageSize ?? false,
     };
     return override ? { ...base, ...override } : base;
   });
@@ -307,6 +309,24 @@
 
   <div class="msp-group">
     <p class="msp-label">{t("reader.settings.image")}</p>
+    <div class="msp-row">
+      <span>{t("reader.settings.fitWithinWindow")}</span>
+      <button class="msp-toggle" class:on={effectiveSettings.fitWithinWindow ?? false}
+        role="switch" aria-checked={effectiveSettings.fitWithinWindow ?? false} aria-label={t("reader.settings.fitWithinWindow")}
+        onclick={() => onApplySettings({ fitWithinWindow: !(effectiveSettings.fitWithinWindow ?? false) })}
+      ><span class="msp-toggle-knob"></span></button>
+    </div>
+    <p class="msp-hint">{t("reader.settings.fitWithinWindowDesc")}</p>
+    {#if style === "longstrip"}
+      <div class="msp-row">
+        <span>{t("reader.settings.normalizePageSize")}</span>
+        <button class="msp-toggle" class:on={effectiveSettings.normalizePageSize ?? false}
+          role="switch" aria-checked={effectiveSettings.normalizePageSize ?? false} aria-label={t("reader.settings.normalizePageSize")}
+          onclick={() => onApplySettings({ normalizePageSize: !(effectiveSettings.normalizePageSize ?? false) })}
+        ><span class="msp-toggle-knob"></span></button>
+      </div>
+      <p class="msp-hint">{t("reader.settings.normalizePageSizeDesc")}</p>
+    {/if}
     <div class="msp-row">
       <span>{t("reader.settings.optimizeContrast")}</span>
       <button class="msp-toggle" class:on={effectiveSettings.optimizeContrast}
