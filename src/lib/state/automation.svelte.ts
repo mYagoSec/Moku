@@ -1,4 +1,5 @@
 import { tsunagu } from "#lib/server-adapters/tsunagu/index.ts";
+import { scheduleIdleTask } from "#lib/core/idleMaintenance.ts"
 import { settingsState, updateSettings } from "#lib/state/settings.svelte.ts";
 import type { MangaPrefs } from "#lib/types/settings.ts";
 import { libraryState, loadLibrary } from "#lib/state/library.svelte.ts";
@@ -157,6 +158,7 @@ function clearLegacyRules(): void {
 }
 
 let appOpenUpdateDone = false;
+let appOpenUpdateScheduled = false;
 
 async function runAppOpenUpdate(): Promise<void> {
   if (appOpenUpdateDone) return;
@@ -191,10 +193,20 @@ export async function onServerConnected(): Promise<void> {
   } catch (e) {
     console.error("automation: load/migrate failed", e);
   }
-  try {
-    await runAppOpenUpdate();
-  } catch (e) {
-    console.error("automation: app-open library update failed", e);
+  if (!appOpenUpdateScheduled && !appOpenUpdateDone) {
+    appOpenUpdateScheduled = true
+    scheduleIdleTask(async () => {
+      appOpenUpdateScheduled = false
+      try {
+        await runAppOpenUpdate()
+      } catch (e) {
+        console.error("automation: app-open library update failed", e)
+      }
+    }, {
+      idleMs: 20_000,
+      maxWaitMs: 180_000,
+      shouldDefer: () => location.pathname.startsWith("/media") || location.pathname.startsWith("/library"),
+    })
   }
 }
 
