@@ -508,7 +508,7 @@
     }
 
     const finishPage = startPerformanceSpan(page === 1 ? "browse.source.first_page" : "browse.source.next_page");
-    const finishSourceRequest = startPerformanceSpan(`browse.source.request:${src.displayName}`);
+    const finishSourceRequest = startPerformanceSpan(`browse.source.${type.toLowerCase()}:${src.displayName}`);
     const finishFirstResult = page === 1 ? startPerformanceSpan("browse.source.first_result") : null;
     let requestStatus: PerformanceSampleStatus = "success";
     const ctrl = new AbortController();
