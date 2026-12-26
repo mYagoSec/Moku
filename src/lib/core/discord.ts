@@ -72,12 +72,12 @@ export async function destroyRpc(): Promise<void> {
   await platformService.clearDiscordPresence()
 }
 
-export async function setReading(manga: Manga, chapter: Chapter): Promise<void> {
+export async function setReading(manga: Manga, chapter: Chapter, preferredCover?: string | null): Promise<void> {
   if (!platformService.isSupported('discord-rpc')) return
   if (!settingsState.settings.discordRpc) return
   const epoch = supersede()
 
-  const cover = resolveDiscordCover(manga)
+  const cover = resolveDiscordCover(manga, preferredCover)
   if (epoch !== presenceEpoch) return
 
   await applyAmbient(buildReadingPresence(manga, chapter, cover))
