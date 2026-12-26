@@ -4163,3 +4163,23 @@ Head funcional: f73f4cc10c21861b73e01326cc4ba5b68245b81e, branch work/windows-de
 - Aguardar a conclusão do cross-compile no run `51906556967` e confirmar que o gate no run `51907059112` registra esse CI com sucesso e prossegue para compilar/validar o pacote.
 - Só depois de o instalador terminar, conferir artefato, conteúdo, manifesto e hashes; ainda não solicitar teste manual ao usuário.
 - A aceitação manual dos fluxos de variantes PT-BR/EN/ALL, Saúde, Popular/Shuffle, Biblioteca de Extensões/migração, Heatmap, scroll, manutenção ociosa e Discord continua pendente conforme as seções anteriores.
+
+## 26. CI do Tsunagu validada; empacotamento integrado em andamento — 26/12/2026
+
+- Tsunagu PR CI run 51906556967 terminou success para o SHA exato 96680eea8d94426f49a211d4f31e83cbbbf402c2. Os jobs sandbox (gradle test) e backend (go build, go vet, go test e cross-compile) concluíram success.
+- Moku Windows Test Installer run 51907059112, no commit Moku 70c9cd62e607236a01718a2e8f338167d9c593ed, passou no gate de CI do Tsunagu e fez checkout do SHA validado. Go, Rust, pnpm, Node, instalação frontend, compilação do backend Go Windows, Java 21 e Gradle concluíram success.
+- No último polling, a etapa Build sandbox JAR from the same Tsunagu revision estava in_progress. Runtime Java reduzido, validação dos componentes, build Tauri/NSIS, manifesto e upload permanecem pendentes. Ainda não há artifact.
+- Moku Desktop Validation run 51907240017 no HEAD documental b498991a2ddf1b1ce2d90a9cc43d7c80804e445f terminou success.
+- HEADs consultados: Moku b498991a2ddf1b1ce2d90a9cc43d7c80804e445f; Tsunagu fb8c490d6f887f8dd03c6c3ec1778e9a57006dca. Os commits Tsunagu depois do SHA pinado 96680ee são atualizações documentais; o build usa o SHA 96680ee que já passou CI.
+- Comparação com main: Moku ahead 1108 / behind 0; Tsunagu ahead 1051 / behind 0. PR #1 Tsunagu segue open + draft, sem merge.
+- Os dois PROJECT_CONTEXT.md permanecem byte a byte idênticos (blob 102a47cb8926ea22b855905069c77ef9bc2df90f); os dois CURRENT_HANDOFF.md também (blob 6ec969f2597889bbcb97e3979b8231bb8e11a02d).
+
+### Próxima tarefa exata
+- Continuar acompanhando run 51907059112 a partir da etapa Build sandbox JAR from the same Tsunagu revision.
+- Confirmar runtime Java, validação de componentes, build Tauri/NSIS e upload. Após o upload, inspecionar ZIP, Setup, BUILD-MANIFEST.txt, SHA-256 e comprovar que o manifesto registra Tsunagu SHA 96680ee e CI run 51906556967 com success.
+- Não entregar Setup como build candidata nem solicitar teste manual antes da inspeção do artefato.
+- Depois do artefato verificado, agrupar os testes manuais pendentes: PT-BR/EN/ALL, Saúde, Popular/Shuffle, fontes indisponíveis e migração, Heatmap, scroll, manutenção ociosa e Discord.
+
+### Proteções
+- Nenhuma alteração em main, upstream, dados originais do Suwayomi, Moku normal ou perfil principal.
+- O artefato antigo do run 51904469491 continua não sendo candidato: ele pinou Tsunagu 624b726, cujo CI falhou no fixture de migração.
