@@ -12,7 +12,7 @@
   import { toBrowseManga } from "#lib/components/browse/lib/searchFilter.ts";
   import { countKeywordResults, orderKeywordResultGroups, orderKeywordSources, rankSearchResultsByTitle } from "#lib/components/browse/lib/keywordRanking.ts";
   import { recordSearchHistory } from "#lib/core/searchHistory.ts";
-  import { readPopularViewSnapshot, savePopularViewSnapshot, clearPopularViewSnapshot, canRestorePopularScrollTop } from "#lib/components/browse/lib/searchTabSessions.ts";
+  import { readPopularViewSnapshot, savePopularViewSnapshot, canRestorePopularScrollTop } from "#lib/components/browse/lib/searchTabSessions.ts";
   import {
     readKeywordSearchSnapshot,
     saveKeywordSearchSnapshot,
