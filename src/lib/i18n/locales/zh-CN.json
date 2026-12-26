@@ -39,6 +39,7 @@
       "sourceNoResults": "此来源没有搜索结果。",
       "placeholder": "跨源搜索…",
       "popular": "当前热门",
+      "shuffle": "随机排序",
       "resultsFor_one": "“{{query}}”的 {{count}} 条结果",
       "resultsFor_other": "与“{{count}}”匹配的 {{query}} 个结果",
       "searchingSources_one": "正在搜索 {{count}} 个源",

@@ -41,7 +41,7 @@ export interface ExtensionHealthSummary {
 const HEALTH_LANGUAGES = new Set(["all", "en", "pt-br"]);
 
 export function isHealthCheckLanguage(raw: string | null | undefined): boolean {
-  return HEALTH_LANGUAGES.has(canonicalLang(raw));
+  return !!raw?.trim() && HEALTH_LANGUAGES.has(canonicalLang(raw));
 }
 
 /** Health checks are limited to installed manga/novel sources in the supported languages. */

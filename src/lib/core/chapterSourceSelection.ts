@@ -49,6 +49,7 @@ export function buildChapterSourceRequests(
   const enabled = new Set(enabledLanguages.map(canonicalLang));
   const requests = new Map<string, ChapterSourceRequest>();
   for (const row of rows) {
+    if (!row.extensionLang?.trim()) continue;
     const rowLanguage = canonicalLang(row.extensionLang);
     if (!enabled.has(rowLanguage) || !["all", "en", "pt-br"].includes(rowLanguage)) continue;
     const isSelectedDefault = !selectedExtensionId.includes("@")

@@ -32,6 +32,7 @@ test("health eligibility includes only ALL, English and Brazilian Portuguese ins
   assert.equal(isHealthCheckLanguage("pt-BR"), true);
   assert.equal(isHealthCheckLanguage("ALL"), true);
   assert.equal(isHealthCheckLanguage("fr"), false);
+  assert.equal(isHealthCheckLanguage(""), false);
 });
 
 test("summarizes enabled, disabled, unchecked, healthy and failed sources separately", () => {
