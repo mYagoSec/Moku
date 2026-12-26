@@ -66,7 +66,8 @@
   let mediaId = $state<string | null>(null)
   let manga   = $state<Manga | null>(null)
 
-  const isLocal      = $derived(manga != null && !manga.extensionId)
+  // Detached/removed extension titles are still remote content and must remain migratable.
+  const isLocal      = $derived(manga != null && !manga.extensionId && !manga.extensionRemovedAt)
   const inLibrary    = $derived(manga ? isInLibrary(manga) : false)
   const mangaFolders = $derived(mediaId ? foldersOf(mediaId) : [])
 

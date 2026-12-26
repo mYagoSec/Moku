@@ -283,7 +283,7 @@
         if (index >= sources.length) return;
         const source = sources[index];
         try {
-          const response = await tsunagu.search(source.packageName ?? source.id, searchQuery, 1, undefined, ctrl.signal);
+          const response = await tsunagu.search(source.id, searchQuery, 1, undefined, ctrl.signal);
           if (ctrl.signal.aborted || run !== searchRun) return;
           results = [...results, ...toSearchHits(source, response.results)];
         } catch (cause: any) {
@@ -376,7 +376,7 @@
     searching = true;
     searchingSourceCount = 1;
     try {
-      const response = await tsunagu.search(source.packageName ?? source.id, searchQuery, 1, undefined, ctrl.signal);
+      const response = await tsunagu.search(source.id, searchQuery, 1, undefined, ctrl.signal);
       if (ctrl.signal.aborted || run !== searchRun) return;
       const nextHits = toSearchHits(source, response.results);
       results = [...results.filter((hit) => hit.extension.id !== source.id), ...nextHits];
