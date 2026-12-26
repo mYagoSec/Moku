@@ -4073,3 +4073,10 @@ Head funcional: f73f4cc10c21861b73e01326cc4ba5b68245b81e, branch work/windows-de
 4. Abrir Saúde das Extensões: conferir que somente ALL, EN e PT-BR aparecem e entram na contagem; testar check manual e scan total.
 5. Registrar obras e ordem do Popular; navegar para busca global/Biblioteca e voltar, confirmando que nada mudou. Pressionar Shuffle deve mudar a ordem sem trocar para páginas adicionais; reiniciar o Moku deve gerar nova amostra.
 6. Comunicar título + nome da source caso uma variante esperada não esteja associada à obra no modo ALL, para investigar a ligação dos registros em vez de inferir idiomas.
+
+
+## 22. Complemento de aceitação — controles de saúde nas variantes — 26/12/2026
+
+- Moku commit `d2e846bd42854d171185a6fac8da9739a489ef5b` complementa a filtragem da Saúde: além do painel/resumo/scan, os cartões principais e as linhas de variantes ocultam badges, estados e botões para qualquer idioma fora de ALL/EN/PT-BR. A regra usa o mesmo helper central `isHealthCheckLanguage`, evitando divergência entre UI e scan.
+- Moku Desktop Validation run `51892373103`, head `d2e846bd42854d171185a6fac8da9739a489ef5b`: **success**.
+- Windows Test Installer run `51892373076`, head `d2e846bd42854d171185a6fac8da9739a489ef5b`: ainda em execução; usar esse run para a próxima distribuição, não o Setup anterior do head `59bd04db`.

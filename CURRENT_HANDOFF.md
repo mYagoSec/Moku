@@ -514,3 +514,10 @@ ALL não procura automaticamente equivalentes não associados ao registro da obr
 
 ### Rodada de teste depois do instalador
 Instalar somente no Moku Test isolado. Testar PT-BR exato, EN exato, ALL com variantes anexadas, idiomas do painel Saúde, estabilidade do Popular ao navegar/buscar, botão Shuffle e nova amostra após reiniciar o app. Informar título/source quando a variante não estiver anexada ao registro.
+
+
+## 20. Complemento — saúde também nos cartões — 26/12/2026
+
+- Commit Moku `d2e846bd42854d171185a6fac8da9739a489ef5b`: ExtensionCard aplica `isHealthCheckLanguage` tanto ao estado/badge quanto aos botões de check da source primária e de cada variante. Idiomas não suportados deixam de aparecer como objetos da verificação mesmo dentro do cartão expandido.
+- Desktop Validation `51892373103`: **success**.
+- Windows Test Installer `51892373076`: em andamento para o mesmo head. O instalador de `59bd04db` está verificado, mas não inclui esse último ajuste de UI; não o usar como candidato final.

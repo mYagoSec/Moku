@@ -2322,3 +2322,10 @@ ALL agrega variantes já relacionadas à obra nas linhas MediaSource; não faz b
 - Installer run 51889345612: pendente de build/inspeção; sem novo Setup verificado ainda.
 - Após Setup aprovado: testar abrir source PT-BR/EN, ALL com várias variantes, saúde só com ALL/EN/PT-BR, Popular estável após busca/Biblioteca, Shuffle e reinício.
 - Preservar instalação/perfil normal do Moku; instalar apenas no perfil de Moku Test isolado. Nenhum merge.
+
+
+## 20. Ajuste final da Saúde nas linhas de extensão — 26/12/2026
+
+- O painel e o scan já filtravam ALL/EN/PT-BR, mas os cartões de extensão ainda exibiam badges ou botões de saúde para variantes fora do escopo. Moku commit `d2e846bd42854d171185a6fac8da9739a489ef5b` aplica o helper central também ao ExtensionCard, ocultando esses elementos para idiomas não permitidos.
+- Validation run `51892373103`: **success**. Installer run `51892373076`: em execução, pendente de ZIP/manifesto/SHA.
+- Na rodada manual, expandir ao menos um cartão de extensão multilíngue e confirmar que só ALL, EN e PT-BR exibem estado/botão de saúde.
