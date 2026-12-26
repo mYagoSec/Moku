@@ -33,7 +33,7 @@ export function localDayRange(date: string): { after: string; before: string } {
 }
 
 export function localMonthRange(month: string): { after: string; before: string } {
-  if (!/^\\d{4}-\\d{2}$/.test(month)) throw new Error('Expected a YYYY-MM month')
+  if (!/^\d{4}-\d{2}$/.test(month)) throw new Error('Expected a YYYY-MM month')
   const [year, monthNumber] = month.split('-').map(Number)
   if (monthNumber < 1 || monthNumber > 12) throw new Error('Invalid local calendar month')
   const start = new Date(year, monthNumber - 1, 1)
