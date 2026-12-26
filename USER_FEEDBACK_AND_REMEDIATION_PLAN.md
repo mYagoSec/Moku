@@ -2457,3 +2457,24 @@ Nenhuma alteração de dados do usuário/Suwayomi foi realizada nesta etapa.
 - Validar variantes PT-BR/EN/ALL e caso Berserk/MangaBall, migration de sources indisponíveis e source loader errors de primeira utilização.
 - Separar atraso do Discord artwork de timeout de capa geral/CDN; baseline tinha duas chamadas de 15 s ao host static.mfcdn.cc.
 - Nenhum destes itens está manualmente aprovado. O próximo Setup Moku Test deve ser verificado por manifesto e SHA antes da entrega, e testado apenas no perfil isolado.
+
+
+
+## 29. Conclusão do bloco e entrega Moku Test 0.16.0 — 26/12/2026
+
+### Estado do pacote
+- Moku SHA `6d6c7701757bc570ca8f5cf49bf03c44872a86ca`; Tsunagu SHA `e7b7774d1cdb6f6f7faf3a3f4a89f9f32cd4e7ed`.
+- Moku validation `51916134413`, installer `51916134419`, Tsunagu push `51915419149` e PR `51915424039`: todos success.
+- Artifact `17899828137`, expira `2027-01-09T07:45:27Z`. ZIP SHA `c8679eca27fcf3345e42c049a20e3cb21f4ad5f73a36e7dc5570a44d449a5ff2`. Setup x64 SHA `731e98dd6f4068d5a6167ec7b48889d05510e142a9804c18af41ab8a51b0439f`; manifesto, sidecar e binário extraído conferem. MOKU_TEST_BUILD=1.
+
+### Resumo das mudanças do bloco
+- Popular: global source interleave com worker pool 4, regressão de source streak entre batches.
+- Biblioteca: scroll diagnostics RAF contínuo (instrumentação); Tsunagu migration 0044 cria índice composto ativo de capítulos media/source/number, com teste de migration.
+- Diagnostics: Performance JSON v3 agrega Popular/Latest/Search por source display name sanitizado, com contadores e tempos, sem URLs, IDs ou mensagens brutas.
+- Mantidas correções posteriores ao review: variant Preview/chapters, recuperação source exata, unavailable source/migration, Heatmap e Shuffle.
+
+### Limitações e aceitação
+- Benchmark synthetic confirma loader agregado vs quatro queries antigas, mas não isola ganho específico do índice 0044 nem reproduz múltiplas sources por media.
+- RAF sampler corrige medição, não o stutter real. Popular global corrige streaks entre grupos, mas requer medir o atraso do primeiro cartão.
+- CI/Setup/integridade concluídos; teste manual no Windows ainda não realizado pelo usuário. Próxima rodada deve usar exclusivamente perfil isolado Moku Test e validar PT-BR/EN/ALL + Berserk, Popular Preview/Shuffle/performance, source migration, Heatmap, scroll, extensões lazy load, Discord/artwork.
+- Não tocar Moku normal, dados Suwayomi ou perfil principal. Não fazer reset, import/export nem apagar dados. Sem merge de PR #1 ou alterações em main/upstream.
