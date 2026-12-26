@@ -2374,3 +2374,13 @@ Nenhuma alteração de dados do usuário/Suwayomi foi realizada nesta etapa.
 - A CI PR do Tsunagu `51906556967` já tinha sandbox e backend build/vet/test em success, mas cross-compile estava em execução na última consulta. O push CI `51905760001` para o commit funcional `bce21f7` terminou success; o head atual `96680ee` adiciona apenas dois arquivos Markdown, mas o gate foi mantido estrito ao SHA exato.
 - Próxima ação: confirmar a CI exata de `96680ee`, o avanço do gate e o fim do instalador; inspecionar ZIP/Setup/manifesto/SHA antes de solicitar teste manual.
 - A aceitação manual dos fluxos de variantes, Saúde, Popular, migração de fontes indisponíveis, Heatmap, scroll, manutenção ociosa e Discord continua pendente. Não pedir build adicional até fechar este candidato integrado.
+
+## 24. CI de integração validada; Setup ainda em construção — 26/12/2026
+
+- Tsunagu CI PR run 51906556967: success no SHA 96680eea8d94426f49a211d4f31e83cbbbf402c2, incluindo testes sandbox, build/vet/test backend e cross-compile.
+- Moku Windows Test Installer run 51907059112 passou pelo gate de CI e fixou esse SHA. Go, Rust, Node, pnpm, deps frontend, build do backend Windows e ferramentas Java/Gradle concluíram success.
+- Último polling: sandbox JAR ainda in_progress. Runtime, validação staged, Tauri/NSIS, manifesto e upload pendentes. Não há artefato para distribuir.
+- Desktop Validation do Moku run 51907240017: success no HEAD documental atual.
+- Próxima tarefa: terminar run 51907059112, inspecionar ZIP/Setup/manifesto/SHA e somente então preparar teste manual integrado no perfil Moku Test.
+- A aceitação manual de variantes PT-BR/EN/ALL, Saúde, Popular/Shuffle, migração de sources indisponíveis, Heatmap, scroll, manutenção ociosa e Discord permanece pendente.
+- Nenhuma alteração em main/upstream ou dados originais do Suwayomi.
