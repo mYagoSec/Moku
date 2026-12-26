@@ -779,8 +779,8 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
     if (tab !== "keyword" && sources.length === 0) return;
     untrack(() => {
       if (tab === "keyword" && query) {
-        // Keyword requests take priority; discard the in-flight Popular batch.
-        resetPopularState();
+        // Keep the current Popular result set and source order intact while the
+        // user temporarily searches. Returning to an empty query must restore it.
       } else if (tab === "keyword") {
         popularStart(popular);
       } else if (tab === "tag") {

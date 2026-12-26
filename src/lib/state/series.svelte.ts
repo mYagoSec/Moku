@@ -604,13 +604,13 @@ export async function loadSeriesMetadata(m: SeriesRef, force = false): Promise<M
       // Resolve the exact source variant first. A library row may point to another
       // language variant and must not override the source the user actually opened.
       let entry: LibraryEntry | null = hasSelectedSource
-        ? await tsunagu.resolveMediaEntry(m.extensionId!, m.sourceEntryId!)
+        ? await tsunagu.resolveMediaEntry(m.extensionId!, m.sourceEntryId!).catch(() => null)
         : await tsunagu.libraryEntry(m.id)
       if ((!entry || entry.id !== m.id) && hasSelectedSource) {
         entry = await tsunagu.libraryEntry(m.id)
       }
       if (!entry && hasSelectedSource && m.inLibrary !== true) {
-        entry = await tsunagu.resolveMediaEntry(m.extensionId!, m.sourceEntryId!)
+        entry = await tsunagu.resolveMediaEntry(m.extensionId!, m.sourceEntryId!).catch(() => null)
       }
       if (!entry || entry.id !== m.id) throw new Error(`Media ${m.id} not found`)
       if (entry.extensionId) adoptLegacyKeys([[ `${entry.extensionId}:${entry.externalId}`, entry.id ]])
