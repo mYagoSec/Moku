@@ -32,6 +32,9 @@ export class TauriAdapter implements PlatformAdapter {
         }),
         listen('discord-rpc://ready', () => {
           console.info('[Moku Discord RPC] Discord handshake ready')
+          // The reader may publish before Discord finishes its IPC handshake.
+          // Reapply the latest presence after READY so it is not lost on startup/reconnect.
+          void this.replayDiscordPresence()
         }),
         listen<string>('discord-rpc://error', event => {
           console.error(`[Moku Discord RPC] Discord rejected an activity: ${event.payload}`)
@@ -61,6 +64,18 @@ export class TauriAdapter implements PlatformAdapter {
       await disconnect()
     } catch (error) {
       console.warn('[Moku Discord RPC] disconnect failed', error)
+    }
+  }
+
+  private async replayDiscordPresence(): Promise<void> {
+    const presence = this.discordPresence
+    if (!presence) return
+    try {
+      await setActivity(presence)
+      console.info('[Moku Discord RPC] latest presence replayed after handshake')
+    } catch (error) {
+      console.error('[Moku Discord RPC] presence replay failed', error)
+      await this.recoverDiscordReadingPresence()
     }
   }
 
