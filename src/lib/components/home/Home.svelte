@@ -2,14 +2,21 @@
   import { onMount, untrack } from 'svelte'
   import { goto } from '$app/navigation'
   import { libraryState, loadLibrary } from '#lib/state/library.svelte.ts'
-  import { homeState, setHeroSlot } from '#lib/state/home.svelte.ts'
+  import { homeState, homeHighlightsSettings, pinHomeHighlight, unpinHomeHighlight, updateHomeHighlights } from '#lib/state/home.svelte.ts'
+  import { settingsState } from '#lib/state/settings.svelte.ts'
+  import { tsunagu } from '#lib/server-adapters/tsunagu/index.ts'
+  import { loadInstalledExtensions } from '#lib/state/installedExtensions.svelte.ts'
+  import { runConcurrent, toBrowseManga, toSource } from '#lib/components/browse/lib/searchFilter.ts'
+  import { filterSourcesByGlobalLanguages, normalizeGlobalSourceLanguageSettings, orderSourcesByGlobalLanguage } from '#lib/components/browse/lib/sourceParticipation.ts'
+  import { buildHomeHighlightItems, dedupeHomePopularItems } from '#lib/core/homeHighlights.ts'
+  import { readHomePopularSnapshot, writeHomePopularSnapshot } from '#lib/core/homePopularCache.ts'
   import { seriesState, seriesHref, scanlatorPrefs } from '#lib/state/series.svelte.ts'
   import { buildChapterList, pickResume, type ResumeTarget } from '#lib/core/chapterList.ts'
   import { historyState } from '#lib/state/history.svelte.ts'
   import { resolveActivityFeedCover } from '#lib/components/home/activityFeedCover.ts'
   import type { ReadSession } from '#lib/types/history.ts'
   import HeroStage       from '#lib/components/home/HeroStage.svelte'
-  import HeroSlotPicker  from '#lib/components/home/HeroSlotPicker.svelte'
+  import HomeHighlightsSettingsPanel from '#lib/components/home/HomeHighlightsSettings.svelte'
   import ActivityFeed    from '#lib/components/home/ActivityFeed.svelte'
   import ActivityHeatmap from '#lib/components/home/ActivityHeatmap.svelte'
   import ActivityDayDetail from '#lib/components/home/ActivityDayDetail.svelte'
@@ -18,15 +25,17 @@
   import type { Manga, Chapter } from '#lib/types/index.ts'
   import { t } from '#lib/i18n/index.svelte.ts'
 
-  const TOTAL_SLOTS = 4
   let selectedActivityDate = $state<string | null>(null)
   let selectedActivityMonth = $state<string | null>(null)
+  let settingsOpen = $state(false)
+  let activeIdx = $state(0)
+  let heroPaused = $state(false)
   const selectedMonthChapterCount = $derived(selectedActivityMonth
     ? Object.entries(historyState.dailyReadCounts).reduce((sum, [date, count]) => sum + (date.startsWith(selectedActivityMonth + '-') ? count : 0), 0)
     : 0)
 
   interface HeroSlot {
-    kind: 'continue' | 'pinned' | 'empty'
+    kind: 'continue' | 'pinned' | 'featured' | 'empty'
     entry?: ReadSession
     manga?: Manga
     slotIndex: number
@@ -35,56 +44,111 @@
   onMount(() => {
     loadLibrary()
     historyState.refreshSoon()
+    homeState.randomSeed = Math.floor(Math.random() * 0x7fffffff)
     const onFocus = () => historyState.refreshSoon()
     window.addEventListener('focus', onFocus)
     return () => window.removeEventListener('focus', onFocus)
   })
 
   const manga = $derived(libraryState.items)
+  const libraryManga = $derived(manga.filter((item) => item.inLibrary))
+  const homeConfig = $derived(homeHighlightsSettings())
+  let homePopularItems = $state<Manga[]>([])
 
-  const continueReading = $derived((() => {
-    const seen = new Set<string>()
-    const out: ReadSession[] = []
-    for (const e of historyState.sessions) {
-      if (seen.has(e.mangaId)) continue
-      seen.add(e.mangaId)
-      out.push(e)
-      if (out.length >= 10) break
+  // Popular is opt-in and source-scoped. Cached results render immediately;
+  // refreshes are background-only and limited to three concurrent sources.
+  $effect(() => {
+    const enabled = homeConfig.enabledSources.includes('popularNow')
+    const sourceIds = [...homeConfig.popularSourceIds]
+    if (!enabled || sourceIds.length === 0) {
+      homePopularItems = []
+      return
     }
-    return out
-  })())
 
-  const resolvedSlots = $derived((() => {
-    const pins  = homeState.heroSlots
-    const slots: HeroSlot[] = []
-    const first = continueReading[0]
-    slots.push(first ? { kind: 'continue', entry: first, slotIndex: 0 } : { kind: 'empty', slotIndex: 0 })
-    let hi = 1
-    for (let i = 1; i < TOTAL_SLOTS; i++) {
-      const pinId = pins[i]
-      if (pinId != null) {
-        const m = manga.find(m => m.id === pinId)
-        if (m) { slots.push({ kind: 'pinned', manga: m, slotIndex: i }); continue }
+    const cached = readHomePopularSnapshot(sourceIds)
+    homePopularItems = cached?.items ?? []
+    if (cached && !cached.stale) return
+
+    const controller = new AbortController()
+    void (async () => {
+      try {
+        const extensions = await loadInstalledExtensions()
+        if (controller.signal.aborted) return
+        const languageSettings = normalizeGlobalSourceLanguageSettings(
+          settingsState.settings.enabledExtensionLangs,
+          settingsState.settings.extensionLanguageOrder,
+        )
+        const selected = new Set(sourceIds)
+        const sources = orderSourcesByGlobalLanguage(
+          filterSourcesByGlobalLanguages(
+            extensions
+              .filter((extension) => extension.contentType !== 'ANIME')
+              .map(toSource)
+              .filter((source) => selected.has(source.id)),
+            languageSettings.enabledExtensionLangs,
+          ),
+          languageSettings.extensionLanguageOrder,
+        )
+        const resultsBySource = new Map<string, Manga[]>()
+        await runConcurrent(sources, async (source) => {
+          if (controller.signal.aborted) return
+          try {
+            const page = await tsunagu.popularManga(source.id, 1, controller.signal)
+            if (controller.signal.aborted) return
+            resultsBySource.set(source.id, page.results.map((result) =>
+              toBrowseManga(result, source.id, undefined, source.contentType)
+            ))
+          } catch {
+            // A failed source does not discard successful responses from other selected sources.
+          }
+        }, controller.signal, 3)
+        if (controller.signal.aborted) return
+        const items = dedupeHomePopularItems(sources.flatMap((source) => resultsBySource.get(source.id) ?? []))
+        writeHomePopularSnapshot(sourceIds, items)
+        homePopularItems = items
+      } catch {
+        // Keep the stale snapshot when the catalog or network is temporarily unavailable.
       }
-      const entry = continueReading[hi++]
-      slots.push(entry ? { kind: 'continue', entry, slotIndex: i } : { kind: 'empty', slotIndex: i })
-    }
-    return slots
-  })())
+    })()
+    return () => controller.abort()
+  })
 
-  let activeIdx = $state(0)
-
-  const activeSlot   = $derived(resolvedSlots[activeIdx])
-  const heroManga    = $derived(
-    activeSlot?.kind === 'pinned'   ? activeSlot.manga :
-    activeSlot?.kind === 'continue' ? manga.find(m => m.id === activeSlot.entry?.mangaId) : null
+  const folderHighlightItems = $derived(
+    homeConfig.libraryFolderId
+      ? libraryState.folderMembership[homeConfig.libraryFolderId] ?? []
+      : libraryManga
   )
-  const heroEntry    = $derived(activeSlot?.kind === 'continue' ? activeSlot.entry ?? null : null)
-  const heroMangaId  = $derived(heroManga?.id ?? heroEntry?.mangaId ?? null)
-  const heroTitle    = $derived(heroManga?.title ?? heroEntry?.mangaTitle ?? '')
+
+  const resolvedSlots = $derived.by(() => {
+    const items = buildHomeHighlightItems({
+      settings: homeConfig,
+      libraryItems: manga,
+      folderItems: folderHighlightItems,
+      sessions: historyState.sessions,
+      popularItems: homePopularItems,
+      randomSeed: homeState.randomSeed,
+    })
+    if (items.length === 0) return [{ kind: 'empty' as const, slotIndex: 0 }]
+    return items.map((item, slotIndex) => ({
+      kind: item.kind,
+      entry: item.entry ?? undefined,
+      manga: item.manga,
+      slotIndex,
+    }))
+  })
+
+  $effect(() => {
+    if (activeIdx >= resolvedSlots.length) activeIdx = Math.max(0, resolvedSlots.length - 1)
+  })
+
+  const activeSlot = $derived(resolvedSlots[activeIdx] ?? resolvedSlots[0])
+  const heroManga = $derived(activeSlot?.manga ?? null)
+  const heroEntry = $derived(activeSlot?.entry ?? null)
+  const heroMangaId = $derived(heroManga?.id ?? null)
+  const heroTitle = $derived(heroManga?.title ?? '')
   const heroThumbSrc = $derived(
     resolveActivityFeedCover(
-      activeSlot?.kind === 'continue' ? activeSlot.entry?.thumbnailUrl : undefined,
+      heroEntry?.thumbnailUrl,
       heroManga?.thumbnailUrl,
       heroMangaId ? seriesState.prefsFor(heroMangaId).coverUrl : undefined,
     )
@@ -98,8 +162,7 @@
   })
 
   const heroUnread = $derived(heroManga?.unreadCount ?? 0)
-
-  let heroChapters:    Chapter[] = $state([])
+  let heroChapters: Chapter[] = $state([])
   let heroAllChapters: Chapter[] = $state([])
   let loadingHeroChapters = $state(false)
   let heroResume: ResumeTarget | null = $state(null)
@@ -108,14 +171,21 @@
   $effect(() => {
     const id = heroMangaId
     if (id) untrack(() => { void loadHeroChapters(id) })
+    else {
+      heroChaptersFor = null
+      heroChapters = []
+      heroAllChapters = []
+      heroResume = null
+      loadingHeroChapters = false
+    }
   })
 
   async function loadHeroChapters(mangaId: string) {
-    heroChaptersFor     = mangaId
+    heroChaptersFor = mangaId
     loadingHeroChapters = true
-    heroChapters        = []
-    heroAllChapters     = []
-    heroResume          = null
+    heroChapters = []
+    heroAllChapters = []
+    heroResume = null
     try {
       await seriesState.loadChapters(mangaId)
       if (heroChaptersFor !== mangaId) return
@@ -126,10 +196,10 @@
       const startIdx = heroResume ? Math.max(0, all.indexOf(heroResume.chapter)) : 0
       heroChapters = all.slice(startIdx, startIdx + 5)
     } catch {
-      heroChapters    = []
+      heroChapters = []
       heroAllChapters = []
     } finally {
-      loadingHeroChapters = false
+      if (heroChaptersFor === mangaId) loadingHeroChapters = false
     }
   }
 
@@ -154,17 +224,30 @@
     if (heroMangaId) goto(seriesHref({ id: heroMangaId }))
   }
 
-  function cycleNext() { activeIdx = (activeIdx + 1) % TOTAL_SLOTS; heroChapters = []; heroAllChapters = [] }
-  function cyclePrev() { activeIdx = (activeIdx - 1 + TOTAL_SLOTS) % TOTAL_SLOTS; heroChapters = []; heroAllChapters = [] }
-  function goToSlot(i: number) { if (i !== activeIdx) { activeIdx = i; heroChapters = []; heroAllChapters = [] } }
+  function cycleNext() {
+    if (resolvedSlots.length > 1) activeIdx = (activeIdx + 1) % resolvedSlots.length
+  }
+  function cyclePrev() {
+    if (resolvedSlots.length > 1) activeIdx = (activeIdx - 1 + resolvedSlots.length) % resolvedSlots.length
+  }
+  function goToSlot(index: number) {
+    if (index >= 0 && index < resolvedSlots.length) activeIdx = index
+  }
+  function pinActiveHero() {
+    if (heroMangaId && !pinHomeHighlight(heroMangaId)) settingsOpen = true
+  }
+  function unpinActiveHero() {
+    if (heroMangaId) unpinHomeHighlight(heroMangaId)
+  }
 
-  let pickerOpen      = $state(false)
-  let pickerSlotIndex: 1 | 2 | 3 | null = $state(null)
-
-  function openPicker(i: 1 | 2 | 3) { pickerSlotIndex = i; pickerOpen = true }
-  function closePicker() { pickerOpen = false; pickerSlotIndex = null }
-  function pinManga(m: Manga) { if (pickerSlotIndex !== null) { setHeroSlot(pickerSlotIndex, m.id); closePicker() } }
-  function unpinSlot(i: 1 | 2 | 3) { setHeroSlot(i, null) }
+  $effect(() => {
+    const interval = homeConfig.rotationIntervalSeconds
+    if (interval <= 0 || resolvedSlots.length < 2 || heroPaused) return
+    const timer = window.setInterval(() => {
+      activeIdx = (activeIdx + 1) % Math.max(1, resolvedSlots.length)
+    }, interval * 1000)
+    return () => window.clearInterval(timer)
+  })
 
   function resumeEntry(entry: ReadSession) {
     goto(`/media/${encodeURIComponent(entry.mangaId)}/${encodeURIComponent(entry.endChapterId)}`)
@@ -192,9 +275,13 @@
       oncyclenext={cycleNext}
       oncycleprev={cyclePrev}
       ongotoslot={goToSlot}
-      onopenpicker={openPicker}
-      onunpin={unpinSlot}
+      onopensettings={() => settingsOpen = true}
+      onpin={pinActiveHero}
+      onunpin={unpinActiveHero}
+      canpin={!homeConfig.pinnedMediaIds.includes(heroMangaId ?? '') && homeConfig.pinnedMediaIds.length < 5}
       onviewall={viewSeries}
+      onmouseenter={() => heroPaused = true}
+      onmouseleave={() => heroPaused = false}
     />
   </div>
 
@@ -249,13 +336,13 @@
   />
 {/if}
 
-{#if pickerOpen && pickerSlotIndex !== null}
-  <HeroSlotPicker
-    slotIndex={pickerSlotIndex}
-    libraryManga={manga}
-    loading={libraryState.loading}
-    onpin={pinManga}
-    onclose={closePicker}
+{#if settingsOpen}
+  <HomeHighlightsSettingsPanel
+    config={homeConfig}
+    libraryManga={libraryManga}
+    folders={libraryState.folders}
+    onclose={() => settingsOpen = false}
+    onsave={(next) => { updateHomeHighlights(next); settingsOpen = false; }}
   />
 {/if}
 

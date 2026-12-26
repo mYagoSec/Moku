@@ -4,7 +4,7 @@ import { DEFAULT_HOME_HIGHLIGHTS_SETTINGS, normalizeHomeHighlightsSettings } fro
 export const homeState = $state({
   // Stable for the lifetime of this app session; prevents random highlights from
   // reshuffling whenever an unrelated reactive dependency changes.
-  randomSeed: Math.floor(Math.random() * 0x7fffffff),
+  randomSeed: 1,
 });
 
 export function homeHighlightsSettings() {

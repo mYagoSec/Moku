@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Gear, X, PushPin, MagnifyingGlass, Check, CircleNotch } from "phosphor-svelte";
+  import { Gear, X, PushPin, CircleNotch } from "phosphor-svelte";
   import { t } from "#lib/i18n/index.svelte.ts";
   import type { Manga } from "#lib/types/manga.ts";
-  import type { Folder, Extension } from "#lib/server-adapters/types.ts";
+  import type { Folder } from "#lib/server-adapters/types.ts";
   import type { Source } from "#lib/types/extension.ts";
   import {
     HOME_HIGHLIGHT_PIN_LIMIT,
@@ -160,7 +160,7 @@
           <p>{t("home.settings.description")}</p>
         </div>
       </div>
-      <button class="close-button" type="button" aria-label={t("common.close")} onclick={onclose}>
+      <button class="close-button" type="button" aria-label={t("home.settings.close")} onclick={onclose}>
         <X size={16} />
       </button>
     </header>
@@ -258,7 +258,7 @@
           <span class="count-label">{draft.pinnedMediaIds.length}/{HOME_HIGHLIGHT_PIN_LIMIT}</span>
         </div>
         <p class="section-hint">{t("home.settings.pinsHint")}</p>
-        {#if pinnedManga.length > 0}
+        {#if draft.pinnedMediaIds.length > 0}
           <div class="pin-list">
             {#each draft.pinnedMediaIds as id, index (id)}
               {@const manga = libraryManga.find((item) => item.id === id)}
@@ -325,8 +325,8 @@
     </div>
 
     <footer class="settings-footer">
-      <button type="button" class="secondary-button" onclick={onclose}>{t("common.cancel")}</button>
-      <button type="button" class="primary-button" onclick={save}>{t("common.save")}</button>
+      <button type="button" class="secondary-button" onclick={onclose}>{t("home.settings.cancel")}</button>
+      <button type="button" class="primary-button" onclick={save}>{t("home.settings.save")}</button>
     </footer>
   </section>
 </div>

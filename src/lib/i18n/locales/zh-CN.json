@@ -564,7 +564,8 @@
       "upNext": "接下来",
       "viewManga": "查看作品",
       "viewTitle": "查看 {{title}}",
-      "watching": "在看"
+      "watching": "在看",
+      "featured": "推荐"
     },
     "picker": {
       "noResults": "没有结果",
@@ -587,6 +588,48 @@
       "thisWeek": "本周",
       "title": "你的统计",
       "updated": "更新于 {{time}}"
+    },
+    "settings": {
+      "title": "首页精选",
+      "description": "选择首页主视觉显示的内容。固定作品始终优先显示。",
+      "itemLimit": "显示精选数量",
+      "itemLimitHint": "最多显示十部不同作品，同一作品只显示一次。",
+      "sources": "精选来源",
+      "source": {
+        "lastRead": "最近阅读",
+        "latestAdded": "最近添加",
+        "popularNow": "当前热门",
+        "random": "随机作品",
+        "mostRead": "阅读最多",
+        "library": "整个书库或指定文件夹"
+      },
+      "libraryFolder": "书库范围",
+      "allLibrary": "整个书库",
+      "popularSources": "当前热门来源",
+      "popularSelected": "已选 {{count}} 个",
+      "selectAll": "全选",
+      "selectNone": "全不选",
+      "searchSources": "搜索已安装的来源…",
+      "loadingSources": "正在加载已安装来源…",
+      "sourcesFailed": "无法加载已安装来源。",
+      "noSources": "没有找到可用的已安装来源。",
+      "pins": "手动固定",
+      "pinsHint": "固定作品优先于其他来源。最多可从书库固定五部作品。",
+      "removePin": "取消固定",
+      "searchLibrary": "搜索书库并固定作品…",
+      "noPinResults": "没有匹配的书库作品。",
+      "pinLimitReached": "五个固定位置已用完。",
+      "rotation": "自动轮播",
+      "rotationOff": "关闭",
+      "seconds": "秒",
+      "ambience": "封面氛围",
+      "ambienceOff": "关闭",
+      "ambienceHome": "首页",
+      "ambienceHomePreview": "首页 + 预览",
+      "ambienceAllTitlePages": "所有作品页面",
+      "close": "关闭",
+      "cancel": "取消",
+      "save": "保存更改"
     }
   },
   "keybinds": {

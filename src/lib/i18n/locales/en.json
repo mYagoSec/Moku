@@ -2309,7 +2309,8 @@
       "chapterNumber": "Ch.{{number}}",
       "pageInProgress": "p.{{page}} · in progress",
       "read": "Read",
-      "allChapters": "All chapters"
+      "allChapters": "All chapters",
+      "featured": "Featured"
     },
     "stats": {
       "title": "Your Stats",
@@ -2327,6 +2328,48 @@
       "seriesStarted": "Series started",
       "readingSince": "Reading since",
       "updated": "Updated {{time}}"
+    },
+    "settings": {
+      "title": "Home highlights",
+      "description": "Choose what appears in the Home hero. Pins always come first.",
+      "itemLimit": "Visible highlights",
+      "itemLimitHint": "Show up to ten distinct titles. A title is only shown once.",
+      "sources": "Highlight sources",
+      "source": {
+        "lastRead": "Recently read",
+        "latestAdded": "Recently added",
+        "popularNow": "Popular Now",
+        "random": "Random titles",
+        "mostRead": "Most read by you",
+        "library": "Your library or a folder"
+      },
+      "libraryFolder": "Library collection",
+      "allLibrary": "Entire library",
+      "popularSources": "Popular Now sources",
+      "popularSelected": "{{count}} selected",
+      "selectAll": "Select all",
+      "selectNone": "Select none",
+      "searchSources": "Find an installed source…",
+      "loadingSources": "Loading installed sources…",
+      "sourcesFailed": "Could not load installed sources.",
+      "noSources": "No eligible installed sources were found.",
+      "pins": "Manual pins",
+      "pinsHint": "Pinned titles have priority over feeds. You can pin up to five titles from your library.",
+      "removePin": "Remove pin",
+      "searchLibrary": "Search your library to pin a title…",
+      "noPinResults": "No matching library titles.",
+      "pinLimitReached": "All five pin slots are in use.",
+      "rotation": "Automatic rotation",
+      "rotationOff": "Off",
+      "seconds": "seconds",
+      "ambience": "Cover ambience",
+      "ambienceOff": "Off",
+      "ambienceHome": "Home",
+      "ambienceHomePreview": "Home + preview",
+      "ambienceAllTitlePages": "All title pages",
+      "close": "Close",
+      "cancel": "Cancel",
+      "save": "Save changes"
     }
   },
   "notices": {
