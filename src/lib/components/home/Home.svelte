@@ -9,7 +9,7 @@
   import { runConcurrent, toBrowseManga, toSource } from '#lib/components/browse/lib/searchFilter.ts'
   import { filterSourcesByGlobalLanguages, normalizeGlobalSourceLanguageSettings, orderSourcesByGlobalLanguage } from '#lib/components/browse/lib/sourceParticipation.ts'
   import { buildHomeHighlightItems, dedupeHomePopularItems } from '#lib/core/homeHighlights.ts'
-  import { readHomePopularSnapshot, writeHomePopularSnapshot } from '#lib/core/homePopularCache.ts'
+  import { readHomePopularSnapshot, writeHomePopularSnapshot, shouldReplaceHomePopularSnapshot } from '#lib/core/homePopularCache.ts'
   import { seriesState, seriesHref, scanlatorPrefs, loadSeriesMetadata } from '#lib/state/series.svelte.ts'
   import { buildChapterList, pickResume, type ResumeTarget } from '#lib/core/chapterList.ts'
   import { historyState } from '#lib/state/history.svelte.ts'
@@ -90,11 +90,13 @@
           languageSettings.extensionLanguageOrder,
         )
         const resultsBySource = new Map<string, Manga[]>()
+        let successfulSourceCount = 0
         await runConcurrent(sources, async (source) => {
           if (controller.signal.aborted) return
           try {
             const page = await tsunagu.popularManga(source.id, 1, controller.signal)
             if (controller.signal.aborted) return
+            successfulSourceCount += 1
             resultsBySource.set(source.id, page.results.map((result) =>
               toBrowseManga(result, source.id, undefined, source.contentType)
             ))
@@ -102,7 +104,7 @@
             // A failed source does not discard successful responses from other selected sources.
           }
         }, controller.signal, 3)
-        if (controller.signal.aborted) return
+        if (controller.signal.aborted || !shouldReplaceHomePopularSnapshot(successfulSourceCount)) return
         const items = dedupeHomePopularItems(sources.flatMap((source) => resultsBySource.get(source.id) ?? []))
         writeHomePopularSnapshot(sourceIds, items)
         homePopularItems = items

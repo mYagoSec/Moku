@@ -41,3 +41,8 @@ export function writeHomePopularSnapshot(
 export function clearHomePopularSnapshot(): void {
   snapshot = null;
 }
+
+/** True only when at least one selected source returned a valid response. */
+export function shouldReplaceHomePopularSnapshot(successfulSourceCount: number): boolean {
+  return Number.isFinite(successfulSourceCount) && successfulSourceCount > 0;
+}

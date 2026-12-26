@@ -32,3 +32,10 @@ test("changing the selected source pool never returns a mismatched snapshot", ()
   writeHomePopularSnapshot(["source-a"], [item], 100);
   assert.equal(readHomePopularSnapshot(["source-b"], 101), null);
 });
+
+test("does not replace a stale Popular snapshot when every selected source fails", async () => {
+  const { shouldReplaceHomePopularSnapshot } = await import("#lib/core/homePopularCache.ts");
+  assert.equal(shouldReplaceHomePopularSnapshot(0), false);
+  assert.equal(shouldReplaceHomePopularSnapshot(-1), false);
+  assert.equal(shouldReplaceHomePopularSnapshot(1), true);
+});
