@@ -49,6 +49,279 @@ jobs:
           "sha=$sha" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           Write-Host "Pinned Tsunagu fork revision: $sha"
 
+      - name: Wait for tests on the pinned Tsunagu revision
+        id: tsunagu-ci
+        shell: pwsh
+        env:
+          TSUNAGU_SHA: ${{ steps.tsunagu.outputs.sha }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $headers = @{
+            Accept = "application/vnd.github+json"
+            "X-GitHub-Api-Version" = "2022-11-28"
+            "User-Agent" = "Moku-Test-Installer"
+          }
+          $runsUri = "https://api.github.com/repos/mYagoSec/Tsunagu/actions/runs?branch=work/windows-desktop&per_page=100"
+          $deadline = (Get-Date).AddMinutes(45)
+
+          while ((Get-Date) -lt $deadline) {
+            $response = Invoke-RestMethod -Uri $runsUri -Headers $headers -Method Get
+            $runs = @($response.workflow_runs | Where-Object {
+              $_.name -eq "ci" -and
+              $_.head_branch -eq "work/windows-desktop" -and
+              $_.event -in @("push", "pull_request")
+            })
+
+            $exactRuns = @($runs | Where-Object { $_.head_sha -eq $env:TSUNAGU_SHA } |
+              Sort-Object created_at -Descending)
+            $exactSuccess = $exactRuns | Where-Object {
+              $_.status -eq "completed" -and $_.conclusion -eq "success"
+            } | Select-Object -First 1
+            if ($exactSuccess) {
+              "run_id=$($exactSuccess.id)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+              "event=$($exactSuccess.event)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+              "tested_sha=$($exactSuccess.head_sha)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+              Write-Host "Tsunagu CI passed on the exact pinned revision ($($exactSuccess.event), run $($exactSuccess.id))."
+              exit 0
+            }
+
+            $exactFailure = $exactRuns | Where-Object {
+              $_.status -eq "completed" -and $_.conclusion -in @("failure", "timed_out", "action_required")
+            } | Select-Object -First 1
+            if ($exactFailure) {
+              throw "Tsunagu CI run $($exactFailure.id) for $env:TSUNAGU_SHA concluded $($exactFailure.conclusion)."
+            }
+
+            $exactRunning = $exactRuns | Where-Object { $_.status -in @("queued", "in_progress", "requested", "waiting") } |
+              Select-Object -First 1
+            if ($exactRunning) {
+              Write-Host "Tsunagu CI run $($exactRunning.id) for the pinned SHA is $($exactRunning.status); waiting."
+              Start-Sleep -Seconds 45
+              continue
+            }
+
+            # Documentation-only commits intentionally do not trigger Tsunagu's expensive
+            # Go/Gradle CI. In that case, accept the newest successful push run only when
+            # GitHub confirms that every commit since the tested SHA changed Markdown files
+            # exclusively. Any untested code change keeps this installer blocked.
+            $latestSuccessfulPush = $runs | Where-Object {
+              $_.event -eq "push" -and $_.status -eq "completed" -and $_.conclusion -eq "success"
+            } | Sort-Object created_at -Descending | Select-Object -First 1
+
+            if ($latestSuccessfulPush) {
+              $compareUri = "https://api.github.com/repos/mYagoSec/Tsunagu/compare/$($latestSuccessfulPush.head_sha)...$($env:TSUNAGU_SHA)"
+              $comparison = Invoke-RestMethod -Uri $compareUri -Headers $headers -Method Get
+              if ($comparison.status -notin @("ahead", "identical")) {
+                throw "The successful Tsunagu CI revision $($latestSuccessfulPush.head_sha) is not an ancestor of pinned revision $env:TSUNAGU_SHA (compare status: $($comparison.status))."
+              }
+              if ($comparison.too_large -eq $true -or $comparison.total_commits -gt 20) {
+                throw "Too many unverified Tsunagu commits after CI revision $($latestSuccessfulPush.head_sha); refusing to build."
+              }
+
+              $changedFiles = @($comparison.files)
+              $nonDocumentation = @($changedFiles | Where-Object { $_.filename -notmatch '(?i)\.md        with:
+          repository: mYagoSec/Tsunagu
+          ref: ${{ steps.tsunagu.outputs.sha }}
+          path: tsunagu-src
+          persist-credentials: false
+
+      - name: Install Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: tsunagu-src/backend/go.mod
+          cache-dependency-path: tsunagu-src/backend/go.sum
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install frontend dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          pnpm install --frozen-lockfile
+          if ($LASTEXITCODE -ne 0) { throw "pnpm install failed with exit code $LASTEXITCODE." }
+
+      - name: Compile Tsunagu Windows backend from the fork
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $resourceDir = Join-Path $env:GITHUB_WORKSPACE "src-tauri/resources"
+          New-Item -ItemType Directory -Force -Path $resourceDir | Out-Null
+          $buildTime = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+          $env:CGO_ENABLED = "0"
+          Push-Location (Join-Path $env:GITHUB_WORKSPACE "tsunagu-src/backend")
+          try {
+            go build -trimpath -ldflags "-s -w -X main.serverVersion=0.6.0-test -X main.serverBuildTime=$buildTime" -o (Join-Path $resourceDir "tsunagu.exe") ./cmd/server
+            if ($LASTEXITCODE -ne 0) { throw "Tsunagu backend build failed with exit code $LASTEXITCODE." }
+          }
+          finally {
+            Pop-Location
+          }
+          if (-not (Test-Path (Join-Path $resourceDir "tsunagu.exe"))) {
+            throw "The forked Tsunagu executable was not produced."
+          }
+
+      - name: Install Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle 9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.3.1"
+
+      - name: Build sandbox JAR from the same Tsunagu revision
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $sandboxSource = Join-Path $env:GITHUB_WORKSPACE "tsunagu-src/sandbox"
+          $resourceDir = Join-Path $env:GITHUB_WORKSPACE "src-tauri/resources/sandbox"
+          New-Item -ItemType Directory -Force -Path $resourceDir | Out-Null
+          Push-Location $sandboxSource
+          try {
+            # Gradle's Windows batch launcher can strip the leading dash from -D arguments
+            # forwarded by PowerShell. Supply retry settings through the documented JVM
+            # options environment variable so they never become Gradle task names.
+            $previousGradleOpts = $env:GRADLE_OPTS
+            $retryGradleOpts = "-Dorg.gradle.internal.repository.max.tentatives=6 -Dorg.gradle.internal.repository.initial.backoff=2000"
+            $env:GRADLE_OPTS = (@($previousGradleOpts, $retryGradleOpts) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) -join " "
+            try {
+              gradle --no-daemon shadowJar -x test
+              if ($LASTEXITCODE -ne 0) { throw "Gradle sandbox build failed with exit code $LASTEXITCODE." }
+            }
+            finally {
+              if ($null -eq $previousGradleOpts) {
+                Remove-Item Env:GRADLE_OPTS -ErrorAction SilentlyContinue
+              } else {
+                $env:GRADLE_OPTS = $previousGradleOpts
+              }
+            }
+            $jars = @(Get-ChildItem (Join-Path $sandboxSource "build/libs") -Filter "*-all.jar" -File)
+            if ($jars.Count -ne 1) { throw "Expected one sandbox shadow JAR; found $($jars.Count)." }
+            Copy-Item $jars[0].FullName (Join-Path $resourceDir "sandbox.jar") -Force
+          }
+          finally {
+            Pop-Location
+          }
+          if (-not (Test-Path (Join-Path $resourceDir "sandbox.jar"))) {
+            throw "The forked sandbox JAR is missing from Tauri resources."
+          }
+
+      - name: Build and verify the trimmed Java runtime locally
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $modules = (Get-Content "tsunagu-src/sandbox/build-config/jlink-modules.txt" -Raw).Trim()
+          if ([string]::IsNullOrWhiteSpace($modules)) { throw "The jlink module list is empty." }
+
+          $jlink = Join-Path $env:JAVA_HOME "bin/jlink.exe"
+          & $jlink --add-modules $modules --strip-debug --no-header-files --no-man-pages --output "src-tauri/resources/sandbox/runtime"
+          if ($LASTEXITCODE -ne 0) { throw "jlink failed with exit code $LASTEXITCODE." }
+
+          $runtimeDir = "src-tauri/resources/sandbox/runtime"
+          $runtimeJava = Join-Path $runtimeDir "bin/java.exe"
+          if (-not (Test-Path $runtimeJava)) { throw "The bundled runtime java.exe is missing." }
+          if (-not (Test-Path (Join-Path $runtimeDir "lib/modules"))) { throw "The bundled runtime module image is missing." }
+
+          $availableModules = & $runtimeJava --list-modules
+          foreach ($module in $modules.Split(",")) {
+            $pattern = "^" + [regex]::Escape($module) + "@"
+            if (-not ($availableModules | Where-Object { $_ -match $pattern })) {
+              throw "The trimmed runtime is missing required module $module."
+            }
+          }
+          & $runtimeJava -version
+          if ($LASTEXITCODE -ne 0) { throw "The trimmed Java runtime failed its startup check." }
+
+      - name: Validate staged fork components
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $backend = "src-tauri/resources/tsunagu.exe"
+          $jar = "src-tauri/resources/sandbox/sandbox.jar"
+          $runtimeJava = "src-tauri/resources/sandbox/runtime/bin/java.exe"
+          foreach ($path in @($backend, $jar, $runtimeJava)) {
+            if (-not (Test-Path $path)) { throw "Required test component is missing: $path" }
+          }
+          & $backend --version
+          if ($LASTEXITCODE -ne 0) { throw "The forked Tsunagu backend failed its version check." }
+          Write-Host "Backend, sandbox JAR and fork-built Windows Java runtime are staged."
+
+      - name: Build isolated Windows desktop app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          pnpm tauri build --target x86_64-pc-windows-msvc --config src-tauri/tauri.windows.conf.json --verbose
+          if ($LASTEXITCODE -ne 0) { throw "Tauri Windows build failed with exit code $LASTEXITCODE." }
+
+      - name: Verify installer and write build manifest
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $installers = @(Get-ChildItem "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis" -Filter "*-setup.exe" -File)
+          if ($installers.Count -ne 1) {
+            throw "Expected exactly one NSIS installer; found $($installers.Count)."
+          }
+
+          $version = node -p "require('./package.json').version"
+          if ($LASTEXITCODE -ne 0 -or -not $version) { throw "Could not read the Moku version." }
+          $name = "Moku-Test_" + $version + "_x64-setup.exe"
+          New-Item -ItemType Directory -Force -Path "artifacts" | Out-Null
+          Copy-Item $installers[0].FullName (Join-Path "artifacts" $name) -Force
+
+          $hash = (Get-FileHash (Join-Path "artifacts" $name) -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -Path (Join-Path "artifacts" ($name + ".sha256")) -Value "$hash  $name" -Encoding ascii
+          @(
+            "Moku commit: ${{ github.sha }}"
+            "Tsunagu commit: ${{ steps.tsunagu.outputs.sha }}"
+            "Tsunagu CI run: ${{ steps.tsunagu-ci.outputs.run_id }}"
+            "Tsunagu CI event: ${{ steps.tsunagu-ci.outputs.event }}"
+            "Tsunagu CI tested commit: ${{ steps.tsunagu-ci.outputs.tested_sha }}"
+            "Moku branch: ${{ github.ref_name }}"
+            "Installer: $name"
+            "SHA256: $hash"
+            "MOKU_TEST_BUILD: 1"
+            "NSIS hooks: installer-hooks-test.nsh (no global process/firewall actions)"
+          ) | Set-Content -Path "artifacts/BUILD-MANIFEST.txt" -Encoding utf8
+          Get-Item (Join-Path "artifacts" $name) | Format-List Name,Length,LastWriteTimeUtc
+
+      - name: Upload test installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Moku-Test-Windows-x64-${{ github.sha }}
+          path: |
+            artifacts/*.exe
+            artifacts/*.sha256
+            artifacts/BUILD-MANIFEST.txt
+          if-no-files-found: error
+          retention-days: 14
+ })
+              if ($comparison.total_commits -eq 0 -or ($changedFiles.Count -gt 0 -and $nonDocumentation.Count -eq 0)) {
+                "run_id=$($latestSuccessfulPush.id)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+                "event=push-docs-only-ancestor" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+                "tested_sha=$($latestSuccessfulPush.head_sha)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+                Write-Host "Tsunagu code is covered by successful push CI run $($latestSuccessfulPush.id); only Markdown files changed afterward."
+                exit 0
+              }
+            }
+
+            Write-Host "No successful CI covers the pinned Tsunagu code yet; waiting for a matching run."
+            Start-Sleep -Seconds 45
+          }
+
+          throw "Timed out waiting for successful Tsunagu CI coverage of pinned revision $env:TSUNAGU_SHA."
+
       - name: Checkout the exact Tsunagu fork revision
         uses: actions/checkout@v4
         with:
