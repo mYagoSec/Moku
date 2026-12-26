@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t, currentLocale, type MessageKey } from '#lib/i18n/index.svelte.ts'
   import { settingsState } from '#lib/state/settings.svelte.ts'
+  import { Clock } from 'phosphor-svelte'
   import { calculateHomeHeatmapLayout, homeZoomCompensation } from '#lib/components/home/homeZoom.ts'
   import { buildHeatmapMonthLabels } from '#lib/components/home/heatmapMonthLabels.ts'
   import { buildHeatmapYearWeeks, listHeatmapYears } from './heatmapCalendar'
@@ -123,10 +124,13 @@
   const DAY_LABELS: (MessageKey | null)[] = ['home.heatmap.daySun', null, 'home.heatmap.dayTue', null, 'home.heatmap.dayThu', null, 'home.heatmap.daySat']
 </script>
 
-<div class="year-navigation" aria-label={t('home.heatmap.yearNavigation')}>
-  <button class="year-step" type="button" onclick={selectOlderYear} disabled={selectedYearIndex < 0 || selectedYearIndex >= availableYears.length - 1} aria-label={t('home.heatmap.previousYear')}>‹</button>
-  <span class="year-value">{selectedYear}</span>
-  <button class="year-step" type="button" onclick={selectNewerYear} disabled={selectedYearIndex <= 0} aria-label={t('home.heatmap.nextYear')}>›</button>
+<div class="heatmap-header" style="--home-zoom-compensation:{zoomFactor};">
+  <span class="panel-label"><Clock size={10} weight="bold" /> {t('home.activity')}</span>
+  <div class="year-navigation" aria-label={t('home.heatmap.yearNavigation')}>
+    <button class="year-step" type="button" onclick={selectOlderYear} disabled={selectedYearIndex < 0 || selectedYearIndex >= availableYears.length - 1} aria-label={t('home.heatmap.previousYear')}>‹</button>
+    <span class="year-value">{selectedYear}</span>
+    <button class="year-step" type="button" onclick={selectNewerYear} disabled={selectedYearIndex <= 0} aria-label={t('home.heatmap.nextYear')}>›</button>
+  </div>
 </div>
 
 <div class="heatmap-wrap" bind:this={wrapEl} style="height:{wrapHeight}px; --cell:{cellSize}px; --cols:{numWeeks}; --cell-gap:{cellGap}px; --day-gutter:{dayGutter}px; --outer-gap:{outerGap}px; --heatmap-padding:{heatmapPadding}px; --month-height:{monthHeight}px; --legend-height:{legendHeight}px; --legend-padding:{legendPadding}px; --home-zoom-compensation:{zoomFactor};">
@@ -186,7 +190,9 @@
 
 
 <style>
-  .year-navigation { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0 0 4px; }
+  .heatmap-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; margin: 0 0 4px; }
+  .panel-label { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 0; color: var(--text-faint); font: var(--text-2xs) var(--font-ui); letter-spacing: var(--tracking-wider); text-transform: uppercase; }
+  .year-navigation { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 0; flex-shrink: 0; }
   .year-step { width: 25px; height: 23px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border-dim); border-radius: var(--radius-sm); background: var(--bg-raised); color: var(--text-muted); font-size: 18px; line-height: 1; cursor: pointer; }
   .year-step:hover:not(:disabled) { border-color: var(--border-strong); color: var(--text-primary); }
   .year-step:disabled { opacity: .35; cursor: default; }

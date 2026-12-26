@@ -18,7 +18,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   import { toCachedManga, toBrowseManga, toSource, runConcurrent, takeFairSourceTasks, type CachedManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
   import type { Manga, Source } from "#lib/types/index.ts";
   import { normalizeTitle }     from "#lib/core/titles.ts";
-  import { POPULAR_SOURCE_BATCH_SIZE, createPopularPageStates, getPopularNextPage, interleavePopularPreviewResults, interleavePopularResults, recordPopularPageCheckpoint } from "#lib/components/browse/lib/popularPagination.ts";
+  import { POPULAR_SOURCE_BATCH_SIZE, createPopularPageStates, getPopularNextPage, interleavePopularResults, recordPopularPageCheckpoint } from "#lib/components/browse/lib/popularPagination.ts";
   import { readPopularResultsSnapshot, savePopularResultsSnapshot, clearPopularResultsSnapshot } from "#lib/components/browse/lib/searchTabSessions.ts";
   import { batchMigrationSearchScope, clearKeywordSearchSnapshot, migrationSearchScope } from "#lib/components/browse/lib/keywordSearchSession.ts";
   import { filterEnabledSources, filterSourcesByGlobalLanguages, normalizeGlobalSourceLanguageSettings, orderSourcesByGlobalLanguage } from "#lib/components/browse/lib/sourceParticipation.ts";
@@ -380,9 +380,9 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
     const failedSourceIds = new Set<string>();
     for (let request = 0; request < SEARCH_PAGES; request++) {
       if (signal.aborted || popular_raw.length >= POPULAR_CEILING) break;
-      const resultsBySource = new Map<string, Manga[]>();
-      const completedSourceIds = new Set<string>();
-      const previewSourceThreshold = Math.min(3, batch.length);
+      const resultsBySource = new Map<string, Manga[]>(
+        batch.map((source) => [source.id, [...(popular_pendingItemsBySource.get(source.id) ?? [])]]),
+      );
 
       // Use one bounded worker pool for the whole source batch. The old
       // sequential groups of four left idle workers waiting for the slowest
@@ -398,28 +398,15 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
         try {
           const result = await tsunagu.popularManga(src.id, page, signal);
           if (signal.aborted) { sourceStatus = "cancelled"; return; }
-          const items = shuffleItems(result.results.map((r) => toBrowseManga(r, src.id, undefined, src.contentType)));
-          resultsBySource.set(src.id, items);
-          completedSourceIds.add(src.id);
-          // Commit each completed source page immediately so navigation only resumes
-          // unfinished pages, even when another source in the batch is slow.
+          const pageItems = result.results.map((r) => toBrowseManga(r, src.id, undefined, src.contentType));
+          resultsBySource.set(src.id, [...(resultsBySource.get(src.id) ?? []), ...pageItems]);
           recordPopularPageCheckpoint({
             nextPageBySource: popular_nextPageBySource,
             pageCountBySource: popular_pageCountBySource,
             pendingItemsBySource: popular_pendingItemsBySource,
-          }, src.id, page, result.hasNextPage, coverFirst(items));
+          }, src.id, page, result.hasNextPage, pageItems);
           popular_batchStartPages = new Map(popular_nextPageBySource);
           sourceStatus = result.results.length > 0 ? "success" : "empty";
-
-          // Wait until several different sources have contributed before exposing
-          // the first preview; this prevents one fast alphabetical source from
-          // dominating the initial Popular rail.
-          if (completedSourceIds.size >= previewSourceThreshold) {
-            popular_push(interleavePopularPreviewResults(batch.filter((source) => completedSourceIds.has(source.id)).map((source) => ({
-              sourceId: source.id,
-              items: coverFirst(resultsBySource.get(source.id) ?? []),
-            }))));
-          }
         } catch {
           sourceStatus = signal.aborted ? "cancelled" : "error";
           // Keep the current page for a later load-more attempt, not this same round.
@@ -430,10 +417,11 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
       }, signal);
 
       if (signal.aborted) return;
-      // Merge all remaining results in a stable round-robin order once available.
+      // Publish one complete, stable round-robin batch. Preserve each source's
+      // internal result order; only interleave the source queues.
       popular_push(interleavePopularResults(batch.map((source) => ({
         sourceId: source.id,
-        items: coverFirst(resultsBySource.get(source.id) ?? []),
+        items: resultsBySource.get(source.id) ?? [],
       }))));
       // The entire round is now in the visible results; its pending checkpoint
       // can be dropped while per-source page counts carry progress to next round.
@@ -502,13 +490,8 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
         popular_sourcePool = refreshedSavedPool;
         popular_seenIds = new Set(popular_raw.map((manga) => manga.id));
         popular_seenTitles = new Set(popular_raw.map((manga) => normalizeTitle(manga.title)).filter(Boolean));
-        // Restore full results from source pages completed before navigation.
-        // The progressive UI may only have exposed their first four items.
-        popular_push(interleavePopularResults(popular_sourcePool.map((source) => ({
-          sourceId: source.id,
-          items: popular_pendingItemsBySource.get(source.id) ?? [],
-        }))));
-        popular_pendingItemsBySource.clear();
+        // Keep completed-but-unpublished pages in their original source queues.
+        // The resumed fan-out combines them with peers before interleaving.
         popular_abortCtrl?.abort();
         const ctrl = new AbortController();
         popular_abortCtrl = ctrl;

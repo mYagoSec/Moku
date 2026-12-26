@@ -23,6 +23,9 @@
   import { addToast }          from "#lib/state/notifications.svelte.ts";
   import { downloadStore }     from "#lib/state/downloads.svelte.ts";
   import { seriesState, seriesHref, loadSeriesMetadata } from "#lib/state/series.svelte.ts";
+  import { installedExtensionsState, loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.ts";
+  import { buildChapterSourceRequests } from "#lib/core/chapterSourceSelection.ts";
+  import { tsunagu } from "#lib/server-adapters/tsunagu/index.ts";
 
   import type { Manga } from "#lib/types/index.ts";
   import type { Folder as TsunaguFolder } from "#lib/server-adapters/types.ts";
@@ -136,9 +139,54 @@ import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/pe
     if (n > 0) addToast({ kind: "success", title: t("shared.preview.seriesLinked"), body: t("shared.preview.newLinksFound", { count: n }) });
   }
 
+  async function loadPreviewChapterInventory(focal: Manga, snapshot: Manga, syncTimestamp?: string | null) {
+    const extensionId = snapshot.extensionId?.trim();
+    const externalId = snapshot.sourceEntryId?.trim();
+    if (!extensionId || !externalId || snapshot.extensionRemovedAt) {
+      await seriesState.loadChapters(focal.id, false, "never", syncTimestamp ?? snapshot.chaptersSyncedAt);
+      return;
+    }
+
+    const [sourceRows, installed] = await Promise.all([
+      tsunagu.mediaSources(focal.id).catch(() => null),
+      installedExtensionsState.loaded
+        ? Promise.resolve(installedExtensionsState.items)
+        : loadInstalledExtensions().catch(() => installedExtensionsState.items),
+    ]);
+    const at = extensionId.indexOf("@");
+    const baseExtensionId = at < 0 ? extensionId : extensionId.slice(0, at);
+    const selectedVariantId = at < 0 ? null : extensionId.slice(at + 1) || null;
+    const selectedSource = sourceRows?.find((source) =>
+      source.kind === "extension" &&
+      source.extensionId === baseExtensionId &&
+      source.externalId === externalId &&
+      (!selectedVariantId || source.sourceId === selectedVariantId)
+    );
+    const selectedLanguage =
+      selectedSource?.extensionLang ??
+      installed.find((extension) => extension.id === extensionId)?.lang ??
+      "unknown";
+    const sourceRequests = buildChapterSourceRequests(
+      sourceRows,
+      extensionId,
+      externalId,
+      selectedLanguage,
+      settingsState.settings.enabledExtensionLangs ?? ["all", "en", "pt-br"],
+      settingsState.settings.extensionLanguageOrder ?? ["pt-br", "en", "all"],
+    );
+    await seriesState.loadChapters(
+      focal.id,
+      false,
+      "if-empty",
+      selectedSource?.chaptersSyncedAt ?? syncTimestamp ?? snapshot.chaptersSyncedAt,
+      sourceRequests,
+    );
+  }
+
   function retryChapterLoad() {
     const current = displayManga;
     if (!current) return;
+    // SeriesStore remembers the exact source request set used by this preview.
     void seriesState.loadChapters(
       current.id,
       true,
@@ -154,43 +202,43 @@ import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/pe
     const librarySnapshot = focal.inLibrary
       ? libraryState.items.find((item) => item.id === focal.id && item.description !== undefined)
       : undefined;
-    const previewSnapshot = librarySnapshot ? { ...focal, ...librarySnapshot } : focal;
+    const hasFocalSourceIdentity = !!(focal.extensionId && focal.sourceEntryId);
+    const previewSnapshot = librarySnapshot ? {
+      ...focal,
+      ...librarySnapshot,
+      // A search card can represent another language variant than the library's active source.
+      extensionId: focal.extensionId ?? librarySnapshot.extensionId,
+      sourceEntryId: focal.sourceEntryId ?? librarySnapshot.sourceEntryId,
+      extensionRemovedAt: hasFocalSourceIdentity ? focal.extensionRemovedAt : librarySnapshot.extensionRemovedAt,
+      chaptersSyncedAt: hasFocalSourceIdentity ? focal.chaptersSyncedAt : librarySnapshot.chaptersSyncedAt,
+    } : focal;
     const hasLocalPreviewSnapshot = previewSnapshot.description !== undefined;
     manga = previewSnapshot;
     descExpanded = false; fetchError = null;
     loadingDetail = !hasLocalPreviewSnapshot;
     const finishMeasurement = startPerformanceSpan("preview.metadata");
     let measurementStatus: PerformanceSampleStatus = "success";
-    // Read the already-stored chapter inventory while the metadata request is in
-    // flight. This is deliberately local-only; source synchronization still waits
-    // for the authoritative source timestamp returned with the metadata.
-    const storedChapters = seriesState.loadChapters(focal.id, false, "never");
     try {
-      const chapterSyncMode = previewSnapshot.extensionId && previewSnapshot.sourceEntryId && !previewSnapshot.extensionRemovedAt ? "if-empty" : "never";
       if (hasLocalPreviewSnapshot) {
-        // The Library snapshot is enough for this preview; don't repeat Query.Media
-        // and its backend hydration when the user only opens the quick-details panel.
         measurementStatus = "cache_hit";
-        void storedChapters.then(() => {
-          if (openedFor === focal.id) {
-            void seriesState.loadChapters(focal.id, false, chapterSyncMode, previewSnapshot.chaptersSyncedAt);
-          }
-        });
+        void loadPreviewChapterInventory(focal, previewSnapshot, previewSnapshot.chaptersSyncedAt)
+          .catch((error) => console.warn("preview: source chapters unavailable", error));
         return;
       }
-
       const full = await loadSeriesMetadata(focal);
       if (openedFor !== focal.id) { measurementStatus = "cancelled"; return; }
-      manga = { ...full, contentType: full.contentType ?? focal.contentType };
       const fullSyncTimestamp = findSourceChapterSyncTimestamp(full.sources, full.extensionId, full.sourceEntryId);
       const chapterSyncTimestamp = fullSyncTimestamp !== undefined ? fullSyncTimestamp : focal.chaptersSyncedAt;
-      // Do not make the preview wait for a source refresh. If the local inventory
-      // is already ready, show it immediately; then refresh only when needed.
-      void storedChapters.then(() => {
-        if (openedFor === focal.id) {
-          void seriesState.loadChapters(focal.id, false, chapterSyncMode, chapterSyncTimestamp);
-        }
-      });
+      manga = {
+        ...full,
+        contentType: full.contentType ?? focal.contentType,
+        extensionId: previewSnapshot.extensionId ?? full.extensionId,
+        sourceEntryId: previewSnapshot.sourceEntryId ?? full.sourceEntryId,
+        extensionRemovedAt: previewSnapshot.extensionRemovedAt ?? full.extensionRemovedAt,
+        chaptersSyncedAt: previewSnapshot.chaptersSyncedAt ?? full.chaptersSyncedAt,
+      };
+      void loadPreviewChapterInventory(focal, manga, chapterSyncTimestamp)
+        .catch((error) => console.warn("preview: source chapters unavailable", error));
     } catch (e) {
       if (openedFor !== focal.id) { measurementStatus = "cancelled"; return; }
       measurementStatus = "error";

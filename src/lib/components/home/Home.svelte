@@ -15,7 +15,6 @@
   import ActivityDayDetail from '#lib/components/home/ActivityDayDetail.svelte'
   import ActivityMonthDetail from '#lib/components/home/ActivityMonthDetail.svelte'
   import StatsGrid       from '#lib/components/home/StatsGrid.svelte'
-  import { Clock } from 'phosphor-svelte'
   import type { Manga, Chapter } from '#lib/types/index.ts'
   import { t } from '#lib/i18n/index.svelte.ts'
 
@@ -209,7 +208,6 @@
         />
         <div class="col-divider"></div>
         <div class="activity-panel">
-          <span class="panel-label"><Clock size={10} weight="bold" /> {t('home.activity')}</span>
           <ActivityHeatmap
             dailyReadCounts={historyState.dailyReadCounts}
             onselectdate={(date) => { selectedActivityMonth = null; selectedActivityDate = date }}
