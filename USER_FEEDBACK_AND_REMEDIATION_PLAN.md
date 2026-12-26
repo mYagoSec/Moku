@@ -2601,3 +2601,36 @@ Testar persistência, 1/10 itens, cinco pins, feeds individuais/combinados, Popu
 - Moku code commit `26a6740f9fe0a7831e1b4dcb6989f0053ecd63ec`; Tsunagu tested commit `fe2064673d318224e384143169a84d476c7846b0`, CI run `51932269953` success.
 - Build manifest confirma `MOKU_TEST_BUILD: 1` e hooks de instalação isolados; sem ações globais em processo/firewall.
 - Próxima ação: teste manual no perfil Moku Test isolado. O Setup está pronto para usar, mas Home ainda não tem aceite visual do usuário. Manter bloqueada a separação de repositórios até esse aceite.
+
+
+## Review de uso — idioma real, novels, scroll, Home e leitor (26/12/2026)
+
+### Divergência entre idioma exibido e conteúdo real
+- Xcomic PT-BR e MangaBowl PT-BR podiam mostrar idioma correto enquanto a sincronização do inventário usava capítulos da variante default inglesa.
+- Causa no Tsunagu: ao anexar/migrar, uma fonte legacy já associada ao mesmo extension row e sem `legacy_source_id` não recebia o `SourceID` selecionado, porque o código só atualizava a identidade quando o extension row mudava. O sync então usava o `ext.SourceID` preferido.
+- Corrigido em `54b613afd2150ff9884a100f6570b64e03a65ff8`: `sourceIdentityNeedsUpdate` faz persistência do source ID selecionado antes de sync, em attach e merge. Teste cobre fonte legacy no mesmo título e fonte recuperada de outro título.
+- Corrigido em `a7ffffa97503ef8ceac4c69eba10771b3a2cd496`: para registro sem source ID, inferir só uma variante da mesma extensão/pacote/idioma e invalidar timestamp para exigir refresh exato. Candidatos ambíguos ou sem procedência não são inferidos; variante única não é forçada a sincronizar em toda abertura.
+- Validação manual ainda necessária: confirmar em Xcomic e MangaBowl que nome/numeração dos capítulos e páginas/imagens são PT-BR após reabrir e migrar.
+
+### Falha na primeira carga de novels
+- Plugins JS de novel usam legitimamente `sourceId=0`; a validação geral rejeitava todos como “no usable source variants”.
+- Corrigido: `NOVEL` pode ser carregado com ID 0; MANGA/ANIME continuam exigindo ID positivo. Sandbox também devolve `lang` e `name` declarados por `NovelPlugin`.
+- CI do Tsunagu passou; runtime das extensões instaladas precisa ser confirmado pelo usuário.
+
+### Leitor
+- Reflow das imagens tardias podia mudar a altura de placeholders no longstrip e deslocar a leitura. A correção captura âncora antes de aplicar proporção real/normalização, restaura depois do reflow e usa busca binária para achar a página sob a linha de leitura.
+- `fitWithinWindow` escala somente a apresentação CSS à janela real do leitor; não altera/recomprime original.
+- `normalizePageSize` usa mediana de portrait pages e limiar de 12%, com mínimo de 3 amostras; landscape/double spreads/outliers ficam sem normalização.
+- Teste visual do scroll longo e das opções novas permanece pendente no Moku Test.
+
+### Home
+- Ambiência reduzida a Off/On só na Home.
+- Barra de progresso da rotação adicionada.
+- Source icons em Popular Now usam fallback adequado quando o ícone não carrega.
+- Modal mantém altura fixa; área interna faz scroll para não empurrar o botão Save para fora da tela.
+- A percepção de velocidade da Home ainda precisa de avaliação manual no Windows, especialmente com Popular Now; não multiplicar prefetch ou chapter loading sem medição.
+
+### CI e entrega
+- Moku validation run `51945443445`: success integral em `a7ffffa97503ef8ceac4c69eba10771b3a2cd496`.
+- Tsunagu CI run `51944639835`: success integral em `54b613afd2150ff9884a100f6570b64e03a65ff8`.
+- Windows Test Installer run `51945443433`: ainda construindo no último checkpoint. Não marcar build nem entregar setup até o artefato exato ser verificado.
