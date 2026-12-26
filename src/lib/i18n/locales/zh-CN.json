@@ -387,7 +387,12 @@
       "noMatches": "没有匹配项。",
       "renameFailed": "重命名失败",
       "renameSeries": "重命名作品",
-      "settings": "扩展设置"
+      "settings": "扩展设置",
+      "removedSources": "来源不可用",
+      "openRemovedSources": "打开来源不可用的作品以进行迁移",
+      "removedSourcesCount_one": "{{count}} 部作品需要新来源",
+      "removedSourcesCount_other": "{{count}} 部作品需要新来源",
+      "migrationNeeded": "需要迁移"
     },
     "list": {
       "empty": "未找到扩展。",

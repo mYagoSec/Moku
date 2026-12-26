@@ -163,8 +163,8 @@ import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/pe
       (!selectedVariantId || source.sourceId === selectedVariantId)
     );
     const selectedLanguage =
-      selectedSource?.extensionLang ??
       installed.find((extension) => extension.id === extensionId)?.lang ??
+      selectedSource?.extensionLang ??
       "unknown";
     const sourceRequests = buildChapterSourceRequests(
       sourceRows,
@@ -229,7 +229,7 @@ import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/pe
       if (openedFor !== focal.id) { measurementStatus = "cancelled"; return; }
       const fullSyncTimestamp = findSourceChapterSyncTimestamp(full.sources, full.extensionId, full.sourceEntryId);
       const chapterSyncTimestamp = fullSyncTimestamp !== undefined ? fullSyncTimestamp : focal.chaptersSyncedAt;
-      manga = {
+      const loadedManga: Manga = {
         ...full,
         contentType: full.contentType ?? focal.contentType,
         extensionId: previewSnapshot.extensionId ?? full.extensionId,
@@ -237,7 +237,8 @@ import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/pe
         extensionRemovedAt: previewSnapshot.extensionRemovedAt ?? full.extensionRemovedAt,
         chaptersSyncedAt: previewSnapshot.chaptersSyncedAt ?? full.chaptersSyncedAt,
       };
-      void loadPreviewChapterInventory(focal, manga, chapterSyncTimestamp)
+      manga = loadedManga;
+      void loadPreviewChapterInventory(focal, loadedManga, chapterSyncTimestamp)
         .catch((error) => console.warn("preview: source chapters unavailable", error));
     } catch (e) {
       if (openedFor !== focal.id) { measurementStatus = "cancelled"; return; }

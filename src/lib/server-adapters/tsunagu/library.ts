@@ -116,7 +116,7 @@ export const library = {
 	 * LIST_ITEM_FIELDS deliberately omits synopsis, author and artist text because
 	 * library cards do not display them; detail queries still fetch them on demand.
 	 */
-	extensionLibrary(contentType?: ContentType): Promise<ExtensionLibraryEntry[]> {
+	async extensionLibrary(contentType?: ContentType): Promise<ExtensionLibraryEntry[]> {
 		const server = baseUrl();
 		const includeSources = sourcesSupport.get(server) !== false;
 		const query = (withSources: boolean) => allLibraryPages<ExtensionLibraryEntry>(
