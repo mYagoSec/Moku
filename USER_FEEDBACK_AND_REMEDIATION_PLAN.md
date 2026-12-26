@@ -2512,3 +2512,44 @@ Nenhuma alteração de dados do usuário/Suwayomi foi realizada nesta etapa.
 - Highlights via engrenagem: 10 slots visíveis, até 5 pins, feeds Last read, Latest added, Popular Now por source selecionável, Random, Most read e biblioteca/pasta escolhida; identidade por media ID, sem duplicatas; pins prevalecem; cache/TTL e refresh background para não consultar todas as sources na abertura.
 - Ambiência: componente compartilhado de backdrop local ao topo do preview/ficha, com capa já em cache, blur moderado, scrim e cor dominante extraída uma única vez/cacheada por capa; fallback imediato ao accent. Evitar wallpaper global e análise de pixels no caminho crítico. Opções Off / Home / Home + Preview / todas as fichas; padrão Home.
 - Ideias acima não fazem parte dos commits desta seção; implementar em bloco separado, preservando responsividade e acessibilidade.
+
+## 31. Roadmap aprovada: Home Highlights, descrição, ambiência, repositórios e Chapters (26/12/2026)
+
+### Ordem de prioridade decidida pelo usuário
+1. Concluir correções atuais e fazer Home ficar funcional/estável, incluindo Highlights, descrição e ambiência.
+2. Implementar separação independente de extensões por repositório (última etapa estrutural antes de Chapters).
+3. Depois, iniciar Chapters com tradução e upscale.
+
+### Home — implementação aprovada
+- Engrenagem na seção Highlights para configurar até 10 itens e até 5 pins manuais.
+- Fontes: últimas lidas; últimas adicionadas; Popular Now (selecionar sources/repositories, selecionar todas/desmarcar todas); aleatórias; mais lidas; biblioteca/pasta específica.
+- Sinopse obrigatória do item destacado na Home. HeroStage já renderiza heroManga.description em Markdown; preservar este comportamento e conectar o sistema de Highlights à descrição disponível no objeto em cache. Não fazer fetch extra bloqueante para desenhar a descrição. Estado sem sinopse não deve deixar lacuna visual.
+- Ambiência por configuração: Off / Home / Home + Preview / All title pages, default Home. Backdrop com capa cacheada, blur/scrim, cor dominante derivada uma vez e salva em cache; fallback imediato. Aplicar só no palco/parte superior da Preview e ficha, sem wallpaper do app inteiro.
+- Cache, TTL, dedupe por media ID, refresh background/stale-while-revalidate, limites de concorrência. Não fazer fan-out de Popular Now para todas as fontes no mount da Home nem atrasar first paint.
+- Aceitação: 10 destaques sem duplicatas, no máximo 5 pins; pins têm precedência; todas as origens selecionadas funcionam; descrição é exibida; toggles de ambiência persistem e não degradam memória/CPU/scroll.
+
+### Separação de repositórios — diagnóstico técnico e contrato futuro
+- Comportamento desejado: duas cópias de MangaDex (ou qualquer package/name igual) de repositórios diferentes aparecem como itens separados e ambos podem ser instalados/abertos. Uma cópia não substitui nem assume o estado da outra.
+- Confirmado na produção em 26/12/2026:
+  - extensions.package_name ainda tem UNIQUE global na migration inicial.
+  - UpsertExtension/UpsertSideloadedExtension conflitam por package_name global.
+  - applyRepoIndexForSnapshot trata ErrNoRows do outro dono como package ignorado.
+  - extension_source_variants ainda tem PRIMARY KEY(package_name, source_id).
+  - repository_key e media source provenance já foram adicionados nas migrations 0041/0042; há testes que simulam as chaves compostas futuras, mas não há migration de produção que habilite coexistência real.
+- Nova identidade deve ser repository_id + package_name para linhas de extensão; repository_key + package_name + source_id para variants. UI e APIs sempre passam local extension ID + repository identity; getters legados por package_name só podem resolver quando houver exatamente um candidato e devem retornar ambiguous para duplicatas.
+- Atualizar listagem, filtro, search, Sources sidebar, Preview, chapter resolution, attach/migration, install/update/uninstall, repository archive/re-add, triggers de relink/default/preferred/removed e backup/import/export.
+- Não mover a extensão existente para o segundo repo e não regenerar ID/runtime da extensão antiga. A nova linha ganha identidade e instalação separadas.
+- Preservação: media IDs, extension owner e repository provenance, media_sources/source variants, capítulos, progress, bookmarks, downloads, folders, tags, genres, cover overrides/cache, links e trackers. Não mesclar obras por nome/título. Anexar nova media_source só por identidade e equivalência comprovadas; caso contrário deixar separada/ambiguous.
+- Migração conservadora e reversível: backfill somente por FK/owner/key demonstráveis; repository_key NULL continua unknown e pede relink explícito. Backup anterior, DB temporário, validação de contagem/referências, rollback pronto, nenhum reset ou remoção dos dados do usuário.
+- Testes: duplicatas do mesmo pacote/nome em dois repositórios, source ID duplicado entre ambos, ciclo install/update/uninstall independente, sync/index/re-add/archive, biblioteca de A preservada, B adicionada sem tocar A, capítulo/progresso/pasta intactos, backup round-trip, fontes ambíguas sem fallback.
+
+### Chapters — etapa após repository isolation
+- Traduzir conteúdo de capítulo de forma opcional sem modificar o original, permitir alternar/comparar e cachear por item/idioma/versão.
+- Upscale opcional de páginas sem sobrescrever originais, cache por parâmetros e execução que não bloqueie navegação/scroll. Reader permanece útil com ambos desligados.
+- Definir provedor e algoritmo, compatibilidade com fontes, limites de RAM/VRAM/CPU, cache e UX somente ao iniciar essa etapa. Não antecipar dependências pesadas.
+
+### Estado do trabalho atual
+- Moku Desktop Validation 51924925669 no SHA documental 0e750a7: success.
+- Tsunagu push/PR do código fdcede8 (51924362055 / 51924366887): success; PR de documentação ed85432 (51924946574): success.
+- Moku Test Installer 51924658505: em progresso no último check; componentes staged já validados e Tauri/Windows em compilação. Não divulgar enquanto manifesto, ZIP, Setup e SHA não forem conferidos.
+- Não confundir esta roadmap aprovada com implementação concluída. Home Highlights/ambiência e repo separation ainda não foram implementados; descrição atual do Hero já existe e deve ser preservada/integrada.

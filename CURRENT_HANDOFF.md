@@ -790,3 +790,41 @@ Tsunagu:
 2. Confirmar resultado de Moku Desktop Validation/installer automático. Não distribuir Setup sem inspeção do artefato.
 3. Depois do CI verde, preparar rodada manual única no Moku Test isolado: Source 97, variantes PT-BR/EN, Installed filter, Shuffle/Revert, foldering e Home zoom. Não tocar perfil principal nem dados Suwayomi.
 4. Só depois da aceitação dos fixes fechar marco e decidir o agrupamento seguinte para Highlights e ambiência.
+
+## Checkpoint aprovado — escopo Home, separação por repositório e Chapters (26/12/2026)
+
+### Ordem acordada
+1. Fechar regressões atuais e concluir Home Highlights + sinopse/descrição + ambiência.
+2. Fazer a separação real por repositório em Moku/Tsunagu como última etapa da arquitetura de extensões.
+3. Só então iniciar Chapters com tradução e upscale.
+
+### Home — requisitos registrados
+- Highlights com engrenagem/configurações, até 10 itens e no máximo 5 pins.
+- Fontes: últimas lidas, últimas adicionadas, Popular Now com seleção de sources, aleatório, mais lidas e biblioteca/pasta escolhida.
+- Mostrar a descrição/sinopse do item em destaque. O HeroStage atual já apresenta heroManga.description em Markdown; preservar e integrar esse conteúdo ao sistema de Highlights, sem fetch bloqueante.
+- Ambiência configurável Off/Home/Home + Preview/All title pages, padrão Home. Reutilizar o backdrop já em cache, blur + scrim e cor dominante extraída/cacheada uma vez. Nada de wallpaper global ou processamento de imagem em cada render.
+- Cache/TTL, deduplicação por media ID, refresh background e sem fan-out de todas as fontes ao abrir Home.
+
+### Separação de repositórios — requisito futuro
+- O usuário quer, por exemplo, MangaDex Repo A e MangaDex Repo B como extensões separadas e simultaneamente instaláveis. Obras salvas no A continuam no A; novas obras do B não podem sobrescrever identidade, chapters ou estado instalado de A.
+- Diagnóstico confirmado: em produção ainda existe UNIQUE(package_name) na tabela extensions, ON CONFLICT(package_name) nos upserts e PRIMARY KEY(package_name, source_id) em extension_source_variants. O index sync ignora uma cópia de package_name que pertence a outro repo. Campos repository_key/provenance já existem em migrations 0041/0042; teste repository_archive_composite_test.go simula chaves compostas desejadas, mas não é migração de produção.
+- Solução precisa usar repository_key + package_name + source_id para variant identity e repository_id + package_name para extensão, com migration real e atualização de todos os triggers/queries/API/UI. Passar extensão/repositório exatos em Search/Preview/chapters/install/update/uninstall/attach; não usar lookup ambíguo por package name.
+- Preservar extension IDs/runtime IDs/instalação existente, media IDs e toda a biblioteca (media_sources, chapters, leitura/progresso/bookmarks/downloads, folders/tags/genres, capas, links e trackers). Nova cópia de outro repo ganha linha/ID/runtime independente. Backfill só quando o repo for comprovável; fontes ambíguas ficam unknown, não adivinhar nem auto-merge por título.
+- Fazer teste descartável + backup/rollback antes de aplicar. Aceitação precisa cobrir duplicatas iguais, IDs de source iguais em repos diferentes, ciclo independente de instalação, archive/re-add, import/export e preservação de mídia antiga.
+
+### Chapters — após repository isolation
+- Tradução e upscale serão a etapa seguinte, não começar antes da separação estar CI-verde e aceita.
+- Tradução opcional, preservar original, permitir retorno/comparação e cache por capítulo/página/idioma/versão.
+- Upscale opcional, preservar original, cache por página/configuração e processamento fora do caminho crítico; app/reader funciona rápido com os recursos desligados.
+- Pesquisar provedor/método, custo computacional e UI quando a etapa for iniciada; sem adicionar dependência pesada antecipadamente.
+
+### Estado de CI conhecido
+- Moku Desktop Validation 51924925669, SHA 0e750a7: success.
+- Tsunagu push 51924362055 e PR 51924366887, SHA fdcede8: success; Tsunagu PR 51924946574, SHA documental ed85432: success.
+- Moku Windows Test Installer 51924658505 no Moku ed4ffcb: gate Tsunagu, checkout, Go/Rust/Node/pnpm, backend, sandbox JAR, runtime Java e staged validation passaram; Tauri/Windows ainda compilando no último check. Nenhum pacote verificado/entregue.
+- Moku/Tsunagu PROJECT_CONTEXT.md e CURRENT_HANDOFF.md devem permanecer byte a byte idênticos. PR #1 permanece draft; sem merge, sem main/upstream.
+
+### Próxima execução
+- Continuar validando Source 97, idiomas, foldering, Shuffle/Revert e Home zoom/scroll no Moku Test isolado.
+- Então implementar Highlights + integração da descrição/sinopse + ambiência, com testes/cache e sem afetar first paint.
+- Só depois de teste manual satisfatório da Home iniciar migration e UI de separação por repositório, com backup/rollback e fixtures reais de duplicatas.
