@@ -73,3 +73,10 @@ test("falls back safely when a next row is not mounted or measurement is invalid
   assert.equal(resolveLibraryRowPitch(240, 16, 100, null), 256);
   assert.equal(resolveLibraryRowPitch(0, 0, 0, Number.NaN), 1);
 });
+
+
+test("keeps six rows of overscan by default for smooth fast scrolling", () => {
+  const window = computeLibraryVirtualWindow(10_000, 5, 250, 25_000, 750)
+  assert.equal(window.firstRow, 94)
+  assert.equal(window.lastRow, 109)
+})
