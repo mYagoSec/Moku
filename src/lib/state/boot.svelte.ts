@@ -7,6 +7,7 @@ import { DEFAULT_SETTINGS } from '#lib/types/settings.ts'
 import { AuthRequiredError } from '#lib/graphql/client.ts'
 import { loadPersistedToken, loadTokenFor, resetUnauthorized, setAuthToken } from '#lib/state/auth.svelte.ts'
 import { t } from '#lib/i18n/index.svelte.ts'
+import { scheduleIdleTask } from '#lib/core/idleMaintenance.ts'
 
 
 const MAX_ATTEMPTS = 40
@@ -85,6 +86,7 @@ export async function subscribeBackend(): Promise<void> {
 }
 
 let probeGeneration = 0
+let localMediaRescanScheduledFor: string | null = null
 
 function pinLockEnabled(): boolean {
 	const pin = settingsState.settings.appLockPin
@@ -180,9 +182,22 @@ function handleProbeSuccess(gen: number) {
 	appState.status = pinLockEnabled() ? 'locked' : 'ready'
 	onServerConnected().catch(e => console.warn('[moku] connect:', e))
 	import('#lib/state/automation.svelte.ts').then(m => m.onServerConnected()).catch(() => {})
-	tsunagu.rescanLocalMedia()
-		.then(found => { if (found.length) import('#lib/state/library.svelte.ts').then(m => m.loadLibrary(true)) })
-		.catch(() => {})
+	const server = appState.serverUrl
+	if (server && localMediaRescanScheduledFor !== server) {
+		localMediaRescanScheduledFor = server
+		scheduleIdleTask(async () => {
+			if (appState.serverUrl !== server) return
+			const found = await tsunagu.rescanLocalMedia()
+			if (found.length) {
+				const library = await import('#lib/state/library.svelte.ts')
+				await library.loadLibrary(true)
+			}
+		}, {
+			idleMs: 20_000,
+			maxWaitMs: 180_000,
+			shouldDefer: () => location.pathname.startsWith('/media') || location.pathname.startsWith('/library'),
+		})
+	}
 	// Repository index refresh is deferred until the Extensions screen is opened.
 	// Avoid competing with cold Library hydration and other startup database work.
 }
