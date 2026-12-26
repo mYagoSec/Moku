@@ -2401,3 +2401,37 @@ Nenhuma alteração de dados do usuário/Suwayomi foi realizada nesta etapa.
 - Artifact verificado ID `17896273835`: `Moku-Test_0.16.0_x64-setup.exe`, Windows x64; ZIP contém apenas Setup + SHA sidecar + manifesto. Setup SHA-256 `259413b51340a147e4b2e0271edd397a294203fccf1e42d75a270f7ce21ec1fb`; manifesto bate Moku/Tsunagu/CI.
 - **Aceitação manual pendente:** no Moku Test isolado validar resultados `Naruto`/`One Piece`/`JoJo`, seleção e propagação em detalhe/Biblioteca/Recent Activity/Hero, e `refetch source` restaurando capa de origem. Não declarar correção visual universal só por CI.
 - Agrupar com testes pendentes de variantes, Saúde, Popular/Shuffle, migração, Heatmap, scroll, manutenção ociosa, Discord e seek/Chapter Picker. Nenhuma alteração em main/upstream, Moku normal ou dados originais do Suwayomi.
+
+
+## 27. Review manual da build anterior + evidências de backend — 26/12/2026
+
+### Entrada recebida
+- Review verbal detalhado do usuário, Performance JSON (schema v2, 1.163 requests, 62 falhas) e backend log de Tsunagu 0.6.0-test. JSON gerado em 04:45:57Z / 01:45:57 BRT. O SHA da build testada não consta no JSON/log; não fixar SHA sem o manifesto correspondente.
+- Boa percepção inicial: servidor e Biblioteca abriram mais rápido. Problemas vistos: ano do Heatmap adicionando altura/scroll sob zoom; PT-BR retornando capítulos EN/ALL; Preview do Popular com capítulos ausentes/rota de biblioteca local; rajadas de seis obras da mesma source; obras com source removida invisíveis para migração; scroll com frame gap perto de 324 ms ao fim; primeira utilização de algumas extensões com mensagem genérica de erro; atraso variável nas capas do Discord; capítulos/fontes com latência inconsistente.
+
+### Baseline numérico
+- `PopularManga`: 39 falhas / 323 chamadas, média 885 ms, máximo 10.020 ms.
+- `ResolveMediaEntry`: 12 / 100, média 1.279 ms, máximo 11.114 ms.
+- `LatestUpdates`: 11 / 91, média 954 ms, máximo 4.673 ms.
+- `Chapters`: 0 falhas / 99 chamadas; há uma medição de inventory bem-sucedida em 3.233 ms e uma parcial de 330 ms ligada a ResolveMediaEntry.
+- `Library`: 16 chamadas, média 2.468 ms, máximo 3.829 ms; `library.load` 3.455 ms; `library.scroll.frame_gap` 323,7 ms (partial). Loaders de métricas no backend: 1.407–2.204 ms para lotes de 86–372 mídias.
+- `StorageInfo` chegou a 12.023 ms. MangaDex PT-BR levou 4.673 ms; MangaDex EN ficou entre ~773 e 920 ms nas amostras. Duas imagens no host `static.mfcdn.cc` expiraram com HTTP timeout de 15 s / 502.
+- O backend exibe successful load para os IDs presentes no trecho (97, 185, 100, 1248, 365, 158, 1337); isso não responde integralmente à mensagem genérica reportada para outros IDs. As 62 falhas agregadas são contabilizadas em PopularManga, ResolveMediaEntry e LatestUpdates; não há erro individual por extension ID no JSON.
+
+### Correções posteriores mapeadas (já no código de 747e88a)
+- Heatmap header e Preview de variante/Popular batch: Moku `1786e6c`.
+- Obras em unavailable source visíveis na biblioteca de migração e identidade exata: Moku `744cad0`, `e536a85`, `fb6aeea`.
+- Shuffle preservando diversidade de sources: Moku `437476b`.
+- Recuperar source row variante ausente na sincronização; resolver respeitando repositório; bloquear variante indisponível: Tsunagu `06eabcd`, `2d29aea`, `5bd1b3b`, `bce21f7`.
+- O código de Preview de Moku passa a preferir o idioma da variante selecionada e consulta capítulos por source exata. Tsunagu recupera a linha ausente da variante exata antes de sync, em vez de depender de uma source ativa diferente.
+
+### O que segue aberto
+- Falhas PopularManga/LatestUpdates sem diagnóstico por source: melhorar observabilidade e atribuir causa (endpoint/extensão/sandbox) sem supor falha de load do JAR.
+- Scroll da Biblioteca: o JSON confirma frame gap de 323,7 ms; investigar virtualização + métricas GraphQL sem regressão no overscan.
+- Biblioteca: loaders de métricas são um custo mensurável (1,4–2,2 s); medir e otimizar por lote/cache.
+- Capas: separar atraso da source/CDN (`static.mfcdn.cc`) de Discord Rich Presence; não declarar bug específico do Discord com base só em logs do proxy geral.
+- StorageInfo 12 s e latência PT-BR do MangaDex precisam ser isoladas antes de mexer em timeout/concurrency.
+- Aceitação manual dos commits posteriores ainda pendente; usuário ainda não testou Setup `747e88a`.
+
+### Regra de aceitação
+- A rodada seguinte deve validar, em conjunto, variantes PT-BR/EN/ALL, caso Berserk/MangaBall, Popular Preview/lotes/Shuffle, migração de fontes indisponíveis, ActivityHeatmap em zooms e scroll de Biblioteca, manutenção ociosa e Discord/imagens. Não pedir novamente para reproduzir no Setup antigo; ele já foi avaliado. Não afirmar que a build `747e88a` está aprovada até o usuário testar.
