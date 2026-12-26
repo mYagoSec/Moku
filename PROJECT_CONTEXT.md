@@ -4355,3 +4355,47 @@ Head funcional: f73f4cc10c21861b73e01326cc4ba5b68245b81e, branch work/windows-de
 - Testar somente no perfil isolado Moku Test. Não tocar Moku normal, dados Suwayomi ou perfil principal; não resetar, importar, exportar nem apagar dados.
 - Rodada integrada: sources PT-BR/EN/ALL + caso Berserk/MangaBall (media 13188); Preview/capítulos e diversidade/Shuffle do Popular + time-to-first-card; migração de obras com source indisponível; Heatmap em zooms; scroll de Biblioteca até o fim e volta; primeira utilização das extensões com erro genérico; capas do Discord versus proxy geral.
 - Exportar Performance JSON v3 e Backend Log após a rodada caso sintomas persistam. Não solicitar repetição do review na build antiga; esta validação é somente da build posterior.
+
+## 31. Correções de variantes PT-BR/EN, pastas e ajustes pontuais da Home (26/12/2026)
+
+### Baseline real do usuário
+- Build em teste: Moku Test 0.16.0 Windows x64; Moku 6d6c7701757bc570ca8f5cf49bf03c44872a86ca + Tsunagu e7b7774d1cdb6f6f7faf3a3f4a89f9f32cd4e7ed.
+- Relatos: Source 97 resolved to a different title; SQLITE_BUSY ao colocar a mídia 2124 em pasta; idiomas inconsistentes em fontes multivariante (Mangabal, X-Comic e outras); filtro de idioma Installed; possível scroll/zoom da Home.
+
+### Diagnóstico e alterações no Moku
+- 6ae869fdf2cbd610fd7ea27f26d7c6abc452809e: chapterSourceSelection propaga @sourceId quando uma rota antiga/base seleciona uma source row específica por idioma. Teste cobre PT-BR e EN.
+- 9364e25f7d7a93a9089f1ef121241968d5b5fd7d: filtro de idioma Installed passa somente variantes realmente correspondentes ao filtro. Antes, bastava um irmão combinar para o cartão inteiro permanecer visível. Shuffle/Revert em Popular e Recent/Latest: ordem original preservada, Revert retorna a ela e páginas carregadas durante o shuffle são incorporadas sem perder a ordem canônica. Helper puro e teste determinístico adicionados.
+- ed4ffcb86e667a3333808ce3997b793a1aa62885: seleção de variante centralizada em sourceVariantSelection.ts, usada por SeriesDetail e MediaPreview. Variante explícita vence; rota base seleciona idioma correspondente; rota de biblioteca com mid pode priorizar a source ativa. O rótulo da ficha acompanha a variante realmente consultada. Testes cobrem idioma, source ativa e sufixo explícito.
+- O guard Source ... resolved to a different title em series.svelte.ts foi mantido deliberadamente. Ele impede anexar capítulos de outra mídia à obra salva. Não remover nem enfraquecer sem provar a identidade exata da variante. Se Berserk/Source 97 persistir, registrar extension ID, source ID, external ID e media IDs de origem/resolução.
+- O cabeçalho do Activity Heatmap compensa zoom pelo --home-zoom-compensation; o texto do ano foi reduzido ao nível do rótulo Activity. A geometria do grid/calendário não foi alterada. A eliminação do scroll em 125% requer teste manual no Windows.
+
+### Diagnóstico e alterações no Tsunagu
+- 5df0bcc672dd17f6f63926f550badbcf89871682: AddMediaToFolder consulta a mídia e só chama SetInLibrary se ela ainda não estiver salva; itens existentes deixam de receber UPDATE redundante em added_at. O resolver GraphQL evita iniciar sandbox para obra já enriquecida ou local.
+- O primeiro CI desse commit encontrou erro no teste novo: import ausente de database/sql. Corrigido em fdcede825c1f2b32acd29614c472ab6809c40637, incluindo setup do teste com comandos SQLite separados. A falha era de compilação do teste, não do código de produção.
+- O fix reduz escrita concorrente desnecessária e remove causa plausível para o wrapper add media ... database is locked. Não prova que todo SQLITE_BUSY esteja resolvido; se persistir, investigar transações concorrentes/WAL e aplicar retry curto, limitado e somente em operações idempotentes após diagnóstico.
+
+### Validação automática
+- Moku Desktop Validation run 51924658874, SHA ed4ffcb86e667a3333808ce3997b793a1aa62885: success (diagnósticos Svelte/TypeScript, i18n, testes unitários e build frontend).
+- Moku Windows Test Installer run 51924658505, SHA ed4ffcb86e667a3333808ce3997b793a1aa62885: workflow automático de push, em andamento no checkpoint; nenhum pacote verificado nem entregue. Run intermediário 51924280639 foi cancelado após novo push.
+- Tsunagu CI push 51924362055 e PR 51924366887, SHA fdcede825c1f2b32acd29614c472ab6809c40637: em andamento no checkpoint; sandbox do push passou, backend ainda em build/vet/test. O PR CI anterior 51924341414 falhou no SHA antigo 5df0bcc exclusivamente pelo import ausente; não usar essa falha como resultado do commit corrigido.
+- Baseline Tsunagu e7b7774 permanece com CI push 51915419149 e PR 51915424039 verdes.
+
+### Validação manual pendente
+1. No perfil isolado Moku Test, verificar Berserk/Source 97 e a mensagem de identidade. Se continuar, coletar IDs precisos e investigar resolver; a proteção de identidade é obrigatória.
+2. Verificar obras PT-BR e EN (incluindo Mangabal e X-Comic): capítulos, etiqueta de source na prévia, etiqueta na ficha e filtro Installed devem apontar para a mesma variante. Testar rota base de biblioteca e sufixo explícito.
+3. Em Popular e Recent/Latest, testar Shuffle, carregar mais resultados e Revert; confirmar retorno exato à ordem original.
+4. Adicionar à pasta uma obra já salva e uma nova obra; confirmar que não aparece SQLITE_BUSY nem duplicação.
+5. Conferir Home em 125%: scrollbar causado pelo cabeçalho do heatmap deve desaparecer sem deformar semanas/células. Scroll da Biblioteca grande permanece inconclusivo porque o usuário relatou carga de CPU em background; retestar ocioso antes de alterar virtualização/overscan.
+6. Se erro de pastas ou identidade persistir, exportar Performance JSON v3 e Backend Log juntos, sem misturar conclusões com medições sob carga.
+
+### Próximas prioridades
+- Estabilidade, desempenho, cache e consistência de identidade permanecem prioridades máximas.
+- Projetar Home Highlights: até 10 itens visíveis e até 5 pins; origens Last read, Latest added, Popular Now (sources selecionáveis), Random, Most read e biblioteca/pasta escolhida. Deduplicar por media ID, pins prevalecem, cachear resultados e não consultar todas as fontes na abertura da Home.
+- Planejar ambiência progressiva: Home já usa capa desfocada com scrim. Reaproveitar backdrop no topo/painel do preview e Series Detail, com cor dominante cacheada da capa, contraste e fallback barato. Configuração proposta: Off / Home / Home + Preview / All title pages; padrão Home only. Evitar wallpaper global que prejudique leitura ou performance.
+- Highlights e ambiência são propostas para próximo bloco, não fazem parte dos commits acima.
+
+### Integridade
+- Alterações exclusivamente nos forks mYagoSec/Moku e mYagoSec/Tsunagu, branch work/windows-desktop.
+- main, upstream, dados originais Suwayomi, Moku normal e perfil principal não foram modificados.
+- PR #1 do Tsunagu permanece aberto/draft e não foi mesclado.
+- Nenhum instalador foi verificado ou entregue nesta rodada.

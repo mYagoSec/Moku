@@ -752,3 +752,41 @@ Windows Test Installer run `51904469491` terminou `success`, mas seu log prova q
 - Uma única rodada no perfil Moku Test isolado, cobrindo Berserk/MangaBall + PT-BR/EN/ALL; Preview/chapters, Popular order/Shuffle/time-to-first-card; migração; Heatmap/zoom; scroll fim/retorno; lazy extension errors; Discord artwork/capas.
 - Se persistir, exportar Performance JSON schema v3 e Backend Log. Não repetir o review na build antiga e não tratar o pacote como funcionalmente aprovado antes do teste Windows.
 - Proteções: não tocar Moku normal, Suwayomi original ou dados da biblioteca; não resetar/importar/exportar/apagar; sem main/upstream/merge de PR #1. Manter estes handoffs byte a byte idênticos.
+
+## Checkpoint de continuidade — correções PT-BR/EN, foldering e Home (26/12/2026)
+
+### HEADs dos forks
+- Moku work/windows-desktop: ed4ffcb86e667a3333808ce3997b793a1aa62885.
+- Tsunagu work/windows-desktop: fdcede825c1f2b32acd29614c472ab6809c40637.
+- Build que o usuário está testando: Moku Test 0.16.0; Moku 6d6c7701757bc570ca8f5cf49bf03c44872a86ca + Tsunagu e7b7774d1cdb6f6f7faf3a3f4a89f9f32cd4e7ed.
+
+### Commits desta rodada
+Moku:
+- 6ae869f: propaga ID exato @sourceId em rota base; teste PT-BR/EN.
+- 9364e25: Installed language filter passa só variantes correspondentes; Shuffle/Revert em Popular e Recent/Latest com paginação e restauração da ordem original.
+- ed4ffcb: helper compartilhado de variante usado por SeriesDetail e MediaPreview; labels coerentes; ajuste pequeno nos controles/label do Heatmap no zoom sem alterar grid.
+
+Tsunagu:
+- 5df0bcc: evita SetInLibrary redundante ao atribuir pasta a obra já salva e evita iniciar sandbox desnecessariamente.
+- fdcede8: corrige o teste do fix (import database/sql e setup SQLite em Execs separados).
+
+### CI
+- Moku Desktop Validation 51924658874 em ed4ffcb: success.
+- Moku Windows Test Installer 51924658505 em ed4ffcb: disparado automaticamente por push; estava em andamento no último checkpoint. Não baixar/distribuir sem inspeção completa de manifesto, ZIP, Setup e hash. Run intermediário 51924280639 foi cancelado.
+- Tsunagu push 51924362055 e PR 51924366887 em fdcede8: em andamento; push sandbox success, backend build/vet/test em execução.
+- Tsunagu PR run 51924341414 em 5df0bcc falhou por undefined: sql no teste novo; corrigido em fdcede8. Baseline e7b7774: push 51915419149 e PR 51915424039 success.
+
+### Estado funcional e pendências
+- Source ID mismatch: Moku preserva o ID exato da variante e mantém a proteção contra resolução que retorne outro media ID. Testar Source 97/Berserk antes de qualquer relaxamento.
+- Idioma: SeriesDetail e MediaPreview compartilham seletor; labels acompanham a fonte consultada; Installed filter deixa de mostrar irmãos de outros idiomas. Testar Mangabal/X-Comic PT-BR e EN.
+- Foldering: obra salva não recebe UPDATE redundante em added_at ao ganhar pasta; sandbox não inicia para título local/enriquecido. CI corrigido ainda pendente no checkpoint.
+- Shuffle/Revert: preserva ordem canônica, incorpora novas páginas e permite retorno à ordem original. Teste manual pendente.
+- Home 125%: somente cabeçalho do heatmap dimensionado conforme zoom; grid/calendário preservados. Scroll da Biblioteca não confirmado: usuário estava com carga em background.
+- Ambiência extra em preview/detail e Highlights ainda são próximos itens de design/implementação.
+- Não criar build/installer nesta rodada para estes ajustes. Workflow Windows foi disparado automaticamente por push; nenhum artefato inspecionado ou entregue.
+
+### Próxima tarefa
+1. Confirmar CI atualizado do Tsunagu fdcede8 e corrigir qualquer falha real antes de considerar o fix concluído.
+2. Confirmar resultado de Moku Desktop Validation/installer automático. Não distribuir Setup sem inspeção do artefato.
+3. Depois do CI verde, preparar rodada manual única no Moku Test isolado: Source 97, variantes PT-BR/EN, Installed filter, Shuffle/Revert, foldering e Home zoom. Não tocar perfil principal nem dados Suwayomi.
+4. Só depois da aceitação dos fixes fechar marco e decidir o agrupamento seguinte para Highlights e ambiência.

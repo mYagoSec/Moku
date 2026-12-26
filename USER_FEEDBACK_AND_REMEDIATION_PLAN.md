@@ -2478,3 +2478,37 @@ Nenhuma alteração de dados do usuário/Suwayomi foi realizada nesta etapa.
 - RAF sampler corrige medição, não o stutter real. Popular global corrige streaks entre grupos, mas requer medir o atraso do primeiro cartão.
 - CI/Setup/integridade concluídos; teste manual no Windows ainda não realizado pelo usuário. Próxima rodada deve usar exclusivamente perfil isolado Moku Test e validar PT-BR/EN/ALL + Berserk, Popular Preview/Shuffle/performance, source migration, Heatmap, scroll, extensões lazy load, Discord/artwork.
 - Não tocar Moku normal, dados Suwayomi ou perfil principal. Não fazer reset, import/export nem apagar dados. Sem merge de PR #1 ou alterações em main/upstream.
+
+## 30. Correções de idioma/variantes, foldering e ajustes da Home — 26/12/2026
+
+### Regressões recebidas da build 0.16.0
+- Source 97 / Berserk: Source ... resolved to a different title.
+- Foldering de media 2124: database is locked (5) (SQLITE_BUSY).
+- Sources multivariantes (Mangabal, X-Comic e outras) podem exibir/carregar idioma diferente da source escolhida; label do MediaPreview/SeriesDetail também podia indicar variante incorreta.
+- Filtro de idioma em Installed mantinha variantes irmãs fora do idioma selecionado.
+- Pedido de Shuffle/Revert em Popular/Recent e pequeno ajuste do Heatmap no zoom 125%.
+
+### Causa e remediação commitada
+- Moku 6ae869f: rota base preserva source ID ao produzir solicitação de capítulos; teste de PT-BR/EN.
+- Moku 9364e25: Installed passa somente variantes correspondentes ao filtro. Shuffle/Revert adicionados ao Popular e Recent/Latest, preservando ordem original e paginação; helper e teste determinístico.
+- Moku ed4ffcb: seletor compartilhado usado pela ficha e pela prévia; rótulo acompanha variante consultada; teste para source por idioma, ativa e ID explícito. Heatmap header/year controls acompanham zoom e ano fica no mesmo nível tipográfico de Activity; grid preservado.
+- Tsunagu 5df0bcc: ao atribuir pasta a uma obra já salva, evita nova chamada SetInLibrary e UPDATE redundante em added_at; GraphQL só garante sandbox quando mídia nova/remota precisa de enrich.
+- Tsunagu fdcede8: import e setup do teste corrigidos depois da Action apontar undefined: sql.
+
+### CI e estado
+- Moku Desktop Validation 51924658874 (ed4ffcb): success.
+- Moku Windows Test Installer 51924658505 (ed4ffcb): acionado automaticamente por push, em andamento no checkpoint; nenhum Setup inspecionado ou entregue.
+- Tsunagu push 51924362055 e PR 51924366887 (fdcede8): em andamento; sandbox push passou, backend ainda validando.
+- Tsunagu PR CI 51924341414 falhou no commit anterior 5df0bcc por falta de import no teste, corrigido em fdcede8.
+- Não declarar SQLITE_BUSY definitivamente resolvido até CI e teste no perfil Moku Test. Não adicionar retry amplo sem confirmar contenda remanescente.
+
+### Teste de aceitação
+- Perfil isolado Moku Test: Berserk / Source 97, preservar guard de ID mismatch; Mangabal/X-Comic PT-BR e EN; labels de source na prévia/ficha; Installed filter; Shuffle/Revert e load-more; adicionar mídia já salva e nova à pasta; Home 125%.
+- Scroll da Biblioteca grande permanece inconclusivo: PC estava com carga em background. Só mexer na virtualização após observar em sistema ocioso e correlacionar RAF sampler.
+- Se SQLITE_BUSY continuar: obter log de backend, mapear writes/BeginTx concorrentes e testar retry limitado em erro busy para operações idempotentes.
+- Se Source 97 continuar: coletar extension ID, source ID, external ID e media ID antes/depois do resolver; não desativar validação de título/identidade.
+
+### Design futuro — Home e ambiência
+- Highlights via engrenagem: 10 slots visíveis, até 5 pins, feeds Last read, Latest added, Popular Now por source selecionável, Random, Most read e biblioteca/pasta escolhida; identidade por media ID, sem duplicatas; pins prevalecem; cache/TTL e refresh background para não consultar todas as sources na abertura.
+- Ambiência: componente compartilhado de backdrop local ao topo do preview/ficha, com capa já em cache, blur moderado, scrim e cor dominante extraída uma única vez/cacheada por capa; fallback imediato ao accent. Evitar wallpaper global e análise de pixels no caminho crítico. Opções Off / Home / Home + Preview / todas as fichas; padrão Home.
+- Ideias acima não fazem parte dos commits desta seção; implementar em bloco separado, preservando responsividade e acessibilidade.
