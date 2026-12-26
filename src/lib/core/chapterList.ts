@@ -72,7 +72,7 @@ export function buildChapterList(chapters: Chapter[], prefs: ChapterDisplayPrefs
       } else {
         const np = scanlatorFilter.indexOf(ch.scanlator ?? '')
         const op = scanlatorFilter.indexOf(existing.scanlator ?? '')
-        if (np !== -1 && (op === -1 || np < op)) seen.set(ch.chapterNumber, ch)
+        if (np !== -1 && (op === -1 || np < op)) seen.set(chapterKey, ch)
       }
     }
     base = [...seen.values(), ...unnumbered].sort((a, b) => sortByMode(a, b, sortMode))
