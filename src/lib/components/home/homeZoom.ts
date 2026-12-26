@@ -24,17 +24,17 @@ export function homeZoomCompensation(value: number): number {
 }
 
 /**
- * Keeps all 52 weeks visible while using the complete measured panel width.
+ * Keeps every week of the selected calendar year visible while using the complete measured panel width.
  * The spacing grows on wider layouts so daily cells remain visually distinct;
  * the component height is calculated from the actual seven-row grid and labels.
  *
  * Width is read from getBoundingClientRect(), so it is already in rendered pixels.
  * Returned dimensions are converted back to CSS pixels for the document zoom.
  */
-export function calculateHomeHeatmapLayout(width: number, zoomValue: number): HomeHeatmapLayout {
+export function calculateHomeHeatmapLayout(width: number, zoomValue: number, columnCount = 53): HomeHeatmapLayout {
   const zoom = homeZoomCompensation(zoomValue);
   const rows = 7;
-  const columns = 52;
+  const columns = Number.isFinite(columnCount) ? Math.max(1, Math.floor(columnCount)) : 53;
   const safeWidth = Number.isFinite(width) ? Math.max(0, width) : 0;
 
   const physicalDayGutter = 26;
