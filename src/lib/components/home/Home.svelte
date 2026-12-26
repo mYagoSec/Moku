@@ -198,11 +198,17 @@
   let loadingHeroChapters = $state(false)
   let heroResume: ResumeTarget | null = $state(null)
   let heroChaptersFor: string | null = null
+  let shouldLoadHeroChapters = $state(true)
 
   $effect(() => {
     const id = heroMangaId
-    if (id) untrack(() => { void loadHeroChapters(id) })
-    else {
+    const shouldLoad = shouldLoadHeroChapters
+    if (id && shouldLoad) {
+      untrack(() => { void loadHeroChapters(id) })
+    } else {
+      // Automatic rotation must not synchronize chapter inventories for every
+      // highlighted title. Chapter loading is reserved for the initial item
+      // and explicit user navigation between highlights.
       heroChaptersFor = null
       heroChapters = []
       heroAllChapters = []
@@ -256,13 +262,22 @@
   }
 
   function cycleNext() {
-    if (resolvedSlots.length > 1) activeIdx = (activeIdx + 1) % resolvedSlots.length
+    if (resolvedSlots.length > 1) {
+      shouldLoadHeroChapters = true
+      activeIdx = (activeIdx + 1) % resolvedSlots.length
+    }
   }
   function cyclePrev() {
-    if (resolvedSlots.length > 1) activeIdx = (activeIdx - 1 + resolvedSlots.length) % resolvedSlots.length
+    if (resolvedSlots.length > 1) {
+      shouldLoadHeroChapters = true
+      activeIdx = (activeIdx - 1 + resolvedSlots.length) % resolvedSlots.length
+    }
   }
   function goToSlot(index: number) {
-    if (index >= 0 && index < resolvedSlots.length) activeIdx = index
+    if (index >= 0 && index < resolvedSlots.length) {
+      shouldLoadHeroChapters = true
+      activeIdx = index
+    }
   }
   function pinActiveHero() {
     if (heroMangaId && !pinHomeHighlight(heroMangaId)) settingsOpen = true
@@ -275,6 +290,7 @@
     const interval = homeConfig.rotationIntervalSeconds
     if (interval <= 0 || resolvedSlots.length < 2 || heroPaused) return
     const timer = window.setInterval(() => {
+      shouldLoadHeroChapters = false
       activeIdx = (activeIdx + 1) % Math.max(1, resolvedSlots.length)
     }, interval * 1000)
     return () => window.clearInterval(timer)
