@@ -868,7 +868,7 @@
   class:fit-original={imgCls.includes("fit-original")}
   class:swipeable={style !== "longstrip"}
   class:inspect-active={zoom > 1}
-  style={`--reader-zoom:${zoom};${effectiveWidth != null ? `--effective-width:${effectiveWidth}px` : ""}`}
+  style={`--reader-zoom:${zoom};${effectiveWidth != null ? `--effective-width:${effectiveWidth}px` : ""}${effectiveHeight != null ? `;--effective-height:${effectiveHeight}px` : ""}`}
   role="application"
   aria-label={t("reader.viewerLabel")}
   tabindex="0"
@@ -1030,7 +1030,8 @@
   .viewer.zoomed :global(.fit-original) { max-width: none; }
   :global(.fit-window) {
     width: auto; height: auto; max-width: min(100%, var(--effective-width, 100%));
-    max-height: calc(var(--visual-vh, 100vh) - 80px); object-fit: contain;
+    max-height: min(var(--effective-height, calc(var(--visual-vh, 100vh) - 80px)), calc(var(--visual-vh, 100vh) - 80px));
+    object-fit: contain;
   }
   .viewer.strip :global(.fit-window) { width: auto; max-width: min(100%, var(--effective-width, 100%)); }
   .viewer.zoomed :global(.fit-original.fit-window) { max-width: min(100%, var(--effective-width, 100%)); }
