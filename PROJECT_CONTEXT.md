@@ -4005,3 +4005,30 @@ Se a aparência ainda não corresponder ao quadrante real, pedir somente screens
 3. Abrir uma obra salva pela Biblioteca e verificar se a capa já conhecida aparece imediatamente; confirmar também a capa alternativa de metadados quando necessária.
 4. Confirmar o total junto ao seletor de ordenação em formato simples (N chapters).
 5. Reproduzir a oscilação da Biblioteca se persistir e colar o Performance Measurements JSON gerado em Configurações → Performance → Recent Measurements → Copy Measurements. Não solicitar Backend Log, salvo indício de erro/operação lenta de backend.
+
+## 20. Bloco integrado — inicialização, histórico anual e Discord — 26/12/2026
+
+### Alterações em Moku
+Head funcional de referência: `a9ca71e0abd47e54ce55d3dd4c7b38b2740acc74`, branch `work/windows-desktop`.
+
+- **Inicialização:** a varredura local deixa de competir com a primeira abertura da Home/Biblioteca. A atualização automática APP_OPEN também sai do caminho crítico. Ambas usam `scheduleIdleTask`: exigem 20 s sem interação, janela visível, rota Home, Biblioteca já carregada e `appState.status === 'ready'`. Não há prazo forçado; o PIN lock impede a manutenção.
+- **Concorrência:** tarefas de manutenção são serializadas. Se o usuário continuar interagindo ou permanecer noutra rota, o início é adiado em vez de ser forçado por timeout.
+- **Biblioteca:** a virtualização mede o pitch pela distância real entre o início de duas linhas montadas, mantém seis linhas de overscan e decodifica de forma assíncrona as capas fora do primeiro viewport. A oscilação perto do fim ainda é uma hipótese de correção, não uma resolução confirmada: falta teste no Windows com biblioteca grande e Performance Measurements JSON.
+- **Heatmap:** calendário por ano completo, com navegação para anos que possuem histórico e para o ano atual. O calendário respeita a semana domingo–sábado e inclui os dias de borda; os meses são selecionáveis. O detalhe mensal consulta as sessões persistidas no Tsunagu e as agrupa por dia/obra/capítulo, mantendo os totais diários e o histórico legado.
+- **Detalhe diário:** apresenta obra, capítulo, horário local e página final quando disponível; preserva o aviso para capítulos históricos sem sessões detalhadas.
+- **Discord Rich Presence:** a capa selecionada da obra tem precedência quando é um URL HTTPS público válido. A presença mais recente é reaplicada no evento READY/reconexão, e uma arte fallback aceita passa a ser a presença canônica para a próxima reconexão.
+
+### Tsunagu
+Nenhuma alteração funcional no backend neste bloco. A consulta mensal do Moku reaproveita o resolver de sessões existente, com o intervalo de mês convertido para meia-noite local e sem mexer no banco ou nas sessões persistidas. Os dois `PROJECT_CONTEXT.md` continuam byte a byte idênticos.
+
+### Validação
+- Moku Desktop Validation #906 (run `51884841060`), no head `a9ca71e0abd47e54ce55d3dd4c7b38b2740acc74`: **success** em diagnósticos Svelte/TypeScript, i18n, testes unitários e build de produção.
+- Windows Test Installer #93 (run `51884841073`): ainda em execução na etapa de instalação do toolchain; nenhum Setup foi considerado verificado ou entregue neste registro.
+- Nenhuma alteração foi feita em `main`, e nenhum PR foi mesclado.
+
+### Aceitação manual após Setup verificado
+1. Atualizar somente o Moku Test isolado, preservando o perfil e o Moku normal.
+2. Na Home, navegar entre ano atual e anos com histórico; abrir mês e dia; conferir totais, nomes e continuidade entre dezembro/janeiro.
+3. Rolar a Biblioteca grande até o final e observar se a posição ainda oscila. Se persistir, exportar Performance Measurements JSON durante a reprodução; não pedir Backend Log sem indício de lentidão do backend.
+4. Deixar o Moku parado na Home e confirmar que manutenção só começa depois da inatividade; confirmar que não começa durante interação nem enquanto o app está bloqueado.
+5. Testar Rich Presence ao abrir o Moku antes do Discord e ao reconectar/abrir o Discord durante uma leitura, inclusive com capa customizada.
