@@ -480,3 +480,16 @@ Se a aparência ainda não corresponder ao quadrante real, pedir somente screens
 3. Abrir uma obra salva pela Biblioteca e verificar se a capa já conhecida aparece imediatamente; confirmar também a capa alternativa de metadados quando necessária.
 4. Confirmar o total junto ao seletor de ordenação em formato simples (N chapters).
 5. Reproduzir a oscilação da Biblioteca se persistir e colar o Performance Measurements JSON gerado em Configurações → Performance → Recent Measurements → Copy Measurements. Não solicitar Backend Log, salvo indício de erro/operação lenta de backend.
+
+## 18. Marco técnico — manutenção ociosa, histórico anual e Discord — 26/12/2026
+
+- Moku head `a9ca71e0abd47e54ce55d3dd4c7b38b2740acc74` em `work/windows-desktop` inclui adiamento da varredura local e do update APP_OPEN até 20 s de inatividade, Home visível, Biblioteca pronta e app desbloqueado. Não há deadline que force execução enquanto o usuário está ativo. As tarefas são serializadas.
+- Biblioteca: pitch de linha medido entre linhas, seis linhas de overscan, decode assíncrono para capas fora da primeira tela. Scroll no fim de bibliotecas grandes ainda depende de validação manual e medições.
+- Heatmap tem navegação anual, meses clicáveis e detalhe mensal baseado nas sessões já persistidas no Tsunagu; detalhes diários acrescentam horário e página final sem remover dados legados.
+- Discord respeita a capa customizada pública, reaplica presença no READY/reconexão e persiste o fallback aceito para replays futuros.
+- Desktop Validation #906 / run `51884841060`: **success** completo (Svelte/TypeScript, i18n, testes, build de produção).
+- Windows Test Installer #93 / run `51884841073`: em execução no momento deste handoff; não compartilhar artefato até concluir e inspecionar ZIP, manifesto e SHA-256.
+- Tsunagu sem mudanças funcionais; PROJECT_CONTEXT duplicado permanece idêntico. Nenhum merge em main.
+
+### Próximo gate manual
+Depois do Setup #93 verificado: testar navegação anual/mensal e detalhe do histórico; scroll até o fim da Biblioteca; confirmar manutenção sem competir com uso ativo e bloqueio por PIN; confirmar Discord READY/reconexão e capa customizada. Se o scroll oscilar, recolher Performance Measurements JSON da mesma sessão.
