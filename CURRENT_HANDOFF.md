@@ -624,3 +624,19 @@ Windows Test Installer run `51904469491` terminou `success`, mas seu log prova q
 ### Limites
 - Nenhuma mudança em main/upstream, dados originais do Suwayomi, Moku normal ou perfil principal.
 - PROJECT_CONTEXT.md e CURRENT_HANDOFF.md permanecem idênticos entre os forks.
+## Estado mais recente — Tauri/NSIS em andamento
+
+- Installer run: 51907059112 (Moku 70c9cd62e607236a01718a2e8f338167d9c593ed), status in_progress, sem falhas e sem artifacts. O job concluiu 16/26 etapas; etapa ativa Build isolated Windows desktop app, iniciada 2026-12-26T06:13:58Z.
+- Passaram: gate de CI do Tsunagu, checkout do SHA pinado, instalação Go/Rust/pnpm/Node/dependências, backend Go Windows, Java 21, Gradle, sandbox JAR, runtime Java reduzido e validação staged.
+- CI do Tsunagu run 51906556967 no SHA 96680eea8d94426f49a211d4f31e83cbbbf402c2: success (sandbox tests, backend build/vet/test e cross-compile).
+- Moku Desktop Validation run 51907607288 no SHA documental 62f2677: success.
+
+### Retomada obrigatória
+1. Conferir run 51907059112 até concluir Tauri/NSIS, manifesto e upload.
+2. Baixar e inspecionar o ZIP, sidecar SHA-256, BUILD-MANIFEST.txt e Setup x64. O manifesto precisa comprovar Tsunagu SHA 96680ee e CI run 51906556967.
+3. Não entregar nem testar antes dessa conferência. Depois, atualizar somente o Moku Test isolado e executar a rodada manual integrada pendente.
+
+### Nenhuma alteração destrutiva
+- main/upstream e PR #1 não foram mesclados; dados do Suwayomi, Moku normal e perfil principal permanecem intocados.
+- PROJECT_CONTEXT.md e CURRENT_HANDOFF.md dos dois forks permanecem byte a byte idênticos.
+- O artifact antigo de 51904469491 não é candidato, pois pinou o Tsunagu 624b726 com CI falha.
