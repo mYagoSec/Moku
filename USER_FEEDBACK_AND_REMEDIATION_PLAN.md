@@ -2384,3 +2384,9 @@ Nenhuma alteração de dados do usuário/Suwayomi foi realizada nesta etapa.
 - Próxima tarefa: terminar run 51907059112, inspecionar ZIP/Setup/manifesto/SHA e somente então preparar teste manual integrado no perfil Moku Test.
 - A aceitação manual de variantes PT-BR/EN/ALL, Saúde, Popular/Shuffle, migração de sources indisponíveis, Heatmap, scroll, manutenção ociosa e Discord permanece pendente.
 - Nenhuma alteração em main/upstream ou dados originais do Suwayomi.
+## 25. Tauri/NSIS em andamento — 26/12/2026
+
+- Moku Windows Test Installer run 51907059112: sem falhas; 16/26 etapas concluídas. Gate, backend Go Windows, sandbox JAR, runtime Java e validação staged concluíram success. Tauri/NSIS é a etapa ativa; manifesto e upload pendentes.
+- Tsunagu CI run 51906556967 para o SHA pinado 96680ee: success. Moku Desktop Validation run 51907607288: success.
+- Próximo passo: finalizar o instalador, inspecionar ZIP, Setup, manifesto e SHA-256; só então oferecer teste no perfil Moku Test isolado.
+- A aceitação manual integrada continua pendente. Não tocar no Moku normal nem nos dados originais do Suwayomi.
