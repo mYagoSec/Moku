@@ -19,7 +19,7 @@ export function computeLibraryVirtualWindow(
   rowHeight: number,
   scrollTop: number,
   viewportHeight: number,
-  overscan = 3,
+  overscan = 6,
 ): LibraryVirtualWindow {
   const count = Math.max(0, Math.floor(Number.isFinite(itemCount) ? itemCount : 0));
   const perRow = Math.max(1, Math.floor(Number.isFinite(columns) ? columns : 1));
