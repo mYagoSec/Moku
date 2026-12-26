@@ -195,7 +195,7 @@ function handleProbeSuccess(gen: number) {
 			}
 		}, {
 			idleMs: 20_000,
-			shouldDefer: () => location.pathname !== '/' || libraryState.loading,
+			shouldDefer: () => appState.status !== 'ready' || location.pathname !== '/' || libraryState.loading,
 		})
 	}
 	// Repository index refresh is deferred until the Extensions screen is opened.
