@@ -121,7 +121,7 @@ function sessionToManga(session: ReadSession): Manga {
 }
 
 function normalizedHomeTitleKey(value: string): string {
-  return value.normalize("NFKC").trim().toLocaleLowerCase().replace(/[\\s\\p{P}\\p{S}]+/gu, " ").trim();
+  return value.normalize("NFKC").trim().toLocaleLowerCase().replace(/[\s\p{P}\p{S}]+/gu, " ").trim();
 }
 
 function stableHash(value: string, seed: number): number {
