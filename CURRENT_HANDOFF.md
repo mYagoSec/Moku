@@ -900,3 +900,16 @@ Tsunagu:
 ### Próxima rodada
 
 Instalar no ambiente isolado Moku Test e validar: persistência após reinício; 1/10 destaques; cinco pins; seis feeds e ordem/dedupe; Popular com uma/várias fontes, Select all/none e falha de fonte; pasta; rotação/pausa; sinopse com e sem metadata; quatro modos de ambiência em Home, Preview e ficha; zoom 125/150%, scroll, contraste e CPU/RAM. Confirmar ausência de carregamento de capítulos em lote na rotação automática. Não resetar nem modificar o perfil principal ou dados do Suwayomi. Só após aceite manual avançar para separação de repositórios.
+
+
+## Retomada — correções após review de uso (26/12/2026)
+
+- SHAs finais de código: Moku `a7ffffa97503ef8ceac4c69eba10771b3a2cd496`; Tsunagu `54b613afd2150ff9884a100f6570b64e03a65ff8`.
+- Moku Desktop Validation `51945443445`: success integral. Tsunagu CI `51944639835`: success integral (backend, cross-compile e sandbox).
+- Moku Installer `51945443433`: ainda construindo o sandbox JAR no último checkpoint; aguardar finalização e só então baixar/conferir manifesto, SHAs, layout ZIP e checksum. O Setup #36 é anterior e não deve ser apresentado como versão com estas correções.
+- Corrigido o caminho de migração/attach que reutilizava fonte legacy sem persistir o `SourceID` PT-BR; agora `Attach` atualiza a identidade se o ID da variante estiver ausente/diferente, mesmo quando o extension row é o mesmo. Teste cobre attach na mesma obra e merge entre obras.
+- Moku infere uma única variante instalada do mesmo pacote/idioma para registros legacy sem `sourceId` e força refresh exato do inventário; ambiguidades e pacote-less continuam sem inferência. Variante única não dispara refresh repetido.
+- Novels: `sourceId=0` legítimo aceito só em `NOVEL`, idioma/nome recuperados do `NovelPlugin`.
+- Home: ambiência Off/On apenas na Home; barra de progresso da rotação, ícones Popular com fallback e modal de altura fixa/scroll interno.
+- Leitor: fit ao tamanho da janela e normalização conservadora de páginas; preservação de posição durante reflow do longstrip.
+- Próxima etapa é validar no Moku Test isolado os casos reais de Xcomic/MangaBowl/novels e o scroll/leitor. Ainda não existe aceite manual. Perfil normal/Suwayomi intocados; repository isolation continua bloqueado até o usuário aceitar a Home e as correções atuais.
