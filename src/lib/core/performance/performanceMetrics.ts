@@ -66,18 +66,39 @@ export interface ReaderChapterSelectionDiagnostic {
 
 export type ReaderInteractionDiagnostic = ReaderSeekDiagnostic | ReaderChapterSelectionDiagnostic;
 
+export type BrowseSourceOperation = "popular" | "latest" | "search";
+
+export interface BrowseSourcePerformanceSummary {
+  operation: BrowseSourceOperation;
+  source: string;
+  count: number;
+  successes: number;
+  empty: number;
+  failures: number;
+  cancelled: number;
+  partial: number;
+  totalDurationMs: number;
+  averageDurationMs: number;
+  maxDurationMs: number;
+  lastDurationMs: number;
+  graphqlRequests: number;
+}
+
 export interface PerformanceMetricsSnapshot {
   totalRequests: number;
   failedRequests: number;
   operations: GraphQLRequestSummary[];
+  browseSourceOperations: BrowseSourcePerformanceSummary[];
   samples: PerformanceSample[];
   readerInteractions: ReaderInteractionDiagnostic[];
 }
 
 type MutableRequestSummary = Omit<GraphQLRequestSummary, "averageDurationMs">;
+type MutableBrowseSourceSummary = Omit<BrowseSourcePerformanceSummary, "averageDurationMs">;
 
 const MAX_SAMPLES = 160;
 const MAX_OPERATIONS = 80;
+const MAX_BROWSE_SOURCE_ENTRIES = 120;
 const MAX_EXTENSION_PERFORMANCE_ENTRIES = 500;
 const MAX_REPOSITORY_SYNC_PERFORMANCE_ENTRIES = 100;
 const EXTENSION_PERFORMANCE_STAGES: Record<string, readonly string[]> = {
@@ -103,6 +124,7 @@ const samples: PerformanceSample[] = [];
 const readerInteractions: ReaderInteractionDiagnostic[] = [];
 const MAX_READER_INTERACTIONS = 120;
 const requests = new Map<string, MutableRequestSummary>();
+const browseSourceRequests = new Map<string, MutableBrowseSourceSummary>();
 let nextSampleId = 1;
 let totalRequests = 0;
 let failedRequests = 0;
@@ -172,6 +194,68 @@ function safeGraphQLFailurePath(error: Error): string | null {
   }
 
   return bestFields.length > 0 ? bestFields.join("_").slice(0, 120) : null;
+}
+
+function parseBrowseSourceSample(name: string): { operation: BrowseSourceOperation; source: string } | null {
+  const popular = /^browse\.popular\.source:(.*)$/i.exec(name);
+  const sourceBrowse = /^browse\.source\.(popular|latest|search):(.*)$/i.exec(name);
+  const operation = popular ? "popular" : (sourceBrowse?.[1]?.toLowerCase() as BrowseSourceOperation | undefined);
+  if (!operation) return null;
+
+  const rawSource = (popular?.[1] ?? sourceBrowse?.[2] ?? "").trim();
+  // Source display names come from extension metadata. Never export URLs, paths,
+  // or arbitrary delimiter-heavy values in a shareable diagnostics report.
+  if (!rawSource || /:\/\/|[\/\\:@?#=]/.test(rawSource) || /https?|www\./i.test(rawSource)) {
+    return { operation, source: "Other source" };
+  }
+  const safeSource = rawSource
+    .replace(/[^a-zA-Z0-9 _().&+-]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 64);
+  return { operation, source: safeSource || "Other source" };
+}
+
+function recordBrowseSourceSample(
+  source: { operation: BrowseSourceOperation; source: string },
+  durationMs: number,
+  status: PerformanceSampleStatus,
+  requestCount: number,
+): string {
+  const key = source.operation + "\u0000" + source.source;
+  let current = browseSourceRequests.get(key);
+  if (!current) {
+    if (browseSourceRequests.size >= MAX_BROWSE_SOURCE_ENTRIES) {
+      const oldest = browseSourceRequests.keys().next().value;
+      if (oldest) browseSourceRequests.delete(oldest);
+    }
+    current = {
+      operation: source.operation,
+      source: source.source,
+      count: 0,
+      successes: 0,
+      empty: 0,
+      failures: 0,
+      cancelled: 0,
+      partial: 0,
+      totalDurationMs: 0,
+      maxDurationMs: 0,
+      lastDurationMs: 0,
+      graphqlRequests: 0,
+    };
+  }
+  current.count++;
+  if (status === "success") current.successes++;
+  else if (status === "empty") current.empty++;
+  else if (status === "error") current.failures++;
+  else if (status === "cancelled") current.cancelled++;
+  else if (status === "partial") current.partial++;
+  current.totalDurationMs += durationMs;
+  current.maxDurationMs = Math.max(current.maxDurationMs, durationMs);
+  current.lastDurationMs = durationMs;
+  current.graphqlRequests += requestCount;
+  browseSourceRequests.set(key, current);
+  return "browse." + source.operation + ".source:" + source.source;
 }
 
 function recordCompletedGraphQLRequest(
@@ -297,11 +381,16 @@ export function recordPerformanceSample(
   requestCount = 0,
 ): void {
   const duration = Number.isFinite(durationMs) ? Math.max(0, durationMs) : 0;
+  const safeRequestCount = Math.max(0, Math.floor(requestCount));
+  const sourceSample = parseBrowseSourceSample(name);
+  const safeName = sourceSample
+    ? recordBrowseSourceSample(sourceSample, duration, status, safeRequestCount)
+    : (name.trim().slice(0, 100) || "unnamed");
   samples.push({
     id: nextSampleId++,
-    name: name.trim().slice(0, 100) || "unnamed",
+    name: safeName,
     durationMs: duration,
-    requestCount: Math.max(0, Math.floor(requestCount)),
+    requestCount: safeRequestCount,
     status,
     recordedAt: Date.now(),
   });
@@ -358,7 +447,7 @@ export function buildPerformanceMetricsReport(
   generatedAt = new Date().toISOString(),
 ): string {
   return JSON.stringify({
-    schemaVersion: 2,
+    schemaVersion: 3,
     generatedAt,
     totalRequests: snapshot.totalRequests,
     failedRequests: snapshot.failedRequests,
@@ -370,6 +459,7 @@ export function buildPerformanceMetricsReport(
       maxDurationMs: item.maxDurationMs,
       lastDurationMs: item.lastDurationMs,
     })),
+    browseSourceOperations: snapshot.browseSourceOperations,
     samples: snapshot.samples.map((sample) => ({
       name: sample.name,
       durationMs: sample.durationMs,
@@ -443,10 +533,18 @@ export function getPerformanceMetricsSnapshot(
     .sort((a, b) => b.count - a.count || b.averageDurationMs - a.averageDurationMs)
     .slice(0, Math.max(0, operationLimit));
 
+  const browseSourceOperations = [...browseSourceRequests.values()]
+    .map((item) => ({
+      ...item,
+      averageDurationMs: item.count > 0 ? item.totalDurationMs / item.count : 0,
+    }))
+    .sort((a, b) => b.failures - a.failures || b.count - a.count || b.averageDurationMs - a.averageDurationMs);
+
   return {
     totalRequests,
     failedRequests,
     operations,
+    browseSourceOperations,
     samples: samples.slice(-Math.max(0, sampleLimit)).reverse().map((sample) => ({ ...sample })),
     readerInteractions: readerInteractions.slice(-MAX_READER_INTERACTIONS).reverse().map((entry) => ({ ...entry })),
   };
@@ -516,6 +614,7 @@ export function clearPerformanceMetrics(): void {
   samples.length = 0;
   readerInteractions.length = 0;
   requests.clear();
+  browseSourceRequests.clear();
   totalRequests = 0;
   failedRequests = 0;
   nextSampleId = 1;
