@@ -48,7 +48,6 @@
 
 {#if active && src}
   <div
-    class="cover-ambience"
     class="cover-ambience home"
     style={`--cover-ambience-dominant: ${dominantColor ?? "var(--accent)"}`}
     aria-hidden="true"
