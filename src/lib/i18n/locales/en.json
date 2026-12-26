@@ -2267,7 +2267,10 @@
       "dayDetailsSeries_one": "{{count}} series",
       "dayDetailsSeries_other": "{{count}} series",
       "seriesChapters_one": "{{count}} chapter",
-      "seriesChapters_other": "{{count}} chapters"
+      "seriesChapters_other": "{{count}} chapters",
+      "yearNavigation": "Reading history year",
+      "previousYear": "Previous year",
+      "nextYear": "Next year"
     },
     "picker": {
       "title": "Pin manga — slot {{slot}}",
