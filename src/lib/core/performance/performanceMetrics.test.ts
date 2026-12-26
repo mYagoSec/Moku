@@ -115,7 +115,7 @@ test("exports a safe, complete performance report without request payloads or in
   );
   const report = JSON.parse(reportText);
 
-  assert.equal(report.schemaVersion, 2);
+  assert.equal(report.schemaVersion, 3);
   assert.equal(report.generatedAt, "2026-12-19T00:00:00.000Z");
   assert.equal(report.totalRequests, 1);
   assert.equal(report.failedRequests, 1);
@@ -128,6 +128,47 @@ test("exports a safe, complete performance report without request payloads or in
   assert.equal(reportText.includes("variables"), false);
   assert.equal(reportText.includes("url"), false);
   assert.equal(reportText.includes("SOURCE_UNAVAILABLE"), true);
+});
+
+test("aggregates Popular, Latest and Search failures by safe source display name", () => {
+  clearPerformanceMetrics();
+  recordPerformanceSample("browse.popular.source:MangaDex (PT-BR)", 100, "success", 1);
+  recordPerformanceSample("browse.popular.source:MangaDex (PT-BR)", 300, "error", 2);
+  recordPerformanceSample("browse.source.latest:MangaBall (EN)", 220, "error", 1);
+  recordPerformanceSample("browse.source.search:MangaPill (EN)", 80, "empty", 1);
+
+  const snapshot = getPerformanceMetricsSnapshot(160, 80);
+  assert.deepEqual(snapshot.browseSourceOperations, [
+    {
+      operation: "popular", source: "MangaDex (PT-BR)", count: 2, successes: 1, empty: 0,
+      failures: 1, cancelled: 0, partial: 0, totalDurationMs: 400,
+      averageDurationMs: 200, maxDurationMs: 300, lastDurationMs: 300, graphqlRequests: 3,
+    },
+    {
+      operation: "latest", source: "MangaBall (EN)", count: 1, successes: 0, empty: 0,
+      failures: 1, cancelled: 0, partial: 0, totalDurationMs: 220,
+      averageDurationMs: 220, maxDurationMs: 220, lastDurationMs: 220, graphqlRequests: 1,
+    },
+    {
+      operation: "search", source: "MangaPill (EN)", count: 1, successes: 0, empty: 1,
+      failures: 0, cancelled: 0, partial: 0, totalDurationMs: 80,
+      averageDurationMs: 80, maxDurationMs: 80, lastDurationMs: 80, graphqlRequests: 1,
+    },
+  ]);
+});
+
+test("does not export URL-like source display names in diagnostics", () => {
+  clearPerformanceMetrics();
+  recordPerformanceSample("browse.source.search:https://private.example/path", 25, "error", 1);
+  const reportText = buildPerformanceMetricsReport(
+    getPerformanceMetricsSnapshot(160, 80),
+    "2026-12-26T00:00:00.000Z",
+  );
+  const report = JSON.parse(reportText);
+  assert.equal(report.browseSourceOperations[0].source, "Other source");
+  assert.equal(reportText.includes("private.example"), false);
+  assert.equal(reportText.includes("/path"), false);
+  assert.equal(report.samples[0].name, "browse.search.source:Other source");
 });
 
 test("keeps a bounded recent sample list and clears metrics independently", () => {
@@ -144,6 +185,7 @@ test("keeps a bounded recent sample list and clears metrics independently", () =
   snapshot = getPerformanceMetricsSnapshot();
   assert.equal(snapshot.samples.length, 0);
   assert.equal(snapshot.operations.length, 0);
+  assert.equal(snapshot.browseSourceOperations.length, 0);
   assert.equal(snapshot.totalRequests, 0);
 });
 
