@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { groupActivityDaySessions, localDayRange } from './activityDay.ts'
+import { groupActivityDaySessions, groupActivityMonthSessions, localDayRange, localMonthRange } from './activityDay.ts'
 import type { ReadSession } from '#lib/types/history.ts'
 
 function session(patch: Partial<ReadSession> = {}): ReadSession {
@@ -51,4 +51,38 @@ test('local day boundaries remain consecutive local midnights', () => {
 test('invalid local dates are rejected before a server request', () => {
   assert.throws(() => localDayRange('2026-02-30'))
   assert.throws(() => localDayRange('21/12/2026'))
+})
+
+
+test('local month boundaries use consecutive local midnights across the year boundary', () => {
+  const range = localMonthRange('2026-12')
+  const start = new Date(range.after), end = new Date(range.before)
+  assert.equal(start.getFullYear(), 2026)
+  assert.equal(start.getMonth(), 11)
+  assert.equal(start.getDate(), 1)
+  assert.equal(start.getHours(), 0)
+  assert.equal(end.getFullYear(), 2027)
+  assert.equal(end.getMonth(), 0)
+  assert.equal(end.getDate(), 1)
+  assert.equal(end.getHours(), 0)
+})
+
+test('month history groups sessions by local date and preserves work/chapter totals', () => {
+  const dec31 = new Date(2026, 11, 31, 23, 30).getTime()
+  const dec30 = new Date(2026, 11, 30, 18, 0).getTime()
+  const days = groupActivityMonthSessions([
+    session({ id: 'late', endedAt: dec31, chaptersSpanned: 2, durationMs: 120_000 }),
+    session({ id: 'early', endedAt: dec30, chaptersSpanned: 1, durationMs: 60_000 }),
+  ])
+  assert.equal(days.length, 2)
+  assert.equal(days[0].date, '2026-12-31')
+  assert.equal(days[0].chapterCount, 2)
+  assert.equal(days[0].works[0].chapters[0].endedAt, dec31)
+  assert.equal(days[1].date, '2026-12-30')
+  assert.equal(days[1].durationMs, 60_000)
+})
+
+test('invalid month values are rejected before a server request', () => {
+  assert.throws(() => localMonthRange('2026-13'))
+  assert.throws(() => localMonthRange('2026/12'))
 })
