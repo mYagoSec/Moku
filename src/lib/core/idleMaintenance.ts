@@ -2,7 +2,6 @@ let maintenanceInProgress = false
 
 export interface IdleTaskOptions {
   idleMs?: number
-  maxWaitMs?: number
   shouldDefer?: () => boolean
 }
 
@@ -14,8 +13,6 @@ export function scheduleIdleTask(task: () => void | Promise<void>, options: Idle
   if (typeof window === "undefined" || typeof document === "undefined") return () => {}
 
   const idleMs = Math.max(1_000, options.idleMs ?? 15_000)
-  const maxWaitMs = Math.max(idleMs, options.maxWaitMs ?? 180_000)
-  const startedAt = performance.now()
   let lastActivityAt = startedAt
   let timer: ReturnType<typeof setTimeout> | null = null
   let cancelled = false
@@ -46,9 +43,7 @@ export function scheduleIdleTask(task: () => void | Promise<void>, options: Idle
     if (cancelled || timer !== null) return
     const now = performance.now()
     const idleFor = now - lastActivityAt
-    const elapsed = now - startedAt
     const waitForIdle = Math.max(0, idleMs - idleFor)
-    const waitForDeadline = Math.max(0, maxWaitMs - elapsed)
     timer = setTimeout(() => {
       timer = null
       if (cancelled) return
@@ -56,12 +51,12 @@ export function scheduleIdleTask(task: () => void | Promise<void>, options: Idle
         timer = setTimeout(() => { timer = null; schedule() }, 5_000)
         return
       }
-      if (performance.now() - lastActivityAt >= idleMs || performance.now() - startedAt >= maxWaitMs) {
+      if (performance.now() - lastActivityAt >= idleMs) {
         void run()
         return
       }
       schedule()
-    }, Math.max(250, Math.min(waitForIdle || 250, waitForDeadline || 250, 5_000)))
+    }, Math.max(250, Math.min(waitForIdle || 250, 5_000)))
   }
 
   for (const event of events) window.addEventListener(event, onActivity, { capture: true, passive: true })
