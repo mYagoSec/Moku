@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { computeLibraryVirtualWindow, shouldUpdateLibraryVirtualWindow } from "#lib/core/libraryVirtualWindow.ts";
+import { computeLibraryVirtualWindow, resolveLibraryRowPitch, shouldUpdateLibraryVirtualWindow } from "#lib/core/libraryVirtualWindow.ts";
 
 test("keeps the complete small library visible", () => {
   const window = computeLibraryVirtualWindow(12, 4, 260, 0, 800);
@@ -62,4 +62,14 @@ test("updates the virtual list only when the scroll crosses a row boundary", () 
 test("uses safe measurements for invalid scroll or row values", () => {
   assert.equal(shouldUpdateLibraryVirtualWindow(Number.NaN, 0.5, Number.NaN), false);
   assert.equal(shouldUpdateLibraryVirtualWindow(0, 1, Number.NaN), true);
+});
+
+
+test("uses the actual next-row offset instead of the first card height", () => {
+  assert.equal(resolveLibraryRowPitch(240, 16, 100, 370), 270);
+});
+
+test("falls back safely when a next row is not mounted or measurement is invalid", () => {
+  assert.equal(resolveLibraryRowPitch(240, 16, 100, null), 256);
+  assert.equal(resolveLibraryRowPitch(0, 0, 0, Number.NaN), 1);
 });
