@@ -4504,3 +4504,36 @@ No perfil isolado Moku Test, sem reset/import/export e sem tocar no perfil princ
 - O workflow `51932415662` terminou completed/success; upload foi finalizado. A inspeção pós-download foi concluída; não houve teste runtime nesta máquina Windows/Linux de CI.
 
 **Próximo passo:** o usuário deve instalar este Setup como Moku Test e fazer o teste manual da seção 32, mantendo o perfil Moku normal e dados Suwayomi intocados. O build já está disponível; não criar outro instalador para a mesma revisão sem necessidade.
+
+
+## Atualização de retomada — revisão de uso: idioma, novels, Home e leitor (26/12/2026)
+
+### SHAs e validação de código
+- Moku `work/windows-desktop`: `a7ffffa97503ef8ceac4c69eba10771b3a2cd496`.
+- Tsunagu `work/windows-desktop`: `54b613afd2150ff9884a100f6570b64e03a65ff8`.
+- Moku Desktop Validation run `51945443445`: completed/success no SHA Moku acima; diagnósticos Svelte/TypeScript, checagem i18n, unit tests e production frontend build passaram.
+- Tsunagu CI run `51944639835`: completed/success no SHA Tsunagu acima; backend build/vet/test, cross-compile e sandbox Gradle passaram.
+- Moku Windows Test Installer run `51945443433`: ainda em execução no último checkpoint, compilando o sandbox JAR a partir do SHA Tsunagu exato. Nenhum artefato desta revisão foi baixado ou inspecionado ainda; o Setup #36 anterior não contém estas correções.
+
+### Raiz da divergência PT-BR/EN e reparo
+- O caminho de migração do Tsunagu podia reencontrar uma fonte legacy já ligada ao mesmo extension row, mas sem `legacy_source_id`. `titles.Store.Attach` só atualizava a identidade quando `extension_id` mudava; como o extension ID já era o mesmo, a variante selecionada não era gravada. A sincronização subsequente caía no `ext.SourceID` preferido (frequentemente inglês), embora a UI exibisse PT-BR.
+- `sourceIdentityNeedsUpdate` agora atualiza a identidade também quando a fonte selecionada tem `SourceID > 0` diferente/ausente, tanto para attach na mesma obra quanto em migração/merge de outra obra.
+- Novo teste `TestAttachPersistsExplicitLanguageVariantOnLegacySourceRows` cobre os dois cenários e confirma que a fonte é resolvida com o ID PT-BR antes de chapter sync.
+- No Moku, `chapterSourceSelection` infere variante em registro legacy só quando há exatamente uma candidata do mesmo extension base, mesmo pacote e idioma. Quando o pacote é multilíngue e a variante inferida é necessária, `chaptersSyncedAt=null` obriga resolver/sincronizar o inventário exato antes de exibir a lista antiga.
+- Sem pacote conhecido, com candidatos ambíguos ou com outra procedência, não inferir nem atribuir. Pacote de variante única não dispara refresh repetido; isso também protege novels.
+
+### Novels
+- Plugins JS de novels têm legitimamente `sourceId=0`. `ContainsLoadedExtension` agora aceita esse caso somente para `ContentType_NOVEL`; extensões MANGA/ANIME ainda exigem source ID positivo.
+- O sandbox informa `NovelPlugin.lang` e `NovelPlugin.name`, em vez de rotular o plugin como `all`. Os testes do sandbox e da validação de source type passaram.
+
+### Home e leitor
+- Ambiência ficou restrita a Home: somente Off/On, sem Preview nem páginas de obra.
+- Rotação tem indicador visual de progresso; ícones das fontes Popular Now usam componente de extensão com fallback; modal de Home Highlights mantém tamanho fixo e rola por dentro.
+- Reader `fitWithinWindow`: limite de renderização via CSS ao tamanho real do viewer, sem reencodar ou modificar o arquivo original.
+- Reader `normalizePageSize`: normaliza apenas proporções portrait próximas (até 12% da mediana, mínimo de 3 amostras); páginas landscape/double spreads e outliers ficam intocados.
+- Longstrip captura a página de referência antes de mudar placeholder para proporção real e antes/depois da normalização. A âncora usa busca binária pela página sob a linha de leitura, evitando uma varredura O(n) do capítulo a cada carga.
+
+### Estado de aceitação
+- O código e CI estão verdes, mas ainda falta teste manual do comportamento real no Windows/Moku Test, especialmente Xcomic PT-BR, MangaBowl PT-BR, novels, scroll longo, rotação/ambiente Home e as duas novas opções do leitor.
+- Não declarar a divergência de idioma aceita só pela label PT-BR: confirmar nomes/números dos capítulos e páginas realmente servidos pelo source PT-BR.
+- Não iniciar repository isolation nem o roadmap Chapters antes dessa rodada manual. Não alterar perfil Moku normal nem dados do Suwayomi.
