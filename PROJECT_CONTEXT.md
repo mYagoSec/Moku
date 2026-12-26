@@ -4274,3 +4274,55 @@ Head funcional: f73f4cc10c21861b73e01326cc4ba5b68245b81e, branch work/windows-de
 ### Integridade
 - Nenhuma ação foi executada sobre dados do Suwayomi, Moku normal ou perfil principal. Nenhuma fonte/extensão foi removida ou reinstalada nesta análise.
 - Não gerar Setup novo apenas para repetir o mesmo teste. Primeiro fechar auditoria e alterações coerentes para as pendências que realmente continuam abertas.
+
+
+## 30. Popular global interleave, biblioteca ativa e diagnóstico por source (26/12/2026)
+
+### Contexto
+- Continuação do review da build anterior registrado na Seção 29. O JSON/log anterior é baseline; não confundir com aceitação da build mais recente.
+- Branches continuam exclusivamente `work/windows-desktop`. Código do Moku no checkpoint desta seção: `6d6c7701757bc570ca8f5cf49bf03c44872a86ca`. Código Tsunagu: `e7b7774d1cdb6f6f7faf3a3f4a89f9f32cd4e7ed`.
+- O Setup `747e88a` ainda não foi testado pelo usuário. A nova rodada de mudanças descrita aqui também aguarda aceitação manual.
+
+### Moku — Popular
+- `caab731` passou a recolher o resultado de todo o source pool em uma rodada global antes de intercalar. Evita publicar lotes parciais de oito sources que podiam produzir blocos de obras da mesma origem quando fontes vizinhas respondiam vazias ou falhavam.
+- `bce4e65` substituiu o batch size por um worker pool global limitado a quatro requisições concorrentes. O pool inteiro é processado sem abrir uma enxurrada de requests.
+- `bebc943` adicionou teste de regressão para a intercalação entre fontes que anteriormente cairiam em batches distintos.
+- Trade-off ainda a validar: o primeiro conjunto visível espera a rodada global terminar. Isso melhora a estabilidade da ordem, mas pode aumentar o tempo até o primeiro cartão com muitas fontes lentas. A amostra `browse.popular.first_page` mede esse tempo; não considerar a responsividade aprovada até comparar no Windows.
+
+### Moku — scroll da Biblioteca
+- `ab60c71` mudou a coleta de `library.scroll.frame_gap`: o sampler agora acompanha `requestAnimationFrame` continuamente durante o scroll e encerra após 450 ms de inatividade.
+- A medição antiga dependia dos intervalos entre eventos de scroll e podia confundir pausa entre eventos de mouse/touch com frame bloqueado. A amostra antiga de 323,7 ms continua como baseline histórico, mas pode não representar uma queda real de frames.
+- Esta mudança corrige a instrumentação, não o scroll. Não reduzir overscan nem declarar a travada do fim da Biblioteca resolvida por este commit.
+
+### Moku — diagnóstico por source
+- `f44f5ba` / `3a0801f` / `6d6c770` adicionaram agregação por source e por operação no Performance JSON.
+- O schema passa de v2 para v3 e inclui `browseSourceOperations` para Popular, Latest e Search: contagem, sucessos, resultados vazios, falhas, cancelamentos, parciais, duração média/máxima/última e chamadas GraphQL.
+- As fontes são agrupadas pelo `displayName` sanitizado, com até 120 grupos; labels que pareçam URL/caminho são exportados como `Other source`. Nenhum ID interno, query, payload, URL ou mensagem de erro é incluído neste agregado.
+- `SourceTab` agora distingue `popular`, `latest` e `search` no nome das amostras. Popular do feed geral mantém a própria categoria.
+- Isso resolve a limitação do JSON v2 em que 160 amostras recentes podiam descartar as ocorrências anteriores de uma fonte, embora o contador global ainda mostrasse falhas. Não diagnostica sozinho falhas de carregamento JAR no sandbox; essas continuam exigindo a linha `load_extensions_perf`/erro correspondente no backend log.
+
+### Tsunagu — índice de métricas da Biblioteca
+- `4102761` adicionou a migration `0044_library_active_chapter_metrics_index.sql`, índice `idx_chapters_media_source_number(media_id, source_id, number)`, para a consulta de métricas que filtra capítulos pela mídia e pela source ativa.
+- `f7d012d` acrescentou teste que verifica a presença do índice no SQLite após aplicar as migrations.
+- O objetivo é permitir que a consulta das métricas da Biblioteca localize diretamente os capítulos da source ativa, em vez de percorrer todas as linhas da mídia por um prefixo menos específico. A alteração é aditiva; não reescreve nem remove dados de capítulos.
+- CI benchmark no Tsunagu SHA `e7b7774`, run push `51915419149`, executou `BenchmarkLibraryChapterMetrics` e `BenchmarkQueryLibraryPage` com PASS. CI PR exata run `51915424039`: success nos jobs backend e sandbox.
+- Comparação da fixture sintética (100 mídias, 300 capítulos por mídia e uma source por mídia): o loader agregado atual, mediana de três execuções, ficou em ~15,50 ms para 12 mídias, ~56,38 ms para 48 e ~116,53 ms para 100. A estratégia antiga de quatro consultas independentes ficou em ~277,80 ms, ~1.083,37 ms e ~2.282,12 ms, respectivamente. Em 48 mídias, alocações foram ~18,7 KB/135 contra ~32,7 KB/360; em 100, ~34,9 KB/251 contra ~63,0 KB/628.
+- Limitação importante: esse benchmark compara loader agregado com as quatro consultas antigas e usa fixture descartável de uma source por mídia. Ele valida a vantagem do loader agregado, mas não isola a contribuição específica do índice 0044 nem reproduz o banco real do usuário com múltiplas variantes. Não atribuir toda a diferença ao índice; o ganho real da migration ainda deve ser observado no Performance JSON do Windows.
+
+### CI e entrega no checkpoint
+- Moku Desktop Validation run `51916134413`, SHA `6d6c770`: success (diagnósticos Svelte/TypeScript, testes unitários e build de produção).
+- Tsunagu push CI run `51915419149`, SHA exato `e7b7774`: success, incluindo backend, sandbox, benchmark e cross-compile. Tsunagu PR run `51915424039` também success.
+- Moku Windows Test Installer run `51916134419`, Moku SHA `6d6c770`: gate para o Tsunagu passou, checkout do SHA exato validado e backend Go, sandbox JAR, runtime Java reduzido e validação staged passaram. No momento deste checkpoint, a etapa Tauri/Windows estava em progresso; manifesto/artefato ainda não publicados. Não distribuir esse run antes da verificação final do Setup e SHA-256.
+
+### Próxima validação manual — somente Moku Test isolado
+- Confirmar fontes PT-BR/EN/ALL e o caso concreto Berserk/MangaBall (media 13188); verificar que capítulos e labels respeitam a variante clicada e que a source ausente é recuperada pela identidade exata, sem fallback silencioso para EN/ALL.
+- Abrir vários cartões do Popular e validar Preview/capítulos, diversidade da ordem e Shuffle; medir tempo do primeiro resultado e scroll do feed.
+- Validar obras de sources removidas no grupo de migração e migrar pela variante exata.
+- ActivityHeatmap em zoom habitual e alternativo, sem criar scroll no Home.
+- Rolar Biblioteca grande até o fim e voltar; comparar `library.scroll.frame_gap`, duração GraphQL `Library` e métricas por lote com o baseline.
+- Repetir a primeira utilização das extensões que mostraram erro genérico; se persistir, relacionar as falhas por source do JSON v3 com o backend log do sandbox. Não concluir falha do JAR sem evidência.
+- Comparar capas que demoram no Discord com o proxy geral de capas; os dois timeouts antigos em `static.mfcdn.cc` não provam causa específica do Discord.
+
+### Integridade
+- Nenhuma alteração em `main`, upstream, PR #1 não mesclado, dados Suwayomi, Moku normal ou perfil principal.
+- Não apagar, restaurar, importar ou reescrever dados pessoais. Setup continua destinado apenas ao perfil isolado Moku Test.
