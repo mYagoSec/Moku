@@ -4090,3 +4090,49 @@ Head funcional: f73f4cc10c21861b73e01326cc4ba5b68245b81e, branch work/windows-de
 - Setup tem 125.016.548 bytes e SHA-256 `259014907933c4e83c09c9708b8a4a0a8db39d0aa7f313668f85b242b3686e95`, idêntico ao manifesto e sidecar. Log confirma build `--target x86_64-pc-windows-msvc` e NSIS `Target: x64`. Manifesto: Moku `d2e846bd42854d171185a6fac8da9739a489ef5b`, Tsunagu `fd16d8eb06de6bcb8946532690cd9985a12e0498`, `MOKU_TEST_BUILD: 1`, hooks isolados sem ações globais de processo/firewall.
 - O commit Tsunagu incluído no manifesto é documental, filho direto do funcional `f73f4cc10c21861b73e01326cc4ba5b68245b81e`; o diff contém somente `PROJECT_CONTEXT.md` e `CURRENT_HANDOFF.md`, sem diferença no código backend de sync por variante.
 - Manual acceptance pendente: instalar somente no perfil Moku Test isolado e testar PT-BR/EN/ALL, Saúde restrita inclusive nos cartões expandidos e sessão Popular fixa/Shuffle/restart. Não alterar Moku normal ou perfil principal.
+
+
+## 24. Retomada integrada — fontes indisponíveis, variantes e controle de CI — 26/12/2026
+
+### Estado dos forks e comparação com main (02:55 BRT)
+- Trabalho restrito a `mYagoSec/Moku` e `mYagoSec/Tsunagu`, branch `work/windows-desktop`. Nenhum commit foi feito em `main` ou nos repositórios originais.
+- Moku: último commit funcional verificado `437476bb7c7944d0222836bd7ffa049e727c27e2` (`fix: preserve source diversity when shuffling popular`).
+- Tsunagu: último commit funcional `bce21f725bbab6c37ee39c21bb9ecb5885abf689`.
+- Comparação com `main`: Moku `ahead 1096 / behind 0`; Tsunagu `ahead 1047 / behind 0`. Os dois forks estão sem commits atrás de `main`.
+- PR #1 do Tsunagu permanece `open` e `draft`, base `main`, head `work/windows-desktop`; não foi mesclado.
+- Antes deste registro, os dois `PROJECT_CONTEXT.md` e os dois `CURRENT_HANDOFF.md` estavam byte a byte idênticos. Esta atualização deve manter a mesma condição.
+
+### Moku — implementação confirmada no código
+- `744cad0f3caddf868e580233451dad2645674f7e`: a Biblioteca de Extensões expõe obras que têm sources de extensão indisponíveis como grupo próprio para migração; contagem de obras afetadas; obras locais deixam de absorver títulos que ainda possuem vínculo de extensão.
+- `e536a850aec7de70ae6a9721dd951c268eadc4bb`: preserva grupos por variante exata e torna fontes destacadas/removidas migráveis. A busca de migração usa o ID real da variante, não só o package name; adiciona testes unitários para agrupamento e exclusão de sources disponíveis/locais.
+- `fb6aeea602dd3a1a6335b2a38dcb1ddf6cab380a`: corrige testes/fixtures da Biblioteca de Extensões e a precedência de idioma na prévia, priorizando o idioma da extensão instalada; mantém o objeto de obra já carregado antes da consulta assíncrona de capítulos.
+- `1786e6c65e906ac7e66309b69f02a101cecf6ff6`: preserva a source selecionada na prévia de variantes, publica o lote do Popular de forma estável após colher as fontes e organiza o cabeçalho do ActivityHeatmap.
+- `437476bb7c7944d0222836bd7ffa049e727c27e2`: Shuffle do Popular randomiza fonte e obras dentro de cada fonte, depois intercala os resultados para preservar diversidade; testes cobrem diversidade com múltiplas fontes e o caso de fonte única.
+- A validação Moku run `51904469502`, no HEAD funcional `437476b`, concluiu `success`: diagnósticos Svelte/TypeScript, validações de tradução, testes unitários e build de produção.
+
+### Tsunagu — integridade de variantes
+- `2d29aea08c0be4ca0c8a2e771f23f67c7355611d`: resolução de mídia respeita a proveniência da extensão/repositório local, evitando associar um resultado a outra instalação com package name compartilhado.
+- `06eabcd5c2e0f0e1742dbd687ef0d8682e537e9a`: quando um vínculo de source desaparece durante atualização da extensão, tenta restaurar a variante exata selecionada antes de sincronizar capítulos; valida que ela continua ligada à mesma mídia.
+- `5bd1b3b5e002319af4ecbdb64e92f3eae8e6bb47`: filtra variantes não disponíveis da lista de extensões instaladas e impede resolver explicitamente uma variante marcada como indisponível.
+- `801df7adade775f73569c15bf0a2b7318529f918`: atualiza o schema fixture dos testes de migração para conter a coluna `available` que o catálogo de variantes passou a consultar.
+- `bce21f725bbab6c37ee39c21bb9ecb5885abf689`: valida que a variante pertence à linha instalada exata e permanece disponível antes da resolução ou refresh; uma source explícita indisponível não pode cair silenciosamente para a variante preferida. Teste de isolamento confirma que marcar uma extensão indisponível não altera a variante de outra linha/repositório.
+
+### CI integrada — ressalva que precisa permanecer visível
+- Tsunagu em `bce21f7`: runs push `51905760001` e PR `51905765007`. No último polling, os jobs `backend` já tinham concluído `build / vet / test` com `success`; os testes do sandbox também concluíram `success`. Somente o passo `cross-compile` do backend ainda estava `in_progress`; portanto o workflow completo ainda não podia ser marcado como verde.
+- A falha antiga de `5bd1b3b` foi localizada em fixture/compilação de teste (`undefined: sql`). Depois, os runs do commit `624b72617c48d14979b5f9332e5542ad574b3a01` (`51904115968` push e `51904119784` PR) falharam em teste porque o schema fixture de migração não tinha a coluna `v.available`; o commit `801df7a` adicionou a coluna ao fixture. Não houve indicação de perda de dados ou corrupção do banco real nesses erros de teste.
+- **Atenção ao instalador Moku:** Windows Test Installer run `51904469491` concluiu `success` no Moku `437476b`, mas o log registra que resolveu e fixou o Tsunagu em `624b72617c48d14979b5f9332e5542ad574b3a01` às 05:42:40Z — antes dos commits `801df7a` e `bce21f7`. O workflow compila o backend e o JAR, mas não executa a suíte Go do Tsunagu (usa `go build` e `gradle shadowJar -x test`). Portanto esse artefato não é prova de integração com o HEAD atual e não deve ser apresentado como candidato manual verificado.
+- O pipeline atual apenas fixa o HEAD do Tsunagu; ainda não espera a CI correspondente ficar verde. Próxima correção técnica: adicionar ao `.github/workflows/windows-test-build.yml` um gate que localize a execução push da CI para o SHA fixado e só continue depois de `conclusion == success`; registrar também o SHA e o run ID da CI do Tsunagu no `BUILD-MANIFEST.txt`. Não introduzir commit vazio só para gerar Setup; a mudança deve ser integrada ao próximo bloco relevante e o build deve validar código Moku + Tsunagu já testados.
+- O artefato `17895711631` de `51904469491` existe, mas não deve ser distribuído como build candidata. O Setup anterior `d2e846bd` continua sendo apenas o último pacote historicamente verificado no registro anterior; não contém o bloco funcional inteiro de variantes/migração/Popular deste checkpoint.
+
+### Aceitação manual ainda não substituída por CI
+- Validar source PT-BR e EN diretamente, sem troca para a variante ativa de outro idioma.
+- Validar ALL com variantes ALL/EN/PT-BR já associadas à obra, rótulos de idioma e deduplicação por idioma + número.
+- Confirmar Saúde das Extensões apenas em ALL/EN/PT-BR inclusive nos cartões/ações individuais.
+- Confirmar Popular estável ao buscar/navegar/retornar; Shuffle altera a ordem preservando diversidade de fontes; reiniciar cria nova amostra.
+- Confirmar Biblioteca de Extensões agrupa obras com source indisponível e migra pela variante exata, sem cruzar repositórios.
+- Os gates visuais/performance anteriores continuam abertos: verificar ActivityHeatmap em zoom habitual e outro nível; rolar Biblioteca grande até o fim e, se a posição oscilar, recolher Performance Measurements JSON. Não declarar scroll resolvido por CI.
+- Preservar também os testes de manutenção ociosa e Discord do bloco anterior. Nenhum teste manual novo foi alegado nesta retomada.
+
+### Limites de integridade
+- Nenhuma migração destrutiva foi solicitada ou executada. Não alterar, limpar, sobrescrever ou reimportar dados originais do Suwayomi.
+- Não desinstalar nem modificar o Moku principal/perfil principal. Builds futuras continuam isoladas como Moku Test.
