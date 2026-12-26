@@ -4,7 +4,8 @@
   import type { Extension } from "#lib/server-adapters/types.ts";
   import type { ExtensionHealthRecord } from "#lib/types/settings.ts";
   import type { ExtensionSetupAssessment } from "#lib/components/extensions/lib/extensionCredentialHints.ts";
-  import { langBadge, isHealthCheckLanguage } from "#lib/core/lang.ts";
+  import { langBadge } from "#lib/core/lang.ts";
+  import { isHealthCheckLanguage } from "#lib/components/extensions/lib/extensionHealth.ts";
   import { pressOnKey } from "#lib/core/ui/pressable.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
 
