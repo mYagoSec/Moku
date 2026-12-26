@@ -2,8 +2,8 @@ export type PopularPageMap = Map<string, number>;
 
 import { shuffleItems } from "./shuffle.ts";
 
-/** Keep Popular's page-round barriers small so slow sources cannot hold back a large pool. */
-export const POPULAR_SOURCE_BATCH_SIZE = 8;
+/** Bound concurrent Popular requests while still interleaving one complete source pool. */
+export const POPULAR_SOURCE_CONCURRENCY = 4;
 
 /** Page number to request next for each source; zero means the source is exhausted. */
 export function createPopularPageStates(sourceIds: readonly string[], firstPage = 1): PopularPageMap {
