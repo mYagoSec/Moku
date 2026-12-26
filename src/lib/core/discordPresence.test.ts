@@ -15,7 +15,7 @@ test('prefers a public HTTPS metadata cover and falls back to the active source 
   } as never), 'https://source.example.test/cover.jpg')
 })
 
-test('prefers the user's selected public cover over metadata and source artwork', () => {
+test("prefers the user's selected public cover over metadata and source artwork", () => {
   assert.equal(resolveDiscordCover({
     metadata: { coverUrl: 'https://cdn.example.test/metadata.jpg' },
     sources: [{ active: true, coverUrl: 'https://source.example.test/source.jpg' }],
