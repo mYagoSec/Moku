@@ -1,6 +1,6 @@
 # Moku + Tsunagu — estado atual e próxima etapa
 
-**Atualizado:** 25/12/2026  
+**Atualizado:** 26/12/2026  
 **Finalidade:** este é o resumo de retomada rápida para uma nova conversa. Leia este arquivo antes dos READMEs e do `PROJECT_CONTEXT.md`. O histórico técnico detalhado continua no `PROJECT_CONTEXT.md`, nos arquivos de arquivo histórico e no plano de feedback do Moku.
 
 ## Em uma frase
@@ -837,3 +837,39 @@ Tsunagu:
 - Manter o original e o master upscaled integralmente intactos. Aplicar o fator inverso apenas na renderização, em uma etapa de alta qualidade; não gerar nem salvar uma cópia reduzida/reencodada do derivado. Ao ampliar, continuar usando o master completo.
 - Downsampling para caber na mesma quantidade de pixels de tela combina amostras e não preserva matematicamente cada pixel individual; o requisito é zero perda destrutiva dos arquivos e nenhuma degradação visual perceptível evitável.
 - Não transformar isso numa tarefa genérica de nitidez de zoom de imagens originais. É parte do fluxo de upscale e do modo **Tamanho visual original**.
+
+
+## Atualização de retomada — Home Highlights e ambiência (26/12/2026)
+
+### Estado de código e validação
+
+- **Moku HEAD:** 6c635e3b3f69bfdb749443006d03a4c99fc59d9d, branch work/windows-desktop.
+- **Moku Desktop Validation:** run 51931907403 completed/success. Svelte/TypeScript, i18n, unit tests e production build passaram no SHA exato.
+- **Windows Test Installer:** run 51931907390 ainda em execução no último checkpoint. Gate do Tsunagu e checkout dos SHAs exatos passaram; nenhuma build ou artefato foi entregue/inspecionada ainda. Não usar pacotes de SHAs intermediários.
+- **Tsunagu HEAD:** c7cd05bb64cd6e815028b0ad10cfabab22456e5a; nenhum código funcional alterado neste marco.
+
+### O que está implementado
+
+- Home Highlights pela engrenagem no Hero; até dez itens e cinco pins de obras da biblioteca; settings persistentes via Settings atual, sem migration.
+- Feeds: Recently read, Recently added, Popular Now com seleção de sources e Select all/none, Random, Most read by you, biblioteca/pasta.
+- Pins sempre primeiro; ordem fixa dos feeds; dedupe por media ID e chave de título normalizada.
+- Popular só consulta sources escolhidas, concorre no máximo três, respeita filtros/ordem de idioma global, snapshot in-memory TTL 10 min e stale-while-revalidate.
+- Rotação default 8s configurável; pause por hover/foco/modal. Auto-rotation não consulta capítulos; capítulos são carregados só no item inicial e navegação manual.
+- Sinopse continua Markdown. Se ausente no item ativo, metadados são buscados em background apenas para esse item, sem fan-out e sem bloquear first paint. Sem sinopse, sem espaço vazio.
+- Ambiência Off/Home/Home+Preview/All title pages, default Home; componente compartilhado com blur/scrim e cor dominante extraída de amostra 16×16 durante idle, cache LRU 128 em memória e fallback accent.
+- CI cobre model/settings, feeds, dedupe, cache TTL e dominant color.
+
+### Limitações a respeitar
+
+- Most read usa as sessões de leitura disponíveis no cliente (máximo atual 1.000), não uma agregação vitalícia por mídia.
+- Cache Popular/cor é em memória, não persistente em disco.
+- Dedupe por título é heurístico; observar falsos positivos em edições diferentes com mesmo título.
+- A ambiência é controlada pela engrenagem da Home, não por um painel geral separado.
+- Nenhuma validação visual/manual no Windows ainda; não declarar a Home aceita.
+
+### Próxima tarefa
+
+1. Acompanhar o run 51931907390; só disponibilizar Setup depois de confirmar sucesso, manifesto, SHA-256, Setup x64 e SHAs Moku/Tsunagu.
+2. Instalar apenas no Moku Test isolado e executar a rodada manual descrita no fim da seção 32 de PROJECT_CONTEXT.md.
+3. Corrigir regressões que surgirem e manter CI verde.
+4. Somente após aceite manual da Home, iniciar migração de identidade composta e UI de extensões/repositórios. Chapters (tradução/upscale/Prepare Chapters) permanece depois desse marco.

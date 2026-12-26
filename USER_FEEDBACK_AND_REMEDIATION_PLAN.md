@@ -1,5 +1,5 @@
 # Moku Test #18 — plano ativo de correção de desempenho e regressões
-**Atualizado:** 25/12/2026 — análise do JSON/screenshot/log da sessão #32 e correções iniciais commitadas
+**Atualizado:** 26/12/2026 — análise do JSON/screenshot/log da sessão #32 e correções iniciais commitadas
 **Status:** O usuário testou o Setup #32, gostou muito e pretende começar a usar o Moku. Search e migração receberam avaliação especialmente positiva. Feedback novo registrado: primeira Biblioteca lenta/vazia; reuso imediato de capas na ficha; fluidez/soft scrolling; latência intermitente de Search/fichas; contadores de extensões; ajustes de Home/ActivityHeatmap; scroll independente por pasta e preservado em Search; fechamento do Directory Library por clique externo. A causa completa da lentidão ainda não está estabelecida. Recebidos screenshot, JSON Session Performance e trecho do Backend Log; a primeira medição identificou DataLoaders de Library muito lentos e um caminho ineficiente de LatestChapter. O log fornecido termina durante sincronização e não será tratado como Copy All completo. Hero/destaques rotativos, MAL/AniList, WebView de login e catálogo de capítulos ficam no roadmap futuro. Downloads não serão removidos.
 **Última build Windows de teste validada estaticamente:** Moku Test 0.16.0 / Installer #35; Moku `f2b41912f47acd9e371dd4776b9ac47252bd0bd0`, Tsunagu `06ba84901d3f42dbd79746e7759b8861eeb85400`. Setup x64, manifesto e SHA-256 conferidos; validação runtime no PC do usuário ainda pendente.
 
@@ -2555,3 +2555,29 @@ Nenhuma alteração de dados do usuário/Suwayomi foi realizada nesta etapa.
 - Tsunagu push/PR do código fdcede8 (51924362055 / 51924366887): success; PR de documentação ed85432 (51924946574): success.
 - Moku Test Installer 51924658505: em progresso no último check; componentes staged já validados e Tauri/Windows em compilação. Não divulgar enquanto manifesto, ZIP, Setup e SHA não forem conferidos.
 - Não confundir esta roadmap aprovada com implementação concluída. Home Highlights/ambiência e repo separation ainda não foram implementados; descrição atual do Hero já existe e deve ser preservada/integrada.
+
+
+## 44. Home Highlights, sinopse e ambiência — implementação frontend (26/12/2026)
+
+**Implementado no Moku; CI integral verde no SHA final 6c635e3b3f69bfdb749443006d03a4c99fc59d9d. Teste visual/manual no Moku Test ainda pendente.**
+
+- A Home substitui o Hero temporário de quatro slots por seleção configurável de até dez destaques e até cinco pins de títulos já presentes na biblioteca. A engrenagem abre o modal; Settings persistem pela estrutura existente, sem migration.
+- Fontes: Recentemente lidas, recentemente adicionadas, Popular Now (fontes selecionáveis, Select all/none), aleatórias, mais lidas e biblioteca/pasta. Ordem fixa: pins primeiro, depois feeds numa prioridade previsível. Repetições são filtradas por ID e título normalizado.
+- Popular Now só faz fetch quando habilitado e quando há fontes escolhidas. Usa filtros de idioma já configurados, concorrência máxima 3, snapshot in-memory com TTL 10 min e refresh stale-while-revalidate; falha isolada de uma fonte não cancela as outras.
+- A rotação é configurável (default 8s) e pausa durante hover/foco/modal. Não carrega inventários de capítulos em cada rotação; capítulos são consultados no destaque inicial e quando o usuário navega manualmente.
+- A descrição Markdown existente permanece. Se não estiver disponível no objeto do destaque ativo, a Home busca metadata em background para uma única obra ativa; evita requests repetidos para ausência/falha e não reserva espaço vazio sem sinopse.
+- Ambiência: Off/Home/Home+Preview/All title pages; default Home. Componente compartilhado no Hero, Preview e ficha. Reutiliza imagem de capa resolvida, blur/scrim local; cor dominante é amostrada em miniatura 16×16 durante idle, com cache LRU em memória de 128 e fallback para accent. Sem wallpaper global, sem mutação/re-encode de capa e sem bloqueio do primeiro paint.
+- Testes cobrem normalização/límites, pins/ordem, feeds, pasta, random, sessões mais recentes, dedupe cross-feed, Popular TTL e cor dominante.
+- Limitações: feed Most read usa a janela de até 1.000 sessões que o estado cliente carrega, não total vitalício; cache Popular/cor é volátil em memória; dedupe por título pode confundir obras/edições homônimas; configuração de ambiência fica na engrenagem da Home, sem página geral de Settings.
+
+### CI e pacote
+
+- Moku Desktop Validation 51931907403 no SHA 6c635e3: **success integral** (Svelte/TypeScript, translations, unit tests e produção frontend).
+- Moku Windows Test Installer 51931907390: **in_progress** no último snapshot; gate de CI Tsunagu e checkout exato completaram, mas o instalador não foi inspecionado nem distribuído.
+- Tsunagu HEAD c7cd05bb64cd6e815028b0ad10cfabab22456e5a, sem mudança funcional.
+
+### Validação manual pendente no Moku Test
+
+Testar persistência, 1/10 itens, cinco pins, feeds individuais/combinados, Popular source selection/Select all/none, fonte indisponível, dedupe/ordem, pasta, random, rotação e pause, sinopse cacheada/ausente, quatro modos de ambiência, zoom 125/150, contraste, scroll, CPU/RAM e ausência de chapter fetch durante auto-rotação. Não resetar/importar/exportar o perfil principal ou tocar nos dados do Suwayomi.
+
+**Próxima etapa bloqueada pelo aceite manual:** somente depois de Home aprovada iniciar separação de extensões por repositório. Chapters continua posterior a repository isolation.

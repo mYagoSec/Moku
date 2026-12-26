@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT.md — Moku + Tsunagu (contexto ativo)
 
-**Revisado em:** 25/12/2026  
+**Revisado em:** 26/12/2026  
 **Ponto de entrada recomendado:** comece por [CURRENT_HANDOFF.md](CURRENT_HANDOFF.md), que resume em linguagem direta o estado atual, as decisões recentes e a próxima tarefa. Depois leia este arquivo e o README antes de trabalhar; no Moku, leia também `USER_FEEDBACK_AND_REMEDIATION_PLAN.md`. Este `PROJECT_CONTEXT.md` é o registro técnico cumulativo, não uma transcrição literal dos chats. O histórico anterior também está preservado em [PROJECT_CONTEXT_ARCHIVE_2026-12-20.md](PROJECT_CONTEXT_ARCHIVE_2026-12-20.md).
 
 ## 1. Objetivo e requisito central de qualidade
@@ -4437,3 +4437,44 @@ Head funcional: f73f4cc10c21861b73e01326cc4ba5b68245b81e, branch work/windows-de
 - Moku code head permanece ed4ffcb86e667a3333808ce3997b793a1aa62885; documentação atualizada em 0e750a77ae387ac592663bab3b720600724cc1b0. Moku Desktop Validation run 51924925669 no commit documental 0e750a7: success.
 - Tsunagu code head fdcede825c1f2b32acd29614c472ab6809c40637; documentação atualizada em ed854328086dc0bfc0e798290dc0f002da20c839. Push CI 51924362055 e PR CI 51924366887 no código fdcede8: success; PR CI 51924946574 no commit documental ed85432: success.
 - Moku Windows Test Installer run 51924658505 ainda estava em andamento, já havia passado gate do Tsunagu, checkout dos SHAs e validação staged; compilação Tauri/Windows ainda em execução. Não entregar artefato antes de verificar manifesto, conteúdo do ZIP, SHA-256 e SHA dos forks. O workflow foi acionado automaticamente, não é aceitação manual.
+
+
+## 32. Home Highlights configurável e ambiência — implementação frontend (26/12/2026)
+
+**Implementado no Moku; validação CI integral aprovada. A aceitação visual/interativa no perfil isolado Moku Test continua pendente.**
+
+### Funcionalidades implementadas
+
+- A engrenagem na área do Hero abre **Home highlights**. As preferências são salvas pelo mecanismo de Settings existente e normalizadas ao carregar instalações com preferências antigas; não foi criada migration de banco.
+- Limite configurável de 1 a 10 itens visíveis (padrão 10) e até cinco pins manuais (somente títulos presentes na biblioteca). Pins são exibidos primeiro e mantêm a ordem em que foram adicionados.
+- Fontes selecionáveis: **Recently read**, **Recently added**, **Popular Now**, **Random titles**, **Most read by you** e **Your library or a folder**. A prioridade de composição é fixa e independe da ordem em que as caixas foram marcadas: pins → últimas lidas → últimas adicionadas → Popular Now → aleatórias → mais lidas → biblioteca/pasta.
+- A lista remove repetições por ID e também por chave de título normalizada (Unicode NFKC, caixa, espaços e pontuação). O primeiro item de maior prioridade vence.
+- **Popular Now** tem seleção individual de fontes instaladas, busca e ações Select all/Select none. Só as fontes escolhidas são consultadas; conteúdo ANIME é excluído conforme o escopo atual do fork; filtros/ordem de idioma global são reutilizados. As requests são limitadas a três fontes em concorrência; uma fonte com erro não impede o restante.
+- Snapshot Popular em memória com TTL de 10 minutos e stale-while-revalidate; cache é escopado pelo conjunto de IDs de fontes, não faz fan-out no mount da Home e é publicado imediatamente quando já existe.
+- Rotação automática padrão de 8 segundos, configurável em Off/5/8/10/15/30 segundos. Pausa quando o mouse ou foco de teclado está no Hero e enquanto a janela de configuração está aberta.
+- A rotação automática **não** carrega inventários de capítulos de cada título. Capítulos são carregados para o item inicial e quando o usuário navega manualmente entre destaques; isso evita sincronizações sucessivas no background.
+- A descrição existente do Hero continua sendo renderizada em Markdown. Quando o item ativo não traz descrição no objeto já disponível, apenas a obra ativa solicita metadados em segundo plano; resultados ausentes/falhas são cacheados durante a sessão para não repetir requests a cada rotação. Não há fan-out de sinopses para os dez itens nem bloqueio do first paint. Sem sinopse, o bloco não ocupa espaço vazio.
+- Ambiência com quatro opções: Off / Home / Home + Preview / All title pages; padrão Home. Home preserva capa/blur/scrim. Preview e ficha usam o mesmo componente local de backdrop, sem wallpaper global. A capa é usada da URL já resolvida; uma amostra 16×16 tenta calcular cor dominante em idle time, com cache LRU em memória de até 128 itens e fallback para accent quando decode/CORS/canvas não permite análise.
+- A extração de cor não modifica nem reencoda capas; não executa leitura de pixels no primeiro paint. A falha da extração é não-fatal e o backdrop continua funcional com fallback.
+- Houveram testes unitários de normalização de settings, limites, prioridade dos pins, feeds, folder, random estável, ordenação por endedAt, dedupe Popular e dedupe cruzada entre feeds, TTL/cache Popular, extração de cor dominante e fallbacks.
+
+### Limitações conhecidas que devem permanecer explícitas
+
+- O histórico carregado pelo cliente atualmente tem limite de 1.000 sessões (HISTORY_LIMIT). **Most read by you** é calculado sobre esse histórico disponível, não representa garantia de agregação vitalícia além das 1.000 sessões carregadas. Uma agregação histórica completa por obra exigiria endpoint/consulta agregada dedicada em etapa futura.
+- O cache Popular e de cor dominante é em memória e reinicia junto com o app; não foi adicionado cache persistente em disco.
+- A deduplicação por título é uma heurística adicional ao ID; títulos idênticos podem representar edições/obras diferentes. Se uma ocorrência legítima for escondida no uso real, ajustar a regra para usar identidades externas comprovadas, não remover a validação de identidade por completo.
+- A configuração está ligada à engrenagem da Home; ainda não existe um painel separado de preferências globais para a ambiência.
+
+### Validação e estado dos forks
+
+- Moku HEAD funcional: 6c635e3b3f69bfdb749443006d03a4c99fc59d9d na branch work/windows-desktop.
+- Moku Desktop Validation run 51931907403: **completed/success** — Svelte/TypeScript, checagem de traduções, unit tests e build frontend de produção.
+- Moku Windows Test Installer run 51931907390: **em execução** no último checkpoint; gate de CI do Tsunagu, checkout dos SHAs exatos, instalação do Go e instalação do Rust já passaram/estavam em progresso conforme a etapa. Ainda não há artefato validado nem Setup liberado.
+- Tsunagu permanece sem alterações funcionais neste marco, HEAD c7cd05bb64cd6e815028b0ad10cfabab22456e5a. O instalador aguarda/usa a CI verde da branch Tsunagu e compila backend/JAR/runtime a partir do fork.
+- Sem alterações em main, upstream, bancos do usuário, dados Suwayomi, migration de produção ou perfil Moku normal.
+
+### Próxima validação manual obrigatória
+
+No perfil isolado Moku Test, sem reset/import/export e sem tocar no perfil principal: testar 1/10 itens, cinco pins e persistência após reinício; ativar feeds isoladamente e em combinação; Popular Now com uma fonte, várias, Select all/none e fonte indisponível; prioridade estável/dedupe; item aleatório e pasta selecionada; rotação/pause por hover/teclado/modal; sinopse presente/ausente; os quatro modos de ambiência em Home/Preview/ficha; zoom 125%/150%, contraste, scroll, CPU/RAM e comportamento ao voltar de ficha. Confirmar que rotação automática não aciona carga de capítulos de todos os títulos.
+
+**Não iniciar separação independente de repositórios nem Chapters antes de esta rodada ser aceita manualmente.**
