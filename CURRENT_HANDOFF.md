@@ -828,3 +828,12 @@ Tsunagu:
 - Continuar validando Source 97, idiomas, foldering, Shuffle/Revert e Home zoom/scroll no Moku Test isolado.
 - Então implementar Highlights + integração da descrição/sinopse + ambiência, com testes/cache e sem afetar first paint.
 - Só depois de teste manual satisfatório da Home iniciar migration e UI de separação por repositório, com backup/rollback e fixtures reais de duplicatas.
+
+## Correção de escopo — Missing Chapters e apresentação do upscale (26/12/2026)
+
+- **Contagem de páginas/imagens por capítulo:** descartada; o usuário não tem interesse nesse recurso. Não incluir em roadmap ou UI.
+- **Missing Chapters:** já existe. A pendência é acelerar cálculo/consulta e exibição, sem recriar a função ou acrescentar chamadas externas que atrasem a ficha.
+- **Nitidez/tamanho do upscale:** o requisito é específico para derivados 2x/4x. Um derivado de maior resolução deve ser apresentado aproximadamente nas mesmas dimensões físicas/visuais que a página original teria, evitando que fique enorme no leitor.
+- Manter o original e o master upscaled integralmente intactos. Aplicar o fator inverso apenas na renderização, em uma etapa de alta qualidade; não gerar nem salvar uma cópia reduzida/reencodada do derivado. Ao ampliar, continuar usando o master completo.
+- Downsampling para caber na mesma quantidade de pixels de tela combina amostras e não preserva matematicamente cada pixel individual; o requisito é zero perda destrutiva dos arquivos e nenhuma degradação visual perceptível evitável.
+- Não transformar isso numa tarefa genérica de nitidez de zoom de imagens originais. É parte do fluxo de upscale e do modo **Tamanho visual original**.
