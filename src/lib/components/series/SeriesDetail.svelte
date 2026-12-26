@@ -564,11 +564,8 @@
     </div>
   {/if}
 
-  <div class="detail-content" >
-  {#if titleAmbienceEnabled && titleAmbienceCover}
-{/if}
+  <div class="detail-content">
   <SeriesHeader
-    ambienceActive={titleAmbienceEnabled}
     {isLocal}
     {manga}
     sourceLabelOverride={selectedSourceLabel}

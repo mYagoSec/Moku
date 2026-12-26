@@ -716,7 +716,6 @@ import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/pe
     border-radius: var(--radius-md);
     color: var(--text-faint);
   }
-  .modal.ambience-active .cover-col { background: rgba(0,0,0,0.16); }
   .cover-actions { display: flex; flex-direction: column; gap: var(--sp-2); }
 
   .action-btn {
