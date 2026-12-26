@@ -563,3 +563,38 @@ Windows Test Installer run `51904469491` terminou `success`, mas seu log prova q
 - Não tocar no Moku normal/perfil principal.
 - Não considerar a validação CI como substituta dos testes visuais/performance no Windows.
 - Não gerar instaladores para correções pequenas; preferir um bloco coerente e significativo.
+
+
+## Atualização de retomada — 26/12/2026, 03:08 BRT
+
+### Estado atual confirmado
+- Moku branch `work/windows-desktop`, HEAD `70c9cd62e607236a01718a2e8f338167d9c593ed`.
+- Tsunagu branch `work/windows-desktop`, HEAD `96680eea8d94426f49a211d4f31e83cbbbf402c2`.
+- Moku Desktop Validation run `51907059118`: **success** no HEAD atual.
+- Moku Windows Test Installer run `51907059112`: em execução; está parado no gate aguardando CI verde para o SHA de Tsunagu que fixou.
+- Tsunagu PR CI run `51906556967`, head `96680ee`: sandbox verde, backend build/vet/test verde, cross-compile ainda em execução no último polling. Push CI `51905760001` do commit de código `bce21f7` já concluiu success.
+- Nenhum instalador foi liberado ou marcado como build candidata nesta atualização.
+
+### Proteção nova do instalador
+- Commit `70c9cd6` reconstruiu `.github/workflows/windows-test-build.yml` a partir da última versão íntegra e adicionou um único gate `tsunagu_ci` antes do checkout/compilação do backend e sandbox.
+- O gate espera um run push/PR concluído com success no SHA exato pinado, falha em caso de CI falha e tem limite de 45 minutos. O manifesto registra Tsunagu SHA, run ID, evento e SHA testado.
+- O job do instalador iniciou o passo de gate, então o workflow já passou da validação estrutural. A etapa aguarda o cross-compile do Tsunagu; não presumir sucesso ainda.
+- Não confundir o artefato antigo de run `51904469491` com um Setup candidato: ele foi compilado usando Tsunagu `624b726`, antes das correções/CI verde e sem executar os testes Go.
+
+### Próxima tarefa exata
+1. Verificar se Tsunagu PR run `51906556967` concluiu success no SHA `96680ee`; investigar o cross-compile caso falhe.
+2. Confirmar que Moku Installer run `51907059112` saiu do gate usando o run ID/evento corretos.
+3. Quando o instalador terminar, conferir artefato e manifesto; verificar SHA-256 do Setup e estrutura do ZIP antes de compartilhar.
+4. Só então preparar uma única rodada de aceitação manual no perfil Moku Test isolado; preservar Moku normal e seus dados.
+
+### Aceitação manual ainda pendente
+- Source PT-BR e EN diretas, ALL combinado e etiqueta de idioma/deduplicação.
+- Saúde somente ALL/EN/PT-BR também nos cartões e checks individuais.
+- Popular estável em busca/navegação, Shuffle diversificado e amostra nova ao reiniciar.
+- Biblioteca de Extensões: obras com source indisponível agrupadas e migráveis pela variante exata.
+- Heatmap em zoom habitual e alternativo; scroll de Biblioteca grande (Performance Measurements JSON apenas se continuar oscilando).
+- Manutenção só em inatividade/rota elegível/app desbloqueado; Rich Presence Discord incluindo READY/reconexão e capa customizada.
+
+### Limites
+- Nenhuma mudança em `main`, upstream, dados Suwayomi, Moku normal ou perfil principal.
+- Os dois `PROJECT_CONTEXT.md` e os dois `CURRENT_HANDOFF.md` permanecem byte a byte idênticos.
