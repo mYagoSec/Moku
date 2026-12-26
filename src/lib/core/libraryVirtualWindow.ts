@@ -19,7 +19,7 @@ export function computeLibraryVirtualWindow(
   rowHeight: number,
   scrollTop: number,
   viewportHeight: number,
-  overscan = 6,
+  overscan = 3,
 ): LibraryVirtualWindow {
   const count = Math.max(0, Math.floor(Number.isFinite(itemCount) ? itemCount : 0));
   const perRow = Math.max(1, Math.floor(Number.isFinite(columns) ? columns : 1));
@@ -69,4 +69,18 @@ export function shouldUpdateLibraryVirtualWindow(
   const current = Math.max(0, Number.isFinite(currentScrollTop) ? currentScrollTop : 0)
   const next = Math.max(0, Number.isFinite(nextScrollTop) ? nextScrollTop : 0)
   return Math.floor(current / height) !== Math.floor(next / height)
+}
+
+
+/** Prefer the measured distance between row starts over one card's height. */
+export function resolveLibraryRowPitch(
+  firstItemHeight: number,
+  rowGap: number,
+  firstRowTop: number,
+  nextRowTop: number | null,
+): number {
+  const measured = nextRowTop === null ? Number.NaN : nextRowTop - firstRowTop;
+  if (Number.isFinite(measured) && measured > 0) return measured;
+  const fallback = firstItemHeight + rowGap;
+  return Number.isFinite(fallback) && fallback > 0 ? fallback : 1;
 }
