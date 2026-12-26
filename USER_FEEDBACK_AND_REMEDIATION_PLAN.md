@@ -2435,3 +2435,25 @@ Nenhuma alteração de dados do usuário/Suwayomi foi realizada nesta etapa.
 
 ### Regra de aceitação
 - A rodada seguinte deve validar, em conjunto, variantes PT-BR/EN/ALL, caso Berserk/MangaBall, Popular Preview/lotes/Shuffle, migração de fontes indisponíveis, ActivityHeatmap em zooms e scroll de Biblioteca, manutenção ociosa e Discord/imagens. Não pedir novamente para reproduzir no Setup antigo; ele já foi avaliado. Não afirmar que a build `747e88a` está aprovada até o usuário testar.
+
+
+## 28. Popular global, scroll observável e desempenho do loader de Biblioteca (26/12/2026)
+
+### Correções Moku
+- Popular processa o source pool inteiro numa rodada global com worker pool de 4 requests; resultados são intercalados uma vez no conjunto completo. Teste cobre streaks entre batches anteriores. Trade-off: time-to-first-card pode aumentar até a source mais lenta concluir; medir `browse.popular.first_page`.
+- Scroll da Biblioteca: `library.scroll.frame_gap` agora acompanha RAF contínuo enquanto o scroll está ativo; a alteração corrige o instrumento, não declara resolvido o stutter real.
+- Performance JSON passa a schemaVersion 3 e agrega `browseSourceOperations` por source e operação (Popular/Latest/Search), com contadores e duração. Labels são sanitizados e URLs/paths viram `Other source`; não exporta erro bruto, IDs internos ou URLs.
+- CI Moku Desktop Validation run 51916134413 no SHA 6d6c770: success.
+
+### Backend e benchmark Tsunagu
+- Migration 0044 cria `idx_chapters_media_source_number(media_id, source_id, number)` para o filtro da source ativa no loader de métricas da Biblioteca; teste Go confirma que o índice foi aplicado.
+- Benchmark push CI 51915419149 no SHA e7b7774: success. CI PR exata 51915424039: success.
+- No fixture sintético (100 mídias, 300 capítulos/mídia, uma source por mídia), mediana de 3 execuções do loader agregado vs quatro queries antigas: 12 mídias ~15,50 vs ~277,80 ms; 48 ~56,38 vs ~1.083,37 ms; 100 ~116,53 vs ~2.282,12 ms. Para 48 mídias: 18,7 KB/135 allocs vs 32,7 KB/360; para 100: 34,9 KB/251 vs 63,0 KB/628.
+- Esses números validam o loader agregado contra a estratégia anterior, não isolam o ganho do índice 0044 e não reproduzem o banco real com várias variantes. A melhoria no banco do usuário permanece pendente de Performance JSON posterior.
+
+### Pendências
+- Validar Popular (ordem, diversidade, Shuffle, capítulos no Preview e tempo até o primeiro cartão).
+- Validar scroll até o final e retorno; nova amostra RAF deve distinguir pausa entre eventos de queda real de frames.
+- Validar variantes PT-BR/EN/ALL e caso Berserk/MangaBall, migration de sources indisponíveis e source loader errors de primeira utilização.
+- Separar atraso do Discord artwork de timeout de capa geral/CDN; baseline tinha duas chamadas de 15 s ao host static.mfcdn.cc.
+- Nenhum destes itens está manualmente aprovado. O próximo Setup Moku Test deve ser verificado por manifesto e SHA antes da entrega, e testado apenas no perfil isolado.
