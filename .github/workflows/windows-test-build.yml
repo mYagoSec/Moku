@@ -149,7 +149,7 @@ jobs:
         id: tsunagu_ci
         shell: pwsh
         env:
-          TSUNAGU_SHA: \${{ steps.tsunagu.outputs.sha }}
+          TSUNAGU_SHA: ${{ steps.tsunagu.outputs.sha }}
         run: |
           $ErrorActionPreference = "Stop"
           $sha = $env:TSUNAGU_SHA
