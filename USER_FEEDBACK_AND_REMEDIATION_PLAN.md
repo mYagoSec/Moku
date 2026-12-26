@@ -2338,3 +2338,29 @@ ALL agrega variantes já relacionadas à obra nas linhas MediaSource; não faz b
 - Executável Setup 125.016.548 bytes; SHA-256 `259014907933c4e83c09c9708b8a4a0a8db39d0aa7f313668f85b242b3686e95`, verificado com manifesto/sidecar. Log confirma x64.
 - O Setup incorpora a ocultação final dos indicadores/botões de saúde em variantes fora de ALL/EN/PT-BR.
 - Aceitação manual do usuário ainda necessária: atualizar somente o Moku Test isolado, testar PT-BR/EN/ALL e os labels de capítulo, conferir Saúde nos cartões expandidos, estabilidade Popular depois de ir à busca/Biblioteca, Shuffle e nova sessão após reinício. Preservar instalação e dados do Moku principal.
+
+
+## 22. Continuidade integrada — fontes indisponíveis, variantes e Popular — 26/12/2026
+
+### Correções que já estão no código
+- Moku `744cad0`: obras vinculadas a fontes de extensão indisponíveis passaram a aparecer em grupo próprio na Biblioteca de Extensões, com contagem; títulos que ainda têm vínculos de extensão não são confundidos com conteúdo local.
+- Moku `e536a85`: obras destacadas continuam migráveis; grupos preservam a variante exata e a busca usa o ID da source, evitando resolver apenas pelo package name. Testes cobrem agrupamento por variante e exclusão de sources disponíveis/locais.
+- Moku `fb6aeea`: preview prioriza o idioma da extensão instalada em vez de confiar em metadado antigo do source; correção adicional de carregamento assíncrono e fixtures de migração.
+- Moku `1786e6c`: preview mantém a variante clicada; Popular acumula contribuições por source e publica o lote estável; ajuste localizado do cabeçalho do Heatmap.
+- Moku `437476b`: Shuffle randomiza dentro de cada source e a ordem das fontes antes de intercalar; evita concentrar o início do resultado numa única extensão.
+- Tsunagu `5bd1b3b`, `801df7a` e `bce21f7`: filtram variante indisponível, ajustam fixture para coluna `available` e validam pertencimento/disponibilidade da variante no resolver. `06eabcd` restaura a source exata quando um vínculo desaparece durante atualização; `2d29aea` protege a proveniência da extensão/repositório.
+
+### Verificação automática e ressalva
+- Moku Desktop Validation run `51904469502` no commit `437476b`: **success** em diagnósticos, i18n, unit tests e build de produção.
+- Tsunagu runs `51905760001` (push) e `51905765007` (PR) no commit `bce21f7`: backend build/vet/test e sandbox test estavam verdes; cross-compile ainda estava `in_progress` no último polling.
+- Windows Test Installer `51904469491` terminou success, mas pinou Tsunagu `624b726`; esse commit falhou na suíte de testes porque um fixture não continha a coluna `available`. O installer workflow compila o backend sem executar os testes Go. Não distribuir esse artefato como candidato integrado.
+- O próximo ajuste é no pipeline Windows: aguardar CI push verde do SHA de Tsunagu fixado e registrar SHA/run ID no manifesto. Evitar build manual/no-op; executar no próximo marco de código relevante.
+
+### Aceitação manual pendente
+- PT-BR/EN diretos e ALL com as variantes já anexadas, capítulos rotulados e deduplicados por idioma.
+- Saúde restrita a ALL/EN/PT-BR em resumo, painel, cartões e checks individuais.
+- Popular estável em busca/navegação, Shuffle efetivamente diferente e nova amostra depois de reiniciar.
+- Obras com sources indisponíveis visíveis e migráveis pela variante correta, sem cruzar repositórios.
+- Continuam pendentes validações visuais e de performance no Windows do usuário: Heatmap em zoom habitual e outro zoom; scroll de Biblioteca grande e Performance Measurements JSON se ainda oscilar. Preservar também a aceitação de manutenção ociosa e Discord do bloco anterior.
+
+Nenhuma alteração de dados do usuário/Suwayomi foi realizada nesta etapa.
