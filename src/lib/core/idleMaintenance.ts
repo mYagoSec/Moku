@@ -13,7 +13,7 @@ export function scheduleIdleTask(task: () => void | Promise<void>, options: Idle
   if (typeof window === "undefined" || typeof document === "undefined") return () => {}
 
   const idleMs = Math.max(1_000, options.idleMs ?? 15_000)
-  let lastActivityAt = startedAt
+  let lastActivityAt = performance.now()
   let timer: ReturnType<typeof setTimeout> | null = null
   let cancelled = false
 
