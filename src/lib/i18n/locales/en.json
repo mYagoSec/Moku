@@ -1341,7 +1341,11 @@
       "tapZoneNext": "Next",
       "tapZoneMenu": "Controls",
       "tapZoneDisabled": "Disabled",
-      "zoom": "Zoom"
+      "zoom": "Zoom",
+      "fitWithinWindow": "Keep page inside reader window",
+      "fitWithinWindowDesc": "Scale the displayed page to the available window without changing or recompressing the original image.",
+      "normalizePageSize": "Match nearby page heights",
+      "normalizePageSizeDesc": "In vertical reading, align portrait pages with similar proportions. Landscape spreads and outlier pages are left unchanged."
     },
     "stripPageAlt": "{{chapter}} – Page {{page}}",
     "noPages": "This chapter has no pages right now. The source may be down, or the chapter may have been removed.",

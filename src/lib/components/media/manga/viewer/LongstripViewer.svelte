@@ -140,23 +140,23 @@
 
   function maybeNormalizeChapter(chapterId: string, currentIndex: number) {
     if (!normalizePageSize || !chapterId) return;
-    let target = normalizedByChapter.get(chapterId);
-    if (target == null) {
+    const existingTarget = normalizedByChapter.get(chapterId);
+    if (existingTarget == null) {
       const ratios = flatPages
         .map((page, index) => ({ page, index }))
         .filter(({ page }) => page.chapterId === chapterId && page.localIndex < 12)
         .map(({ index }) => aspectMap.get(index))
         .filter((aspect): aspect is number => aspect != null);
-      target = medianPortraitAspect(ratios);
-      if (target == null) return;
-      normalizedByChapter.set(chapterId, target);
+      const detectedTarget = medianPortraitAspect(ratios);
+      if (detectedTarget == null) return;
+      normalizedByChapter.set(chapterId, detectedTarget);
       const snapshots = flatPages
-        .map((page, index) => page.chapterId === chapterId ? applyNormalizedPageSize(index, target!) : null)
+        .map((page, index) => page.chapterId === chapterId ? applyNormalizedPageSize(index, detectedTarget) : null)
         .filter((snapshot): snapshot is NonNullable<typeof snapshot> => snapshot != null);
       restoreNormalizedPageSizes(snapshots);
       return;
     }
-    const snapshot = applyNormalizedPageSize(currentIndex, target);
+    const snapshot = applyNormalizedPageSize(currentIndex, existingTarget);
     if (snapshot) restoreNormalizedPageSizes([snapshot]);
   }
 
