@@ -20,6 +20,7 @@
     type KeywordSearchRow,
   } from "#lib/components/browse/lib/keywordSearchSession.ts";
   import { langBadge } from "#lib/core/lang.ts";
+  import { shuffleItems, reconcileShuffledOrder } from "#lib/components/browse/lib/shuffle.ts";
   import { filterEnabledSources, setSourceEnabled } from "#lib/components/browse/lib/sourceParticipation.ts";
   import { t, tSplit } from "#lib/i18n/index.svelte.ts";
   import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/performance/performanceMetrics.ts";
@@ -178,6 +179,8 @@
   let kw_renderCounts = $state<Record<string, number>>(restoredKeywordRenderCounts);
 
   let pop_renderCount = $state(restoredPopularView?.renderCount ?? POPULAR_INITIAL_RENDER_COUNT);
+  let pop_shuffled = $state(restoredPopularView?.shuffled ?? false);
+  let pop_shuffledIds = $state<string[]>(restoredPopularView?.shuffledIds ?? []);
   let pop_renderSentinel: HTMLDivElement | undefined = $state();
   let pop_renderObserver: IntersectionObserver | null = null;
   let pop_resultsEl: HTMLDivElement | undefined = $state();
@@ -568,8 +571,28 @@
       }))
       .filter((row) => shouldShowKeywordSource(kw_showOnlyResults, row.mangas.length, row.loading, row.error));
   });
-  // Keep source order stable while restoring Popular after detail navigation.
-  const pop_renderedResults = $derived(renderPopularResults(popularResults, pop_renderCount));
+  // Keep the chosen shuffle order across route changes and append newly loaded items without moving existing cards.
+  $effect(() => {
+    if (!pop_shuffled || popularResults.length === 0) return;
+    const next = reconcileShuffledOrder(pop_shuffledIds, popularResults.map((manga) => manga.id));
+    if (next.length !== pop_shuffledIds.length || next.some((id, index) => id !== pop_shuffledIds[index])) {
+      pop_shuffledIds = next;
+    }
+  });
+  const pop_orderedResults = $derived.by(() => {
+    if (!pop_shuffled) return popularResults;
+    const byId = new Map(popularResults.map((manga) => [manga.id, manga]));
+    return pop_shuffledIds.map((id) => byId.get(id)).filter((manga): manga is Manga => !!manga);
+  });
+  const pop_renderedResults = $derived(renderPopularResults(pop_orderedResults, pop_renderCount));
+
+  function popShuffle() {
+    pop_shuffled = true;
+    pop_shuffledIds = shuffleItems(popularResults).map((manga) => manga.id);
+    pop_renderCount = Math.max(POPULAR_INITIAL_RENDER_COUNT, Math.min(pop_renderCount, popularResults.length));
+    pop_restoreScrollTop = null;
+    if (pop_resultsEl) pop_resultsEl.scrollTop = 0;
+  }
 
   $effect(() => {
     kw_observer?.disconnect();
@@ -651,8 +674,8 @@
     if (!pop_renderSentinel) return;
     pop_renderObserver = new IntersectionObserver((entries) => {
       if (!entries[0]?.isIntersecting) return;
-      if (pop_renderCount < popularResults.length) {
-        pop_renderCount = Math.min(pop_renderCount + RENDER_PAGE, popularResults.length);
+      if (pop_renderCount < pop_orderedResults.length) {
+        pop_renderCount = Math.min(pop_renderCount + RENDER_PAGE, pop_orderedResults.length);
       }
     }, { rootMargin: "1600px" });
     pop_renderObserver.observe(pop_renderSentinel);
@@ -685,8 +708,8 @@
     if (!kw_localQuery.trim() && !query.trim()) {
       savePopularViewSnapshot({
         renderCount: pop_renderCount,
-        shuffled: false,
-        shuffledIds: [],
+        shuffled: pop_shuffled,
+        shuffledIds: pop_shuffledIds,
         scrollTop: pop_resultsEl?.scrollTop ?? pop_restoreScrollTop ?? 0,
       });
     } else {
@@ -832,7 +855,12 @@
   {:else if popularResults.length > 0}
     <div class="searchHeader">
       <span class="searchLabel">{t("browse.keyword.popular")}</span>
-
+      <button class="popularShuffleButton" type="button" title={t("browse.keyword.shuffle")} aria-label={t("browse.keyword.shuffle")} onclick={popShuffle}>
+        <svg width="13" height="13" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+          <path d="M220,48H168a8,8,0,0,0-6.4,3.2l-42.8,57.07L76.8,54.4A8,8,0,0,0,70.4,51.2H36a8,8,0,0,0,0,16H66.4l42.67,56.8L66.4,180.8H36a8,8,0,0,0,0,16H70.4a8,8,0,0,0,6.4-3.2l42.67-56.8,42.67,56.8a8,8,0,0,0,6.4,3.2H220a8,8,0,0,0,0-16H172l-42.67-56.8L172,67.2h48a8,8,0,0,0,0-16ZM196,36a8,8,0,0,1,8-8h32a8,8,0,0,1,8,8V68a8,8,0,0,1-16,0V55.31L210.66,72.66a8,8,0,0,1-11.32-11.32L216,44H204A8,8,0,0,1,196,36Z"/>
+        </svg>
+        {t("browse.keyword.shuffle")}
+      </button>
     </div>
     <div class="searchGrid" bind:this={pop_resultsEl}>
       {#each pop_renderedResults as m (`${m.extensionId}-${m.sourceEntryId}`)}
