@@ -1261,7 +1261,7 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 - Blackout Comics: quatro obras salvas; extensão pede “login and link Discord in WebView”, mas não há UI de login/configuração disponível. Investigar WebView2/Tauri secundária, isolada e sob demanda, domínio allowlist, cookies por extensão e segredo fora de logs; nunca browser persistente durante leitura. Capas borradas podem ser filtro NSFW ou origem e precisam ser distinguidas antes de alterar o filtro.
 - Pastas: New Folder exibe dois “+”; manter somente um. Menu de contexto deve manter “Remove from [pasta atual]” primeiro e mostrar todas as demais pastas na ordem salva, sem “More folders N” (usar scroll interno se necessário).
 - Roadmap futuro: action “Prepare chapters” na ficha e no leitor, enviando tarefas de tradução/upscale para fila tipada na aba Downloads; intervalo selecionável (ex. 5–15), progresso/ETA verdadeiro, pause/cancel/retry e notificação clicável. Tradução exige OCR/segmentação/tradução/inpainting/lettering; não fazer OCR ao vivo no caminho do leitor. Upscale 2x opt-in com GPU/cache e concorrência limitada; prova técnica primeiro. WebView também permanece futuro após validar fluxo real da extensão.
-- Prioridade: 1) seek, ActivityHeatmap, capa Recent Activity e Popular snapshot/scroll; 2) detalhes/capítulos/missing/page count/gaps e reader prefetch; 3) Extension counts/backup, Cloudflare/health, global search/migrate scroll, pastas e Blackout auth; 4) upscale/tradução como prova técnica separada.
+- Prioridade: 1) seek, ActivityHeatmap, capa Recent Activity e Popular snapshot/scroll; 2) detalhes/capítulos, rapidez do Missing Chapters, gaps e reader prefetch; 3) Extension counts/backup, Cloudflare/health, global search/migrate scroll, pastas e Blackout auth; 4) upscale/tradução como prova técnica separada.
 - Plano completo, matriz de prioridade, critérios de aceite e viabilidade estão na seção 16 de `USER_FEEDBACK_AND_REMEDIATION_PLAN.md`.
 - Estado: apenas documentação atualizada nesta etapa. Não alterar código, remover extensões, migrar obras nem gerar novo Setup antes de fechar um bloco funcional e CI integral.
 
@@ -1287,7 +1287,7 @@ Depois de ler o contexto, os README dos dois forks e o plano ativo do Moku:
 - Upscayl usa NCNN/Vulkan e exige GPU compatível. É adequado como engine de upscale local, mas o modelo reconstrói/estima detalhes e não recupera pixels/linhas originais perdidas; testar qualidade em páginas de amostra e preservar o original.
 - Pipeline recomendado para tradução + upscale: manter a página original imutável; criar derivado upscale; executar detecção/OCR/segmentação no original e, se ajudar o reconhecimento, na versão ampliada; traduzir com contexto/glossário da obra; remover o texto antigo por inpainting na imagem ampliada e compor lettering PT-BR sobre a imagem já ampliada. Portanto, o upscale deve preceder a composição do texto traduzido para que o lettering final seja renderizado na resolução alvo e não seja ampliado/deformado depois. OCR pode ser paralelo ou comparar original/derivado; não depender exclusivamente de texto AI-inventado pela imagem ampliada.
 - O leitor deve preferir derivados finalizados somente se corresponderem ao hash da página original, modelo, escala, idioma, modelo de tradução e parâmetros. Cache derivado separado; não substituir o arquivo original ou os downloads originais. Se ainda estiver processando, ler a imagem original sem bloquear a navegação.
-- Fila na aba Downloads com tipo separado (download original, upscale, tradução, combinação), estado por capítulo/etapa, pause/cancel/retry, prioridade, limite de concorrência e ETA apenas com dados observados. Preparação manual de uma faixa (por exemplo 5–15) pode ser maior; prefetch automático durante leitura começa com janela pequena de 2–3 capítulos e adapta conforme page count, GPU, memória, disco e ritmo. O usuário quer que o trabalho ocorra em background enquanto lê, sem prejudicar a fluidez.
+- Fila na aba Downloads com tipo separado (download original, upscale, tradução, combinação), estado por capítulo/etapa, pause/cancel/retry, prioridade, limite de concorrência e ETA apenas com dados observados. Preparação manual de uma faixa (por exemplo 5–15) pode ser maior; prefetch automático durante leitura começa com janela pequena de 2–3 capítulos e adapta conforme GPU, memória, disco, progresso da fila e ritmo de leitura. O usuário quer que o trabalho ocorra em background enquanto lê, sem prejudicar a fluidez.
 - A função permanece roadmap exploratório; antes de implementação integrada, fazer prova de conceito com um capítulo/poucas páginas usando a instalação Upscayl existente e medir tempo, VRAM/RAM, qualidade, arquivos produzidos e retomada/cancelamento. Não executar agora.
 
 ## 54. Escopo aprovado — upscale por obra, fidelidade do zoom e preparação visual (21/12/2026)
@@ -1306,34 +1306,30 @@ O usuário aprovou integralmente o seguinte conjunto de ideias como roadmap do M
 
 ### 54.2. Tamanho visual original e modos do leitor
 
-O problema relatado: após upscale, a imagem pode ficar muito maior em pixels e, em visualização 1:1, ultrapassar drasticamente o tamanho que a página tinha antes do processamento. O zoom manual para corrigir é inconveniente e pode expor a perda de nitidez descrita abaixo.
+O problema específico é a dimensão visual do derivado após upscale: uma página de 800 × 1.200 px processada em 4x passa a ter 3.200 × 4.800 px. Exibi-la literalmente em Pixels 1:1 deixaria a página enorme no leitor. O usuário quer aproveitar o derivado de maior resolução sem que ele ocupe quatro vezes o tamanho visual da página original.
 
-Criar um modo **Tamanho visual original** que compense automaticamente o fator de upscale e apresente a página processada aproximadamente com a mesma dimensão visual em tela que a página original teria no mesmo layout. Exemplo: uma página de 800 px de largura processada em 4x gera 3.200 px, mas o modo de tamanho visual original deve exibi-la por volta dos mesmos 800 px de largura disponíveis no estado original, respeitando o viewport e o modo de leitura.
+Criar o modo **Tamanho visual original**: aplicar automaticamente o fator inverso somente à escala de apresentação, de modo que o derivado 2x/4x apareça aproximadamente com as mesmas dimensões físicas/visuais que a página original teria no mesmo layout e viewport. A imagem upscaled continua sendo a fonte de pixels em alta resolução; não gerar nem salvar uma cópia reduzida como substituta.
 
 Preservar modos distintos, com nomes e explicação claros:
-- **Tamanho visual original:** compensa o fator de processamento para conservar a dimensão aparente pre-upscale.
-- **Pixels 1:1:** um pixel da imagem corresponde a um pixel de tela; explicitar que o resultado ampliado ocupará mais espaço.
-- **Ajustar à largura:** usar a largura disponível sem distorcer a proporção.
-- Avaliar uma opção de aumento sutil acima do tamanho visual original para aproveitar mais detalhes sem criar zoom excessivo.
+- **Tamanho visual original:** padrão recomendado para derivados; compensa visualmente o fator de upscale sem descartar o master de alta resolução.
+- **Pixels 1:1:** um pixel do derivado corresponde a um pixel de tela; explicitar que a imagem 2x/4x ficará fisicamente maior.
+- **Ajustar à largura:** usa a largura disponível sem distorcer a proporção.
+- Avaliar uma opção de aumento sutil acima do tamanho visual original para aproveitar detalhes sem criar zoom excessivo.
 
-O comportamento deve ser coerente em Single Page, Double Page, Long Strip, PDF e diferentes densidades/tamanhos de janela. Não resetar o modo do usuário inesperadamente ao trocar de capítulo.
+O comportamento deve ser coerente em Single Page, Double Page, Long Strip e PDF quando houver derivado compatível. Não resetar o modo do usuário inesperadamente ao trocar de capítulo.
 
-### 54.3. Auditoria e correção da perda de nitidez ao alterar o zoom
+### 54.3. Apresentação do upscale em tamanho original sem perda destrutiva
 
-O usuário reporta perda visual muito forte após aumentar ou diminuir um pouco o zoom, tanto no Moku quanto no Suwayomi. A causa ainda não está confirmada.
+Esta especificação **não é uma iniciativa genérica para mudar a nitidez do zoom de páginas originais**. Ela trata da apresentação das páginas que foram ampliadas por um modelo de upscale e precisam voltar ao tamanho visual que tinham antes do processamento.
 
-Investigar com imagens originais e processadas:
-- transformações CSS/canvas/WebView e escala fracionária;
-- algoritmo de interpolação e qualidade de downsampling/upsampling;
-- se o leitor redimensiona uma versão já redimensionada em vez da imagem decodificada original/de maior resolução;
-- se a textura/canvas usa dimensões/DPI incorretos;
-- se o zoom durante gesto usa preview rápido e se a renderização final em alta qualidade é restaurada ao terminar;
-- efeito de várias reamostragens, cache de versões reduzidas e reutilização de bitmap;
-- comportamento em zoom-in, zoom-out, 90%, 100%, 110%, 125%, 150% e retorno a 100%.
+- Manter o arquivo original e o master upscaled integralmente intactos. Exemplo: original 800 px, derivado 2x com 1.600 px ou derivado 4x com 3.200 px; o modo Tamanho visual original apresenta o derivado no mesmo tamanho visual aproximado do original.
+- Aplicar a redução de escala somente na apresentação, preferencialmente em uma única etapa de renderização de alta qualidade a partir do bitmap upscaled completo. Não redimensionar/reencodar e salvar uma versão menor do derivado, nem usar uma sequência de imagens previamente redimensionadas como fonte de novos redimensionamentos.
+- Usar filtragem de alta qualidade adequada a line art, retículas e texto de mangá. Evitar blur desnecessário, ringing excessivo, serrilhado e reamostragem cumulativa. Comparar original e derivado no mesmo viewport, dimensão visual, zoom e pan.
+- O master upscaled permanece disponível em sua resolução integral: ao ampliar além do tamanho visual original, o leitor deve poder aproveitar os pixels adicionais do derivado, sem voltar a uma cópia reduzida.
+- A redução para caber em menos pixels de tela necessariamente combina amostras; portanto, não é matematicamente possível mostrar cada pixel do arquivo 2x/4x individualmente no mesmo espaço físico do original. O requisito é não destruir nem substituir qualquer dado do original/upscale e obter a melhor fidelidade visual possível na apresentação reduzida, sem perda perceptível evitável.
+- Validar em páginas representativas de mangá, nos fatores efetivamente produzidos e nos modos Single, Double e Long Strip. O tamanho visual deve permanecer estável ao trocar capítulo/obra e ao alternar entre original e derivado.
 
-Não escolher cegamente pixelated/nearest-neighbor como correção universal: pode tornar line art e letras serrilhadas. Avaliar filtros apropriados para ilustração/mangá e evitar reamostragens cumulativas. Preferir uma transformação final direta a partir do melhor raster de origem disponível, com nitidez estável após o gesto e sem custo excessivo de memória.
-
-Critério central: mexer um pouco no zoom não pode tornar texto, retículas e contornos bizarramente borrados. A qualidade deve continuar aceitável durante e depois do gesto; comparar objetivamente original e processado no mesmo viewport.
+Critério de aceite: o derivado 2x/4x não fica gigante; é exibido aproximadamente no tamanho visual original; o arquivo upscaled continua integral e pode ser ampliado para revelar seus detalhes; a renderização reduzida mantém linhas, retículas e letras limpas, sem artefatos ou degradação perceptível evitável.
 
 ### 54.4. Comparação e proveniência dos derivados
 
@@ -3874,7 +3870,7 @@ Nenhuma alteração funcional foi feita com base apenas nesta avaliação; nenhu
 
 - Não precisamos esperar que cada ajuste visual futuro esteja perfeito, mas antes da implementação integrada devemos fechar o P0 do leitor/seek, verificar que a Biblioteca fria/quente não tem mais um gargalo impeditivo, preservar Search/migração e comprovar que trabalho em background não degrada leitura/scroll.
 - Fazer primeiro uma prova de conceito de upscale de uma página/capítulo curto com o Upscayl instalado via CLI, modelo Anime detectado e Vulkan verificado; medir qualidade, tempo, VRAM/RAM, CPU e I/O no hardware atual. Não embutir modelos grandes nem automatizar GUI.
-- Antes de escalar, corrigir/entender a perda de nitidez reportada ao mudar zoom. Implementar comparação original/derivado, cache por hash + engine/modelo/versão/parâmetros e modo Tamanho visual original sem substituir o original.
+- Antes de escalar, validar a apresentação do derivado upscaled em Tamanho visual original: manter o master 2x/4x intacto e aplicar apenas redução visual de alta qualidade na renderização, sem gerar cópia reduzida destrutiva. Implementar comparação original/derivado e cache por hash + engine/modelo/versão/parâmetros.
 - `Prepare Chapters` é o guarda-chuva de Downloads/Preparação: download original, upscale, tradução ou cadeia combinada, com estados por capítulo/etapa, pause/cancel/retry, concorrência conservadora, retomada e limites de CPU/GPU/RAM/disco. Começar manual por intervalos pequenos; prefetch automático é posterior.
 - Tradução integrada vem depois do upscale: detectar/segmentar texto, OCR, tradução contextual/glossário, inpainting e lettering PT-BR na resolução final. Processar offline/background; nunca no caminho crítico de virar página; preservar sempre original e derivados separadamente.
 - Identidade composta de extensões/backup V3/Sync V2 é uma trilha arquitetural separada. A PR #1 do Tsunagu continua draft; não fazer migration de produção nem ativar Sync V2 antes da matriz sintética e do round-trip estarem fechados. Isso não precisa impedir a prova de conceito local de upscale, mas impede prometer coexistência de pacotes duplicados/sync robusto.
