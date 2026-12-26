@@ -145,6 +145,64 @@ jobs:
           path: tsunagu-src
           persist-credentials: false
 
+      - name: Wait for passing Tsunagu CI on the pinned revision
+        id: tsunagu_ci
+        shell: pwsh
+        env:
+          TSUNAGU_SHA: \${{ steps.tsunagu.outputs.sha }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $sha = $env:TSUNAGU_SHA
+          $api = "https://api.github.com/repos/mYagoSec/Tsunagu/actions/runs?head_sha=$sha&event=push&per_page=100"
+          $headers = @{
+            Accept = "application/vnd.github+json"
+            "X-GitHub-Api-Version" = "2022-11-28"
+            "User-Agent" = "Moku-Windows-Test-Build"
+          }
+
+          $verifiedRun = $null
+          for ($attempt = 1; $attempt -le 60; $attempt++) {
+            try {
+              $response = Invoke-RestMethod -Method Get -Uri $api -Headers $headers -TimeoutSec 30
+            }
+            catch {
+              throw ("Could not query Tsunagu CI for pinned SHA {0}. {1}" -f $sha, $_.Exception.Message)
+            }
+
+            $matchingRuns = @($response.workflow_runs | Where-Object {
+              $_.head_sha -eq $sha -and
+              $_.event -eq "push" -and
+              $_.name -eq "ci" -and
+              $_.head_branch -eq "work/windows-desktop"
+            } | Sort-Object { [DateTime]$_.created_at } -Descending)
+
+            if ($matchingRuns.Count -gt 0) {
+              $candidate = $matchingRuns[0]
+              Write-Host ("Tsunagu CI run {0}: status={1}, conclusion={2}" -f $candidate.id, $candidate.status, $candidate.conclusion)
+              if ($candidate.status -eq "completed") {
+                if ($candidate.conclusion -ne "success") {
+                  throw ("Tsunagu CI failed for pinned SHA {0} (run {1}, conclusion {2}). Refusing to build." -f $sha, $candidate.id, $candidate.conclusion)
+                }
+                $verifiedRun = $candidate
+                break
+              }
+            }
+            else {
+              Write-Host ("No push CI run found yet for Tsunagu SHA {0} (attempt {1}/60)." -f $sha, $attempt)
+            }
+
+            if ($attempt -lt 60) { Start-Sleep -Seconds 30 }
+          }
+
+          if ($null -eq $verifiedRun) {
+            throw ("Timed out waiting for successful Tsunagu CI for pinned SHA {0}. Refusing to build." -f $sha)
+          }
+
+          "sha=$sha" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "run_id=$($verifiedRun.id)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "run_url=$($verifiedRun.html_url)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host ("Verified Tsunagu CI success: {0}" -f $verifiedRun.html_url)
+
       - name: Install Go
         uses: actions/setup-go@v5
         with:
@@ -510,6 +568,9 @@ jobs:
           @(
             "Moku commit: ${{ github.sha }}"
             "Tsunagu commit: ${{ steps.tsunagu.outputs.sha }}"
+            "Tsunagu CI run: ${{ steps.tsunagu_ci.outputs.run_id }}"
+            "Tsunagu CI URL: ${{ steps.tsunagu_ci.outputs.run_url }}"
+            "Tsunagu CI conclusion: success"
             "Moku branch: ${{ github.ref_name }}"
             "Installer: $name"
             "SHA256: $hash"
