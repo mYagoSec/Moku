@@ -4032,3 +4032,44 @@ Nenhuma alteração funcional no backend neste bloco. A consulta mensal do Moku 
 3. Rolar a Biblioteca grande até o final e observar se a posição ainda oscila. Se persistir, exportar Performance Measurements JSON durante a reprodução; não pedir Backend Log sem indício de lentidão do backend.
 4. Deixar o Moku parado na Home e confirmar que manutenção só começa depois da inatividade; confirmar que não começa durante interação nem enquanto o app está bloqueado.
 5. Testar Rich Presence ao abrir o Moku antes do Discord e ao reconectar/abrir o Discord durante uma leitura, inclusive com capa customizada.
+
+
+## 21. Variantes de source, saúde por idioma e Popular estável — 26/12/2026
+
+### Feedback do usuário
+- Ao abrir diretamente uma source em PT-BR, a ficha e os capítulos não podem cair para EN ou para a variante ativa global da obra.
+- Na variante ALL, quando a mesma obra já possui fontes associadas em ALL, EN e PT-BR e esses idiomas estão habilitados, os capítulos devem ser combinados e identificados pelo idioma da origem; não deduzir idioma pelo nome do capítulo ou scanlator.
+- A saúde das extensões deve verificar somente variantes instaladas em ALL, EN e PT-BR. Outros idiomas ficam fora do painel, scan geral, contagem e verificação manual.
+- Popular Right Now deve amostrar fontes e obras aleatoriamente, com seleção e ordem estáveis durante navegação, buscas temporárias e retorno. Só reinício do app ou Shuffle cria outra ordem.
+
+### Código entregue em Moku
+Head funcional: 59bd04db6cfe482fd12f91480fa7540c71ab8c5d, branch work/windows-desktop.
+- Abrir uma source usa o ID exato da variante extension@sourceId e resolve metadados preferindo a source clicada; a consulta de capítulos passa extensionId + externalId para o resolver source-scoped existente do Tsunagu.
+- PT-BR/EN selecionados diretamente permanecem isolados. ALL combina variantes ALL/EN/PT-BR já associadas à obra no catálogo de sources do Tsunagu e habilitadas na preferência global, seguindo a prioridade configurada. Cada capítulo recebe o idioma real da variante de origem e o leitor exibe a sigla.
+- Cache de capítulos diferencia a assinatura do conjunto de sources. Ao mudar de variante, o inventário anterior é limpo antes da nova consulta; uma atualização genérica da source ativa não pode substituir o inventário source-scoped. Abrir pela Biblioteca reseta explicitamente para o conjunto ativo padrão.
+- Deduplicação considera idioma + número, preservando por exemplo capítulo 1 EN e capítulo 1 PT-BR.
+- Saúde das extensões aceita somente ALL/EN/PT-BR não vazios e instalados. Painel, resumo, check individual e scan completo usam o mesmo conjunto elegível.
+- Popular usa uma página por source habilitada para formar uma amostra fixa da sessão; randomiza fontes e resultados por fonte, espera contribuições de pelo menos três fontes (ou todas quando há menos) e intercala a prévia. Shuffle reordena a amostra atual; scroll não busca páginas adicionais. Snapshot de resultados, ordem, posição e estado do Shuffle são restaurados durante buscas e navegação; reiniciar o processo cria nova amostra.
+
+### Código entregue em Tsunagu
+Head funcional: f73f4cc10c21861b73e01326cc4ba5b68245b81e, branch work/windows-desktop.
+- ResolveMediaForExtension sincroniza capítulos na linha MediaSource exata da variante solicitada, em vez de chamar a sincronização da source ativa da obra. Valida que a linha pertence à mídia esperada antes de sincronizar.
+- Sem alteração no protocolo do sandbox ou schema de capítulos necessária para esta correção: o resolver source-scoped de capítulos já existia.
+
+### Limite conhecido / cautela
+- A composição ALL usa as variantes já anexadas ao registro da obra em MediaSource. Não há ainda busca geral de títulos equivalentes em todas as extensões para inferir fontes que o catálogo não associou a essa obra. A aceitação deve testar uma obra conhecida com EN/PT-BR efetivamente associados. Não atribuir idioma quando a source não fornece um idioma válido.
+- Popular busca uma página inicial por cada source elegível/habilitada. A amostra pode variar em tamanho conforme fontes e resultados disponíveis; não continua expandindo ao rolar.
+- Nenhuma mudança foi feita em main; nenhum PR foi mesclado. Dados/perfil do Moku normal não foram tocados.
+
+### Validação de código
+- Moku Desktop Validation run 51889345602, head 59bd04db6cfe482fd12f91480fa7540c71ab8c5d: success — diagnósticos Svelte/TypeScript, i18n, testes unitários e build frontend de produção.
+- Tsunagu CI run 51887377535, head f73f4cc10c21861b73e01326cc4ba5b68245b81e: success — backend e sandbox.
+- Windows Test Installer run 51889345612, Moku head 59bd04db6cfe482fd12f91480fa7540c71ab8c5d: pendente no momento deste registro; nenhum instalador desse bloco foi aprovado para distribuição ainda.
+
+### Aceitação manual focalizada após Setup verificado
+1. Instalar somente sobre o Moku Test isolado; não remover/alterar o Moku normal, seu perfil nem dados.
+2. Abrir uma obra clicando numa variante PT-BR e confirmar que ficha e capítulos permanecem em português; repetir em EN.
+3. Abrir a variante ALL de uma obra com fontes EN e PT-BR associadas e habilitadas; confirmar capítulos das variantes disponíveis e sigla por capítulo. Números iguais em idiomas distintos devem continuar presentes.
+4. Abrir Saúde das Extensões: conferir que somente ALL, EN e PT-BR aparecem e entram na contagem; testar check manual e scan total.
+5. Registrar obras e ordem do Popular; navegar para busca global/Biblioteca e voltar, confirmando que nada mudou. Pressionar Shuffle deve mudar a ordem sem trocar para páginas adicionais; reiniciar o Moku deve gerar nova amostra.
+6. Comunicar título + nome da source caso uma variante esperada não esteja associada à obra no modo ALL, para investigar a ligação dos registros em vez de inferir idiomas.

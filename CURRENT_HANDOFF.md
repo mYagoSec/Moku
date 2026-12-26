@@ -493,3 +493,24 @@ Se a aparência ainda não corresponder ao quadrante real, pedir somente screens
 
 ### Próximo gate manual
 Depois do Setup #93 verificado: testar navegação anual/mensal e detalhe do histórico; scroll até o fim da Biblioteca; confirmar manutenção sem competir com uso ativo e bloqueio por PIN; confirmar Discord READY/reconexão e capa customizada. Se o scroll oscilar, recolher Performance Measurements JSON da mesma sessão.
+
+
+## 19. Novo bloco — variantes de source, saúde por idioma e Popular fixo — 26/12/2026
+
+### Estado implementado
+- Moku head funcional 59bd04db6cfe482fd12f91480fa7540c71ab8c5d; Tsunagu head funcional f73f4cc10c21861b73e01326cc4ba5b68245b81e; ambos em work/windows-desktop.
+- Abrir source usa variante clicada; consulta source-scoped de capítulos e cache por assinatura evitam misturar idioma ativo. PT-BR/EN diretos ficam isolados. ALL combina fontes da obra já associadas em ALL/EN/PT-BR e habilitadas, com etiqueta de idioma por capítulo.
+- Saúde das extensões filtra estritamente variantes instaladas ALL/EN/PT-BR, em resumo, painel, scan e check individual.
+- Popular cria amostra aleatória de uma página por source elegível, com variedade entre fontes; o conjunto fica fixo pela sessão e é preservado na busca/navegação. Shuffle troca a ordem; restart produz nova amostra.
+
+### Limite a validar
+ALL não procura automaticamente equivalentes não associados ao registro da obra: agrega somente variantes já vinculadas em MediaSource. O usuário deve validar com obra que tenha EN e PT-BR anexados; idioma sem metadado não é presumido. Scroll e Biblioteca continuam com os gates manuais antigos, sem declarar resolvidos.
+
+### CI
+- Moku Desktop Validation 51889345602: success no head funcional 59bd04db6cfe482fd12f91480fa7540c71ab8c5d.
+- Tsunagu CI 51887377535: success em backend e sandbox no head f73f4cc10c21861b73e01326cc4ba5b68245b81e.
+- Windows Test Installer 51889345612: aguardando execução/conclusão; não distribuir builds anteriores como se contivessem este bloco. ZIP/manifesto/SHA ainda não verificados.
+- Nenhuma alteração em main/merge; Moku normal e seus dados preservados.
+
+### Rodada de teste depois do instalador
+Instalar somente no Moku Test isolado. Testar PT-BR exato, EN exato, ALL com variantes anexadas, idiomas do painel Saúde, estabilidade do Popular ao navegar/buscar, botão Shuffle e nova amostra após reiniciar o app. Informar título/source quando a variante não estiver anexada ao registro.

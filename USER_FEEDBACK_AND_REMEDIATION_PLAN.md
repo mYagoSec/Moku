@@ -2299,3 +2299,26 @@ Na primeira abertura, conferir a Home em zoom 100% e num segundo nível de zoom:
 
 ### Teste manual focalizado
 Atualizar apenas Moku Test isolado. Validar navegação ano/mês/dia, continuidade do histórico, scroll até o final da biblioteca, ausência de manutenção durante uso ativo ou app bloqueado, e Discord READY/reconexão com capa customizada.
+
+
+## 19. Novo feedback — variante de idioma, saúde das extensões e Popular — 26/12/2026
+
+### Requisitos do usuário
+- Source escolhida em PT-BR precisa abrir essa variante, não cair para EN/ALL.
+- Na variante ALL, juntar capítulos das variantes ALL/EN/PT-BR habilitadas da mesma obra e rotular cada capítulo com o idioma da source.
+- Saúde verifica apenas ALL, EN e PT-BR; os demais idiomas ficam fora do scan e do painel.
+- Popular precisa amostrar várias sources e obras aleatoriamente, manter exatamente o conjunto e a ordem durante navegação/buscas e só trocar em restart ou Shuffle.
+
+### Resposta implementada
+- Moku 59bd04db6cfe482fd12f91480fa7540c71ab8c5d: source-scoped chapter query/cache, idioma real por capítulo, dedupe por idioma+número, abertura direta de variante e reset para source padrão ao abrir da Biblioteca; health check filtrado a ALL/EN/PT-BR; Popular de uma página por source, fontes/resultados randomizados, estado e ordem persistidos pela sessão, Shuffle restaurado.
+- Tsunagu f73f4cc10c21861b73e01326cc4ba5b68245b81e: sync usa a linha exata da variante e não sobrescreve a source ativa.
+
+### Limitação explícita
+ALL agrega variantes já relacionadas à obra nas linhas MediaSource; não faz busca geral de equivalentes em todas as sources não relacionadas. Validar manualmente uma obra com variantes EN/PT-BR anexadas. Não inferir idioma quando ausente.
+
+### CI e aceitação
+- Moku Validation 51889345602: success (Svelte/TypeScript, i18n, unit tests, build frontend).
+- Tsunagu CI 51887377535: success (backend + sandbox).
+- Installer run 51889345612: pendente de build/inspeção; sem novo Setup verificado ainda.
+- Após Setup aprovado: testar abrir source PT-BR/EN, ALL com várias variantes, saúde só com ALL/EN/PT-BR, Popular estável após busca/Biblioteca, Shuffle e reinício.
+- Preservar instalação/perfil normal do Moku; instalar apenas no perfil de Moku Test isolado. Nenhum merge.
