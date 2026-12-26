@@ -144,7 +144,9 @@
     if (existingTarget == null) {
       const ratios = flatPages
         .map((page, index) => ({ page, index }))
-        .filter(({ page }) => page.chapterId === chapterId && page.localIndex < 12)
+        .filter(({ page, index }) => page.chapterId === chapterId && aspectMap.has(index))
+        .sort((a, b) => a.page.localIndex - b.page.localIndex)
+        .slice(0, 9)
         .map(({ index }) => aspectMap.get(index))
         .filter((aspect): aspect is number => aspect != null);
       const detectedTarget = medianPortraitAspect(ratios);
@@ -225,6 +227,35 @@
 
   $effect(() => { const c = centerIdx; untrack(() => recalcWindow(c)); });
   $effect(() => { void flatPages.length; tick().then(() => recalcWindow(untrack(() => centerIdx))); });
+
+  let lastNormalizePageSize = normalizePageSize;
+  $effect(() => {
+    const enabled = normalizePageSize;
+    if (enabled === lastNormalizePageSize) return;
+    lastNormalizePageSize = enabled;
+    untrack(() => {
+      normalizedByChapter.clear();
+      if (!enabled) {
+        for (const idx of _loaded.keys()) {
+          const img = slotAt(idx)?.querySelector<HTMLImageElement>("img");
+          img?.style.removeProperty("height");
+          img?.style.removeProperty("width");
+          img?.style.removeProperty("max-width");
+          img?.style.removeProperty("object-fit");
+        }
+        return;
+      }
+      const chapters = new Set<string>();
+      for (const idx of aspectMap.keys()) {
+        const page = flatPages[idx];
+        if (page) chapters.add(page.chapterId);
+      }
+      for (const chapterId of chapters) {
+        const index = flatPages.findIndex((page, idx) => page.chapterId === chapterId && aspectMap.has(idx));
+        if (index >= 0) maybeNormalizeChapter(chapterId, index);
+      }
+    });
+  });
 
   let lastChapterId = "";
   $effect(() => {
