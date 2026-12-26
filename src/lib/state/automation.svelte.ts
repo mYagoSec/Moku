@@ -1,5 +1,6 @@
 import { tsunagu } from "#lib/server-adapters/tsunagu/index.ts";
 import { scheduleIdleTask } from "#lib/core/idleMaintenance.ts"
+import { appState } from "#lib/state/app.svelte.ts"
 import { settingsState, updateSettings } from "#lib/state/settings.svelte.ts";
 import type { MangaPrefs } from "#lib/types/settings.ts";
 import { libraryState, loadLibrary } from "#lib/state/library.svelte.ts";
@@ -204,7 +205,7 @@ export async function onServerConnected(): Promise<void> {
       }
     }, {
       idleMs: 20_000,
-      shouldDefer: () => location.pathname !== '/' || libraryState.loading,
+      shouldDefer: () => appState.status !== 'ready' || location.pathname !== '/' || libraryState.loading,
     })
   }
 }
