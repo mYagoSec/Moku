@@ -62,7 +62,6 @@
     <div class="totals">
       <div class="total"><strong>{chapterCount}</strong><span>{t('recent.history.chaptersRead', { count: chapterCount })}</span></div>
       <div class="total"><strong>{workIds.size}</strong><span>{t('home.heatmap.dayDetailsSeries', { count: workIds.size })}</span></div>
-      <div class="total"><strong>{days.length}</strong><span>{t('recent.history.daysRead', { count: days.length })}</span></div>
       {#if totalMinutes > 0}
         <div class="total"><strong>{formatReadTime(totalMinutes)}</strong><span>{t('recent.history.statReadTime')}</span></div>
       {/if}
