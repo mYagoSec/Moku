@@ -29,6 +29,9 @@
     heroManga,
     heroDescription,
     ambienceEnabled,
+    rotationIntervalSeconds,
+    rotationPaused,
+    rotationCycle,
     heroEntry,
     heroResume,
     heroMangaId,
@@ -57,6 +60,9 @@
     heroManga:           Manga | null | undefined
     heroDescription: string | null
     ambienceEnabled: boolean
+    rotationIntervalSeconds: number
+    rotationPaused: boolean
+    rotationCycle: number
     heroEntry:           ReadSession | null
     heroResume:          ResumeTarget | null
     heroMangaId:         string | null
@@ -107,7 +113,7 @@
   onfocusin={onmouseenter} onfocusout={onmouseleave}>
   {#key heroBackdropUrl}
     {#if ambienceEnabled && heroBackdropUrl}
-      <CoverAmbience src={heroBackdropUrl} mediaId={heroMangaId} variant="home" />
+      <CoverAmbience src={heroBackdropUrl} mediaId={heroMangaId} />
     {:else}
       <div class="hero-backdrop hero-bd-empty" class:hero-ambience-off={!ambienceEnabled}></div>
     {/if}
@@ -216,6 +222,14 @@
       <button class="hero-nav-btn" onclick={oncyclenext} aria-label={t('common.next')}>
         <ArrowRight size={12} weight="bold" />
       </button>
+      {#if rotationIntervalSeconds > 0 && resolvedSlots.length > 1}
+        <div class="hero-rotation-track" aria-hidden="true">
+          {#key rotationCycle}
+            <span class="hero-rotation-fill" class:paused={rotationPaused}
+              style={`--hero-rotation-duration:${rotationIntervalSeconds}s`}></span>
+          {/key}
+        </div>
+      {/if}
       <span class="hero-counter">{resolvedSlots.length ? activeIdx + 1 : 0}/{resolvedSlots.length}</span>
       <button class="hero-settings-btn" type="button" onclick={onopensettings}
         aria-label={t('home.settings.title')} title={t('home.settings.title')}>
@@ -434,6 +448,18 @@
   .hero-dot.active { background: #fff; width: calc(14px / var(--home-zoom-compensation, 1)); border-radius: 3px; }
   .hero-dot.pinned { background: rgba(168,132,232,0.5); }
   .hero-dot.pinned.active { background: #c4a8f0; }
+  .hero-rotation-track {
+    flex: 1 1 42px; min-width: 24px; max-width: 58px; height: 2px;
+    border-radius: 99px; overflow: hidden; background: rgba(255,255,255,0.16);
+  }
+  .hero-rotation-fill {
+    display: block; width: 0; height: 100%; border-radius: inherit;
+    background: rgba(255,255,255,0.72);
+    animation: hero-rotation-progress var(--hero-rotation-duration) linear forwards;
+  }
+  .hero-rotation-fill.paused { animation-play-state: paused; }
+  @keyframes hero-rotation-progress { to { width: 100%; } }
+
   .hero-counter {
     font-family: var(--font-ui); font-size: 10px;
     color: rgba(255,255,255,0.28); letter-spacing: var(--tracking-wide); margin-left: auto;

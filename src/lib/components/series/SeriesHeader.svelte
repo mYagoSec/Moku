@@ -26,7 +26,6 @@
   interface Props {
     manga:            Manga | null
     sourceLabelOverride?: string | null
-    ambienceActive?: boolean
     loadingManga:     boolean
     totalCount:       number
     readCount:        number
@@ -56,7 +55,7 @@
   }
 
   let {
-    manga, sourceLabelOverride = null, ambienceActive = false, loadingManga, totalCount, readCount, progressPct,
+    manga, sourceLabelOverride = null, loadingManga, totalCount, readCount, progressPct,
     downloadedCount, deletingAll, continueChapter, hasAnyAutomation,
     linkedIds,
     mangaFolders, inLibrary, togglingLibrary, trackLinkCount = 0,
@@ -118,7 +117,7 @@
   }
 </script>
 
-<div class="sidebar" class:ambience-active={ambienceActive}>
+<div class="sidebar">
   <button class="back" onclick={goBack}>
     <ArrowLeft size={13} weight="light" /> {t('common.back')}
   </button>
@@ -298,7 +297,6 @@
     display: flex; flex-direction: column; gap: var(--sp-4);
     background: var(--bg-base);
   }
-  .sidebar.ambience-active { position: relative; z-index: 1; background: transparent; }
   .sidebar::-webkit-scrollbar { display: none; }
 
   .back {

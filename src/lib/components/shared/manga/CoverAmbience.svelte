@@ -4,17 +4,13 @@
     resolveCoverDominantColor,
   } from "#lib/core/cover/coverDominantColor.ts";
 
-  type Variant = "home" | "preview" | "title";
-
   let {
     src,
     mediaId,
-    variant = "home",
     active = true,
   }: {
     src: string | null | undefined;
     mediaId: string | null | undefined;
-    variant?: Variant;
     active?: boolean;
   } = $props();
 
@@ -53,9 +49,7 @@
 {#if active && src}
   <div
     class="cover-ambience"
-    class:home={variant === "home"}
-    class:preview={variant === "preview"}
-    class:title-page={variant === "title"}
+    class:home
     style={`--cover-ambience-dominant: ${dominantColor ?? "var(--accent)"}`}
     aria-hidden="true"
   >
@@ -106,21 +100,5 @@
     background: linear-gradient(110deg, rgba(0,0,0,0.04) 0%, rgba(0,0,0,0.44) 100%);
   }
 
-  .cover-ambience.preview {
-    inset: 0 0 auto;
-    height: min(290px, 58%);
-    opacity: 0.72;
-  }
-  .cover-ambience.preview::after {
-    background: linear-gradient(to bottom, rgba(0,0,0,0.08) 0%, var(--bg-surface) 100%);
-  }
-
-  .cover-ambience.title-page {
-    inset: 0 0 auto;
-    height: min(420px, 68%);
-    opacity: 0.62;
-  }
-  .cover-ambience.title-page::after {
-    background: linear-gradient(to bottom, rgba(0,0,0,0.08) 0%, var(--bg-base) 100%);
-  }
+ 
 </style>

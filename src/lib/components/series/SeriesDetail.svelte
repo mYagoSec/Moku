@@ -3,8 +3,6 @@
   import { t } from '#lib/i18n/index.svelte.ts'
   import { goto }         from '$app/navigation'
   import SeriesHeader     from '#lib/components/series/SeriesHeader.svelte'
-  import CoverAmbience    from '#lib/components/shared/manga/CoverAmbience.svelte'
-  import { resolvedCover } from '#lib/core/cover/coverResolver.ts'
   import SeriesActions    from '#lib/components/series/SeriesActions.svelte'
   import ChapterList      from '#lib/components/series/ChapterList.svelte'
   import {
@@ -81,8 +79,6 @@
   let togglingLibrary: boolean      = $state(false)
   let libraryFolderPickerOpen = $state(false)
   const viewMode = $derived(settingsState.settings.chapterViewMode ?? 'list')
-  const titleAmbienceEnabled = $derived(settingsState.settings.homeHighlights.ambienceMode === 'all-title-pages')
-  const titleAmbienceCover = $derived(manga ? resolvedCover(manga.id, manga.thumbnailUrl) : null)
   let deletingAll:     boolean      = $state(false)
   let refreshing:      boolean      = $state(false)
   let selectedIds:     Set<string>  = $state(new Set())
@@ -568,10 +564,9 @@
     </div>
   {/if}
 
-  <div class="detail-content" class:ambience-active={titleAmbienceEnabled}>
+  <div class="detail-content" >
   {#if titleAmbienceEnabled && titleAmbienceCover}
-    <CoverAmbience src={titleAmbienceCover} mediaId={manga?.id} variant="title" />
-  {/if}
+{/if}
   <SeriesHeader
     ambienceActive={titleAmbienceEnabled}
     {isLocal}

@@ -30,6 +30,7 @@
   let settingsOpen = $state(false)
   let activeIdx = $state(0)
   let heroPaused = $state(false)
+  let rotationCycle = $state(0)
   const selectedMonthChapterCount = $derived(selectedActivityMonth
     ? Object.entries(historyState.dailyReadCounts).reduce((sum, [date, count]) => sum + (date.startsWith(selectedActivityMonth + '-') ? count : 0), 0)
     : 0)
@@ -267,18 +268,21 @@
     if (resolvedSlots.length > 1) {
       shouldLoadHeroChapters = true
       activeIdx = (activeIdx + 1) % resolvedSlots.length
+      rotationCycle += 1
     }
   }
   function cyclePrev() {
     if (resolvedSlots.length > 1) {
       shouldLoadHeroChapters = true
       activeIdx = (activeIdx - 1 + resolvedSlots.length) % resolvedSlots.length
+      rotationCycle += 1
     }
   }
   function goToSlot(index: number) {
     if (index >= 0 && index < resolvedSlots.length) {
       shouldLoadHeroChapters = true
       activeIdx = index
+      rotationCycle += 1
     }
   }
   function pinActiveHero() {
@@ -291,9 +295,11 @@
   $effect(() => {
     const interval = homeConfig.rotationIntervalSeconds
     if (interval <= 0 || resolvedSlots.length < 2 || heroPaused || settingsOpen) return
+    rotationCycle += 1
     const timer = window.setInterval(() => {
       shouldLoadHeroChapters = false
       activeIdx = (activeIdx + 1) % Math.max(1, resolvedSlots.length)
+      rotationCycle += 1
     }, interval * 1000)
     return () => window.clearInterval(timer)
   })
@@ -313,6 +319,9 @@
       {heroManga}
       heroDescription={heroDescription}
       ambienceEnabled={homeConfig.ambienceMode !== 'off'}
+      rotationIntervalSeconds={homeConfig.rotationIntervalSeconds}
+      rotationPaused={heroPaused || settingsOpen}
+      {rotationCycle}
       {heroEntry}
       {heroResume}
       {heroMangaId}

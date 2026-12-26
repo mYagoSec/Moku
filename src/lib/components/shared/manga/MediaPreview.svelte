@@ -6,7 +6,6 @@
     Books, CaretDown, FolderSimplePlus, Folder, LinkSimpleHorizontalBreak, Image,
   } from "phosphor-svelte";
   import Thumbnail        from "#lib/components/shared/manga/Thumbnail.svelte";
-  import CoverAmbience    from "#lib/components/shared/manga/CoverAmbience.svelte";
   import ExtensionIcon    from "#lib/components/extensions/ExtensionIcon.svelte";
   import CoverPickerPanel from "#lib/components/series/panels/CoverPickerPanel.svelte";
   import SeriesLinkPanel  from "#lib/components/shared/manga/SeriesLinkPanel.svelte";
@@ -66,15 +65,6 @@ import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/pe
   let coverPickerOpen          = $state(false);
 
   const displayManga    = $derived(manga ?? seriesState.previewManga);
-  const previewAmbienceEnabled = $derived(
-    settingsState.settings.homeHighlights.ambienceMode === "home-preview" ||
-    settingsState.settings.homeHighlights.ambienceMode === "all-title-pages"
-  );
-  const previewAmbienceCover = $derived(
-    seriesState.previewManga
-      ? resolvedCover(seriesState.previewManga.id, seriesState.previewManga.thumbnailUrl)
-      : null
-  );
   const mangaId         = $derived(seriesState.previewManga?.id ?? null);
   const linkedIds       = $derived(mangaId ? linksOf(mangaId) : []);
   const hasCoverOverride = $derived(!!(mangaId && seriesState.prefsFor(mangaId).coverUrl));
@@ -355,12 +345,7 @@ import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/pe
   onclick={(e) => { if (e.target === e.currentTarget) close(); }}
   onkeydown={(e) => { if (e.key === "Escape") close(); }}
 >
-  <div class="modal" class:ambience-active={previewAmbienceEnabled} role="dialog" aria-label={t("shared.preview.dialogLabel")}>
-    {#if previewAmbienceEnabled && previewAmbienceCover}
-      <CoverAmbience src={previewAmbienceCover} mediaId={seriesState.previewManga?.id} variant="preview" />
-    {/if}
-
-    <div class="cover-col">
+  <div class="modal"  role="dialog" aria-label={t("shared.preview.dialogLabel")}><div class="cover-col">
       <div class="cover-wrap">
         <Thumbnail src={resolvedCover(seriesState.previewManga.id, seriesState.previewManga.thumbnailUrl)} fallbackSrc={displayManga?.metadata?.coverUrl} alt={displayManga?.title} class="cover" id={seriesState.previewManga.id} contentType={displayManga?.contentType ?? seriesState.previewManga.contentType} loading="eager" priority={1} />
         {#if loadingDetail}
