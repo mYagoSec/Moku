@@ -2390,3 +2390,14 @@ Nenhuma alteração de dados do usuário/Suwayomi foi realizada nesta etapa.
 - Tsunagu CI run 51906556967 para o SHA pinado 96680ee: success. Moku Desktop Validation run 51907607288: success.
 - Próximo passo: finalizar o instalador, inspecionar ZIP, Setup, manifesto e SHA-256; só então oferecer teste no perfil Moku Test isolado.
 - A aceitação manual integrada continua pendente. Não tocar no Moku normal nem nos dados originais do Suwayomi.
+
+## 26. Cover Picker/Home — busca por relevância e invalidação de capa — 26/12/2026
+
+- Moku commit `747e88adb84e24f9da2bff54b9eddce1b0615205` corrige a busca do Cover Picker: termos significativos precisam aparecer em ordem no título, com gaps limitados e score decrescente; testes cobrem termos invertidos e lacunas grandes.
+- Aplicar capa usa o `thumbnailUrl` efetivo devolvido pelo backend; a ficha atualiza a linha da Biblioteca imediatamente. O Hero/backdrop e a miniatura compartilham cache-busting por media ID, preservando query/fragment da URL.
+- `Refetch source` limpa `cover_override`/`cover_local_path` do backend via `setMediaCover(null)` e a preferência `mangaPrefs.coverUrl` local antes de buscar a capa da fonte. Sem alteração da identidade, sources, capítulos ou histórico da obra.
+- Moku Desktop Validation run `51909088809`: **success** em Svelte/TypeScript, i18n, unit tests e produção.
+- Tsunagu SHA exato `e549a5d0d41144aa180496407fcac3c1ae1a3891`, CI run `51907920614`: **success**. Moku Windows Test Installer run `51909088781`: **success**.
+- Artifact verificado ID `17896273835`: `Moku-Test_0.16.0_x64-setup.exe`, Windows x64; ZIP contém apenas Setup + SHA sidecar + manifesto. Setup SHA-256 `259413b51340a147e4b2e0271edd397a294203fccf1e42d75a270f7ce21ec1fb`; manifesto bate Moku/Tsunagu/CI.
+- **Aceitação manual pendente:** no Moku Test isolado validar resultados `Naruto`/`One Piece`/`JoJo`, seleção e propagação em detalhe/Biblioteca/Recent Activity/Hero, e `refetch source` restaurando capa de origem. Não declarar correção visual universal só por CI.
+- Agrupar com testes pendentes de variantes, Saúde, Popular/Shuffle, migração, Heatmap, scroll, manutenção ociosa, Discord e seek/Chapter Picker. Nenhuma alteração em main/upstream, Moku normal ou dados originais do Suwayomi.
