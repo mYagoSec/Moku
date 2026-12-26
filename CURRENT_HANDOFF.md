@@ -598,3 +598,29 @@ Windows Test Installer run `51904469491` terminou `success`, mas seu log prova q
 ### Limites
 - Nenhuma mudança em `main`, upstream, dados Suwayomi, Moku normal ou perfil principal.
 - Os dois `PROJECT_CONTEXT.md` e os dois `CURRENT_HANDOFF.md` permanecem byte a byte idênticos.
+
+## Checkpoint de retomada — 26/12/2026 — build integrado em andamento
+
+### Estado atual
+- Moku branch work/windows-desktop, HEAD documental b498991a2ddf1b1ce2d90a9cc43d7c80804e445f; Moku Desktop Validation run 51907240017: success.
+- Tsunagu branch work/windows-desktop, HEAD documental fb8c490d6f887f8dd03c6c3ec1778e9a57006dca.
+- Tsunagu CI PR run 51906556967: success no SHA exato 96680eea8d94426f49a211d4f31e83cbbbf402c2; sandbox tests, backend build/vet/test e cross-compile concluíram success.
+- Moku Windows Test Installer run 51907059112 (Moku commit 70c9cd6): passou pelo gate, fez checkout do Tsunagu validado; Go, Rust, pnpm, Node, deps frontend, backend Go Windows, Java 21 e Gradle passaram. Último estado: Build sandbox JAR from the same Tsunagu revision in_progress. Ainda sem artifact.
+
+### Próxima ação exata
+1. Consultar jobs/steps do run 51907059112 a partir de Build sandbox JAR from the same Tsunagu revision.
+2. Validar runtime Java reduzido, componentes staged, build Tauri/NSIS, manifesto e upload.
+3. Baixar o ZIP e verificar estrutura, Setup, sidecar SHA-256 e BUILD-MANIFEST.txt. Manifesto precisa registrar Tsunagu SHA 96680ee e CI run 51906556967 com success.
+4. Só então oferecer o Setup para a rodada manual única no perfil isolado Moku Test; nunca modificar o Moku normal.
+
+### Ainda pendente para aceitação manual
+- Source PT-BR e EN diretas, ALL combinado e capítulos rotulados/deduplicados por idioma.
+- Saúde somente ALL/EN/PT-BR, inclusive cartões e checks individuais.
+- Popular estável em busca/navegação; Shuffle diversificado; nova amostra ao reiniciar.
+- Obras com source indisponível visíveis e migráveis pela variante exata.
+- Heatmap em zoom habitual e alternativo; scroll de Biblioteca grande (pedir Performance Measurements JSON apenas se persistir a oscilação).
+- Manutenção somente em inatividade/rota elegível/app desbloqueado; Discord READY/reconexão e capa customizada.
+
+### Limites
+- Nenhuma mudança em main/upstream, dados originais do Suwayomi, Moku normal ou perfil principal.
+- PROJECT_CONTEXT.md e CURRENT_HANDOFF.md permanecem idênticos entre os forks.
