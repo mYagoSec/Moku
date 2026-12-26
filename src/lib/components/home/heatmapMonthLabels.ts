@@ -2,6 +2,7 @@ export interface HeatmapMonthLabel {
   label: string
   colIndex: number
   colSpan: number
+  monthKey: string
 }
 
 function formatMonthAbbreviation(date: Date, locale: string): string {
@@ -22,6 +23,7 @@ function formatMonthAbbreviation(date: Date, locale: string): string {
 export function buildHeatmapMonthLabels(
   weeks: readonly (readonly string[])[],
   locale: string,
+  year?: number,
 ): HeatmapMonthLabel[] {
   const starts: Array<Omit<HeatmapMonthLabel, 'colSpan'>> = []
   let previousMonth = ''
@@ -35,8 +37,8 @@ export function buildHeatmapMonthLabels(
     // The first visible week may start partway through a month. Give it a label;
     // subsequent labels align with the week that contains day 1 of a new month.
     const firstOfMonth = dates.find(date => date.getDate() === 1)
-    const labelDate = firstOfMonth ?? (colIndex === 0 ? dates[0] : null)
-    if (!labelDate) return
+    const labelDate = firstOfMonth ?? (colIndex === 0 ? dates.find(date => year === undefined || date.getFullYear() === year) ?? null : null)
+    if (!labelDate || (year !== undefined && labelDate.getFullYear() !== year)) return
 
     const key = `${labelDate.getFullYear()}-${labelDate.getMonth()}`
     if (key === previousMonth) return
@@ -45,6 +47,7 @@ export function buildHeatmapMonthLabels(
     starts.push({
       label: formatMonthAbbreviation(labelDate, locale),
       colIndex,
+      monthKey: `${labelDate.getFullYear()}-${String(labelDate.getMonth() + 1).padStart(2, '0')}`,
     })
   })
 
