@@ -4326,3 +4326,32 @@ Head funcional: f73f4cc10c21861b73e01326cc4ba5b68245b81e, branch work/windows-de
 ### Integridade
 - Nenhuma alteração em `main`, upstream, PR #1 não mesclado, dados Suwayomi, Moku normal ou perfil principal.
 - Não apagar, restaurar, importar ou reescrever dados pessoais. Setup continua destinado apenas ao perfil isolado Moku Test.
+
+
+
+## 30. Fechamento da build integrada Moku Test 0.16.0 (26/12/2026)
+
+### Status final — substitui o checkpoint anterior que dizia que Tauri/Setup ainda estavam em andamento
+- Moku código: `6d6c7701757bc570ca8f5cf49bf03c44872a86ca` (branch `work/windows-desktop`).
+- Tsunagu incluído: `e7b7774d1cdb6f6f7faf3a3f4a89f9f32cd4e7ed`.
+- Moku Desktop Validation: run `51916134413`, success.
+- Tsunagu push CI: run `51915419149`, success; PR CI: run `51915424039`, success. O manifesto usa o PR CI `51915424039` e confirma que testou o SHA exato do Tsunagu.
+- Moku Windows Test Installer: run `51916134419`, success. Gate do Tsunagu, Go backend Windows, frontend, sandbox JAR, runtime Java reduzido, staged validation, Tauri/Windows, NSIS, manifesto e upload concluídos.
+
+### Artefato verificado
+- GitHub artifact ID: `17899828137`, nome `Moku-Test-Windows-x64-6d6c7701757bc570ca8f5cf49bf03c44872a86ca`; tamanho `124,752,996` bytes; expira em `2027-01-09T07:45:27Z`.
+- ZIP baixado e testado: `unzip/testzip` sem erro; SHA-256 `c8679eca27fcf3345e42c049a20e3cb21f4ad5f73a36e7dc5570a44d449a5ff2`.
+- Conteúdo do ZIP contém exatamente três itens: `BUILD-MANIFEST.txt`, `Moku-Test_0.16.0_x64-setup.exe` e `Moku-Test_0.16.0_x64-setup.exe.sha256`; nenhum ZIP aninhado ou arquivo extra.
+- Executável extraído: `Moku-Test_0.16.0_x64-setup.exe`, `125,016,365` bytes; SHA-256 `731e98dd6f4068d5a6167ec7b48889d05510e142a9804c18af41ab8a51b0439f`.
+- Hash do executável confere byte a byte com o manifesto e o sidecar. Manifesto confirma Moku SHA acima, Tsunagu SHA acima, Tsunagu CI run `51915424039`, event `pull_request`, tested commit exato e `MOKU_TEST_BUILD: 1`. NSIS hook: `installer-hooks-test.nsh`, sem ações globais de processo/firewall.
+
+### O que a build contém
+- Fixes posteriores ao review importado: layout Activity/Heatmap, identidade da variante escolhida no Preview, recuperação de source exata antes da sync, lista/migração de títulos com source indisponível e diversidade Shuffle no Popular.
+- Correção complementar nesta rodada: Popular agora intercalado sobre o source pool completo com concorrência limitada a quatro; sampler de scroll medido por RAF contínuo; Performance JSON schema v3 com agregação de falhas/duração por source e operação; migration 0044 para lookup ativo de capítulos por media/source/number.
+- O benchmark CI confirma a superioridade do loader agregado sobre quatro queries independentes em fixture sintética. Não isola o ganho da migration 0044. O sampler de scroll não é um fix da travada; Popular ainda precisa validar time-to-first-card.
+
+### Aceitação ainda pendente
+- Build, CI, manifesto e integridade do pacote estão aprovados automaticamente; não existe aceitação visual/funcional no Windows. O usuário ainda não testou esta build.
+- Testar somente no perfil isolado Moku Test. Não tocar Moku normal, dados Suwayomi ou perfil principal; não resetar, importar, exportar nem apagar dados.
+- Rodada integrada: sources PT-BR/EN/ALL + caso Berserk/MangaBall (media 13188); Preview/capítulos e diversidade/Shuffle do Popular + time-to-first-card; migração de obras com source indisponível; Heatmap em zooms; scroll de Biblioteca até o fim e volta; primeira utilização das extensões com erro genérico; capas do Discord versus proxy geral.
+- Exportar Performance JSON v3 e Backend Log após a rodada caso sintomas persistam. Não solicitar repetição do review na build antiga; esta validação é somente da build posterior.
