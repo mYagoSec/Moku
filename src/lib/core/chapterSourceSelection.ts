@@ -28,19 +28,26 @@ function matchesSelectedSource(source: MediaSource, extensionId: string, externa
     && canonicalLang(source.extensionLang) === canonicalLang(language);
 }
 
+function installedVariantsForSource(
+  source: MediaSource | undefined,
+  extensionId: string,
+  installedVariants: readonly InstalledLanguageVariant[],
+): InstalledLanguageVariant[] {
+  if (!source?.packageName || routeParts(extensionId).variant || installedVariants.length === 0) return [];
+  const base = routeParts(extensionId).base;
+  return installedVariants.filter((variant) =>
+    routeParts(variant.id).base === base && variant.pkgName === source.packageName
+  );
+}
+
 function uniqueInstalledVariant(
   source: MediaSource | undefined,
   extensionId: string,
   language: string,
   installedVariants: readonly InstalledLanguageVariant[],
 ): string | null {
-  if (!source || routeParts(extensionId).variant || installedVariants.length === 0) return null;
-  const base = routeParts(extensionId).base;
-  const lang = canonicalLang(language);
-  const candidates = installedVariants.filter((variant) => {
-    if (routeParts(variant.id).base !== base || canonicalLang(variant.lang) !== lang) return false;
-    return !source.packageName || variant.pkgName === source.packageName;
-  });
+  const candidates = installedVariantsForSource(source, extensionId, installedVariants)
+    .filter((variant) => canonicalLang(variant.lang) === canonicalLang(language));
   return candidates.length === 1 ? candidates[0].id : null;
 }
 
@@ -63,7 +70,10 @@ function selectedRequest(
     const inferred = uniqueInstalledVariant(match, extensionId, language, installedVariants);
     if (inferred) {
       resolvedExtensionId = inferred;
-      inferredLanguageVariant = inferred !== extensionId;
+      // The base ID may itself be the preferred language variant. It still needs
+      // one refresh when this package registers multiple variants and the saved
+      // source row has no variant identity.
+      inferredLanguageVariant = installedVariantsForSource(match, extensionId, installedVariants).length > 1;
     }
   }
   return {
@@ -89,7 +99,9 @@ function requestForSource(source: MediaSource, installedVariants: readonly Insta
     extensionId: variant,
     externalId: source.externalId,
     language: canonicalLang(source.extensionLang),
-    chaptersSyncedAt: inferred && inferred !== source.extensionId ? null : source.chaptersSyncedAt ?? null,
+    chaptersSyncedAt: inferred && installedVariantsForSource(source, source.extensionId, installedVariants).length > 1
+      ? null
+      : source.chaptersSyncedAt ?? null,
     available: source.available,
   };
 }
