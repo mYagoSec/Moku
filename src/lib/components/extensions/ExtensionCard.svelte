@@ -4,7 +4,7 @@
   import type { Extension } from "#lib/server-adapters/types.ts";
   import type { ExtensionHealthRecord } from "#lib/types/settings.ts";
   import type { ExtensionSetupAssessment } from "#lib/components/extensions/lib/extensionCredentialHints.ts";
-  import { langBadge } from "#lib/core/lang.ts";
+  import { langBadge, isHealthCheckLanguage } from "#lib/core/lang.ts";
   import { pressOnKey } from "#lib/core/ui/pressable.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
 
@@ -44,7 +44,7 @@
   const hasVariants = $derived(variants.length > 0);
 
   const CtIcon = $derived(contentTypeIcon(primary.contentType));
-  const primaryHealth = $derived(healthRecords[primary.id] ?? null);
+  const primaryHealth = $derived(isHealthCheckLanguage(primary.lang) ? healthRecords[primary.id] ?? null : null);
   const healthTime = (record: ExtensionHealthRecord) => new Date(record.checkedAt).toLocaleString();
   const setupAssessment = $derived.by(() => {
     const assessments = [primary, ...variants]
@@ -101,7 +101,7 @@
       </span>
     </div>
 
-    {#if primary.installed && primary.enabled}
+    {#if primary.installed && primary.enabled && isHealthCheckLanguage(primary.lang)}
       <button class="health-check-btn" disabled={healthScanRunning || checkingHealthIds.has(primary.id)}
         onclick={(event) => { event.stopPropagation(); onCheckHealth(primary); }}
         title={t("extensions.health.check")}>
@@ -146,7 +146,7 @@
   {#if expanded && hasVariants}
     <div class="variants" class:variants-anim={anims}>
       {#each variants as v}
-        {@const variantHealth = healthRecords[v.id] ?? null}
+        {@const variantHealth = isHealthCheckLanguage(v.lang) ? healthRecords[v.id] ?? null : null}
         {@const variantSetup = preferenceAssessments[v.id]}
         <div class="variant-row">
           <span class="lang-tag">{langBadge(v.lang)}</span>
@@ -161,7 +161,7 @@
               {variantHealth.status === "ok" ? t("extensions.health.operational", { count: variantHealth.resultCount ?? 0 }) : (variantHealth.message ?? t("extensions.health.unknownIssue"))}
             </span>
           {/if}
-          {#if v.installed && v.enabled}
+          {#if v.installed && v.enabled && isHealthCheckLanguage(v.lang)}
             <button class="health-check-btn" disabled={healthScanRunning || checkingHealthIds.has(v.id)}
               onclick={(event) => { event.stopPropagation(); onCheckHealth(v); }}
               title={t("extensions.health.check")}>
