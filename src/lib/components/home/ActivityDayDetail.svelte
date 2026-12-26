@@ -38,6 +38,10 @@
   const unassignedCount = $derived(Math.max(0, chapterCount - detailChapterCount))
   const totalMinutes = $derived(Math.round(sessions.reduce((sum, session) => sum + session.durationMs, 0) / 60_000))
   const dateLabel = $derived(new Date(date + 'T00:00:00').toLocaleDateString(currentLocale(), { dateStyle: 'full' }))
+
+  function timeLabel(value: number): string {
+    return new Date(value).toLocaleTimeString(currentLocale(), { hour: '2-digit', minute: '2-digit' })
+  }
 </script>
 
 <div class="backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && onclose()} onkeydown={(e) => e.key === 'Escape' && onclose()}>
@@ -83,7 +87,7 @@
         <div class="work-list">
           {#each works as work (work.mangaId)}
             <article class="work">
-              <Thumbnail src={work.thumbnailUrl} alt={work.mangaTitle} class="cover" contentType={work.contentType} />
+              <Thumbnail src={work.thumbnailUrl} alt={work.mangaTitle} class="activity-cover" contentType={work.contentType} />
               <div class="work-main">
                 <div class="work-title-row">
                   <strong class="work-title">{work.mangaTitle}</strong>
@@ -94,10 +98,13 @@
                     {#if chapter.chapterId}
                       <button class="chapter" type="button" onclick={() => onopenchapter(work.mangaId, chapter.chapterId)}>
                         <span>{chapter.chapterName || work.latestChapterName || t('home.hero.allChapters')}</span>
-                        {#if chapter.chaptersRead > 1}<small>×{chapter.chaptersRead}</small>{/if}
+                        <small>{timeLabel(chapter.endedAt)}{chapter.endPage > 1 ? ` · p. ${chapter.endPage}` : ''}{chapter.durationMs > 0 ? ` · ${formatReadTime(Math.round(chapter.durationMs / 60_000))}` : ''}</small>
                       </button>
                     {:else}
-                      <span class="chapter plain">{chapter.chapterName || t('home.hero.allChapters')}</span>
+                      <span class="chapter plain">
+                        <span>{chapter.chapterName || t('home.hero.allChapters')}</span>
+                        <small>{timeLabel(chapter.endedAt)}{chapter.durationMs > 0 ? ` · ${formatReadTime(Math.round(chapter.durationMs / 60_000))}` : ''}</small>
+                      </span>
                     {/if}
                   {/each}
                 </div>
@@ -122,7 +129,7 @@
 
 <style>
   .backdrop { position: fixed; inset: 0; z-index: var(--z-modal); display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0,0,0,.58); animation: fade-in .12s ease both; }
-  .dialog { display: flex; flex-direction: column; width: min(620px, 94vw); max-height: min(720px, 88vh); overflow: hidden; border: 1px solid var(--border-base); border-radius: var(--radius-lg); background: var(--bg-surface); box-shadow: 0 16px 56px rgba(0,0,0,.42); }
+  .dialog { display: flex; flex-direction: column; width: min(700px, 94vw); max-height: min(760px, 88vh); overflow: hidden; border: 1px solid var(--border-base); border-radius: var(--radius-lg); background: var(--bg-surface); box-shadow: 0 16px 56px rgba(0,0,0,.42); }
   .dialog-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 18px 20px 14px; border-bottom: 1px solid var(--border-dim); }
   .heading { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
   .eyebrow { color: var(--text-faint); font: 600 10px var(--font-ui); letter-spacing: var(--tracking-wider); text-transform: uppercase; }
@@ -140,17 +147,20 @@
   .retry:hover, .done:hover { border-color: var(--border-strong); }
   .work-list { display: flex; flex-direction: column; gap: 10px; }
   .work { display: flex; align-items: flex-start; gap: 12px; min-width: 0; padding: 10px; border: 1px solid var(--border-dim); border-radius: var(--radius-md); background: var(--bg-raised); }
-  :global(.cover) { width: 42px; height: 60px; flex-shrink: 0; object-fit: cover; border-radius: var(--radius-sm); }
+  :global(.activity-cover) { width: 42px; height: 58px; flex: 0 0 42px; object-fit: cover; border-radius: var(--radius-sm); }
   .work-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
   .work-title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
   .work-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); font-size: var(--text-sm); font-weight: var(--weight-medium); }
   .work-count { flex-shrink: 0; color: var(--text-faint); font-size: var(--text-2xs); }
   .chapter-list { display: flex; flex-wrap: wrap; gap: 5px; }
-  .chapter { max-width: 100%; display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; border: 1px solid var(--border-dim); border-radius: var(--radius-sm); background: var(--bg-surface); color: var(--text-secondary); font-size: var(--text-2xs); text-align: left; cursor: pointer; }
+  .chapter { max-width: 100%; display: inline-flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 6px 8px; border: 1px solid var(--border-dim); border-radius: var(--radius-sm); background: var(--bg-surface); color: var(--text-secondary); font-size: var(--text-2xs); text-align: left; cursor: pointer; }
   .chapter:hover { border-color: var(--accent-dim); color: var(--text-primary); }
   .chapter span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .chapter small { color: var(--text-faint); font-size: 9px; }
   .chapter.plain { cursor: default; }
+  .chapter.plain span { color: var(--text-secondary); }
+  .work { gap: 11px; padding: 9px; }
+  .work-list { gap: 8px; }
   .duration { color: var(--text-faint); font-size: 10px; }
   .legacy-note { margin: 12px 0 0; color: var(--text-faint); font-size: var(--text-xs); line-height: 1.45; }
   .footer { display: flex; justify-content: flex-end; padding: 12px 20px; border-top: 1px solid var(--border-dim); background: var(--bg-raised); }
