@@ -19,6 +19,7 @@
   import { seriesState, seriesHref, loadSeriesMetadata, resolveMediaId } from '#lib/state/series.svelte.ts'
   import { installedExtensionsState, loadInstalledExtensions } from '#lib/state/installedExtensions.svelte.ts'
   import { buildChapterSourceRequests, type ChapterSourceRequest } from '#lib/core/chapterSourceSelection.ts'
+  import { canonicalLang } from '#lib/core/lang.ts'
   import { readerState } from '#lib/state/mangaReader.svelte.ts'
   import { settingsState, updateSettings } from '#lib/state/settings.svelte.ts'
   import { libraryState, loadLibrary, isInLibrary, foldersOf, setInLibrary, setInFolder, createFolder, adoptLegacyKeys } from '#lib/state/library.svelte.ts'
@@ -65,6 +66,7 @@
 
   let mediaId = $state<string | null>(null)
   let manga   = $state<Manga | null>(null)
+  let selectedSourceLabel: string | null = $state(null)
 
   // Detached/removed extension titles are still remote content and must remain migratable.
   const isLocal      = $derived(manga != null && !manga.extensionId && !manga.extensionRemovedAt)
@@ -226,6 +228,7 @@
     const ctrl = new AbortController()
     openAbort = ctrl
     loadingManga = !manga
+    selectedSourceLabel = null
     try {
       const id = await routeMediaId()
       if (ctrl.signal.aborted) return null
@@ -259,15 +262,43 @@
           if (ctrl.signal.aborted) return null
         }
         const [baseExtensionId, variantId] = extensionId.split("@", 2)
-        const selectedSource = m.sources?.find((source) =>
+        const routeExtension = installed.find((extension) => extension.id === extensionId)
+        const matchingSources = (m.sources ?? []).filter((source) =>
           source.kind === "extension"
           && source.extensionId === baseExtensionId
           && source.externalId === sourceEntryId
-          && (!variantId || source.sourceId === variantId)
         )
-        const selectedLanguage = installed.find((extension) => extension.id === extensionId)?.lang
-          ?? selectedSource?.extensionLang
-          ?? "unknown"
+        const routeLanguage = routeExtension?.lang ?? "unknown"
+        // A library URL may retain the base extension ID even when its active
+        // source is a non-default language variant. In that case, follow the
+        // stored active source, not whichever variant happens to be listed first.
+        const selectedSource = variantId
+          ? matchingSources.find((source) => source.sourceId === variantId) ?? null
+          : mid
+            ? matchingSources.find((source) => source.active)
+              ?? matchingSources.find((source) => canonicalLang(source.extensionLang ?? "") === canonicalLang(routeLanguage))
+              ?? matchingSources[0]
+              ?? null
+            : matchingSources.find((source) => canonicalLang(source.extensionLang ?? "") === canonicalLang(routeLanguage))
+              ?? matchingSources.find((source) => source.active)
+              ?? matchingSources[0]
+              ?? null
+        const selectedLanguage = selectedSource?.extensionLang ?? routeLanguage
+        const selectedSourceVariantId = selectedSource?.sourceId
+        const selectedInstalledExtension = selectedSource
+          ? installed.find((extension) =>
+              extension.id === `${baseExtensionId}@${selectedSourceVariantId}`
+              && canonicalLang(extension.lang) === canonicalLang(selectedLanguage)
+            ) ?? installed.find((extension) =>
+              extension.id === baseExtensionId
+              && canonicalLang(extension.lang) === canonicalLang(selectedLanguage)
+            )
+          : routeExtension
+        const languageSuffix = selectedLanguage && canonicalLang(selectedLanguage) !== "all"
+          ? ` (${selectedLanguage.toUpperCase()})`
+          : ""
+        selectedSourceLabel = selectedInstalledExtension?.displayName
+          ?? (selectedSource?.extensionName ? `${selectedSource.extensionName}${languageSuffix}` : null)
         selectedSourceRequests = buildChapterSourceRequests(
           m.sources,
           extensionId,
@@ -545,6 +576,7 @@
   <SeriesHeader
     {isLocal}
     {manga}
+    sourceLabelOverride={selectedSourceLabel}
     {loadingManga}
     totalCount={progress.total}
     {readCount}

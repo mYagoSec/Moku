@@ -25,6 +25,7 @@
 
   interface Props {
     manga:            Manga | null
+    sourceLabelOverride?: string | null
     loadingManga:     boolean
     totalCount:       number
     readCount:        number
@@ -54,7 +55,7 @@
   }
 
   let {
-    manga, loadingManga, totalCount, readCount, progressPct,
+    manga, sourceLabelOverride = null, loadingManga, totalCount, readCount, progressPct,
     downloadedCount, deletingAll, continueChapter, hasAnyAutomation,
     linkedIds,
     mangaFolders, inLibrary, togglingLibrary, trackLinkCount = 0,
@@ -85,7 +86,7 @@
   )
 
   const sourceLabel = $derived(
-    manga?.sourceName || manga?.source?.displayName || manga?.source?.name || null
+    sourceLabelOverride?.trim() || manga?.sourceName || manga?.source?.displayName || manga?.source?.name || null
   )
 
   const creatorNames = $derived(

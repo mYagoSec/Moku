@@ -24,7 +24,14 @@ function matchesSelectedSource(source: MediaSource, extensionId: string, externa
 
 function selectedRequest(sources: readonly MediaSource[], extensionId: string, externalId: string, language: string): ChapterSourceRequest {
   const match = sources.find((source) => matchesSelectedSource(source, extensionId, externalId, language));
-  return { extensionId, externalId, language: canonicalLang(language), chaptersSyncedAt: match?.chaptersSyncedAt ?? null, available: match?.available ?? true };
+  const route = routeParts(extensionId);
+  // A legacy/base route can point at a non-default language variant. Preserve the
+  // exact source ID from the attached media source instead of silently resolving
+  // the extension's preferred (possibly English) variant on the server.
+  const resolvedExtensionId = !route.variant && match?.sourceId && match.sourceId !== "0"
+    ? `${route.base}@${match.sourceId}`
+    : extensionId;
+  return { extensionId: resolvedExtensionId, externalId, language: canonicalLang(language), chaptersSyncedAt: match?.chaptersSyncedAt ?? null, available: match?.available ?? true };
 }
 
 function requestForSource(source: MediaSource): ChapterSourceRequest | null {

@@ -29,3 +29,10 @@ test("ALL excludes disabled and unsupported languages while retaining the select
  const result = buildChapterSourceRequests(variants, "42@30", "naruto", "all", ["all","en"], ["en","all"]);
  assert.deepEqual(result.map(x => [x.extensionId,x.language]), [["42@20","en"],["42@30","all"]]);
 });
+
+test("legacy base routes keep the exact attached language variant", () => {
+ const pt = buildChapterSourceRequests(variants, "42", "naruto", "pt-BR", ["all","en","pt-br"], ["pt-br","en","all"]);
+ const en = buildChapterSourceRequests(variants, "42", "naruto", "en", ["all","en","pt-br"], ["pt-br","en","all"]);
+ assert.deepEqual(pt.map(x => [x.extensionId,x.language]), [["42@10","pt-br"]]);
+ assert.deepEqual(en.map(x => [x.extensionId,x.language]), [["42@20","en"]]);
+});
