@@ -159,10 +159,11 @@ export function buildHomeHighlightItems(input: {
   const limit = settings.itemLimit;
   const library = input.libraryItems.filter((manga) => manga.inLibrary);
   const libraryById = new Map(input.libraryItems.map((manga) => [manga.id, manga]));
-  const latestSessionById = new Map<string, ReadSession>();
-  const readCounts = new Map<string, number>();
+  const latestSessionById = new Map<string, ReadSession>()
+  const readCounts = new Map<string, number>()
+  const sessionsNewestFirst = [...input.sessions].sort((a, b) => b.endedAt - a.endedAt)
 
-  for (const session of input.sessions) {
+  for (const session of sessionsNewestFirst) {
     if (!latestSessionById.has(session.mangaId)) latestSessionById.set(session.mangaId, session);
     readCounts.set(
       session.mangaId,
