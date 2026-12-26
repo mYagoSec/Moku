@@ -25,6 +25,7 @@
   import { seriesState, seriesHref, loadSeriesMetadata } from "#lib/state/series.svelte.ts";
   import { installedExtensionsState, loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.ts";
   import { buildChapterSourceRequests } from "#lib/core/chapterSourceSelection.ts";
+  import { selectMediaSourceVariant } from "#lib/core/sourceVariantSelection.ts";
   import { tsunagu } from "#lib/server-adapters/tsunagu/index.ts";
 
   import type { Manga } from "#lib/types/index.ts";
@@ -153,19 +154,9 @@ import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/pe
         ? Promise.resolve(installedExtensionsState.items)
         : loadInstalledExtensions().catch(() => installedExtensionsState.items),
     ]);
-    const at = extensionId.indexOf("@");
-    const baseExtensionId = at < 0 ? extensionId : extensionId.slice(0, at);
-    const selectedVariantId = at < 0 ? null : extensionId.slice(at + 1) || null;
-    const selectedSource = sourceRows?.find((source) =>
-      source.kind === "extension" &&
-      source.extensionId === baseExtensionId &&
-      source.externalId === externalId &&
-      (!selectedVariantId || source.sourceId === selectedVariantId)
-    );
-    const selectedLanguage =
-      installed.find((extension) => extension.id === extensionId)?.lang ??
-      selectedSource?.extensionLang ??
-      "unknown";
+    const routeLanguage = installed.find((extension) => extension.id === extensionId)?.lang ?? "unknown";
+    const selectedSource = selectMediaSourceVariant(sourceRows, extensionId, externalId, routeLanguage);
+    const selectedLanguage = selectedSource?.extensionLang ?? routeLanguage;
     const sourceRequests = buildChapterSourceRequests(
       sourceRows,
       extensionId,

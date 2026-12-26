@@ -190,13 +190,13 @@
 
 
 <style>
-  .heatmap-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; margin: 0 0 4px; }
-  .panel-label { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 0; color: var(--text-faint); font: var(--text-2xs) var(--font-ui); letter-spacing: var(--tracking-wider); text-transform: uppercase; }
-  .year-navigation { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 0; flex-shrink: 0; }
-  .year-step { width: 25px; height: 23px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border-dim); border-radius: var(--radius-sm); background: var(--bg-raised); color: var(--text-muted); font-size: 18px; line-height: 1; cursor: pointer; }
+  .heatmap-header { display: flex; align-items: center; justify-content: space-between; gap: calc(8px / var(--home-zoom-compensation, 1)); min-width: 0; margin: 0 0 calc(4px / var(--home-zoom-compensation, 1)); }
+  .panel-label { display: inline-flex; align-items: center; gap: calc(var(--sp-2) / var(--home-zoom-compensation, 1)); min-width: 0; color: var(--text-faint); font: calc(var(--text-2xs) / var(--home-zoom-compensation, 1)) var(--font-ui); letter-spacing: var(--tracking-wider); text-transform: uppercase; }
+  .year-navigation { display: flex; align-items: center; justify-content: flex-end; gap: calc(8px / var(--home-zoom-compensation, 1)); margin: 0; flex-shrink: 0; }
+  .year-step { width: calc(25px / var(--home-zoom-compensation, 1)); height: calc(23px / var(--home-zoom-compensation, 1)); display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border-dim); border-radius: var(--radius-sm); background: var(--bg-raised); color: var(--text-muted); font-size: calc(18px / var(--home-zoom-compensation, 1)); line-height: 1; cursor: pointer; }
   .year-step:hover:not(:disabled) { border-color: var(--border-strong); color: var(--text-primary); }
   .year-step:disabled { opacity: .35; cursor: default; }
-  .year-value { min-width: 42px; color: var(--text-secondary); font: 600 var(--text-xs) var(--font-ui); font-variant-numeric: tabular-nums; text-align: center; }
+  .year-value { min-width: calc(42px / var(--home-zoom-compensation, 1)); color: var(--text-secondary); font: 600 calc(var(--text-2xs) / var(--home-zoom-compensation, 1)) var(--font-ui); font-variant-numeric: tabular-nums; text-align: center; }
 
   .heatmap-wrap {
     display: flex;

@@ -20,6 +20,7 @@
   import { installedExtensionsState, loadInstalledExtensions } from '#lib/state/installedExtensions.svelte.ts'
   import { buildChapterSourceRequests, type ChapterSourceRequest } from '#lib/core/chapterSourceSelection.ts'
   import { canonicalLang } from '#lib/core/lang.ts'
+  import { selectMediaSourceVariant } from '#lib/core/sourceVariantSelection.ts'
   import { readerState } from '#lib/state/mangaReader.svelte.ts'
   import { settingsState, updateSettings } from '#lib/state/settings.svelte.ts'
   import { libraryState, loadLibrary, isInLibrary, foldersOf, setInLibrary, setInFolder, createFolder, adoptLegacyKeys } from '#lib/state/library.svelte.ts'
@@ -261,28 +262,18 @@
           try { installed = await loadInstalledExtensions() } catch { /* Source metadata is a fallback when the extension catalog is unavailable. */ }
           if (ctrl.signal.aborted) return null
         }
-        const [baseExtensionId, variantId] = extensionId.split("@", 2)
+        const [baseExtensionId] = extensionId.split("@", 2)
         const routeExtension = installed.find((extension) => extension.id === extensionId)
-        const matchingSources = (m.sources ?? []).filter((source) =>
-          source.kind === "extension"
-          && source.extensionId === baseExtensionId
-          && source.externalId === sourceEntryId
-        )
         const routeLanguage = routeExtension?.lang ?? "unknown"
-        // A library URL may retain the base extension ID even when its active
-        // source is a non-default language variant. In that case, follow the
-        // stored active source, not whichever variant happens to be listed first.
-        const selectedSource = variantId
-          ? matchingSources.find((source) => source.sourceId === variantId) ?? null
-          : mid
-            ? matchingSources.find((source) => source.active)
-              ?? matchingSources.find((source) => canonicalLang(source.extensionLang ?? "") === canonicalLang(routeLanguage))
-              ?? matchingSources[0]
-              ?? null
-            : matchingSources.find((source) => canonicalLang(source.extensionLang ?? "") === canonicalLang(routeLanguage))
-              ?? matchingSources.find((source) => source.active)
-              ?? matchingSources[0]
-              ?? null
+        // Library URLs can retain the base ID; use the active attached source
+        // there, but keep the installed language for direct source/preview routes.
+        const selectedSource = selectMediaSourceVariant(
+          m.sources,
+          extensionId,
+          sourceEntryId,
+          routeLanguage,
+          !!mid,
+        )
         const selectedLanguage = selectedSource?.extensionLang ?? routeLanguage
         const selectedSourceVariantId = selectedSource?.sourceId
         const selectedInstalledExtension = selectedSource
