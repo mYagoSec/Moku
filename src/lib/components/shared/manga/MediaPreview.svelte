@@ -6,6 +6,7 @@
     Books, CaretDown, FolderSimplePlus, Folder, LinkSimpleHorizontalBreak, Image,
   } from "phosphor-svelte";
   import Thumbnail        from "#lib/components/shared/manga/Thumbnail.svelte";
+  import CoverAmbience    from "#lib/components/shared/manga/CoverAmbience.svelte";
   import ExtensionIcon    from "#lib/components/extensions/ExtensionIcon.svelte";
   import CoverPickerPanel from "#lib/components/series/panels/CoverPickerPanel.svelte";
   import SeriesLinkPanel  from "#lib/components/shared/manga/SeriesLinkPanel.svelte";
@@ -65,6 +66,15 @@ import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/pe
   let coverPickerOpen          = $state(false);
 
   const displayManga    = $derived(manga ?? seriesState.previewManga);
+  const previewAmbienceEnabled = $derived(
+    settingsState.settings.homeHighlights.ambienceMode === "home-preview" ||
+    settingsState.settings.homeHighlights.ambienceMode === "all-title-pages"
+  );
+  const previewAmbienceCover = $derived(
+    seriesState.previewManga
+      ? resolvedCover(seriesState.previewManga.id, seriesState.previewManga.thumbnailUrl)
+      : null
+  );
   const mangaId         = $derived(seriesState.previewManga?.id ?? null);
   const linkedIds       = $derived(mangaId ? linksOf(mangaId) : []);
   const hasCoverOverride = $derived(!!(mangaId && seriesState.prefsFor(mangaId).coverUrl));
@@ -344,7 +354,10 @@ import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/pe
   onclick={(e) => { if (e.target === e.currentTarget) close(); }}
   onkeydown={(e) => { if (e.key === "Escape") close(); }}
 >
-  <div class="modal" role="dialog" aria-label={t("shared.preview.dialogLabel")}>
+  <div class="modal" class:ambience-active={previewAmbienceEnabled} role="dialog" aria-label={t("shared.preview.dialogLabel")}>
+    {#if previewAmbienceEnabled && previewAmbienceCover}
+      <CoverAmbience src={previewAmbienceCover} mediaId={seriesState.previewManga?.id} variant="preview" />
+    {/if}
 
     <div class="cover-col">
       <div class="cover-wrap">
@@ -687,11 +700,13 @@ import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/pe
     border: 1px solid var(--border-base);
     border-radius: var(--radius-xl);
     overflow: hidden;
+    position: relative; isolation: isolate;
     box-shadow: 0 0 0 1px var(--border-dim), 0 24px 64px rgba(0,0,0,0.6);
     animation: scaleIn 0.16s ease both;
   }
 
   .cover-col {
+    position: relative; z-index: 1;
     width: 190px; flex-shrink: 0;
     background: var(--bg-raised);
     border-right: 1px solid var(--border-dim);
@@ -715,6 +730,7 @@ import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/pe
     border-radius: var(--radius-md);
     color: var(--text-faint);
   }
+  .modal.ambience-active .cover-col { background: rgba(0,0,0,0.16); }
   .cover-actions { display: flex; flex-direction: column; gap: var(--sp-2); }
 
   .action-btn {
@@ -789,6 +805,7 @@ import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/pe
   .folder-new:hover { color: var(--accent-fg); }
 
   .content {
+    position: relative; z-index: 1;
     flex: 1; min-width: 0;
     display: flex; flex-direction: column;
     overflow: hidden;

@@ -5,6 +5,7 @@
   import { timeAgo } from '#lib/core/util.ts'
   import { renderMarkdown, externalLinks } from '#lib/core/markdown.ts'
   import Thumbnail from '#lib/components/shared/manga/Thumbnail.svelte'
+  import CoverAmbience from '#lib/components/shared/manga/CoverAmbience.svelte'
   import { serverImageUrl } from '#lib/core/net/serverFetch.ts'
   import { coverBustToken } from '#lib/core/cover/coverBust.svelte.ts'
   import { withCoverBust } from '#lib/core/cover/coverBustUrl.ts'
@@ -104,7 +105,7 @@
 <div class="hero-stage" role="group" aria-label={t('home.settings.title')} onmouseenter={onmouseenter} onmouseleave={onmouseleave}>
   {#key heroBackdropUrl}
     {#if ambienceEnabled && heroBackdropUrl}
-      <div class="hero-backdrop" style="background-image:url({heroBackdropUrl})"></div>
+      <CoverAmbience src={heroBackdropUrl} mediaId={heroMangaId} variant="home" />
     {:else}
       <div class="hero-backdrop hero-bd-empty" class:hero-ambience-off={!ambienceEnabled}></div>
     {/if}

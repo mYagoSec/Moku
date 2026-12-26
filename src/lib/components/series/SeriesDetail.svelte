@@ -3,6 +3,8 @@
   import { t } from '#lib/i18n/index.svelte.ts'
   import { goto }         from '$app/navigation'
   import SeriesHeader     from '#lib/components/series/SeriesHeader.svelte'
+  import CoverAmbience    from '#lib/components/shared/manga/CoverAmbience.svelte'
+  import { resolvedCover } from '#lib/core/cover/coverResolver.ts'
   import SeriesActions    from '#lib/components/series/SeriesActions.svelte'
   import ChapterList      from '#lib/components/series/ChapterList.svelte'
   import {
@@ -79,6 +81,8 @@
   let togglingLibrary: boolean      = $state(false)
   let libraryFolderPickerOpen = $state(false)
   const viewMode = $derived(settingsState.settings.chapterViewMode ?? 'list')
+  const titleAmbienceEnabled = $derived(settingsState.settings.homeHighlights.ambienceMode === 'all-title-pages')
+  const titleAmbienceCover = $derived(manga ? resolvedCover(manga.id, manga.thumbnailUrl) : null)
   let deletingAll:     boolean      = $state(false)
   let refreshing:      boolean      = $state(false)
   let selectedIds:     Set<string>  = $state(new Set())
@@ -563,8 +567,12 @@
     </div>
   {/if}
 
-  <div class="detail-content">
+  <div class="detail-content" class:ambience-active={titleAmbienceEnabled}>
+  {#if titleAmbienceEnabled && titleAmbienceCover}
+    <CoverAmbience src={titleAmbienceCover} mediaId={manga?.id} variant="title" />
+  {/if}
   <SeriesHeader
+    ambienceActive={titleAmbienceEnabled}
     {isLocal}
     {manga}
     sourceLabelOverride={selectedSourceLabel}
@@ -791,7 +799,8 @@
 
 <style>
   .root { display: flex; flex-direction: column; height: 100%; overflow: hidden; animation: screenIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .detail-content { display: flex; flex: 1; min-height: 0; min-width: 0; overflow: hidden; }
+  .detail-content { display: flex; flex: 1; min-height: 0; min-width: 0; overflow: hidden; position: relative; }
+  .detail-content.ambience-active .list-wrap { position: relative; z-index: 1; background: transparent; }
   .migration-return-banner { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: 8px var(--sp-4); border-bottom: 1px solid var(--accent-dim); background: var(--accent-muted); color: var(--accent-fg); font-size: var(--text-xs); flex-shrink: 0; }
   .migration-return-banner strong { font-weight: var(--weight-semibold); }
   .migration-return-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
