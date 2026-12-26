@@ -98,18 +98,18 @@
                     {#if chapter.chapterId}
                       <button class="chapter" type="button" onclick={() => onopenchapter(work.mangaId, chapter.chapterId)}>
                         <span>{chapter.chapterName || work.latestChapterName || t('home.hero.allChapters')}</span>
-                        <small>{timeLabel(chapter.endedAt)}{chapter.endPage > 1 ? ` · p. ${chapter.endPage}` : ''}{chapter.durationMs > 0 ? ` · ${formatReadTime(Math.round(chapter.durationMs / 60_000))}` : ''}</small>
+                        <small>{timeLabel(chapter.endedAt)}{chapter.endPage > 1 ? ` · p. ${chapter.endPage}` : ''}{chapter.durationMs > 0 ? `` : ''}</small>
                       </button>
                     {:else}
                       <span class="chapter plain">
                         <span>{chapter.chapterName || t('home.hero.allChapters')}</span>
-                        <small>{timeLabel(chapter.endedAt)}{chapter.durationMs > 0 ? ` · ${formatReadTime(Math.round(chapter.durationMs / 60_000))}` : ''}</small>
+                        <small>{timeLabel(chapter.endedAt)}{chapter.durationMs > 0 ? `` : ''}</small>
                       </span>
                     {/if}
                   {/each}
                 </div>
                 {#if work.durationMs > 0}
-                  <span class="duration">{formatReadTime(Math.round(work.durationMs / 60_000))}</span>
+                  <span class="duration">{t('recent.history.statReadTime')}: {formatReadTime(Math.round(work.durationMs / 60_000))}</span>
                 {/if}
               </div>
             </article>
