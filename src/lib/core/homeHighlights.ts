@@ -258,7 +258,7 @@ export function dedupeHomePopularItems(items: readonly Manga[]): Manga[] {
 
   for (const manga of items) {
     const id = manga.id.trim();
-    const title = manga.title.trim().toLocaleLowerCase().replace(/[\s\p{P}\p{S}]+/gu, " ");
+    const title = manga.title.trim().toLocaleLowerCase().replace(/[\s\p{P}\p{S}]+/gu, " ").trim();
     if (!id || seenIds.has(id) || (title && seenTitles.has(title))) continue;
     seenIds.add(id);
     if (title) seenTitles.add(title);
