@@ -4223,3 +4223,54 @@ Head funcional: f73f4cc10c21861b73e01326cc4ba5b68245b81e, branch work/windows-de
 - Nenhuma alteração em `main`, upstream, PR #1/merge, dados originais do Suwayomi, Moku normal ou perfil principal.
 - Nesta atualização, o código alterado está apenas no fork Moku; o Tsunagu foi fixado e validado no SHA registrado. Os dois `PROJECT_CONTEXT.md` e os dois `CURRENT_HANDOFF.md` continuam obrigatoriamente byte a byte idênticos.
 - Próxima decisão técnica após o teste: corrigir apenas regressões reproduzidas. Medir antes/depois e não inferir ganhos de CPU/RAM ou latência a partir do CI.
+
+
+## 29. Review manual da build anterior — diagnósticos e correções posteriores (26/12/2026)
+
+### Proveniência e limites
+- O Performance JSON foi gerado em `2026-12-26T04:45:57.215Z` (01:45:57 no horário de Brasília). O backend informa Tsunagu `0.6.0-test`. Esses logs não carregam o SHA do Moku nem o manifesto do Setup; portanto, a revisão é seguramente anterior aos commits listados abaixo, mas o SHA exato da build testada não fica provado apenas por eles.
+- A revisão antecede Moku `1786e6c` (05:17:40Z), Moku `744cad0` / `e536a85` / `fb6aeea` (05:18–05:24Z), Moku `437476b` (05:42Z) e Tsunagu `06eabcd` / `bce21f7` (05:27–05:54Z). Esses commits posteriores integram o código que chegou ao Moku `747e88a`; o Setup `747e88a` foi gerado depois, às 06:26:31Z. O usuário ainda não testou esse Setup.
+- O commit Moku `747e88a` alterou apenas Cover Picker/Home cover propagation; não reverteu nem reescreveu os commits de variante, Popular, migração ou backend citados abaixo.
+
+### Feedback observado na build anterior
+- Inicialização do servidor e carregamento da Biblioteca foram percebidos como mais rápidos. O Home, entretanto, passou a poder criar scroll em outros níveis de zoom porque o controle de ano do Heatmap ocupava uma linha própria.
+- Sources multilíngues: abrir PT-BR podia mostrar capítulos EN ou ALL; ALL também podia abrir somente EN; metadados/descritivo podiam estar no idioma correto enquanto capítulos vinham de outra variante. MangaDex e MangaBall foram exemplos. Algumas obras apareciam sem capítulos.
+- Preview do Popular: abrir cartões frequentemente terminava em estado de capítulos indisponíveis / biblioteca local; grupos com várias obras consecutivas da mesma source; a ordem mudava durante a sessão e não transmitia consistência.
+- Obras vinculadas a uma extensão removida/desinstalada ficavam na Biblioteca, mas não no grupo que permite migrá-las.
+- Scroll da Biblioteca melhorou, mas ainda apresentava travadas perto do fim e dificuldade ao voltar para cima.
+- O usuário observou mensagens de erro de carregamento lazy de extensões (`Load extension ... on first use` / `something went wrong`) e falhas em fontes que antes funcionavam. O trecho de backend fornecido não contém as linhas de erro correspondentes a todos esses IDs; não classificar todos como falha de carregamento do JAR sem novos dados.
+- Discord Rich Presence passou a conectar/funcionar; capas das obras carregavam em velocidades muito diferentes.
+- Alguns capítulos e capas demoravam mais que outros.
+
+### Evidência do Performance JSON
+- Total: 1.163 requests; 62 falhas. As falhas agregadas distribuem-se exatamente em `PopularManga` 39/323 (média 885 ms, máximo 10.020 ms), `ResolveMediaEntry` 12/100 (média 1.279 ms, máximo 11.114 ms) e `LatestUpdates` 11/91 (média 954 ms, máximo 4.673 ms). `Chapters` teve 0 falhas em 99 chamadas; isso não elimina erro em ResolveMediaEntry ou sincronização parcial antes da consulta de capítulos.
+- Biblioteca: `library.load` 3.455 ms; carga primária 3.389 ms. `Library` teve 16 chamadas, média 2.468 ms e máximo 3.829 ms. `StorageInfo` teve uma chamada de 12.023 ms.
+- Scroll: `library.scroll.frame_gap` registrou 323,7 ms, 3 amostras, status `partial`; isso confirma que a oscilação de scroll ainda não podia ser considerada resolvida.
+- Sources: primeira página de MangaDex PT-BR levou 4.673 ms; MangaDex EN ficou aproximadamente entre 773 e 920 ms nas outras amostras; MangaPill EN 748 ms e Manga Ball EN 650 ms. Parte da espera é dependente da source/remoto e não deve ser confundida automaticamente com latência interna do Moku.
+- `series.chapter_inventory` chegou a 3.233 ms em uma sincronização bem-sucedida e também teve uma amostra parcial de 330 ms associada a falha em `ResolveMediaEntry`.
+
+### Evidência do backend log
+- Startup do Tsunagu: listener e banco prontos em cerca de 12 ms. O sandbox iniciou e indexou 104 arquivos/118 entradas em aproximadamente 1,4 s. As linhas de `load_extensions_perf` visíveis no trecho relatam sucesso para ext-97, ext-185, ext-100, ext-1248, ext-365, ext-158 e ext-1337; isso não prova sucesso para todos os IDs reportados pelo usuário.
+- O erro concreto de Berserk foi: pacote `eu.kanade.tachiyomi.extension.all.mangaball`, source ID `1448906013733277368`, media `13188`, `sql: no rows in result set` ao resolver a source. Isso aponta para vínculo/identidade da variante ausente ou não resolvível, não demonstra por si só que o JAR da extensão falhou ao carregar.
+- A amostra registra sincronização de 230 capítulos para source 18382 em 154 ms, com sucesso. Logo, a falha não era universal a todas as extensões.
+- Duas capas de media 145/146 no host `static.mfcdn.cc` expiraram o timeout HTTP de 15 s e retornaram 502. O trecho é do proxy geral de capas; sem correlação adicional não atribuir esses dois timeouts especificamente ao transporte de Rich Presence do Discord.
+- Os loaders de métricas da Biblioteca chegaram a 1.407–2.204 ms para lotes de 86–372 mídias; campos `chapterCount`, `unreadCount`, `downloadedCount` e `bookmarkedCount` tiveram custos acumulados altos. É uma linha de investigação prioritária para o carregamento da Biblioteca e possíveis picos no scroll.
+
+### Correções posteriores já presentes no código da build 747e88a
+- Heatmap: Moku `1786e6c` moveu Activity e a navegação de ano para o mesmo cabeçalho, deixando os controles de ano à direita e removendo a linha vertical extra.
+- Variante na prévia: Moku `1786e6c` passou a buscar a inventory da source clicada no Preview, privilegiar o idioma da extensão instalada e preservar a identidade exata da variante em vez de herdar cegamente a source ativa da Biblioteca. A ficha principal também mantém a variante escolhida.
+- Popular: Moku `1786e6c` deixou de publicar previews parciais dominados pelas sources que respondem primeiro; acumula as contribuições do lote e publica uma rodada estável intercalada. Moku `437476b` passou a embaralhar grupos por source e intercalá-los no Shuffle, evitando sequências artificiais de uma única origem quando há várias sources com resultados.
+- Fontes removidas/migração: Moku `744cad0` criou grupo específico de obras com sources indisponíveis na Biblioteca de Extensões; `e536a85` preservou a variante e usa o ID exato da source nas buscas de migração, além de não tratar obra remota destacada como conteúdo local; `fb6aeea` corrigiu carregamento assíncrono e testes dessa área.
+- Vínculo de source/erro SQL: Tsunagu `06eabcd` recupera/reatribui a source variante exata caso a linha tenha desaparecido durante uma atualização, antes de sincronizar capítulos, sem cair silenciosamente na variante ativa. Tsunagu `2d29aea` reforçou a proveniência do repositório nas consultas de resolução; `5bd1b3b` e `bce21f7` passaram a rejeitar variantes indisponíveis no resolver e nos caminhos de refresh.
+- Essas alterações têm CI automatizada, mas ainda dependem de aceitação manual no Windows. Não marcar como visualmente ou funcionalmente aprovadas antes da rodada com Moku Test `747e88a`.
+
+### Pendências reais após separar o que já foi implementado
+- Confirmar no Moku Test `747e88a` a seleção PT-BR/EN/ALL, preview de Popular com capítulos e rótulos, estabilidade do lote e Shuffle; confirmar também migração de obras com source indisponível e o comportamento do caso Berserk/MangaBall. Não pedir ao usuário para repetir testes já feitos na build anterior; esta é uma validação de uma build posterior que contém correções específicas.
+- `PopularManga` e `LatestUpdates` ainda têm falhas agregadas sem detalhes por source no JSON enviado. Precisamos tornar identificável qual extensão/variante falha e por quê antes de atribuir a causa ao sandbox, ao endpoint remoto ou ao código Moku.
+- O frame gap de 323,7 ms permanece um sinal de scroll não resolvido. Medir/inspecionar os loaders de métricas da Biblioteca e a virtualização, mantendo os ganhos de inicialização e evitando reduzir overscan de forma que cause saltos.
+- Os timeouts em `static.mfcdn.cc` requerem distinguir imagem de capa geral, cache e Discord artwork; não presumir que a correção do READY resolveu a entrega/latência das imagens.
+- A demora de MangaDex PT-BR e `StorageInfo` deve ser separada de regressões de UI por medições adicionais, não por suposição.
+
+### Integridade
+- Nenhuma ação foi executada sobre dados do Suwayomi, Moku normal ou perfil principal. Nenhuma fonte/extensão foi removida ou reinstalada nesta análise.
+- Não gerar Setup novo apenas para repetir o mesmo teste. Primeiro fechar auditoria e alterações coerentes para as pendências que realmente continuam abertas.
