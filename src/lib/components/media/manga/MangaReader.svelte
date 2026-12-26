@@ -584,7 +584,8 @@
     const idle  = appState.idleSplash;
     const discordRpcEnabled = settingsState.settings.discordRpc;
     if (discordRpcEnabled && ch && manga && !idle) {
-      untrack(() => setReading(manga, ch).catch(() => {}));
+      untrack(() => setReading(manga, ch, seriesState.prefsFor(manga.id).coverUrl)
+        .catch(error => console.warn('[moku] Discord Rich Presence update failed:', error)));
     }
   });
 
