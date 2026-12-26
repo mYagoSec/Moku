@@ -72,6 +72,22 @@ test("ALL refreshes a legacy row when its missing language variant is inferred",
  assert.equal(portuguese.extensionId, "42@10");
  assert.equal(portuguese.chaptersSyncedAt, null);
 });
+test("a single installed variant does not force repeated inventory refresh", () => {
+ const legacy = source({ extensionId: "42", sourceId: null, externalId: "novel-1", extensionLang: "pt-br" });
+ const installed = [{ id: "42", lang: "pt-br", pkgName: "org.example.reader" }];
+ const result = buildChapterSourceRequests([legacy], "42", "novel-1", "pt-br", enabled, order, installed);
+ assert.equal(result[0].extensionId, "42");
+ assert.equal(result[0].chaptersSyncedAt, legacy.chaptersSyncedAt);
+});
+
+test("a package-less legacy source never infers a repository variant", () => {
+ const legacy = source({ extensionId: "42", sourceId: null, externalId: "naruto", extensionLang: "pt-br", packageName: "" });
+ const installed = [{ id: "42@10", lang: "pt-br", pkgName: "org.example.reader" }];
+ const result = buildChapterSourceRequests([legacy], "42", "naruto", "pt-br", enabled, order, installed);
+ assert.equal(result[0].extensionId, "42");
+ assert.equal(result[0].chaptersSyncedAt, legacy.chaptersSyncedAt);
+});
+
 test("ambiguous legacy language variants are not guessed", () => {
  const legacy = source({ extensionId: "42", sourceId: null, externalId: "naruto", extensionLang: "pt-br" });
  const installed = [
