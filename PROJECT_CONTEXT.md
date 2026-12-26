@@ -4183,3 +4183,16 @@ Head funcional: f73f4cc10c21861b73e01326cc4ba5b68245b81e, branch work/windows-de
 ### Proteções
 - Nenhuma alteração em main, upstream, dados originais do Suwayomi, Moku normal ou perfil principal.
 - O artefato antigo do run 51904469491 continua não sendo candidato: ele pinou Tsunagu 624b726, cujo CI falhou no fixture de migração.
+## 27. Build Tauri/NSIS em andamento — checkpoint de continuidade
+
+- Run Windows Test Installer 51907059112 no Moku commit 70c9cd62e607236a01718a2e8f338167d9c593ed continua in_progress, sem falhas registradas e sem artifact publicado.
+- O gate de CI Tsunagu e checkout do SHA 96680eea8d94426f49a211d4f31e83cbbbf402c2 passaram; Go, Rust, pnpm, Node, instalação de dependências, backend Go para Windows, Java 21, Gradle, sandbox JAR, runtime Java reduzido e validação de componentes concluíram success.
+- A etapa ativa é Build isolated Windows desktop app, iniciada às 06:13:58Z. No último polling, 16/26 etapas do job estavam concluídas. Verificação do instalador/manifesto e upload ainda pendentes.
+- Nenhum instalador foi declarado pronto nem enviado para teste. Não usar o artifact antigo do run 51904469491, que incorporou Tsunagu 624b726 com CI falha.
+- Tsunagu CI exata run 51906556967 no SHA 96680ee: success incluindo testes do sandbox e backend e cross-compile. Moku Desktop Validation run 51907607288 no commit documental 62f2677: success.
+- Os dois PROJECT_CONTEXT.md e CURRENT_HANDOFF.md devem seguir byte a byte idênticos. A última leitura antes deste checkpoint confirmou ambos idênticos.
+
+### Próxima ação
+- Retomar o run 51907059112 na etapa Build isolated Windows desktop app. Em seguida validar Verify installer and write build manifest e Upload test installer.
+- Inspecionar o ZIP baixado: exatamente o Setup, sidecar SHA-256 e BUILD-MANIFEST.txt; confirmar Moku SHA 70c9cd6, Tsunagu SHA 96680ee, CI run 51906556967 e hash do Setup. Conferir também o binário extraído e logs NSIS x64.
+- Só após essa inspeção oferecer a atualização no perfil Moku Test isolado. Não tocar no Moku normal.
