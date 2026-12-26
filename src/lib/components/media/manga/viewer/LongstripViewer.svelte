@@ -114,28 +114,11 @@
     const slot = slotAt(idx);
     const img = slot?.querySelector<HTMLImageElement>("img");
     const aspect = aspectMap.get(idx);
-    if (!slot || !img || aspect == null || !shouldNormalizePortraitAspect(aspect, targetAspect)) return null;
-    const viewport = containerEl?.getBoundingClientRect();
-    const readY = viewport && containerEl ? viewport.top + containerEl.clientHeight * 0.5 : 0;
-    const before = slot.getBoundingClientRect();
+    if (!slot || !img || aspect == null || !shouldNormalizePortraitAspect(aspect, targetAspect)) return;
     img.style.setProperty("height", `calc(var(--effective-width, 100vw) / ${targetAspect})`);
     img.style.setProperty("width", "auto");
     img.style.setProperty("max-width", "100%");
     img.style.setProperty("object-fit", "contain");
-    return { slot, beforeHeight: before.height, aboveReadLine: before.bottom <= readY };
-  }
-
-  function restoreNormalizedPageSizes(snapshots: { slot: HTMLElement; beforeHeight: number; aboveReadLine: boolean }[]) {
-    if (!snapshots.length) return;
-    requestAnimationFrame(() => {
-      if (!containerEl?.isConnected) return;
-      let delta = 0;
-      for (const snapshot of snapshots) {
-        if (!snapshot.aboveReadLine || !snapshot.slot.isConnected) continue;
-        delta += snapshot.slot.getBoundingClientRect().height - snapshot.beforeHeight;
-      }
-      if (Math.abs(delta) > 0.5) containerEl.scrollTop += delta;
-    });
   }
 
   function maybeNormalizeChapter(chapterId: string, currentIndex: number) {
@@ -152,14 +135,12 @@
       const detectedTarget = medianPortraitAspect(ratios);
       if (detectedTarget == null) return;
       normalizedByChapter.set(chapterId, detectedTarget);
-      const snapshots = flatPages
-        .map((page, index) => page.chapterId === chapterId ? applyNormalizedPageSize(index, detectedTarget) : null)
-        .filter((snapshot): snapshot is NonNullable<typeof snapshot> => snapshot != null);
-      restoreNormalizedPageSizes(snapshots);
+      flatPages.forEach((page, index) => {
+        if (page.chapterId === chapterId) applyNormalizedPageSize(index, detectedTarget);
+      });
       return;
     }
-    const snapshot = applyNormalizedPageSize(currentIndex, existingTarget);
-    if (snapshot) restoreNormalizedPageSizes([snapshot]);
+    applyNormalizedPageSize(currentIndex, existingTarget);
   }
 
   function onImgError(idx: number) {
@@ -228,11 +209,12 @@
   $effect(() => { const c = centerIdx; untrack(() => recalcWindow(c)); });
   $effect(() => { void flatPages.length; tick().then(() => recalcWindow(untrack(() => centerIdx))); });
 
-  let lastNormalizePageSize = normalizePageSize;
+  let lastNormalizePageSize = false;
   $effect(() => {
     const enabled = normalizePageSize;
     if (enabled === lastNormalizePageSize) return;
     lastNormalizePageSize = enabled;
+    captureAnchor();
     untrack(() => {
       normalizedByChapter.clear();
       if (!enabled) {
@@ -243,18 +225,19 @@
           img?.style.removeProperty("max-width");
           img?.style.removeProperty("object-fit");
         }
-        return;
-      }
-      const chapters = new Set<string>();
-      for (const idx of aspectMap.keys()) {
-        const page = flatPages[idx];
-        if (page) chapters.add(page.chapterId);
-      }
-      for (const chapterId of chapters) {
-        const index = flatPages.findIndex((page, idx) => page.chapterId === chapterId && aspectMap.has(idx));
-        if (index >= 0) maybeNormalizeChapter(chapterId, index);
+      } else {
+        const chapters = new Set<string>();
+        for (const idx of aspectMap.keys()) {
+          const page = flatPages[idx];
+          if (page) chapters.add(page.chapterId);
+        }
+        for (const chapterId of chapters) {
+          const index = flatPages.findIndex((page, idx) => page.chapterId === chapterId && aspectMap.has(idx));
+          if (index >= 0) maybeNormalizeChapter(chapterId, index);
+        }
       }
     });
+    void tick().then(() => restoreAnchor());
   });
 
   let lastChapterId = "";
@@ -296,17 +279,25 @@
 
   export function captureAnchor() {
     if (!containerEl) return;
-    const readY = containerEl.getBoundingClientRect().top + containerEl.clientHeight * 0.5;
-    const slots = containerEl.querySelectorAll<HTMLElement>(".strip-slot");
-    let next: HTMLElement | null = null, nextTop = Infinity;
-    let previous: HTMLElement | null = null, previousTop = -Infinity;
-    for (const slot of slots) {
-      const top = slot.getBoundingClientRect().top;
-      if (top >= readY && top < nextTop) { nextTop = top; next = slot; }
-      if (top < readY && top > previousTop) { previousTop = top; previous = slot; }
+    if (slotListFor !== containerEl) {
+      slotList = containerEl.getElementsByClassName("strip-slot") as HTMLCollectionOf<HTMLElement>;
+      slotListFor = containerEl;
     }
-    anchorEl = next ?? previous;
-    anchorOffset = anchorEl ? anchorEl.getBoundingClientRect().top - readY : 0;
+    const slots = slotList!;
+    const count = slots.length;
+    if (!count) { anchorEl = null; anchorOffset = 0; return; }
+    const readY = containerEl.getBoundingClientRect().top + containerEl.clientHeight * 0.5;
+
+    // Slots are in reading order. Binary-search the first page beginning below
+    // the read line instead of walking every page in a long chapter on each load.
+    let lo = 0, hi = count;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (slots[mid].getBoundingClientRect().top < readY) lo = mid + 1;
+      else hi = mid;
+    }
+    anchorEl = slots[lo] ?? slots[count - 1];
+    anchorOffset = anchorEl.getBoundingClientRect().top - readY;
   }
 
   export function restoreAnchor() {
@@ -534,10 +525,14 @@
           const img  = e.currentTarget as HTMLImageElement;
           const slot = img.closest<HTMLElement>(".strip-slot");
           if (slot && img.naturalWidth > 0) {
+            // The provisional 2:3 slot can change height here. Preserve the page
+            // at the read line while applying the real aspect and any normalization.
+            captureAnchor();
             const aspect = img.naturalWidth / img.naturalHeight;
             slot.style.setProperty("--aspect", String(aspect));
             aspectMap.set(gi, aspect);
             maybeNormalizeChapter(flatPages[gi]?.chapterId ?? "", gi);
+            void tick().then(() => restoreAnchor());
           }
         }}
         onerror={() => onImgError(gi)}
