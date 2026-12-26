@@ -205,7 +205,7 @@ export async function onServerConnected(): Promise<void> {
     }, {
       idleMs: 20_000,
       maxWaitMs: 180_000,
-      shouldDefer: () => location.pathname.startsWith("/media") || location.pathname.startsWith("/library"),
+      shouldDefer: () => location.pathname !== '/' || libraryState.loading,
     })
   }
 }
