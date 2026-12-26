@@ -621,15 +621,23 @@
 
   const allGroups = $derived(groupExtensions(extensions, sourceLanguageSettings.extensionLanguageOrder));
 
-  const groups = $derived(allGroups.filter(({ primary, variants }) => {
-    const all = [primary, ...variants];
+  const groups = $derived(allGroups.flatMap((group) => {
+    const all = [group.primary, ...group.variants];
+    // A language filter must change the variants passed to the card, not merely
+    // keep the whole group visible because one sibling matched.
+    const visible = langFilter === null
+      ? all
+      : all.filter((extension) => canonicalLang(extension.lang) === canonicalLang(langFilter));
+    if (visible.length === 0) return [];
+    const [primary, ...variants] = visible;
     // The server already applied the search; filtering again flashes stale matches.
-    const matchesSearch = serverTab || searchKey === "" || all.some((e) =>
+    const matchesSearch = serverTab || searchKey === "" || visible.some((e) =>
       fold(e.name).includes(searchKey) || fold(e.lang) === searchKey || fold(e.packageName).includes(searchKey));
-    const matchesTab    = all.some((e) => matchesFilter(e, filter));
-    const matchesLang   = langFilter === null || all.some((e) => e.lang === langFilter);
-    const matchesType   = contentTypeFilter === "all" || all.some((e) => e.contentType === contentTypeFilter);
-    return matchesSearch && matchesTab && matchesLang && matchesType;
+    const matchesTab = visible.some((e) => matchesFilter(e, filter));
+    const matchesType = contentTypeFilter === "all" || visible.some((e) => e.contentType === contentTypeFilter);
+    return matchesSearch && matchesTab && matchesType
+      ? [{ ...group, primary, variants }]
+      : [];
   }));
 
   const availableLangs = $derived.by(() => {

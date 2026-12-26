@@ -2150,7 +2150,9 @@
       "quickAddIdentityMismatch": "The source returned a different title. Nothing was added.",
       "quickAddFolderUnavailable": "That folder is no longer available for this content type.",
       "quickAddSuccessTitle": "Added to library",
-      "quickAddSuccessBody": "{{title}} was saved to {{destination}}."
+      "quickAddSuccessBody": "{{title}} was saved to {{destination}}.",
+      "shuffle": "Shuffle",
+      "revert": "Revert order"
     }
   },
   "chrome": {

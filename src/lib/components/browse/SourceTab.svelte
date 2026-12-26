@@ -11,7 +11,7 @@
   import Thumbnail              from "#lib/components/shared/manga/Thumbnail.svelte";
   import ExtensionIcon          from "#lib/components/extensions/ExtensionIcon.svelte";
   import ContextMenu            from "#lib/components/shared/ui/ContextMenu.svelte";
-  import { PushPin, PushPinSlash, ArrowRight, Plus, Check } from "phosphor-svelte";
+  import { PushPin, PushPinSlash, ArrowRight, Plus, Check, Shuffle, ArrowCounterClockwise } from "phosphor-svelte";
   import type { Manga, Source } from "#lib/types/index.ts";
   import type { FilterInput, FilterNode, Folder, MangaInfo } from "#lib/server-adapters/types.ts";
   import type { SavedSourceSearch } from "#lib/types/settings.ts";
@@ -24,6 +24,7 @@
   import { readSourceBrowseSnapshot, saveSourceBrowseSnapshot, clearSourceBrowseSnapshot } from "#lib/components/browse/lib/searchTabSessions.ts";
   import { compatibleQuickAddFolders, matchesResolvedSourceIdentity, quickAddFolderPath, sourceResultKey } from "#lib/components/browse/lib/quickAdd.ts";
   import { focusTrap } from "#lib/core/ui/focusTrap.ts";
+  import { shuffleCopy } from "#lib/core/shuffle.ts";
 
   interface Props {
     allSources:           Source[];
@@ -65,6 +66,8 @@
   let src_submitted                   = $state(restoredSourceBrowse?.submittedQuery ?? "");
   let src_hasNextPage                 = $state(restoredSourceBrowse?.hasNextPage ?? false);
   let src_currentPage                 = $state(restoredSourceBrowse?.currentPage ?? 1);
+  let src_originalBrowseOrder: Manga[] | null = $state(null);
+  let src_browseShuffled = $state(false);
   let src_browseError: string | null  = $state(restoredSourceBrowse?.browseError ?? null);
   let src_abortCtrl: AbortController | null = null;
   let src_sidebarEl: HTMLDivElement | undefined = $state();
@@ -296,6 +299,20 @@
     void srcFetchBrowse(src_activeSource, type);
   }
 
+  function srcShuffleBrowse() {
+    if (src_browseShuffled || src_browseResults.length < 2 || src_loadingBrowse || src_loadingMore) return;
+    src_originalBrowseOrder = [...src_browseResults];
+    src_browseResults = shuffleCopy(src_browseResults);
+    src_browseShuffled = true;
+  }
+
+  function srcRevertBrowse() {
+    if (!src_browseShuffled || !src_originalBrowseOrder) return;
+    src_browseResults = [...src_originalBrowseOrder];
+    src_originalBrowseOrder = null;
+    src_browseShuffled = false;
+  }
+
   function srcSetLibraryBusy(key: string, busy: boolean) {
     const next = new Set(src_libraryBusy);
     if (busy) next.add(key);
@@ -502,6 +519,8 @@
       src_loadingMore = false;
       src_loadMoreError = null;
       src_browseResults = [];
+      src_originalBrowseOrder = null;
+      src_browseShuffled = false;
       src_browseError = null;
       src_hasNextPage = false;
       src_browseType = type;
@@ -552,7 +571,12 @@
           seen.add(key);
           return true;
         });
-        src_browseResults = coverFirst([...src_browseResults, ...appended]);
+        if (src_browseShuffled) {
+          src_originalBrowseOrder = [...(src_originalBrowseOrder ?? src_browseResults), ...appended];
+          src_browseResults = coverFirst([...src_browseResults, ...shuffleCopy(appended)]);
+        } else {
+          src_browseResults = coverFirst([...src_browseResults, ...appended]);
+        }
       }
       src_hasNextPage = result.hasNextPage;
       src_currentPage = page;
@@ -735,7 +759,7 @@
       saveSourceBrowseSnapshot({
         source: src_activeSource,
         selectedLang: LANG_ALL,
-        results: src_browseResults,
+        results: src_originalBrowseOrder ?? src_browseResults,
         browseType: src_browseType,
         browseQuery: src_browseQuery,
         submittedQuery: src_submitted,
@@ -914,6 +938,20 @@
             <button class="sourceModeTab" class:sourceModeTabActive={src_browseType === "LATEST"} onclick={() => srcSetBrowseType("LATEST")}>
               {t("browse.source.latest")}
             </button>
+          {/if}
+          {#if src_browseType !== "SEARCH" && src_browseResults.length > 0}
+            <button class="sourceModeTab" type="button" onclick={srcShuffleBrowse}
+              disabled={src_browseShuffled || src_browseResults.length < 2 || src_loadingBrowse || src_loadingMore}
+              title={t("browse.source.shuffle")} aria-label={t("browse.source.shuffle")}>
+              <Shuffle size={12} weight="bold" /> {t("browse.source.shuffle")}
+            </button>
+            {#if src_browseShuffled}
+              <button class="sourceModeTab" type="button" onclick={srcRevertBrowse}
+                disabled={src_loadingBrowse || src_loadingMore}
+                title={t("browse.source.revert")} aria-label={t("browse.source.revert")}>
+                <ArrowCounterClockwise size={12} weight="bold" /> {t("browse.source.revert")}
+              </button>
+            {/if}
           {/if}
         </div>
 
