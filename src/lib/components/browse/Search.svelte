@@ -18,7 +18,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   import { toCachedManga, toBrowseManga, toSource, runConcurrent, takeFairSourceTasks, type CachedManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
   import type { Manga, Source } from "#lib/types/index.ts";
   import { normalizeTitle }     from "#lib/core/titles.ts";
-  import { POPULAR_SOURCE_BATCH_SIZE, createPopularPageStates, getPopularNextPage, interleavePopularResults, recordPopularPageCheckpoint } from "#lib/components/browse/lib/popularPagination.ts";
+  import { POPULAR_SOURCE_CONCURRENCY, createPopularPageStates, getPopularNextPage, interleavePopularResults, recordPopularPageCheckpoint } from "#lib/components/browse/lib/popularPagination.ts";
   import { readPopularResultsSnapshot, savePopularResultsSnapshot, clearPopularResultsSnapshot } from "#lib/components/browse/lib/searchTabSessions.ts";
   import { batchMigrationSearchScope, clearKeywordSearchSnapshot, migrationSearchScope } from "#lib/components/browse/lib/keywordSearchSession.ts";
   import { filterEnabledSources, filterSourcesByGlobalLanguages, normalizeGlobalSourceLanguageSettings, orderSourcesByGlobalLanguage } from "#lib/components/browse/lib/sourceParticipation.ts";
@@ -265,7 +265,6 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   $effect(() => { urlTab; if (anims) requestAnimationFrame(() => requestAnimationFrame(updateIndicator)); });
 
   const SEARCH_PAGES        = 1;
-  const SEARCH_BATCH        = POPULAR_SOURCE_BATCH_SIZE;
   const POPULAR_CACHE_PAGES = 3;
 
   let allSourcesRaw:  Source[] = $state([]);
@@ -370,7 +369,9 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
     popular_batchStartCursor = popular_sourceCursor;
     popular_batchStartPages = new Map(popular_nextPageBySource);
     popular_batchInFlight = true;
-    const batch = popular_sourcePool.slice(popular_sourceCursor, popular_sourceCursor + SEARCH_BATCH);
+    // Process the complete source pool as one stable round. Publishing each
+    // smaller subset separately lets sparse/failed subsets create long source streaks.
+    const batch = popular_sourcePool.slice(popular_sourceCursor);
     if (!batch.length) {
       popular_sourceCursor = popular_sourcePool.length;
       popular_batchInFlight = false;
@@ -414,10 +415,10 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
         } finally {
           finishSource(sourceStatus);
         }
-      }, signal);
+      }, signal, POPULAR_SOURCE_CONCURRENCY);
 
       if (signal.aborted) return;
-      // Publish one complete, stable round-robin batch. Preserve each source's
+      // Publish one complete, stable round-robin sample across every source. Preserve each source's
       // internal result order; only interleave the source queues.
       popular_push(interleavePopularResults(batch.map((source) => ({
         sourceId: source.id,
