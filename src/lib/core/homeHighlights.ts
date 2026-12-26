@@ -197,7 +197,8 @@ export function buildHomeHighlightItems(input: {
     if (pinned?.inLibrary) add(pinned, "pinned")
   }
 
-  for (const source of settings.enabledSources) {
+  for (const source of HOME_HIGHLIGHT_SOURCES) {
+    if (!settings.enabledSources.includes(source)) continue;
     if (result.length >= limit) break;
     switch (source) {
       case "lastRead": {
