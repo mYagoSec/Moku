@@ -3,12 +3,15 @@
   import { settingsState } from '#lib/state/settings.svelte.ts'
   import { calculateHomeHeatmapLayout, homeZoomCompensation } from '#lib/components/home/homeZoom.ts'
   import { buildHeatmapMonthLabels } from '#lib/components/home/heatmapMonthLabels.ts'
+  import { buildHeatmapYearWeeks, listHeatmapYears } from './heatmapCalendar'
   let {
     dailyReadCounts,
     onselectdate,
+    onselectmonth,
   }: {
     dailyReadCounts: Record<string, number>
     onselectdate?: (date: string) => void
+    onselectmonth?: (month: string) => void
   } = $props()
 
   const cap = $derived.by(() => {
@@ -50,14 +53,28 @@
     return new Date(d + 'T00:00:00').toLocaleDateString(currentLocale(), { month: 'short', day: 'numeric' })
   }
 
-  function localDateStr(d: Date): string {
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  let selectedYear = $state(new Date().getFullYear())
+  const availableYears = $derived(listHeatmapYears(dailyReadCounts))
+  const selectedYearIndex = $derived(availableYears.indexOf(selectedYear))
+
+  function selectOlderYear() {
+    const year = availableYears[selectedYearIndex + 1]
+    if (year !== undefined) selectedYear = year
   }
+
+  function selectNewerYear() {
+    const year = availableYears[selectedYearIndex - 1]
+    if (year !== undefined) selectedYear = year
+  }
+
+  $effect(() => {
+    if (!availableYears.includes(selectedYear)) selectedYear = availableYears[0] ?? new Date().getFullYear()
+  })
 
   let wrapEl: HTMLElement
   let wrapHeight = $state(130)
   let cellSize = $state(12)
-  let numWeeks = $state(52)
+  let numWeeks = $state(53)
   let cellGap = $state(1.5)
   let dayGutter = $state(26)
   let outerGap = $state(3)
@@ -70,7 +87,8 @@
   function updateHeatmapLayout() {
     if (!wrapEl) return
     const rect = wrapEl.getBoundingClientRect()
-    const layout = calculateHomeHeatmapLayout(rect.width, zoomFactor)
+    const weeks = buildHeatmapYearWeeks(selectedYear, dailyReadCounts)
+    const layout = calculateHomeHeatmapLayout(rect.width, zoomFactor, weeks.length)
     wrapHeight = layout.height
     cellSize = layout.cellSize
     numWeeks = layout.columns
@@ -85,6 +103,8 @@
 
   $effect(() => {
     zoomFactor
+    selectedYear
+    dailyReadCounts
     if (!wrapEl) return
     const obs = new ResizeObserver(updateHeatmapLayout)
     obs.observe(wrapEl)
@@ -92,45 +112,36 @@
     return () => obs.disconnect()
   })
 
-  const visibleWeeks = $derived((() => {
-    const today    = new Date()
-    today.setHours(0, 0, 0, 0)
-    const todayStr = localDateStr(today)
-    const endDow   = today.getDay()
-    const weekEnd  = new Date(today)
-    weekEnd.setDate(weekEnd.getDate() + (6 - endDow))
-
-    const weeks: { dateStr: string; count: number; isToday: boolean; isFuture: boolean }[][] = []
-    for (let wi = numWeeks - 1; wi >= 0; wi--) {
-      const week: typeof weeks[0] = []
-      for (let di = 0; di < 7; di++) {
-        const d = new Date(weekEnd)
-        d.setDate(d.getDate() - wi * 7 - (6 - di))
-        const dateStr = localDateStr(d)
-        week.push({ dateStr, count: dailyReadCounts[dateStr] ?? 0, isToday: dateStr === todayStr, isFuture: d > today })
-      }
-      weeks.push(week)
-    }
-    return weeks
-  })())
+  const visibleWeeks = $derived(buildHeatmapYearWeeks(selectedYear, dailyReadCounts))
 
   const monthLabels = $derived(buildHeatmapMonthLabels(
     visibleWeeks.map(week => week.map(cell => cell.dateStr)),
     currentLocale(),
+    selectedYear,
   ))
 
   const DAY_LABELS: (MessageKey | null)[] = ['home.heatmap.daySun', null, 'home.heatmap.dayTue', null, 'home.heatmap.dayThu', null, 'home.heatmap.daySat']
 </script>
+
+<div class="year-navigation" aria-label="Reading history year">
+  <button class="year-step" type="button" onclick={selectOlderYear} disabled={selectedYearIndex < 0 || selectedYearIndex >= availableYears.length - 1} aria-label="Previous year">‹</button>
+  <span class="year-value">{selectedYear}</span>
+  <button class="year-step" type="button" onclick={selectNewerYear} disabled={selectedYearIndex <= 0} aria-label="Next year">›</button>
+</div>
 
 <div class="heatmap-wrap" bind:this={wrapEl} style="height:{wrapHeight}px; --cell:{cellSize}px; --cols:{numWeeks}; --cell-gap:{cellGap}px; --day-gutter:{dayGutter}px; --outer-gap:{outerGap}px; --heatmap-padding:{heatmapPadding}px; --month-height:{monthHeight}px; --legend-height:{legendHeight}px; --legend-padding:{legendPadding}px; --home-zoom-compensation:{zoomFactor};">
   <div class="month-row">
     <div class="day-gutter"></div>
     <div class="month-cells">
       {#each monthLabels as lbl}
-        <div
+        <button
           class="month-label"
+          type="button"
           style="grid-column: {lbl.colIndex + 1} / span {lbl.colSpan};"
-        >{lbl.label}</div>
+          onclick={() => onselectmonth?.(lbl.monthKey)}
+          aria-label={`${lbl.label} ${selectedYear}`}
+          title={`${lbl.label} ${selectedYear} — open reading history`}
+        >{lbl.label}</button>
       {/each}
     </div>
   </div>
@@ -175,6 +186,12 @@
 
 
 <style>
+  .year-navigation { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0 0 4px; }
+  .year-step { width: 25px; height: 23px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border-dim); border-radius: var(--radius-sm); background: var(--bg-raised); color: var(--text-muted); font-size: 18px; line-height: 1; cursor: pointer; }
+  .year-step:hover:not(:disabled) { border-color: var(--border-strong); color: var(--text-primary); }
+  .year-step:disabled { opacity: .35; cursor: default; }
+  .year-value { min-width: 42px; color: var(--text-secondary); font: 600 var(--text-xs) var(--font-ui); font-variant-numeric: tabular-nums; text-align: center; }
+
   .heatmap-wrap {
     display: flex;
     flex-direction: column;
@@ -207,16 +224,23 @@
   }
   .month-label {
     height: var(--month-height);
+    display: block;
+    border: 0;
+    padding: 0 0 0 var(--heatmap-padding);
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
     line-height: var(--month-height);
     font-family: var(--font-ui);
     font-size: 10px;
     color: var(--text-faint);
     letter-spacing: 0;
-    padding-left: var(--heatmap-padding);
     white-space: nowrap;
     overflow: hidden;
     min-width: 0;
   }
+  .month-label:hover { color: var(--accent-fg); }
+  .month-label:focus-visible { outline: 1px solid var(--accent-fg); outline-offset: 1px; border-radius: 2px; }
 
   .grid-row {
     display: flex;
