@@ -905,8 +905,7 @@ O usuário relatou as mensagens **Behind Cloudflare**, **Source unreachable**, *
 | **P0 — correção imediata** | Capas / Recent Activity | Fazer Recent Activity refletir a capa atual da obra. | Alterar capa atualiza detalhe, Biblioteca e Recent Activity sem reiniciar e sem trocar IDs/histórico. |
 | **P0 — correção imediata** | Popular / navegação | Reter snapshot, ordem e scroll ao abrir ficha e voltar; não refazer fetch. Remover Shuffle manual se presente, preservando atualização automática em nova visita. | Voltar restaura os mesmos cards, mesma ordem e posição sem carregamento/fetch duplicado. |
 | **P1 — alta** | Ficha / capítulos | Mostrar metadata e lista útil progressivamente; separar Load chapters e missing scan; cache/reuso sem duplicar trabalho. | Ficha abre com dados locais/disponíveis; verificação longa continua em background e não bloqueia. |
-| **P1 — alta** | Missing chapters | Inserir gaps visuais entre números ausentes e resumo total no topo. | Lacunas confiáveis são exibidas (ex.: 4 → “Missing 2 chapters” → 7), sem fabricar capítulos especiais. |
-| **P1 — alta** | Contagem de páginas | Descobrir e apresentar contagem real de páginas na área apropriada da ficha/lista. | Mostrar número quando conhecido/cacheado; não baixar todas as imagens nem atrasar a abertura para descobri-lo. |
+| **P1 — alta** | Missing chapters | Acelerar o carregamento do recurso existente, preservando gaps e resumo. | Resultado aparece assim que cache/consulta útil estiver disponível, sem bloquear a ficha nem repetir trabalho desnecessário. |
 | **P1 — alta** | Leitor / long-strip | Eliminar flashes pretos e ampliar prefetch à frente com limite adaptativo. | Rolagem contínua não revela áreas pretas por falta de páginas já próximas; CPU/RAM/rede permanecem limitados. |
 | **P1 — alta** | Extensões / contagem | Mostrar de imediato o número de obras locais por extensão. | Contagem correta na primeira abertura de Installed Extensions, obtida localmente sem abrir cada extensão. |
 | **P1 — alta** | Extensões / backup | Verificar por que extensões removidas parecem reaparecer; distinguir catálogo, repositório, backup e instalação efetiva. | Extensões removidas não são reinstaladas/restauradas silenciosamente. |
@@ -942,14 +941,14 @@ Fluxo sugerido:
 
 **Cloudflare:** não manter solver pesado executando continuamente só para “deixar ativado”. Preferir solver on-demand com configuração persistente, health-check e feedback explícito de readiness. Um solver não garante acesso a toda proteção, e 502 não é automaticamente Cloudflare.
 
-**Missing chapters e page count:** lacunas só podem ser mostradas quando os dados sustentarem a inferência. Número de páginas não deve depender de baixar a obra inteira; priorizar metadata/endpoints leves e cache por capítulo.
+**Missing Chapters:** o recurso já existe. O trabalho futuro é reduzir o tempo até o resultado, reutilizar cache/consultas e apresentar o que já estiver disponível progressivamente; não recriar o recurso nem adicionar consulta de catálogo que atrase a ficha.
 
 **Recursos e desempenho:** virtualização e decode limitado são candidatos para o Global Search, mas devem ser confirmados por profile. O número observado (~1 GB RAM e picos de CPU ao rolar) não prova vazamento sozinho. Não resolver reduzindo quantidade de resultados, removendo informação ou fazendo polling excessivo.
 
 ### 16.5. Plano de execução recomendado
 
 1. Primeiro bloco de correção: ActivityHeatmap/Home, capa do Recent Activity, Popular snapshot/scroll e investigação/correção definitiva do seek. São regressões diretas vistas na sessão.
-2. Segundo bloco: ficha/chapters/missing scan/page count/missing gaps e prefetch do leitor; preservar renderização progressiva.
+2. Segundo bloco: ficha/chapters, velocidade do Missing Chapters, gaps existentes e prefetch do leitor; preservar renderização progressiva.
 3. Terceiro bloco: extensão counts/backup, Cloudflare/saúde, Blackout auth discovery e otimizações de Global Search/Migrate/pastas.
 4. Depois dos blocos, CI integral e uma única nova build Windows de teste. Uma rodada manual agregada valida tudo; não gerar instalador por cada ajuste.
 5. Upscale e tradução permanecem roadmap exploratório; antes de desenvolver, fazer prova técnica isolada, medir recursos e definir cache/privacidade/qualidade.
@@ -1022,24 +1021,27 @@ O usuário aprovou as seguintes funcionalidades como roadmap. São requisitos no
 
 ### 18.2. Apresentação no leitor após upscale
 
-- Criar modo **Tamanho visual original**: compensar automaticamente o fator de upscale para manter tamanho aparente similar ao da imagem original no mesmo viewport/layout.
+- Criar modo **Tamanho visual original**: compensar automaticamente o fator de upscale somente na apresentação, mantendo o master upscaled em resolução integral e sem salvar uma versão reduzida.
 - Manter opções explícitas e separadas: **Pixels 1:1**, **Ajustar à largura** e possivelmente aumento sutil acima do tamanho visual original.
 - Aplicar consistentemente em single page, double page, long strip e PDF, sem reset inesperado entre capítulos.
 - A comparação de qualidade deve usar exatamente o mesmo enquadramento/tamanho, não zoom manual diferente.
 
-### 18.3. Nitidez do zoom — investigação P0 de qualidade do leitor
+### 18.3. Apresentação do derivado upscaled no tamanho visual original
 
-O usuário relata que pequenos ajustes no zoom provocam perda de qualidade muito acentuada no Moku e no Suwayomi. Não há causa confirmada.
+Esta tarefa se refere especificamente às páginas processadas por upscale, não a uma reformulação genérica do zoom das imagens originais.
 
-Investigar raster de origem versus bitmaps redimensionados, múltiplas reamostragens, transformações CSS/canvas/WebView, interpolação, escala fracionária/DPI, cache de imagens reduzidas e preview de baixa qualidade durante gesto. Criar casos repetíveis em 90%, 100%, 110%, 125% e 150%, zoom in/out e retorno a 100%, tanto com páginas originais como com derivados 2x/4x.
+- Quando o original tem dimensões W×H e o modelo gera um derivado 2x/4x, o modo **Tamanho visual original** deve compensar o fator na escala de exibição e manter aproximadamente a dimensão física/visual da página antes do upscale.
+- O leitor deve renderizar diretamente do master upscaled em resolução integral, com uma única etapa de downsampling/apresentação de alta qualidade. Não gerar, salvar, reencodar ou reutilizar uma cópia reduzida como se fosse o master.
+- Preservar filtros adequados a line art, retículas e letras. Evitar múltiplas reamostragens, thumbnails e bitmaps de baixa resolução como fonte para a renderização final.
+- Ao ampliar, o usuário deve poder aproveitar a resolução completa do derivado. Ao voltar ao tamanho visual original, a escala é calculada a partir do master, não a partir de uma versão previamente reduzida.
+- Comparar original e derivado no mesmo enquadramento, dimensão visual, viewport e pan. Testar Single, Double e Long Strip, sem alterar o arquivo original nem o arquivo upscaled.
 
-Não assumir que nearest-neighbor/pixelated seja correto para todas as páginas. Selecionar método de renderização por evidência e garantir que a renderização final nítida seja restaurada após o gesto, sem multiplicar consumo de RAM.
-
-**Critério de aceite:** mudar pouco o zoom não pode deixar letras, retículas e linhas borradas de forma drástica; voltar a 100% deve restaurar nitidez consistente.
+**Limite técnico:** reduzir a quantidade de pixels apresentada em tela sempre combina amostras; não é possível mapear matematicamente todos os pixels do derivado 2x/4x para a mesma quantidade de pixels físicos. A exigência é preservar integralmente os arquivos original e upscaled e evitar qualquer perda destrutiva ou degradação visual perceptível evitável na renderização.
 
 ### 18.4. Cache e não destrutividade
 
-- Nunca modificar/substituir os bytes da página original.
+- Nunca modificar/substituir os bytes da página original ou do master upscaled.
+- Não salvar cópia reduzida para exibição; fazer downsampling somente na renderização a partir do master integral.
 - Armazenar derivados separados, identificados por hash original + engine/modelo/versão/fator/parâmetros.
 - Reader carrega derivado somente se completo e compatível; usa original instantaneamente se não estiver pronto.
 - Permitir comparação original/processado no leitor com zoom e pan sincronizados.
@@ -1067,7 +1069,7 @@ Pipeline de capítulos separado: original → upscale derivado → detecção/se
 
 ### 18.8. Priorização e execução
 
-1. Corrigir/medir nitidez e qualidade do zoom, por ser problema de leitura já observado.
+1. Definir e validar a apresentação dos derivados upscaled em Tamanho visual original, preservando integralmente o master de alta resolução.
 2. Fazer POC pequena do Upscayl Anime, comparando fatores e medindo qualidade visual e custo.
 3. Criar laboratório de comparação e perfil por obra.
 4. Criar modo Tamanho visual original e manter modos 1:1/Ajustar à largura.
