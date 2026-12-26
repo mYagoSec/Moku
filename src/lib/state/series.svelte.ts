@@ -626,7 +626,9 @@ export async function loadSeriesMetadata(m: SeriesRef, force = false): Promise<M
       if (!entry || entry.id !== m.id) throw new Error(`Media ${m.id} not found`)
       if (entry.extensionId) adoptLegacyKeys([[ `${entry.extensionId}:${entry.externalId}`, entry.id ]])
       if (force) seriesState.invalidateChapters(m.id)
-      seriesState.ingestEntry(entry)
+      // A source route loads its own chapter inventory immediately below;
+      // do not seed it with the active-source chapters returned by resolveMedia.
+      if (!hasSelectedSource) seriesState.ingestEntry(entry)
       return mapEntryToManga(entry)
     }, SERIES_TTL_MS)
     finishMeasurement(cacheHit ? "cache_hit" : "success")
