@@ -2327,5 +2327,14 @@ ALL agrega variantes já relacionadas à obra nas linhas MediaSource; não faz b
 ## 20. Ajuste final da Saúde nas linhas de extensão — 26/12/2026
 
 - O painel e o scan já filtravam ALL/EN/PT-BR, mas os cartões de extensão ainda exibiam badges ou botões de saúde para variantes fora do escopo. Moku commit `d2e846bd42854d171185a6fac8da9739a489ef5b` aplica o helper central também ao ExtensionCard, ocultando esses elementos para idiomas não permitidos.
-- Validation run `51892373103`: **success**. Installer run `51892373076`: em execução, pendente de ZIP/manifesto/SHA.
+- Validation run `51892373103`: **success**. Installer run `51892373076`: **success**. Artefato `17890357213` verificado: ZIP 124.753.139 bytes, SHA-256 `4eff844a176227c7eed82583f29b57d072187ab607a40d1d544c50a08f6fe85c`; Setup 125.016.548 bytes, SHA-256 `259014907933c4e83c09c9708b8a4a0a8db39d0aa7f313668f85b242b3686e95`; manifesto/sidecar conferem e log confirma alvo x64.
 - Na rodada manual, expandir ao menos um cartão de extensão multilíngue e confirmar que só ALL, EN e PT-BR exibem estado/botão de saúde.
+
+
+## 21. Setup final aprovado e validação manual — 26/12/2026
+
+- Moku Desktop Validation `51892373103` e Windows Test Installer `51892373076`: ambos **success** no head `d2e846bd42854d171185a6fac8da9739a489ef5b`.
+- Artefato `17890357213`: ZIP 124.753.139 bytes; SHA-256 `4eff844a176227c7eed82583f29b57d072187ab607a40d1d544c50a08f6fe85c`. Contém somente Setup, sidecar e manifesto; sem ZIP aninhado.
+- Executável Setup 125.016.548 bytes; SHA-256 `259014907933c4e83c09c9708b8a4a0a8db39d0aa7f313668f85b242b3686e95`, verificado com manifesto/sidecar. Log confirma x64.
+- O Setup incorpora a ocultação final dos indicadores/botões de saúde em variantes fora de ALL/EN/PT-BR.
+- Aceitação manual do usuário ainda necessária: atualizar somente o Moku Test isolado, testar PT-BR/EN/ALL e os labels de capítulo, conferir Saúde nos cartões expandidos, estabilidade Popular depois de ir à busca/Biblioteca, Shuffle e nova sessão após reinício. Preservar instalação e dados do Moku principal.

@@ -520,4 +520,13 @@ Instalar somente no Moku Test isolado. Testar PT-BR exato, EN exato, ALL com var
 
 - Commit Moku `d2e846bd42854d171185a6fac8da9739a489ef5b`: ExtensionCard aplica `isHealthCheckLanguage` tanto ao estado/badge quanto aos botões de check da source primária e de cada variante. Idiomas não suportados deixam de aparecer como objetos da verificação mesmo dentro do cartão expandido.
 - Desktop Validation `51892373103`: **success**.
-- Windows Test Installer `51892373076`: em andamento para o mesmo head. O instalador de `59bd04db` está verificado, mas não inclui esse último ajuste de UI; não o usar como candidato final.
+- Windows Test Installer `51892373076`: **success** para o mesmo head. Artefato `17890357213` verificado; ZIP `Moku-Test-Windows-x64-d2e846bd42854d171185a6fac8da9739a489ef5b.zip` (124.753.139 bytes; SHA-256 `4eff844a176227c7eed82583f29b57d072187ab607a40d1d544c50a08f6fe85c`; expira 09/01/2027 03:56:52 UTC). Contém somente Setup + sidecar + manifesto e passou `unzip -t`. Setup `Moku-Test_0.16.0_x64-setup.exe` (125.016.548 bytes; SHA-256 `259014907933c4e83c09c9708b8a4a0a8db39d0aa7f313668f85b242b3686e95`) confere com sidecar/manifesto; log comprova alvo x64 (`x86_64-pc-windows-msvc`, NSIS Target x64).
+
+
+## 21. Setup verificado — código funcional d2e846bd — 26/12/2026
+
+- Moku Validation `51892373103`: **success**. Windows Test Installer `51892373076`: **success**, job `160436573442`.
+- Artefato `17890357213`: `Moku-Test-Windows-x64-d2e846bd42854d171185a6fac8da9739a489ef5b.zip`, 124.753.139 bytes, SHA-256 `4eff844a176227c7eed82583f29b57d072187ab607a40d1d544c50a08f6fe85c`, expira 09/01/2027 03:56:52 UTC. ZIP com exatamente Setup + sidecar + manifesto; teste ZIP passou.
+- Setup `Moku-Test_0.16.0_x64-setup.exe`, 125.016.548 bytes, SHA-256 `259014907933c4e83c09c9708b8a4a0a8db39d0aa7f313668f85b242b3686e95`; sidecar e manifesto conferem; log confirma Windows x64 e NSIS Target x64.
+- Manifesto aponta Moku `d2e846bd42854d171185a6fac8da9739a489ef5b` e Tsunagu `fd16d8eb06de6bcb8946532690cd9985a12e0498` (commit documental; pai funcional `f73f4cc10c21861b73e01326cc4ba5b68245b81e`).
+- Instalar somente por cima do Moku Test isolado; não tocar no Moku normal/perfil principal. Rodada: testar source PT-BR e EN diretamente; ALL com variantes associadas, capítulos rotulados; Saúde só ALL/EN/PT-BR também nos cartões de variantes; Popular mantém mesma lista/ordem após busca/Biblioteca, Shuffle muda a ordem e reiniciar cria outra amostra.
