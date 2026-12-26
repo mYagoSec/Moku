@@ -10,12 +10,12 @@ test("normalizes invalid and out-of-range home zoom values", () => {
   assert.equal(homeZoomCompensation(1.5), 1.5);
 });
 
-test("fills the measured panel width with all 52 weekly columns", () => {
+test("fills the measured panel width with all 53 calendar-year columns", () => {
   for (const width of [420, 720, 900, 1_400]) {
     const layout = calculateHomeHeatmapLayout(width, 1);
     const renderedWidth = layout.dayGutter + layout.outerGap +
       layout.columns * layout.cellSize + (layout.columns - 1) * layout.cellGap;
-    assert.equal(layout.columns, 52);
+    assert.equal(layout.columns, 53);
     assert.ok(Math.abs(renderedWidth - width) < 0.001, `width mismatch at ${width}px: ${renderedWidth}`);
   }
 });
@@ -56,7 +56,16 @@ test("keeps the rendered geometry stable across zoom-in and zoom-out", () => {
 
 test("keeps a compact heatmap usable without horizontal scrolling", () => {
   const compact = calculateHomeHeatmapLayout(420, 1);
-  assert.equal(compact.columns, 52);
+  assert.equal(compact.columns, 53);
   assert.ok(compact.cellSize > 5);
   assert.ok(compact.height > 80);
 });
+
+
+test("supports an explicitly measured number of calendar weeks", () => {
+  const layout = calculateHomeHeatmapLayout(900, 1, 52)
+  assert.equal(layout.columns, 52)
+  const renderedWidth = layout.dayGutter + layout.outerGap +
+    layout.columns * layout.cellSize + (layout.columns - 1) * layout.cellGap
+  assert.ok(Math.abs(renderedWidth - 900) < 0.001)
+})
