@@ -14,7 +14,7 @@
   import type { Folder as FolderType } from '#lib/server-adapters/types.ts'
   import type { LibraryViewMode } from '#lib/state/library.svelte.ts'
   import { t } from '#lib/i18n/index.svelte.ts'
-  import { computeLibraryVirtualWindow, shouldUpdateLibraryVirtualWindow } from '#lib/core/libraryVirtualWindow.ts'
+  import { computeLibraryVirtualWindow, resolveLibraryRowPitch, shouldUpdateLibraryVirtualWindow } from '#lib/core/libraryVirtualWindow.ts'
   import { performanceNow, recordPerformanceSample } from '#lib/core/performance/performanceMetrics.ts'
 
   interface Props {
@@ -141,7 +141,16 @@
         nextColumns = Math.max(1, count)
       }
 
-      const nextRowHeight = Math.max(1, firstItem.getBoundingClientRect().height + gap)
+      const children = root.children
+      const firstRect = firstItem.getBoundingClientRect()
+      const nextRowItem = children[nextColumns] as HTMLElement | undefined
+      const nextRowTop = nextRowItem?.getBoundingClientRect().top ?? null
+      const nextRowHeight = resolveLibraryRowPitch(
+        firstRect.height,
+        gap,
+        firstRect.top,
+        nextRowTop,
+      )
       const nextViewportHeight = Math.max(1, content.clientHeight)
       if (columns !== nextColumns) columns = nextColumns
       if (Math.abs(rowHeight - nextRowHeight) > 0.5) rowHeight = nextRowHeight
@@ -154,6 +163,8 @@
     observer.observe(root)
     const firstItem = root.firstElementChild
     if (firstItem) observer.observe(firstItem)
+    const secondRowItem = root.children[columns] as Element | undefined
+    if (secondRowItem) observer.observe(secondRowItem)
     measure()
     return () => observer.disconnect()
   })
@@ -296,7 +307,7 @@
           oncontextmenu={(e) => onCardContextMenu(e, m)}
         >
           <div class="thumb" class:cover-contain={!cropCovers}>
-            <Thumbnail src={resolvedCover(m.id, m.thumbnailUrl)} fallbackSrc={m.metadata?.coverUrl} alt={m.title} class="thumb-img" id={m.id} contentType={m.contentType} loading={i < 12 ? 'eager' : 'lazy'} priority={i < 12 ? 1 : 0} />
+            <Thumbnail src={resolvedCover(m.id, m.thumbnailUrl)} fallbackSrc={m.metadata?.coverUrl} alt={m.title} class="thumb-img" id={m.id} contentType={m.contentType} loading={i < 12 ? 'eager' : 'lazy'} decoding={i < 12 ? 'auto' : 'async'} priority={i < 12 ? 1 : 0} />
           </div>
           <div class="info">
             <span class="row-title">{m.title}</span>
