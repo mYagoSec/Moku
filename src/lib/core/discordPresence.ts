@@ -26,9 +26,9 @@ function isPublicHttpsImageUrl(value: unknown): value is string {
 }
 
 /** Prefer public HTTPS artwork; local proxy URLs and HTTP covers are not valid RPC assets. */
-export function resolveDiscordCover(manga: Pick<Manga, 'metadata' | 'sources'>): string {
+export function resolveDiscordCover(manga: Pick<Manga, 'metadata' | 'sources'>, preferredCover?: string | null): string {
   const activeSource = manga.sources?.find(source => source.active)?.coverUrl
-  const candidates = [manga.metadata?.coverUrl, activeSource]
+  const candidates = [preferredCover, manga.metadata?.coverUrl, activeSource]
   return candidates.find(isPublicHttpsImageUrl) ?? DISCORD_FALLBACK_IMAGE
 }
 
