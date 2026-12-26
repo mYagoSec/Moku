@@ -2283,3 +2283,19 @@ Na primeira abertura, conferir a Home em zoom 100% e num segundo nível de zoom:
 - Windows Test Installer #51863726651 concluiu **success**. Artefato `17878044800`, nome `Moku-Test-Windows-x64-1ba8836c5fe252649476e806fc92bb6f8bedb604`, tamanho do ZIP 124.741.822 bytes, retenção até 08/01/2027 23:35:51 UTC. O digest SHA-256 do ZIP `567c33ee0f017e5b66dc3c9f1d8c18ab6013021ac8696e73d9212001b188cc02` foi verificado. O ZIP contém somente `Moku-Test_0.16.0_x64-setup.exe`, o `.sha256` e `BUILD-MANIFEST.txt`, sem ZIP aninhado/caminhos extras. Manifesto confirma Moku `1ba8836c5fe252649476e806fc92bb6f8bedb604`, Tsunagu `103cf9539cfd50dfaecc8b8366340fa5accbbd4d`, branch `work/windows-desktop`, `MOKU_TEST_BUILD: 1` e hooks NSIS de teste sem ações globais de processos/firewall. Setup extraído tem 125.005.238 bytes e SHA-256 `cca44067fe305724416ef12faae7f00efb69f4b78156ab7707a8fbf9db63c895`, conferido contra o `.sha256`. Log NSIS confirma Target x64 e compilação `x86_64-pc-windows-msvc`. Setup #43 está verificado e pronto para a validação manual focalizada.
 - Validação visual do Heatmap e diagnóstico de scroll continuam pendentes; não alegar correção visual apenas com CI.
 - Setup #43 verificado e pronto. Instalar por cima apenas do Moku Test isolado, confirmar Heatmap em 125% e em outro nível, verificar capa em cache ao abrir obra da Biblioteca e contador junto da ordenação. Se o scroll ainda oscilar, exportar em Configurações → Performance → Recent Measurements → Copy Measurements e fornecer o JSON. Não pedir Backend Log sem evidência de problema no backend.
+
+## 18. Bloco 26/12/2026 — histórico anual, inicialização ociosa e Discord
+
+### Implementado
+- Moku `a9ca71e0abd47e54ce55d3dd4c7b38b2740acc74`: varredura local e atualização APP_OPEN adiadas até 20 s de inatividade, Home visível, Biblioteca pronta e app desbloqueado; tarefas serializadas e sem deadline forçado.
+- Heatmap com seleção anual e mensal, preservando os dias persistidos no backend. O detalhe mensal agrupa sessões por dia/obra/capítulo; o detalhe diário apresenta capítulo, hora e página final quando disponível.
+- Biblioteca mede a distância real entre linhas virtuais, preserva seis linhas de overscan e faz decode assíncrono das capas fora do viewport.
+- Discord usa capa customizada pública, reaplica presença após READY e guarda a arte fallback aceita para reconexão.
+
+### Gate de validação
+- Desktop Validation #906 / run `51884841060`: **success** completo.
+- Windows Test Installer #93 / run `51884841073`: em execução no último registro; aguardar sucesso e verificar artefato/manifesto/SHA antes de distribuir.
+- Scroll de biblioteca grande continua **não confirmado** em runtime. Solicitar JSON de medições apenas após reprodução no Setup atualizado; Backend Log não é necessário sem evidência de trabalho lento no backend.
+
+### Teste manual focalizado
+Atualizar apenas Moku Test isolado. Validar navegação ano/mês/dia, continuidade do histórico, scroll até o final da biblioteca, ausência de manutenção durante uso ativo ou app bloqueado, e Discord READY/reconexão com capa customizada.
