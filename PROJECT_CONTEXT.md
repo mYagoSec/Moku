@@ -4196,3 +4196,30 @@ Head funcional: f73f4cc10c21861b73e01326cc4ba5b68245b81e, branch work/windows-de
 - Retomar o run 51907059112 na etapa Build isolated Windows desktop app. Em seguida validar Verify installer and write build manifest e Upload test installer.
 - Inspecionar o ZIP baixado: exatamente o Setup, sidecar SHA-256 e BUILD-MANIFEST.txt; confirmar Moku SHA 70c9cd6, Tsunagu SHA 96680ee, CI run 51906556967 e hash do Setup. Conferir também o binário extraído e logs NSIS x64.
 - Só após essa inspeção oferecer a atualização no perfil Moku Test isolado. Não tocar no Moku normal.
+
+## 28. Cover Picker/Home — busca relevante e propagação de capa (26/12/2026)
+
+- Moku commit `747e88adb84e24f9da2bff54b9eddce1b0615205` (`fix: tighten cover search and propagate refreshed covers`), branch `work/windows-desktop`.
+- Cover Picker: a busca global deixou de aceitar títulos apenas porque os tokens existem em ordem arbitrária. Tokens significativos agora precisam ocorrer na mesma ordem do título, com lacunas pequenas e pontuação decrescente. Testes rejeitam termos invertidos e lacunas longas; preservam correspondência exata, prefixo, pontuação e diacríticos.
+- Confirmar uma capa usa o `thumbnailUrl` retornado pelo backend. A ação de refetch da fonte agora limpa primeiro o override do servidor (`setMediaCover(mediaId, null)`) e a preferência local `mangaPrefs.coverUrl`, invalida o cache e depois solicita a capa atual da source. Não altera identidade da obra, fontes, capítulos, progresso ou histórico.
+- A ficha de obra atualiza imediatamente a linha correspondente da Biblioteca via `libraryState.patchItem`. A Home Hero usa o mesmo helper de cache-busting por media ID na imagem e no backdrop CSS; `Thumbnail` compartilha a função pura `withCoverBust`. Novos testes verificam preservação de parâmetros existentes, fragmento e token.
+
+### CI e Setup integrado verificado
+- Moku Desktop Validation run `51909088809`, HEAD `747e88a`: **success** — Svelte/TypeScript, traduções, unit tests e production build.
+- Tsunagu CI run `51907920614`, SHA exato `e549a5d0d41144aa180496407fcac3c1ae1a3891`: **success**. O gate do instalador confirmou o run e o SHA antes de fazer checkout/compilar o Tsunagu.
+- Moku Windows Test Installer run `51909088781`, HEAD `747e88a`: **success**, todas as etapas concluídas. Tauri compilou para `x86_64-pc-windows-msvc`; log NSIS confirma `Target: x64` e gera `Moku-Test_0.16.0_x64-setup.exe`.
+- Artifact GitHub ID `17896273835`, nome `Moku-Test-Windows-x64-747e88adb84e24f9da2bff54b9eddce1b0615205`, tamanho 124.753.155 bytes, expira em 09/01/2027 06:35:41Z.
+- O ZIP baixado passou `unzip -t` e contém exatamente `BUILD-MANIFEST.txt`, `Moku-Test_0.16.0_x64-setup.exe` e o sidecar `.sha256`; sem ZIP interno ou arquivo extra.
+- SHA-256 do Setup, conferido no manifesto, sidecar e binário extraído: `259413b51340a147e4b2e0271edd397a294203fccf1e42d75a270f7ce21ec1fb`. SHA-256 do ZIP de artifact: `bccb5f00640679c910492644e175e34ac4edfea52bfa00e905ebe6744d628968`.
+- Manifesto prova o pareamento: Moku `747e88a`; Tsunagu `e549a5d`; Tsunagu CI run `51907920614` (pull_request), `success`; branch `work/windows-desktop`; `MOKU_TEST_BUILD=1`; hooks NSIS de teste sem ações globais de processo/firewall.
+
+### Aceitação manual ainda não executada
+- A CI não confirma o comportamento visual no Windows. Próxima rodada direcionada no perfil Moku Test: Cover Picker com `Naruto`, `One Piece`, `JoJo` e consultas sem relação; confirmar que resultado invertido/desconexo não aparece.
+- Selecionar uma capa e verificar a atualização imediata em detalhe, Biblioteca, Recent Activity e Hero/backdrop da Home sem reiniciar. Depois usar `refetch source` e confirmar que o override local e do backend foi removido e que a capa da source voltou.
+- Preservar a bateria agregada já pendente: variantes PT-BR/EN/ALL e idioma dos capítulos; Saúde (ALL/EN/PT-BR); Popular/Shuffle e estabilidade; migração de sources indisponíveis; ActivityHeatmap; scroll de Biblioteca grande; manutenção apenas ociosa; Discord READY/reconexão com capa customizada. Os P0 de seek/Chapter Picker também continuam sem aceite manual.
+- Instalação deve atualizar apenas o Moku Test isolado. Fechar Moku normal e confirmar que `Moku.exe`/`tsunagu.exe` terminaram antes de iniciar; não apagar perfis, não importar/exportar e não alterar dados originais do Suwayomi.
+
+### Proteções e continuidade
+- Nenhuma alteração em `main`, upstream, PR #1/merge, dados originais do Suwayomi, Moku normal ou perfil principal.
+- Nesta atualização, o código alterado está apenas no fork Moku; o Tsunagu foi fixado e validado no SHA registrado. Os dois `PROJECT_CONTEXT.md` e os dois `CURRENT_HANDOFF.md` continuam obrigatoriamente byte a byte idênticos.
+- Próxima decisão técnica após o teste: corrigir apenas regressões reproduzidas. Medir antes/depois e não inferir ganhos de CPU/RAM ou latência a partir do CI.
