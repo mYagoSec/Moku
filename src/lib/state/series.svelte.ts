@@ -197,6 +197,14 @@ class SeriesStore {
     const sourceSignature = effectiveSources?.length
       ? JSON.stringify(effectiveSources.map(({ extensionId, externalId, language }) => [extensionId, externalId, language]))
       : ''
+    const previousSourceSignature = this.#sourceSignatures.get(mediaId) ?? ''
+    if (this.#rawChapters.has(mediaId) && previousSourceSignature !== sourceSignature) {
+      // Never leave the previous language visible while the newly selected
+      // source set is still loading. A failed request also stays retryable.
+      this.#rawChapters = new Map(this.#rawChapters).set(mediaId, [])
+      this.#sourceSignatures.set(mediaId, sourceSignature)
+      this.#fetchedAt.delete(mediaId)
+    }
     const request: ChapterLoadRequest = { force, syncMode, chaptersSyncedAt, sourceSignature }
     const pending = this.#chapterLoads.get(mediaId)
     if (pending && sameChapterLoadRequest(pending.request, request)) return pending.promise
@@ -495,6 +503,9 @@ class SeriesStore {
   }
 
   ingestEntry(entry: LibraryEntry) {
+    // A source-scoped chapter inventory must not be replaced by the active
+    // source snapshot returned by a generic metadata refresh.
+    if (this.#sourceRequests.get(entry.id)?.length) return
     // libraryEntry intentionally omits chapters; only ingest when a caller has
     // supplied a chapter snapshot explicitly.
     if (!entry.chapters || this.#isFresh(entry.id)) return
