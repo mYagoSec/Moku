@@ -283,7 +283,7 @@
         false,
         hasSource ? "if-empty" : (hasActiveSource ? "if-empty" : "never"),
         undefined,
-        selectedSourceRequests,
+        selectedSourceRequests ?? [],
       )
       void pullTracker(id, chapterLoad, selectedSourceRequests)
       return m
