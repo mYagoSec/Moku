@@ -2364,3 +2364,13 @@ ALL agrega variantes já relacionadas à obra nas linhas MediaSource; não faz b
 - Continuam pendentes validações visuais e de performance no Windows do usuário: Heatmap em zoom habitual e outro zoom; scroll de Biblioteca grande e Performance Measurements JSON se ainda oscilar. Preservar também a aceitação de manutenção ociosa e Discord do bloco anterior.
 
 Nenhuma alteração de dados do usuário/Suwayomi foi realizada nesta etapa.
+
+## 23. Proteção do instalador Windows por CI do Tsunagu — 26/12/2026
+
+- Foi identificada uma lacuna no pipeline: o Setup podia concluir success mesmo quando compilava um Tsunagu cujo CI de testes tinha falhado, pois o instalador executava `go build` e pulava `gradle test`.
+- Commit Moku `70c9cd62e607236a01718a2e8f338167d9c593ed` reconstruiu o workflow Windows a partir da versão íntegra, adicionando um único gate antes de compilar o fork Tsunagu. O gate exige CI push ou PR concluída com success para o SHA exato fixado, falha em caso de falha e expira em 45 minutos. O manifesto inclui o SHA e a execução que comprovam a CI.
+- A CI Desktop do Moku no commit `70c9cd6` terminou **success** (run `51907059118`).
+- O Windows Test Installer `51907059112` ainda estava aguardando no gate; não existe Setup candidato para este marco.
+- A CI PR do Tsunagu `51906556967` já tinha sandbox e backend build/vet/test em success, mas cross-compile estava em execução na última consulta. O push CI `51905760001` para o commit funcional `bce21f7` terminou success; o head atual `96680ee` adiciona apenas dois arquivos Markdown, mas o gate foi mantido estrito ao SHA exato.
+- Próxima ação: confirmar a CI exata de `96680ee`, o avanço do gate e o fim do instalador; inspecionar ZIP/Setup/manifesto/SHA antes de solicitar teste manual.
+- A aceitação manual dos fluxos de variantes, Saúde, Popular, migração de fontes indisponíveis, Heatmap, scroll, manutenção ociosa e Discord continua pendente. Não pedir build adicional até fechar este candidato integrado.
