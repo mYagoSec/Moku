@@ -89,6 +89,8 @@ export class TauriAdapter implements PlatformAdapter {
     this.discordFallbackAttempted = true
     try {
       await setActivity(fallback)
+      // Keep the accepted fallback as the canonical presence so reconnects replay a valid asset.
+      this.discordPresence = fallback
       console.warn('[Moku Discord RPC] reading presence restored using the built-in Moku artwork')
       return true
     } catch (error) {
