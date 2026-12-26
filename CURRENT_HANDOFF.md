@@ -882,3 +882,21 @@ Tsunagu:
 - Tsunagu branch HEAD: fe2064673d318224e384143169a84d476c7846b0, documentação sincronizada, sem código funcional novo. A CI desse SHA está no run 51932269953: sandbox success; backend build/vet/test e cross-compile ainda em andamento no último checkpoint.
 - Windows Test Installer run 51932415662, exato Moku SHA 26a6740: **in_progress**, aguardando o gate de CI do Tsunagu. Nenhum artefato foi inspecionado ou liberado.
 - Moku/Tsunagu PROJECT_CONTEXT.md e CURRENT_HANDOFF.md permanecem byte a byte idênticos pelos mesmos Git blob SHAs nos dois forks. O próximo trabalho imediato é acompanhar o gate do Tsunagu e o Setup; depois, validação manual no Moku Test isolado.
+
+
+## Setup Moku Test — concluído e artefato verificado (26/12/2026)
+
+- **Workflow:** [Moku Windows Test Installer #51932415662](https://github.com/mYagoSec/Moku/actions/runs/51932415662), completed/success.
+- **Artefato:** ID `17907335218`, nome `Moku-Test-Windows-x64-26a6740f9fe0a7831e1b4dcb6989f0053ecd63ec`.
+- **EXE:** `Moku-Test_0.16.0_x64-setup.exe`, 125,030,017 bytes.
+- **SHA-256:** `2c7f853578a3bee24ce72b7cf03c1ed2b659d195728226f0196105adf9b39235`. Conferido contra o manifesto, sidecar e cálculo do arquivo após download.
+- **Layout ZIP:** somente EXE, .sha256 e BUILD-MANIFEST.txt na raiz. Sem ZIP aninhado/wrapper adicional.
+- **Moku code SHA:** `26a6740f9fe0a7831e1b4dcb6989f0053ecd63ec`.
+- **Tsunagu tested SHA:** `fe2064673d318224e384143169a84d476c7846b0`, CI run `51932269953` success completo.
+- **Target x64 comprovado pelo log:** Tauri build/Cargo target `x86_64-pc-windows-msvc`, NSIS `Target: x64`. O bootstrapper NSIS tem PE32 x86-unicode, mas contém build x64; isso é normal para o stub NSIS.
+- `MOKU_TEST_BUILD=1`; hooks NSIS de teste não executam ações globais em processos/firewall.
+- Artifact SHA-256 ZIP: `fde8585bde19dc2c23c3a6a8ba861feb4b0f29b517ce067b4e69e1e663e3148e`.
+
+### Próxima rodada
+
+Instalar no ambiente isolado Moku Test e validar: persistência após reinício; 1/10 destaques; cinco pins; seis feeds e ordem/dedupe; Popular com uma/várias fontes, Select all/none e falha de fonte; pasta; rotação/pausa; sinopse com e sem metadata; quatro modos de ambiência em Home, Preview e ficha; zoom 125/150%, scroll, contraste e CPU/RAM. Confirmar ausência de carregamento de capítulos em lote na rotação automática. Não resetar nem modificar o perfil principal ou dados do Suwayomi. Só após aceite manual avançar para separação de repositórios.

@@ -2589,3 +2589,15 @@ Testar persistência, 1/10 itens, cinco pins, feeds individuais/combinados, Popu
 - Helper shouldReplaceHomePopularSnapshot e teste unitário cobrem nenhuma fonte bem-sucedida versus ao menos uma.
 - CI Moku run 51932415694: **success integral** incluindo diagnósticos, i18n, unit tests e produção frontend.
 - Installer Moku run 51932415662 permanece **in_progress**, aguardando o CI Tsunagu no HEAD documental fe2064673d318224e384143169a84d476c7846b0. Não compartilhar Setup até terminar e validar artefato.
+
+
+### 44.2. Build Moku Test #36 — Home Highlights e ambiência (26/12/2026)
+
+- Workflow Installer `51932415662`: completed/success; artifact ID `17907335218`.
+- Setup `Moku-Test_0.16.0_x64-setup.exe`, 125,030,017 bytes.
+- SHA-256 EXE: `2c7f853578a3bee24ce72b7cf03c1ed2b659d195728226f0196105adf9b39235`.
+- SHA-256 artifact ZIP: `fde8585bde19dc2c23c3a6a8ba861feb4b0f29b517ce067b4e69e1e663e3148e`.
+- Pós-download: hash do EXE confere; manifesto e sidecar conferem; ZIP tem somente os três arquivos esperados na raiz; sem ZIP interno; build log confirma Tauri/Cargo `x86_64-pc-windows-msvc` e NSIS `Target: x64`. O stub PE32 x86-unicode é o bootstrapper NSIS, não a arquitetura do aplicativo.
+- Moku code commit `26a6740f9fe0a7831e1b4dcb6989f0053ecd63ec`; Tsunagu tested commit `fe2064673d318224e384143169a84d476c7846b0`, CI run `51932269953` success.
+- Build manifest confirma `MOKU_TEST_BUILD: 1` e hooks de instalação isolados; sem ações globais em processo/firewall.
+- Próxima ação: teste manual no perfil Moku Test isolado. O Setup está pronto para usar, mas Home ainda não tem aceite visual do usuário. Manter bloqueada a separação de repositórios até esse aceite.

@@ -4487,3 +4487,20 @@ No perfil isolado Moku Test, sem reset/import/export e sem tocar no perfil princ
 - Moku final de código: 26a6740f9fe0a7831e1b4dcb6989f0053ecd63ec. Desktop Validation run 51932415694: completed/success, incluindo Svelte/TypeScript, i18n, testes unitários e build de produção.
 - Installer run 51932415662 está em execução, aguardando o CI da revisão documental Tsunagu fe2064673d318224e384143169a84d476c7846b0. Tsunagu sandbox/Gradle já concluiu success; backend build/vet/test/cross-compile ainda está em progresso no último checkpoint.
 - A Home permanece sem aceite manual. Não entregar Setup até a execução fechar, conferir manifesto/SHAs e validar a integridade do artefato; não considerar CI como aceite visual.
+
+
+### 32.2. Setup Windows Moku Test gerado e verificado (26/12/2026)
+
+**O instalador foi concluído, baixado e inspecionado.** Artefato GitHub Actions `17907335218`, workflow run `51932415662`, concluído com success; Moku funcional exato `26a6740f9fe0a7831e1b4dcb6989f0053ecd63ec`.
+
+- Arquivo: `Moku-Test_0.16.0_x64-setup.exe`, 125,030,017 bytes.
+- SHA-256 do EXE: `2c7f853578a3bee24ce72b7cf03c1ed2b659d195728226f0196105adf9b39235`. O sidecar `.sha256`, o manifesto e o hash calculado novamente após download coincidem.
+- SHA-256 do ZIP de artefato Actions: `fde8585bde19dc2c23c3a6a8ba861feb4b0f29b517ce067b4e69e1e663e3148e`.
+- O ZIP contém exatamente três arquivos soltos na raiz: Setup, sidecar SHA e `BUILD-MANIFEST.txt`; sem ZIP interno, wrapper aninhado ou estrutura extra.
+- Manifesto vincula Moku `26a6740f9fe0a7831e1b4dcb6989f0053ecd63ec`, Tsunagu `fe2064673d318224e384143169a84d476c7846b0` e CI Tsunagu run `51932269953`.
+- Tsunagu CI run `51932269953`: **completed/success** para sandbox/Gradle, backend build/vet/test e cross-compile.
+- Build log confirma `pnpm tauri build --target x86_64-pc-windows-msvc`, Cargo release target `x86_64-pc-windows-msvc`, binário app em `target/x86_64-pc-windows-msvc/release/moku.exe` e NSIS `Target: x64`. O EXE externo é um bootstrapper NSIS PE32 (x86-unicode), comportamento normal do stub; a target de instalação e o binário Moku incluído são x64.
+- Manifesto confirma `MOKU_TEST_BUILD: 1` e `installer-hooks-test.nsh` sem ações globais de processo/firewall.
+- O workflow `51932415662` terminou completed/success; upload foi finalizado. A inspeção pós-download foi concluída; não houve teste runtime nesta máquina Windows/Linux de CI.
+
+**Próximo passo:** o usuário deve instalar este Setup como Moku Test e fazer o teste manual da seção 32, mantendo o perfil Moku normal e dados Suwayomi intocados. O build já está disponível; não criar outro instalador para a mesma revisão sem necessidade.
