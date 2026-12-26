@@ -49,6 +49,29 @@ test("legacy rows missing sourceId infer one unique installed variant by languag
  assert.equal(result[0].language, "pt-br");
 });
 
+test("inferring a missing PT-BR variant forces one exact-variant inventory refresh", () => {
+ const legacy = source({ extensionId: "42", sourceId: null, externalId: "naruto", extensionLang: "pt-br" });
+ const installed = [
+  { id: "42", lang: "en", pkgName: "org.example.reader" },
+  { id: "42@10", lang: "pt-br", pkgName: "org.example.reader" },
+ ];
+ const result = buildChapterSourceRequests([legacy], "42", "naruto", "pt-br", enabled, order, installed);
+ assert.equal(result[0].extensionId, "42@10");
+ assert.equal(result[0].chaptersSyncedAt, null);
+});
+
+test("ALL refreshes a legacy row when its missing language variant is inferred", () => {
+ const legacy = source({ extensionId: "42", sourceId: null, externalId: "naruto", extensionLang: "pt-br" });
+ const installed = [
+  { id: "42", lang: "en", pkgName: "org.example.reader" },
+  { id: "42@10", lang: "pt-br", pkgName: "org.example.reader" },
+ ];
+ const result = buildChapterSourceRequests([legacy], "42", "naruto", "all", enabled, order, installed);
+ const portuguese = result.find((request) => request.language === "pt-br");
+ assert.ok(portuguese);
+ assert.equal(portuguese.extensionId, "42@10");
+ assert.equal(portuguese.chaptersSyncedAt, null);
+});
 test("ambiguous legacy language variants are not guessed", () => {
  const legacy = source({ extensionId: "42", sourceId: null, externalId: "naruto", extensionLang: "pt-br" });
  const installed = [
