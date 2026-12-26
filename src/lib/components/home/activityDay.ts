@@ -32,6 +32,46 @@ export function localDayRange(date: string): { after: string; before: string } {
   return { after: start.toISOString(), before: end.toISOString() }
 }
 
+export function localMonthRange(month: string): { after: string; before: string } {
+  if (!/^\\d{4}-\\d{2}$/.test(month)) throw new Error('Expected a YYYY-MM month')
+  const [year, monthNumber] = month.split('-').map(Number)
+  if (monthNumber < 1 || monthNumber > 12) throw new Error('Invalid local calendar month')
+  const start = new Date(year, monthNumber - 1, 1)
+  if (start.getFullYear() !== year || start.getMonth() !== monthNumber - 1) throw new Error('Invalid local calendar month')
+  const end = new Date(year, monthNumber, 1)
+  return { after: start.toISOString(), before: end.toISOString() }
+}
+
+export interface ActivityMonthDay {
+  date: string
+  chapterCount: number
+  durationMs: number
+  works: ActivityDayWork[]
+}
+
+export function groupActivityMonthSessions(sessions: ReadSession[]): ActivityMonthDay[] {
+  const days = new Map<string, ReadSession[]>()
+  for (const session of sessions) {
+    if (!Number.isFinite(session.endedAt)) continue
+    const date = new Date(session.endedAt)
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+    const list = days.get(key) ?? []
+    list.push(session)
+    days.set(key, list)
+  }
+  return [...days.entries()]
+    .map(([date, rows]) => {
+      const works = groupActivityDaySessions(rows)
+      return {
+        date,
+        chapterCount: works.reduce((sum, work) => sum + work.chaptersRead, 0),
+        durationMs: rows.reduce((sum, session) => sum + Math.max(0, session.durationMs), 0),
+        works,
+      }
+    })
+    .sort((a, b) => b.date.localeCompare(a.date))
+}
+
 export function groupActivityDaySessions(sessions: ReadSession[]): ActivityDayWork[] {
   const works = new Map<string, ActivityDayWork>()
   const chapterMaps = new Map<string, Map<string, ActivityDayChapter>>()
