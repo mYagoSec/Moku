@@ -1,6 +1,7 @@
 import { DEFAULT_KEYBINDS, type Keybinds } from '#lib/core/keybinds/defaultBinds.ts'
 import type { LibrarySortOption, LibraryStatusFilter, LibraryTrackerStatusFilter, LibraryContentFilter } from '#lib/state/library.svelte.ts'
 import type { FilterNode } from '#lib/server-adapters/types.ts'
+import { DEFAULT_HOME_HIGHLIGHTS_SETTINGS, type HomeHighlightsSettings } from '#lib/core/homeHighlights.ts'
 
 export type PageStyle = 'auto' | 'paged' | 'strip'
 
@@ -261,6 +262,7 @@ export interface Settings {
 	closeAction?: 'ask' | 'tray' | 'quit'
 	defaultView?: 'home' | 'library' | 'browse' | 'downloads' | 'recent' | 'extensions'
 	homeRecentActivityCompact?: boolean
+	homeHighlights: HomeHighlightsSettings
 	windowControls: boolean
 	overlayBars?: boolean
 	tapToToggleBar?: boolean
@@ -374,5 +376,6 @@ export const DEFAULT_SETTINGS: Settings = {
 	libraryViewMode: 'grid',
 	defaultView: 'home',
 	homeRecentActivityCompact: false,
+	homeHighlights: DEFAULT_HOME_HIGHLIGHTS_SETTINGS,
 	contentTypeFilter: 'all',
 }
