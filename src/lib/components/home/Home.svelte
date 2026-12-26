@@ -10,7 +10,7 @@
   import { filterSourcesByGlobalLanguages, normalizeGlobalSourceLanguageSettings, orderSourcesByGlobalLanguage } from '#lib/components/browse/lib/sourceParticipation.ts'
   import { buildHomeHighlightItems, dedupeHomePopularItems } from '#lib/core/homeHighlights.ts'
   import { readHomePopularSnapshot, writeHomePopularSnapshot } from '#lib/core/homePopularCache.ts'
-  import { seriesState, seriesHref, scanlatorPrefs } from '#lib/state/series.svelte.ts'
+  import { seriesState, seriesHref, scanlatorPrefs, loadSeriesMetadata } from '#lib/state/series.svelte.ts'
   import { buildChapterList, pickResume, type ResumeTarget } from '#lib/core/chapterList.ts'
   import { historyState } from '#lib/state/history.svelte.ts'
   import { resolveActivityFeedCover } from '#lib/components/home/activityFeedCover.ts'
@@ -146,6 +146,36 @@
   const heroEntry = $derived(activeSlot?.entry ?? null)
   const heroMangaId = $derived(heroManga?.id ?? null)
   const heroTitle = $derived(heroManga?.title ?? '')
+  const heroIdentity = $derived(heroManga
+    ? `${heroManga.id}:${heroManga.extensionId ?? ''}:${heroManga.sourceEntryId ?? ''}`
+    : '')
+  let heroDescriptionCache = $state<Record<string, string>>({})
+  let heroDescriptionRequest = $state<string | null>(null)
+  const heroDescription = $derived(
+    heroManga?.description?.trim() || heroDescriptionCache[heroIdentity] || null
+  )
+
+  // Fetch missing synopsis metadata for the active highlight only. This is
+  // asynchronous and serial: rotation never fans out metadata requests.
+  $effect(() => {
+    const activeManga = heroManga
+    const identity = heroIdentity
+    const cachedDescription = heroDescriptionCache[identity]
+    const inFlight = heroDescriptionRequest
+    if (!activeManga || activeManga.description?.trim() || cachedDescription || inFlight) return
+
+    heroDescriptionRequest = identity
+    void loadSeriesMetadata(activeManga)
+      .then((metadata) => {
+        if (metadata.description?.trim()) heroDescriptionCache[identity] = metadata.description
+      })
+      .catch(() => {
+        // Description is optional metadata; never block or fail the Home hero.
+      })
+      .finally(() => {
+        if (heroDescriptionRequest === identity) heroDescriptionRequest = null
+      })
+  })
   const heroThumbSrc = $derived(
     resolveActivityFeedCover(
       heroEntry?.thumbnailUrl,
@@ -262,6 +292,8 @@
       {heroThumb}
       {heroTitle}
       {heroManga}
+      heroDescription={heroDescription}
+      ambienceEnabled={homeConfig.ambienceMode !== 'off'}
       {heroEntry}
       {heroResume}
       {heroMangaId}
