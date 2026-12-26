@@ -15,6 +15,18 @@ test('prefers a public HTTPS metadata cover and falls back to the active source 
   } as never), 'https://source.example.test/cover.jpg')
 })
 
+test('prefers the user's selected public cover over metadata and source artwork', () => {
+  assert.equal(resolveDiscordCover({
+    metadata: { coverUrl: 'https://cdn.example.test/metadata.jpg' },
+    sources: [{ active: true, coverUrl: 'https://source.example.test/source.jpg' }],
+  } as never, 'https://cdn.example.test/custom.jpg'), 'https://cdn.example.test/custom.jpg')
+
+  assert.equal(resolveDiscordCover({
+    metadata: { coverUrl: 'https://cdn.example.test/metadata.jpg' },
+    sources: [{ active: true, coverUrl: 'https://source.example.test/source.jpg' }],
+  } as never, 'http://127.0.0.1/custom.jpg'), 'https://cdn.example.test/metadata.jpg')
+})
+
 test('rejects local and non-HTTPS image URLs before sending them to Discord', () => {
   assert.equal(resolveDiscordCover({
     metadata: { coverUrl: 'http://cdn.example.test/title.jpg' },
