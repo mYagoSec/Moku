@@ -183,13 +183,16 @@ export function buildHomeHighlightItems(input: {
     });
   };
 
-  for (const id of settings.pinnedMediaIds) add(libraryById.get(id), "pinned");
+  for (const id of settings.pinnedMediaIds) {
+    const pinned = libraryById.get(id)
+    if (pinned?.inLibrary) add(pinned, "pinned")
+  }
 
   for (const source of settings.enabledSources) {
     if (result.length >= limit) break;
     switch (source) {
       case "lastRead": {
-        for (const session of input.sessions) {
+        for (const session of sessionsNewestFirst) {
           add(libraryById.get(session.mangaId) ?? sessionToManga(session), "continue");
           if (result.length >= limit) break;
         }
@@ -222,10 +225,10 @@ export function buildHomeHighlightItems(input: {
         const ordered = [...readCounts.entries()]
           .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
         for (const [id] of ordered) {
-          const manga = libraryById.get(id) ?? input.sessions.find((session) => session.mangaId === id)
-            ? (libraryById.get(id) ?? sessionToManga(input.sessions.find((session) => session.mangaId === id)!))
-            : undefined;
-          add(manga, "featured");
+          const libraryManga = libraryById.get(id)
+          const matchingSession = sessionsNewestFirst.find((session) => session.mangaId === id)
+          const candidate = libraryManga ?? (matchingSession ? sessionToManga(matchingSession) : undefined)
+          add(candidate, "featured");
           if (result.length >= limit) break;
         }
         break;

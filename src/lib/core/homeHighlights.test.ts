@@ -143,3 +143,22 @@ test("deduplicates Popular results by media ID and normalized title", () => {
   ]);
   assert.deepEqual(result.map((entry) => entry.id), ["a", "c"]);
 });
+
+test("sorts recent reading sessions by their actual end time", () => {
+  const result = buildHomeHighlightItems({
+    settings: normalizeHomeHighlightsSettings({ enabledSources: ["lastRead"] }),
+    libraryItems: [manga("older"), manga("newer")],
+    sessions: [session("older", 100), session("newer", 900)],
+  });
+  assert.deepEqual(result.map((entry) => entry.manga.id), ["newer", "older"]);
+});
+
+test("does not display a pinned title after it leaves the library", () => {
+  const removed = { ...manga("removed"), inLibrary: false };
+  const result = buildHomeHighlightItems({
+    settings: normalizeHomeHighlightsSettings({ pinnedMediaIds: ["removed"], enabledSources: [] }),
+    libraryItems: [removed],
+    sessions: [],
+  });
+  assert.deepEqual(result, []);
+});
