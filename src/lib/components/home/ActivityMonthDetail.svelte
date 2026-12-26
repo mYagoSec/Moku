@@ -86,7 +86,7 @@
               <header class="day-heading">
                 <h3>{dateLabel(day.date)}</h3>
                 <span>{t('recent.history.chaptersRead', { count: day.chapterCount })}</span>
-                {#if day.durationMs > 0}<small>{formatReadTime(Math.round(day.durationMs / 60_000))}</small>{/if}
+                {#if day.durationMs > 0}<small>{t('recent.history.statReadTime')}: {formatReadTime(Math.round(day.durationMs / 60_000))}</small>{/if}
               </header>
               <div class="work-list">
                 {#each day.works as work (work.mangaId)}
