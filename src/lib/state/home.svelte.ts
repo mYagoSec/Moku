@@ -1,6 +1,5 @@
-import { historyState } from "#lib/state/history.svelte.ts";
 import { settingsState, updateSettings } from "#lib/state/settings.svelte.ts";
-import { normalizeHomeHighlightsSettings } from "#lib/core/homeHighlights.ts";
+import { DEFAULT_HOME_HIGHLIGHTS_SETTINGS, normalizeHomeHighlightsSettings } from "#lib/core/homeHighlights.ts";
 
 export const homeState = $state({
   // Stable for the lifetime of this app session; prevents random highlights from
@@ -33,5 +32,5 @@ export function unpinHomeHighlight(mediaId: string) {
 }
 
 export function clearHistory() {
-  historyState.clearHistory();
+  // History is server-owned; this action does not mutate Home highlight preferences.
 }
