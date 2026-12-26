@@ -43,5 +43,5 @@ test('empty and invalid weeks do not produce month labels', () => {
 
 test('can restrict labels to the selected calendar year', () => {
   const labels = buildHeatmapMonthLabels([week('2026-12-27'), week('2027-01-03')], 'en-US', 2027)
-  assert.deepEqual(labels, [{ label: 'Jan', colIndex: 0, colSpan: 1, monthKey: '2027-01' }])
+  assert.deepEqual(labels, [{ label: 'Jan', colIndex: 0, colSpan: 2, monthKey: '2027-01' }])
 })
