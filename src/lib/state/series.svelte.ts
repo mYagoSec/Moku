@@ -21,6 +21,7 @@ import { sameChapterLoadRequest, type ChapterLoadRequest } from '#lib/core/chapt
 import { readingProgressFromChapters } from '#lib/core/chapterProgress.ts'
 import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourceChapterStats.ts'
 import { selectSeriesCacheEvictions } from '#lib/core/seriesCache.ts'
+import type { ChapterSourceRequest } from '#lib/core/chapterSourceSelection.ts'
 
 const MAX_CACHED_SERIES_CHAPTERS = 24
 const CHAPTER_TTL_MS = 2 * 60 * 1000
@@ -98,13 +99,15 @@ function mapChapter(
 	c: TsunaguChapter,
 	mangaId: string,
 	fallbackOrder: number,
+	sourceLanguage?: string | null,
+	sourceOrderOverride?: number,
 ): Chapter {
 	return {
 		id: c.id,
 		name: c.title ?? '',
 		chapterNumber: deriveChapterNumber(c.number, c.title ?? ''),
 		sourceChapterNumber: c.number,
-		sourceOrder: c.sourceOrder ?? fallbackOrder,
+		sourceOrder: sourceOrderOverride ?? c.sourceOrder ?? fallbackOrder,
 		read: c.completed ?? false,
 		downloaded: c.downloaded ?? (c.download?.status === 'DONE'),
 		bookmarked: false,
@@ -114,6 +117,7 @@ function mapChapter(
 		mangaId,
 		uploadDate: c.uploadedAt,
 		scanlator: c.scanlator ?? null,
+		sourceLanguage: sourceLanguage ?? null,
 	}
 }
 
@@ -145,6 +149,8 @@ class SeriesStore {
   #cacheClock  = 0
   #abortCtrls  = new Map<string, AbortController>()
   #chapterLoads = new Map<string, { request: ChapterLoadRequest; promise: Promise<boolean> }>()
+  #sourceRequests = new Map<string, readonly ChapterSourceRequest[]>()
+  #sourceSignatures = new Map<string, string>()
   #loading     = $state<Set<string>>(new Set())
   #errors      = $state<Map<string, string>>(new Map())
 
@@ -184,20 +190,24 @@ class SeriesStore {
     force = false,
     syncMode: ChapterSyncMode = 'never',
     chaptersSyncedAt?: string | null,
+    sourceRequests?: readonly ChapterSourceRequest[],
   ): Promise<boolean> {
-    const request: ChapterLoadRequest = { force, syncMode, chaptersSyncedAt }
+    if (sourceRequests) this.#sourceRequests.set(mediaId, [...sourceRequests])
+    const effectiveSources = sourceRequests ?? this.#sourceRequests.get(mediaId)
+    const sourceSignature = effectiveSources?.length
+      ? JSON.stringify(effectiveSources.map(({ extensionId, externalId, language }) => [extensionId, externalId, language]))
+      : ''
+    const request: ChapterLoadRequest = { force, syncMode, chaptersSyncedAt, sourceSignature }
     const pending = this.#chapterLoads.get(mediaId)
-    if (pending && sameChapterLoadRequest(pending.request, request)) {
-      return pending.promise
-    }
+    if (pending && sameChapterLoadRequest(pending.request, request)) return pending.promise
 
-    if (!force && this.#isFresh(mediaId)
-      && !shouldSyncRemoteChapterInventory(syncMode, this.chaptersFor(mediaId).length, chaptersSyncedAt)) {
+    if (!force && this.#isFresh(mediaId, sourceSignature)
+      && (!effectiveSources?.length || !shouldSyncRemoteChapterInventory(syncMode, this.chaptersFor(mediaId).length, chaptersSyncedAt))) {
       recordPerformanceSample('series.chapter_inventory', 0, 'cache_hit')
       return false
     }
 
-    const promise = this.#loadChaptersNow(mediaId, syncMode, chaptersSyncedAt)
+    const promise = this.#loadChaptersNow(mediaId, syncMode, chaptersSyncedAt, effectiveSources, sourceSignature)
     const current = { request, promise }
     this.#chapterLoads.set(mediaId, current)
     try {
@@ -211,6 +221,8 @@ class SeriesStore {
     mediaId: string,
     syncMode: ChapterSyncMode,
     chaptersSyncedAt?: string | null,
+    sourceRequests?: readonly ChapterSourceRequest[],
+    sourceSignature = '',
   ): Promise<boolean> {
     let loadedFromBackend = false
     const finishMeasurement = startPerformanceSpan('series.chapter_inventory')
@@ -229,6 +241,69 @@ class SeriesStore {
       // Chapter.readingProgress DataLoader. If source metadata explicitly says its
       // inventory is unsynced, call SyncChapters directly instead of first asking
       // SQLite for a list we already know is missing.
+      if (sourceRequests?.length) {
+        const sourceResults = await Promise.all(sourceRequests.map(async (source, sourceIndex) => {
+          let syncError: unknown = null
+          if (source.available && syncMode === 'if-empty' && source.chaptersSyncedAt === null) {
+            try {
+              const resolved = await tsunagu.resolveMediaEntry(source.extensionId, source.externalId, true)
+              if (resolved && resolved.id !== mediaId) {
+                throw new Error(`Source ${source.extensionId} resolved to a different title`)
+              }
+            } catch (error) {
+              if (ctrl.signal.aborted) throw error
+              syncError = error
+            }
+          }
+          try {
+            const rows = await tsunagu.chapters(mediaId, { extensionId: source.extensionId, externalId: source.externalId })
+            return { source, sourceIndex, rows, syncError, fetchError: null as unknown }
+          } catch (fetchError) {
+            return { source, sourceIndex, rows: [] as TsunaguChapter[], syncError, fetchError }
+          }
+        }))
+        if (ctrl.signal.aborted) { measurementStatus = 'cancelled'; return false }
+        const loaded = sourceResults.filter((result) => result.fetchError === null)
+        if (loaded.length === 0) {
+          throw sourceResults.find((result) => result.fetchError)?.fetchError ?? new Error('No source chapters could be loaded')
+        }
+        const combined = loaded.flatMap(({ source, sourceIndex, rows }) => rows.map((chapter, index) => ({
+          chapter,
+          language: source.language,
+          order: sourceIndex * 1_000_000 + (chapter.sourceOrder ?? index),
+        })))
+        const seenChapterIds = new Set<string>()
+        const unique = combined.filter((item) => {
+          if (seenChapterIds.has(item.chapter.id)) return false
+          seenChapterIds.add(item.chapter.id)
+          return true
+        })
+        const rawChapters = unique.map((item) => item.chapter)
+        const readingProgress = readingProgressFromChapters(rawChapters)
+        this.#setChapters(
+          mediaId,
+          applyProgress(unique.map((item, index) => mapChapter(item.chapter, mediaId, index, item.language, item.order)), readingProgress),
+          sourceSignature,
+        )
+        loadedFromBackend = true
+        void this.#loadResumePoint(mediaId)
+
+        const sourceErrors = sourceResults.flatMap((result) => [
+          ...(result.syncError ? [result.syncError] : []),
+          ...(result.fetchError ? [result.fetchError] : []),
+        ])
+        if (sourceErrors.length) {
+          measurementStatus = 'partial'
+          const firstError = sourceErrors[0]
+          const info = sourceErrorInfo(firstError)
+          const message = info
+            ? (info.cloudflare ? t('series.errors.cloudflare') : `${info.label} — ${info.message}`)
+            : (firstError instanceof Error ? firstError.message : String(firstError))
+          this.#errors = new Map(this.#errors).set(mediaId, message)
+        }
+        return true
+      }
+
       let storedChapters: TsunaguChapter[] = []
       let chapters: TsunaguChapter[] = []
       let syncError: unknown = null
@@ -326,6 +401,8 @@ class SeriesStore {
       for (const chapter of nextChapters.get(mediaId) ?? []) clearPageCache(chapter.id)
       nextChapters.delete(mediaId)
       this.#fetchedAt.delete(mediaId)
+      this.#sourceSignatures.delete(mediaId)
+      this.#sourceRequests.delete(mediaId)
       this.#lastUsed.delete(mediaId)
 
       if (nextResume.has(mediaId)) {
@@ -342,15 +419,18 @@ class SeriesStore {
     this.#errors = nextErrors
   }
 
-  #setChapters(mediaId: string, chapters: Chapter[]) {
+  #setChapters(mediaId: string, chapters: Chapter[], sourceSignature = '') {
     this.#rawChapters = new Map(this.#rawChapters).set(mediaId, chapters)
+    this.#sourceSignatures.set(mediaId, sourceSignature)
     this.#fetchedAt.set(mediaId, Date.now())
     this.#touchChapterCache(mediaId)
     this.#pruneChapterCache()
   }
 
-  #isFresh(mediaId: string): boolean {
-    return this.#rawChapters.has(mediaId) && Date.now() - (this.#fetchedAt.get(mediaId) ?? 0) < CHAPTER_TTL_MS
+  #isFresh(mediaId: string, sourceSignature = ''): boolean {
+    return this.#rawChapters.has(mediaId)
+      && (this.#sourceSignatures.get(mediaId) ?? '') === sourceSignature
+      && Date.now() - (this.#fetchedAt.get(mediaId) ?? 0) < CHAPTER_TTL_MS
   }
 
   // The server's resume point holds the exact page, which progress alone can't give.
@@ -390,6 +470,8 @@ class SeriesStore {
     for (const c of this.#abortCtrls.values()) c.abort()
     this.#abortCtrls.clear()
     this.#chapterLoads.clear()
+    this.#sourceRequests.clear()
+    this.#sourceSignatures.clear()
     this.#rawChapters = new Map()
     this.#fetchedAt.clear()
     this.#lastUsed.clear()
@@ -511,22 +593,26 @@ type SeriesRef = Pick<Manga, 'id' | 'extensionId' | 'sourceEntryId' | 'extension
 // Load fast title metadata independently from the remote chapter inventory.
 // Previews can render the title before a slow or protected source finishes syncing chapters.
 export async function loadSeriesMetadata(m: SeriesRef, force = false): Promise<Manga> {
-  const key = CACHE_KEYS.MANGA(m.id)
+  const hasSelectedSource = !!(m.extensionId && m.sourceEntryId)
+  const cacheIdentity = hasSelectedSource ? `${m.id}:source:${m.extensionId}:${m.sourceEntryId}` : m.id
+  const key = CACHE_KEYS.MANGA(cacheIdentity)
   if (force) cache.clear(key)
   const cacheHit = !force && cache.ageOf(key) !== undefined
   const finishMeasurement = startPerformanceSpan("series.metadata")
   try {
     const manga = await cache.get(key, async () => {
-      // Search and Popular results already carry the canonical Tsunagu media ID.
-      // Read the persisted title row first; resolving the source again can take
-      // seconds (or tens of seconds) and repeats data already stored by ForSources.
-      let entry: LibraryEntry | null = await tsunagu.libraryEntry(m.id)
-      // Keep a compatibility fallback for a legacy/remote reference that does
-      // not yet have a stored media row in this Tsunagu database.
-      if (!entry && m.inLibrary !== true && m.extensionId && m.sourceEntryId) {
-        entry = await tsunagu.resolveMediaEntry(m.extensionId, m.sourceEntryId)
+      // Resolve the exact source variant first. A library row may point to another
+      // language variant and must not override the source the user actually opened.
+      let entry: LibraryEntry | null = hasSelectedSource
+        ? await tsunagu.resolveMediaEntry(m.extensionId!, m.sourceEntryId!)
+        : await tsunagu.libraryEntry(m.id)
+      if ((!entry || entry.id !== m.id) && hasSelectedSource) {
+        entry = await tsunagu.libraryEntry(m.id)
       }
-      if (!entry) throw new Error(`Media ${m.id} not found`)
+      if (!entry && hasSelectedSource && m.inLibrary !== true) {
+        entry = await tsunagu.resolveMediaEntry(m.extensionId!, m.sourceEntryId!)
+      }
+      if (!entry || entry.id !== m.id) throw new Error(`Media ${m.id} not found`)
       if (entry.extensionId) adoptLegacyKeys([[ `${entry.extensionId}:${entry.externalId}`, entry.id ]])
       if (force) seriesState.invalidateChapters(m.id)
       seriesState.ingestEntry(entry)
