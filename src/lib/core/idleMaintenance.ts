@@ -1,3 +1,5 @@
+let maintenanceInProgress = false
+
 export interface IdleTaskOptions {
   idleMs?: number
   maxWaitMs?: number
@@ -30,10 +32,13 @@ export function scheduleIdleTask(task: () => void | Promise<void>, options: Idle
 
   async function run() {
     cleanup()
+    maintenanceInProgress = true
     try {
       await task()
     } catch (error) {
       console.warn("[moku] deferred maintenance failed:", error)
+    } finally {
+      maintenanceInProgress = false
     }
   }
 
@@ -47,7 +52,7 @@ export function scheduleIdleTask(task: () => void | Promise<void>, options: Idle
     timer = setTimeout(() => {
       timer = null
       if (cancelled) return
-      if (document.visibilityState === "hidden" || options.shouldDefer?.()) {
+      if (maintenanceInProgress || document.visibilityState === "hidden" || options.shouldDefer?.()) {
         timer = setTimeout(() => { timer = null; schedule() }, 5_000)
         return
       }
