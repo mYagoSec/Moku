@@ -4136,3 +4136,30 @@ Head funcional: f73f4cc10c21861b73e01326cc4ba5b68245b81e, branch work/windows-de
 ### Limites de integridade
 - Nenhuma migração destrutiva foi solicitada ou executada. Não alterar, limpar, sobrescrever ou reimportar dados originais do Suwayomi.
 - Não desinstalar nem modificar o Moku principal/perfil principal. Builds futuras continuam isoladas como Moku Test.
+
+
+## 25. Integridade do instalador — gate de CI do Tsunagu — 26/12/2026
+
+### Alteração no workflow do Moku
+- Commit final do workflow: `70c9cd62e607236a01718a2e8f338167d9c593ed`, branch `work/windows-desktop`.
+- `.github/workflows/windows-test-build.yml` foi reconstruído a partir da última versão íntegra e contém agora uma única etapa `tsunagu_ci`, depois de resolver o SHA remoto do branch e antes do checkout/compilação do Tsunagu.
+- A etapa consulta Actions do fork `mYagoSec/Tsunagu` e só permite continuar quando encontra CI `push` ou `pull_request` concluída com `success` para o SHA exato fixado. Uma falha para esse SHA interrompe o instalador; espera por até 45 minutos antes de falhar por timeout.
+- O manifesto agora registra o SHA fixado do Tsunagu, o run ID/evento de CI que o validou e o SHA efetivamente testado. Isso impede que um instalador verde apenas por compilar embale um backend que não passou pelos testes.
+- O arquivo foi conferido no branch: 18 etapas, uma única ocorrência de checkout do Tsunagu e IDs únicos. Commits intermediários do workflow que foram rejeitados pelo GitHub foram substituídos pela versão limpa; nenhum código de aplicação foi revertido.
+
+### CI verificada nesta atualização
+- Moku Desktop Validation run `51907059118`, commit `70c9cd6`: **success** — Svelte/TypeScript, traduções, testes unitários e build de produção.
+- Moku Windows Test Installer run `51907059112`, commit `70c9cd6`: **in_progress**, bloqueado na etapa `Wait for successful CI on the pinned Tsunagu revision`. Nenhum artefato foi entregue ou considerado válido.
+- Tsunagu CI de PR run `51906556967`, head `96680eea8d94426f49a211d4f31e83cbbbf402c2`: no último polling, job sandbox **success**, `build / vet / test` do backend **success** e somente `cross-compile` ainda `in_progress`.
+- Tsunagu push CI run `51905760001`, commit funcional `bce21f7`: **success**. O head atual `96680ee` contém dois commits posteriores exclusivamente documentais; mesmo assim o novo gate exige CI para o SHA exato atual, que está sendo avaliado pelo run de PR acima.
+- A etapa do gate já iniciou normalmente no job do instalador; isso confirma que o YAML está válido e que a execução deixou de falhar antes da criação de jobs.
+
+### Estado de branch e proteção
+- Moku HEAD `70c9cd62e607236a01718a2e8f338167d9c593ed`; Tsunagu HEAD `96680eea8d94426f49a211d4f31e83cbbbf402c2`.
+- Não foi alterado `main`, nenhum repositório original, PR não foi mesclado e nenhum dado original do Suwayomi foi tocado.
+- O último instalador verde anterior (`51904469491`) continua não sendo candidato para validação manual, porque pinou Tsunagu `624b726`, cujo CI falhou no fixture de migração e cuja suíte Go não foi executada pelo workflow de instalador.
+
+### Próximo passo
+- Aguardar a conclusão do cross-compile no run `51906556967` e confirmar que o gate no run `51907059112` registra esse CI com sucesso e prossegue para compilar/validar o pacote.
+- Só depois de o instalador terminar, conferir artefato, conteúdo, manifesto e hashes; ainda não solicitar teste manual ao usuário.
+- A aceitação manual dos fluxos de variantes PT-BR/EN/ALL, Saúde, Popular/Shuffle, Biblioteca de Extensões/migração, Heatmap, scroll, manutenção ociosa e Discord continua pendente conforme as seções anteriores.
