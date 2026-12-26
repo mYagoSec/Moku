@@ -4478,3 +4478,12 @@ Head funcional: f73f4cc10c21861b73e01326cc4ba5b68245b81e, branch work/windows-de
 No perfil isolado Moku Test, sem reset/import/export e sem tocar no perfil principal: testar 1/10 itens, cinco pins e persistência após reinício; ativar feeds isoladamente e em combinação; Popular Now com uma fonte, várias, Select all/none e fonte indisponível; prioridade estável/dedupe; item aleatório e pasta selecionada; rotação/pause por hover/teclado/modal; sinopse presente/ausente; os quatro modos de ambiência em Home/Preview/ficha; zoom 125%/150%, contraste, scroll, CPU/RAM e comportamento ao voltar de ficha. Confirmar que rotação automática não aciona carga de capítulos de todos os títulos.
 
 **Não iniciar separação independente de repositórios nem Chapters antes de esta rodada ser aceita manualmente.**
+
+
+### 32.1. Correção final do cache Popular (26/12/2026)
+
+- A revisão identificou que, se **todas** as fontes selecionadas falhassem numa atualização, a implementação anterior poderia publicar lista vazia e substituir um snapshot stale válido. Foi corrigido: agora a Home só publica/substitui o snapshot quando ao menos uma fonte retorna uma resposta válida. Uma resposta válida com zero resultados continua podendo limpar o snapshot; falha total preserva o último conteúdo.
+- A regra está isolada em shouldReplaceHomePopularSnapshot e coberta por teste de contagens 0, negativa e positiva.
+- Moku final de código: 26a6740f9fe0a7831e1b4dcb6989f0053ecd63ec. Desktop Validation run 51932415694: completed/success, incluindo Svelte/TypeScript, i18n, testes unitários e build de produção.
+- Installer run 51932415662 está em execução, aguardando o CI da revisão documental Tsunagu fe2064673d318224e384143169a84d476c7846b0. Tsunagu sandbox/Gradle já concluiu success; backend build/vet/test/cross-compile ainda está em progresso no último checkpoint.
+- A Home permanece sem aceite manual. Não entregar Setup até a execução fechar, conferir manifesto/SHAs e validar a integridade do artefato; não considerar CI como aceite visual.

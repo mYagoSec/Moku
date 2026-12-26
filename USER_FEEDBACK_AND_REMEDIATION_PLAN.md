@@ -2581,3 +2581,11 @@ Nenhuma alteração de dados do usuário/Suwayomi foi realizada nesta etapa.
 Testar persistência, 1/10 itens, cinco pins, feeds individuais/combinados, Popular source selection/Select all/none, fonte indisponível, dedupe/ordem, pasta, random, rotação e pause, sinopse cacheada/ausente, quatro modos de ambiência, zoom 125/150, contraste, scroll, CPU/RAM e ausência de chapter fetch durante auto-rotação. Não resetar/importar/exportar o perfil principal ou tocar nos dados do Suwayomi.
 
 **Próxima etapa bloqueada pelo aceite manual:** somente depois de Home aprovada iniciar separação de extensões por repositório. Chapters continua posterior a repository isolation.
+
+
+### 44.1. Retenção do snapshot stale em falha total de Popular Now
+
+- Correção final no Moku 26a6740f9fe0a7831e1b4dcb6989f0053ecd63ec: uma falha de todas as fontes selecionadas não substitui snapshot stale válido por array vazio. O cache só é renovado quando pelo menos uma fonte retorna uma resposta válida; resposta vazia de fonte que respondeu com sucesso continua sendo um resultado válido.
+- Helper shouldReplaceHomePopularSnapshot e teste unitário cobrem nenhuma fonte bem-sucedida versus ao menos uma.
+- CI Moku run 51932415694: **success integral** incluindo diagnósticos, i18n, unit tests e produção frontend.
+- Installer Moku run 51932415662 permanece **in_progress**, aguardando o CI Tsunagu no HEAD documental fe2064673d318224e384143169a84d476c7846b0. Não compartilhar Setup até terminar e validar artefato.

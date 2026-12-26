@@ -873,3 +873,12 @@ Tsunagu:
 2. Instalar apenas no Moku Test isolado e executar a rodada manual descrita no fim da seção 32 de PROJECT_CONTEXT.md.
 3. Corrigir regressões que surgirem e manter CI verde.
 4. Somente após aceite manual da Home, iniciar migração de identidade composta e UI de extensões/repositórios. Chapters (tradução/upscale/Prepare Chapters) permanece depois desse marco.
+
+
+## Atualização final do bloco — cache stale e SHAs definitivos (26/12/2026)
+
+- Moku código: 26a6740f9fe0a7831e1b4dcb6989f0053ecd63ec. CI run 51932415694: **completed/success integral**, com Svelte/TypeScript, traduções, unit tests e production frontend build.
+- Correção incluída: falha de todas as fontes selecionadas em Popular Now não apaga snapshot stale válido. Só uma resposta bem-sucedida (inclusive resposta vazia legítima) substitui o cache. Teste próprio passou.
+- Tsunagu branch HEAD: fe2064673d318224e384143169a84d476c7846b0, documentação sincronizada, sem código funcional novo. A CI desse SHA está no run 51932269953: sandbox success; backend build/vet/test e cross-compile ainda em andamento no último checkpoint.
+- Windows Test Installer run 51932415662, exato Moku SHA 26a6740: **in_progress**, aguardando o gate de CI do Tsunagu. Nenhum artefato foi inspecionado ou liberado.
+- Moku/Tsunagu PROJECT_CONTEXT.md e CURRENT_HANDOFF.md permanecem byte a byte idênticos pelos mesmos Git blob SHAs nos dois forks. O próximo trabalho imediato é acompanhar o gate do Tsunagu e o Setup; depois, validação manual no Moku Test isolado.
