@@ -20,7 +20,8 @@
     type KeywordSearchRow,
   } from "#lib/components/browse/lib/keywordSearchSession.ts";
   import { langBadge } from "#lib/core/lang.ts";
-  import { shuffleItems, reconcileShuffledOrder } from "#lib/components/browse/lib/shuffle.ts";
+  import { reconcileShuffledOrder } from "#lib/components/browse/lib/shuffle.ts";
+  import { shufflePopularResultsBySource } from "#lib/components/browse/lib/popularPagination.ts";
   import { filterEnabledSources, setSourceEnabled } from "#lib/components/browse/lib/sourceParticipation.ts";
   import { t, tSplit } from "#lib/i18n/index.svelte.ts";
   import { startPerformanceSpan, type PerformanceSampleStatus } from "#lib/core/performance/performanceMetrics.ts";
@@ -588,7 +589,10 @@
 
   function popShuffle() {
     pop_shuffled = true;
-    pop_shuffledIds = shuffleItems(popularResults).map((manga) => manga.id);
+    pop_shuffledIds = shufflePopularResultsBySource(
+      popularResults,
+      (manga) => manga.extensionId ?? manga.sourceId ?? manga.source?.id ?? "__unknown__",
+    ).map((manga) => manga.id);
     pop_renderCount = Math.max(POPULAR_INITIAL_RENDER_COUNT, Math.min(pop_renderCount, popularResults.length));
     pop_restoreScrollTop = null;
     if (pop_resultsEl) pop_resultsEl.scrollTop = 0;

@@ -1,5 +1,7 @@
 export type PopularPageMap = Map<string, number>;
 
+import { shuffleItems } from "./shuffle.ts";
+
 /** Keep Popular's page-round barriers small so slow sources cannot hold back a large pool. */
 export const POPULAR_SOURCE_BATCH_SIZE = 8;
 
@@ -56,6 +58,28 @@ export function interleavePopularPreviewResults<T>(
 }
 
 /** Interleave source results round-robin while preserving each source's order. */
+
+/** Randomize source order and each source's rows, then interleave to avoid long source streaks. */
+export function shufflePopularResultsBySource<T>(
+  items: readonly T[],
+  sourceIdOf: (item: T) => string | null | undefined,
+  random: () => number = Math.random,
+): T[] {
+  const grouped = new Map<string, T[]>();
+  for (const item of items) {
+    const sourceId = sourceIdOf(item)?.trim() || "__unknown__";
+    const queue = grouped.get(sourceId) ?? [];
+    queue.push(item);
+    grouped.set(sourceId, queue);
+  }
+
+  const queues = shuffleItems([...grouped.entries()], random).map(([sourceId, sourceItems]) => ({
+    sourceId,
+    items: shuffleItems(sourceItems, random),
+  }));
+  return interleavePopularResults(queues);
+}
+
 export function interleavePopularResults<T>(queues: readonly PopularResultQueue<T>[]): T[] {
   const merged: T[] = [];
   const maxLength = queues.reduce((max, queue) => Math.max(max, queue.items.length), 0);
