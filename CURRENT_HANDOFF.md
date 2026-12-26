@@ -530,3 +530,36 @@ Instalar somente no Moku Test isolado. Testar PT-BR exato, EN exato, ALL com var
 - Setup `Moku-Test_0.16.0_x64-setup.exe`, 125.016.548 bytes, SHA-256 `259014907933c4e83c09c9708b8a4a0a8db39d0aa7f313668f85b242b3686e95`; sidecar e manifesto conferem; log confirma Windows x64 e NSIS Target x64.
 - Manifesto aponta Moku `d2e846bd42854d171185a6fac8da9739a489ef5b` e Tsunagu `fd16d8eb06de6bcb8946532690cd9985a12e0498` (commit documental; pai funcional `f73f4cc10c21861b73e01326cc4ba5b68245b81e`).
 - Instalar somente por cima do Moku Test isolado; não tocar no Moku normal/perfil principal. Rodada: testar source PT-BR e EN diretamente; ALL com variantes associadas, capítulos rotulados; Saúde só ALL/EN/PT-BR também nos cartões de variantes; Popular mantém mesma lista/ordem após busca/Biblioteca, Shuffle muda a ordem e reiniciar cria outra amostra.
+
+
+## Atualização de retomada — 26/12/2026, 02:55 BRT
+
+### Estado que o próximo chat deve considerar
+- Branch de trabalho: `work/windows-desktop` nos dois forks; nenhum merge ou alteração de `main`/upstream.
+- Moku: código funcional no commit `437476bb7c7944d0222836bd7ffa049e727c27e2`; validação Desktop run `51904469502` verde.
+- Tsunagu: código funcional no commit `bce21f725bbab6c37ee39c21bb9ecb5885abf689`; no último polling, backend build/vet/test e sandbox passaram, mas cross-compile ainda estava em execução. Runs push/PR `51905760001` e `51905765007`.
+- PR #1 Tsunagu segue open + draft, base `main`, head `work/windows-desktop`.
+- Comparação: Moku 1096 commits ahead / 0 behind; Tsunagu 1047 ahead / 0 behind.
+- Os contextos e handoffs dos dois repositórios estavam idênticos antes desta sincronização; continuar mantendo essa igualdade byte a byte.
+
+### Bloco de código concluído nesta retomada
+Moku agora expõe obras com sources indisponíveis para migração e mantém a identidade exata da variante; a prévia preserva a source selecionada; a publicação do Popular é estável e o Shuffle mantém diversidade entre fontes. Tsunagu agora valida disponibilidade e pertencimento da variante à extensão local antes de resolver ou atualizar mídia, restaura o vínculo da variante exata quando necessário e preserva a proveniência do repositório.
+
+Commits Moku relevantes: `744cad0`, `e536a85`, `fb6aeea`, `1786e6c`, `437476b`.
+Commits Tsunagu relevantes: `2d29aea`, `06eabcd`, `5bd1b3b`, `624b726`, `801df7a`, `bce21f7`.
+
+### Atenção: o último instalador verde não é candidato integrado
+Windows Test Installer run `51904469491` terminou `success`, mas seu log prova que fixou Tsunagu `624b726`; esse commit teve falha de CI por fixture de migração sem a coluna `available`. O installer workflow não roda os testes Go do Tsunagu, apenas compila o backend. Não entregar esse artefato nem chamá-lo de build atual. O commit `801df7a` corrigiu o fixture e `bce21f7` contém a validação atual; a CI deste último ainda precisava concluir cross-compile na última consulta.
+
+### Próxima tarefa técnica
+1. Confirmar conclusão dos runs push e PR do Tsunagu no SHA `bce21f7`.
+2. Corrigir `.github/workflows/windows-test-build.yml` para esperar o run push de CI do SHA exato do Tsunagu fixado pelo instalador, falhando claramente se o CI falhar ou expirar. Adicionar SHA e run ID da CI ao manifesto.
+3. Quando o workflow for acionado por um avanço funcional relevante, conferir que o manifest pinou o Tsunagu já testado. Não gerar build por mera documentação/no-op.
+4. Depois do candidato integrado verificado, agrupar em uma rodada manual os testes de variantes PT-BR/EN/ALL, Saúde, Popular, fontes indisponíveis/migração e os gates antigos de Heatmap/scroll/idle/Discord. Para scroll, pedir Performance Measurements JSON apenas se a oscilação persistir.
+
+### Regras que não podem ser esquecidas
+- Nunca alterar dados originais do Suwayomi.
+- Nunca alterar main ou repos originais.
+- Não tocar no Moku normal/perfil principal.
+- Não considerar a validação CI como substituta dos testes visuais/performance no Windows.
+- Não gerar instaladores para correções pequenas; preferir um bloco coerente e significativo.
