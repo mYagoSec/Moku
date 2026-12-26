@@ -23,7 +23,7 @@
   import ExtensionSettingsPanel from "#lib/components/extensions/panels/ExtensionSettingsPanel.svelte";
   import ExtensionLibrary       from "#lib/components/extensions/ExtensionLibrary.svelte";
   import ExtensionHealthPanel from "#lib/components/extensions/panels/ExtensionHealthPanel.svelte";
-  import { pruneExtensionHealthRecords, summarizeExtensionHealth } from "#lib/components/extensions/lib/extensionHealth.ts";
+  import { filterHealthEligibleExtensions, isHealthCheckLanguage, pruneExtensionHealthRecords, summarizeExtensionHealth } from "#lib/components/extensions/lib/extensionHealth.ts";
   import { startPerformanceSpan } from "#lib/core/performance/performanceMetrics.ts";
     import { assessExtensionPreferences, type ExtensionSetupAssessment } from "#lib/components/extensions/lib/extensionCredentialHints.ts";
 
@@ -114,7 +114,8 @@
   }
   let checkingHealthIds = $state(new Set<string>());
   const healthRecords = $derived(settingsState.settings.extensionHealth ?? {});
-  const healthSummary = $derived(summarizeExtensionHealth(installedExts.filter((e) => e.contentType !== "ANIME"), healthRecords));
+  const healthExtensions = $derived(filterHealthEligibleExtensions(installedExts));
+  const healthSummary = $derived(summarizeExtensionHealth(healthExtensions, healthRecords));
   let healthOpen = $state(false);
   let healthScanRunning = $state(false);
   let healthScanStopRequested = $state(false);
@@ -426,7 +427,7 @@
   }
 
   async function checkExtensionHealth(ext: Extension, fromScan = false): Promise<boolean> {
-    if (!ext.installed || !ext.enabled || (healthScanRunning && !fromScan) || checkingHealthIds.has(ext.id)) return false;
+    if (!ext.installed || !ext.enabled || !isHealthCheckLanguage(ext.lang) || (healthScanRunning && !fromScan) || checkingHealthIds.has(ext.id)) return false;
     checkingHealthIds = new Set(checkingHealthIds).add(ext.id);
     let record: ExtensionHealthRecord;
     try {
@@ -454,8 +455,8 @@
 
   async function scanInstalledExtensionHealth() {
     if (healthScanRunning) return;
-    const targets = installedExts.filter((extension) =>
-      extension.installed && extension.enabled && !checkingHealthIds.has(extension.id)
+    const targets = healthExtensions.filter((extension) =>
+      extension.enabled && !checkingHealthIds.has(extension.id)
     );
     if (targets.length === 0) {
       addToast({ kind: "info", title: t("extensions.health.scanEmpty") });
@@ -718,7 +719,7 @@
 
     {#if healthOpen}
       <ExtensionHealthPanel
-        extensions={installedExts}
+        extensions={healthExtensions}
         {healthRecords}
         libraryCounts={libraryCountByExtension}
         checkingIds={checkingHealthIds}

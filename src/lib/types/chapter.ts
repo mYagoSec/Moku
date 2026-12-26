@@ -18,6 +18,8 @@ export interface Chapter {
   lastPageRead?: number
   lastReadAt?:   string
   scanlator?:    string | null
+  /** Language of the exact extension/source variant this chapter was fetched from. */
+  sourceLanguage?: string | null
   manga?: {
     id:           string
     title:        string

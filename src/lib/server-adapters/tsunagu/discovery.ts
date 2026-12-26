@@ -43,12 +43,12 @@ export const discovery = {
 	 * GraphQL round trip. This avoids resolving source metadata and then querying
 	 * media(id) again for folders, progress, trackers and source variants.
 	 */
-	async resolveMediaEntry(extensionId: string, sourceEntryId: string): Promise<LibraryEntry | null> {
+	async resolveMediaEntry(extensionId: string, sourceEntryId: string, syncChapters = false): Promise<LibraryEntry | null> {
 		const server = baseUrl()
 		const withSources = resolvedMediaSourcesSupport.get(server) !== false
 		const query = (includeSources: boolean) => gql<{ resolveMedia: LibraryEntry | null }>(
-			`query ResolveMediaEntry($extensionId: ID!, $externalId: String!) {
-					resolveMedia(extensionId: $extensionId, externalId: $externalId, syncChapters: false) {
+			`query ResolveMediaEntry($extensionId: ID!, $externalId: String!, $syncChapters: Boolean!) {
+					resolveMedia(extensionId: $extensionId, externalId: $externalId, syncChapters: $syncChapters) {
 						id extensionId extensionName externalId contentType title inLibrary
 						thumbnailUrl hasCoverOverride description status author artist genres tags extensionRemovedAt addedAt sourceName
 						unreadCount downloadCount: downloadedCount downloadFolderPath
@@ -63,7 +63,7 @@ export const discovery = {
 						${includeSources ? 'sources { id kind extensionId sourceId extensionName extensionIconUrl extensionLang packageName externalId title coverUrl active priority chapterCount available extensionRemovedAt chaptersSyncedAt addedAt } names { name origin kind }' : ''}
 					}
 				}`,
-			{ extensionId, externalId: sourceEntryId },
+			{ extensionId, externalId: sourceEntryId, syncChapters },
 			server
 		)
 		try {

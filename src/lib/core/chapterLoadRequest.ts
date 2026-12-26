@@ -4,7 +4,8 @@ export interface ChapterLoadRequest {
   force: boolean;
   syncMode: ChapterSyncMode;
   chaptersSyncedAt?: string | null;
-}
+  sourceSignature?: string;
+
 
 /**
  * Only identical chapter requests are safe to share. A local-only read must not
@@ -17,5 +18,6 @@ export function sameChapterLoadRequest(
 ): boolean {
   return left.force === right.force
     && left.syncMode === right.syncMode
-    && left.chaptersSyncedAt === right.chaptersSyncedAt;
+    && left.chaptersSyncedAt === right.chaptersSyncedAt
+    && left.sourceSignature === right.sourceSignature;
 }

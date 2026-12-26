@@ -1,4 +1,5 @@
 import type { Extension } from "#lib/server-adapters/types.ts";
+import { canonicalLang } from "#lib/core/lang.ts";
 import type { ExtensionHealthRecord } from "#lib/types/settings.ts";
 
 export type ExtensionHealthState = "disabled" | "unchecked" | "operational" | "issue";
@@ -35,6 +36,19 @@ export interface ExtensionHealthSummary {
   issues: number;
   unchecked: number;
   disabled: number;
+}
+
+const HEALTH_LANGUAGES = new Set(["all", "en", "pt-br"]);
+
+export function isHealthCheckLanguage(raw: string | null | undefined): boolean {
+  return HEALTH_LANGUAGES.has(canonicalLang(raw));
+}
+
+/** Health checks are limited to installed manga/novel sources in the supported languages. */
+export function filterHealthEligibleExtensions(extensions: readonly Extension[]): Extension[] {
+  return extensions.filter((extension) =>
+    extension.installed && extension.contentType !== "ANIME" && isHealthCheckLanguage(extension.lang)
+  );
 }
 
 export function extensionHealthState(

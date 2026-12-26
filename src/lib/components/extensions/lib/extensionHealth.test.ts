@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Extension } from "#lib/server-adapters/types.ts";
 import type { ExtensionHealthRecord } from "#lib/types/settings.ts";
-import { buildExtensionHealthReport, filterExtensionsByHealth, pruneExtensionHealthRecords, summarizeExtensionHealth } from "#lib/components/extensions/lib/extensionHealth.ts";
+import { buildExtensionHealthReport, filterExtensionsByHealth, filterHealthEligibleExtensions, isHealthCheckLanguage, pruneExtensionHealthRecords, summarizeExtensionHealth } from "#lib/components/extensions/lib/extensionHealth.ts";
 
 function extension(id: string, enabled = true): Extension {
   return {
@@ -18,6 +18,21 @@ const records: Record<string, ExtensionHealthRecord> = {
   healthy: { checkedAt: 100, status: "ok", resultCount: 4 },
   blocked: { checkedAt: 200, status: "error", errorCode: "SOURCE_CLOUDFLARE", message: "Behind Cloudflare" },
 };
+
+test("health eligibility includes only ALL, English and Brazilian Portuguese installed sources", () => {
+  const sources = [
+    extension("english", true),
+    { ...extension("portuguese"), lang: "pt-BR" },
+    { ...extension("all"), lang: "all" },
+    { ...extension("french"), lang: "fr" },
+    { ...extension("japanese"), lang: "ja" },
+    { ...extension("not-installed"), installed: false },
+  ];
+  assert.deepEqual(filterHealthEligibleExtensions(sources).map(item => item.id), ["english", "portuguese", "all"]);
+  assert.equal(isHealthCheckLanguage("pt-BR"), true);
+  assert.equal(isHealthCheckLanguage("ALL"), true);
+  assert.equal(isHealthCheckLanguage("fr"), false);
+});
 
 test("summarizes enabled, disabled, unchecked, healthy and failed sources separately", () => {
   const summary = summarizeExtensionHealth([

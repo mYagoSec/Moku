@@ -399,15 +399,15 @@ export const library = {
 	 * Keep this separate from media(id): the Media.chapters resolver can fail while
 	 * syncing an extension and GraphQL then rejects the whole non-null Media payload.
 	 */
-	async chapters(mediaId: string): Promise<Chapter[]> {
+	async chapters(mediaId: string, source?: { extensionId: string; externalId: string }): Promise<Chapter[]> {
 		const data = await gql<{ chapters: Chapter[] }>(
-			`query Chapters($mediaId: ID!) {
-					chapters(mediaId: $mediaId) {
+			`query Chapters($mediaId: ID!, $extensionId: ID, $externalId: String) {
+					chapters(mediaId: $mediaId, extensionId: $extensionId, externalId: $externalId) {
 						id mediaId externalId title number scanlator sourceOrder uploadedAt completed downloaded pageCount pdfSource
 						readingProgress { id mediaId chapterId progress completed positionSeconds durationSeconds updatedAt }
 					}
 				}`,
-			{ mediaId },
+			{ mediaId, extensionId: source?.extensionId ?? null, externalId: source?.externalId ?? null },
 			baseUrl()
 		)
 		return data.chapters
