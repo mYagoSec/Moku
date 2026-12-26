@@ -18,7 +18,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
   import { toCachedManga, toBrowseManga, toSource, runConcurrent, takeFairSourceTasks, type CachedManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
   import type { Manga, Source } from "#lib/types/index.ts";
   import { normalizeTitle }     from "#lib/core/titles.ts";
-  import { POPULAR_SOURCE_BATCH_SIZE, createPopularPageStates, getPopularNextPage, hasPopularPagesRemaining, interleavePopularPreviewResults, interleavePopularResults, recordPopularPageCheckpoint } from "#lib/components/browse/lib/popularPagination.ts";
+  import { POPULAR_SOURCE_BATCH_SIZE, createPopularPageStates, getPopularNextPage, interleavePopularPreviewResults, interleavePopularResults, recordPopularPageCheckpoint } from "#lib/components/browse/lib/popularPagination.ts";
   import { readPopularResultsSnapshot, savePopularResultsSnapshot, clearPopularResultsSnapshot } from "#lib/components/browse/lib/searchTabSessions.ts";
   import { batchMigrationSearchScope, clearKeywordSearchSnapshot, migrationSearchScope } from "#lib/components/browse/lib/keywordSearchSession.ts";
   import { filterEnabledSources, filterSourcesByGlobalLanguages, normalizeGlobalSourceLanguageSettings, orderSourcesByGlobalLanguage } from "#lib/components/browse/lib/sourceParticipation.ts";
@@ -264,7 +264,7 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
 
   $effect(() => { urlTab; if (anims) requestAnimationFrame(() => requestAnimationFrame(updateIndicator)); });
 
-  const SEARCH_PAGES        = 3;
+  const SEARCH_PAGES        = 1;
   const SEARCH_BATCH        = POPULAR_SOURCE_BATCH_SIZE;
   const POPULAR_CACHE_PAGES = 3;
 
@@ -463,8 +463,9 @@ import { loadInstalledExtensions } from "#lib/state/installedExtensions.svelte.t
       }
     } catch {}
     if (signal.aborted) return;
-    popular_exhausted = !hasPopularPagesRemaining(popular_nextPageBySource)
-      || popular_raw.length >= POPULAR_CEILING;
+    // Popular is a fixed sample for this app session. Scrolling only reveals
+    // already selected works; a new sample requires restart or Shuffle.
+    popular_exhausted = true;
     popular_loading = false;
   }
 
