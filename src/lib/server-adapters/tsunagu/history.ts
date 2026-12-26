@@ -1,7 +1,7 @@
 import { gql, baseUrl } from './gql'
 import { authHeaders } from '#lib/state/auth.svelte.ts'
 import type { ReadSession, ReadingStats, MediaKind } from '#lib/types/history.ts'
-import { localDayRange } from '#lib/components/home/activityDay.ts'
+import { localDayRange, localMonthRange } from '#lib/components/home/activityDay.ts'
 
 const SESSION_FIELDS = `id startPage endPage startedAt endedAt durationMs chapters
 	media { id title thumbnailUrl contentType }
@@ -85,6 +85,11 @@ export const history = {
 
 	async readingSessionsForDay(date: string): Promise<ReadSession[]> {
 		const { after, before } = localDayRange(date)
+		return this.readingSessions(1000, undefined, after, before, true)
+	},
+
+	async readingSessionsForMonth(month: string): Promise<ReadSession[]> {
+		const { after, before } = localMonthRange(month)
 		return this.readingSessions(1000, undefined, after, before, true)
 	},
 
