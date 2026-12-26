@@ -53,30 +53,43 @@ function selectedRequest(
 ): ChapterSourceRequest {
   const match = sources.find((source) => matchesSelectedSource(source, extensionId, externalId, language));
   const route = routeParts(extensionId);
-  const resolvedExtensionId = route.variant
-    ? extensionId
-    : match?.sourceId && match.sourceId !== "0"
-      ? `${route.base}@${match.sourceId}`
-      : uniqueInstalledVariant(match, extensionId, language, installedVariants) ?? extensionId;
+  let resolvedExtensionId = extensionId;
+  let inferredLanguageVariant = false;
+  if (route.variant) {
+    resolvedExtensionId = extensionId;
+  } else if (match?.sourceId && match.sourceId !== "0") {
+    resolvedExtensionId = route.base + "@" + match.sourceId;
+  } else {
+    const inferred = uniqueInstalledVariant(match, extensionId, language, installedVariants);
+    if (inferred) {
+      resolvedExtensionId = inferred;
+      inferredLanguageVariant = inferred !== extensionId;
+    }
+  }
   return {
     extensionId: resolvedExtensionId,
     externalId,
     language: canonicalLang(language),
-    chaptersSyncedAt: match?.chaptersSyncedAt ?? null,
+    // A legacy row with no variant ID may contain the preferred language's chapters.
+    // Force one exact-variant resolve/sync before displaying that inventory.
+    chaptersSyncedAt: inferredLanguageVariant ? null : match?.chaptersSyncedAt ?? null,
     available: match?.available ?? true,
   };
 }
 
 function requestForSource(source: MediaSource, installedVariants: readonly InstalledLanguageVariant[] = []): ChapterSourceRequest | null {
   if (source.kind !== "extension" || !source.extensionId || !source.externalId) return null;
+  const inferred = source.sourceId && source.sourceId !== "0"
+    ? null
+    : uniqueInstalledVariant(source, source.extensionId, source.extensionLang ?? "unknown", installedVariants);
   const variant = source.sourceId && source.sourceId !== "0"
-    ? `${source.extensionId}@${source.sourceId}`
-    : uniqueInstalledVariant(source, source.extensionId, source.extensionLang ?? "unknown", installedVariants) ?? source.extensionId;
+    ? source.extensionId + "@" + source.sourceId
+    : inferred ?? source.extensionId;
   return {
     extensionId: variant,
     externalId: source.externalId,
     language: canonicalLang(source.extensionLang),
-    chaptersSyncedAt: source.chaptersSyncedAt ?? null,
+    chaptersSyncedAt: inferred && inferred !== source.extensionId ? null : source.chaptersSyncedAt ?? null,
     available: source.available,
   };
 }
