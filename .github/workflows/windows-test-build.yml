@@ -49,8 +49,8 @@ jobs:
           "sha=$sha" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           Write-Host "Pinned Tsunagu fork revision: $sha"
 
-      - name: Wait for tests on the pinned Tsunagu revision
-        id: tsunagu-ci
+      - name: Wait for successful CI on the pinned Tsunagu revision
+        id: tsunagu_ci
         shell: pwsh
         env:
           TSUNAGU_SHA: ${{ steps.tsunagu.outputs.sha }}
@@ -61,81 +61,42 @@ jobs:
             "X-GitHub-Api-Version" = "2022-11-28"
             "User-Agent" = "Moku-Test-Installer"
           }
-          $runsUri = "https://api.github.com/repos/mYagoSec/Tsunagu/actions/runs?branch=work/windows-desktop&per_page=100"
+          $uri = "https://api.github.com/repos/mYagoSec/Tsunagu/actions/runs?branch=work/windows-desktop&per_page=100"
           $deadline = (Get-Date).AddMinutes(45)
+          $verified = $null
 
           while ((Get-Date) -lt $deadline) {
-            $response = Invoke-RestMethod -Uri $runsUri -Headers $headers -Method Get
-            $runs = @($response.workflow_runs | Where-Object {
-              $_.name -eq "ci" -and
-              $_.head_branch -eq "work/windows-desktop" -and
-              $_.event -in @("push", "pull_request")
-            })
+            $response = Invoke-RestMethod -Uri $uri -Headers $headers -Method Get
+            $exactRuns = @($response.workflow_runs | Where-Object {
+              $_.name -eq "ci" -and $_.head_branch -eq "work/windows-desktop" -and
+              $_.head_sha -eq $env:TSUNAGU_SHA -and $_.event -in @("push", "pull_request")
+            } | Sort-Object created_at -Descending)
 
-            $exactRuns = @($runs | Where-Object { $_.head_sha -eq $env:TSUNAGU_SHA } |
-              Sort-Object created_at -Descending)
-            $exactSuccess = $exactRuns | Where-Object {
+            $verified = $exactRuns | Where-Object {
               $_.status -eq "completed" -and $_.conclusion -eq "success"
             } | Select-Object -First 1
-            if ($exactSuccess) {
-              "run_id=$($exactSuccess.id)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-              "event=$($exactSuccess.event)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-              "tested_sha=$($exactSuccess.head_sha)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-              Write-Host "Tsunagu CI passed on the exact pinned revision ($($exactSuccess.event), run $($exactSuccess.id))."
-              exit 0
+            if ($verified) {
+              "run_id=$($verified.id)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+              "event=$($verified.event)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+              "tested_sha=$($verified.head_sha)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+              Write-Host "Tsunagu CI passed on pinned revision $env:TSUNAGU_SHA (run $($verified.id))."
+              break
             }
 
-            $exactFailure = $exactRuns | Where-Object {
+            $failed = $exactRuns | Where-Object {
               $_.status -eq "completed" -and $_.conclusion -in @("failure", "timed_out", "action_required")
             } | Select-Object -First 1
-            if ($exactFailure) {
-              throw "Tsunagu CI run $($exactFailure.id) for $env:TSUNAGU_SHA concluded $($exactFailure.conclusion)."
+            if ($failed) {
+              throw "Tsunagu CI run $($failed.id) for $env:TSUNAGU_SHA concluded $($failed.conclusion)."
             }
 
-            $exactRunning = $exactRuns | Where-Object { $_.status -in @("queued", "in_progress", "requested", "waiting") } |
-              Select-Object -First 1
-            if ($exactRunning) {
-              Write-Host "Tsunagu CI run $($exactRunning.id) for the pinned SHA is $($exactRunning.status); waiting."
-              Start-Sleep -Seconds 45
-              continue
-            }
-
-            # Documentation-only commits intentionally do not trigger Tsunagu's expensive
-            # Go/Gradle CI. In that case, accept the newest successful push run only when
-            # GitHub confirms that every commit since the tested SHA changed Markdown files
-            # exclusively. Any untested code change keeps this installer blocked.
-            $latestSuccessfulPush = $runs | Where-Object {
-              $_.event -eq "push" -and $_.status -eq "completed" -and $_.conclusion -eq "success"
-            } | Sort-Object created_at -Descending | Select-Object -First 1
-
-            if ($latestSuccessfulPush) {
-              $compareUri = "https://api.github.com/repos/mYagoSec/Tsunagu/compare/$($latestSuccessfulPush.head_sha)...$($env:TSUNAGU_SHA)"
-              $comparison = Invoke-RestMethod -Uri $compareUri -Headers $headers -Method Get
-              if ($comparison.status -notin @("ahead", "identical")) {
-                throw "The successful Tsunagu CI revision $($latestSuccessfulPush.head_sha) is not an ancestor of pinned revision $env:TSUNAGU_SHA (compare status: $($comparison.status))."
-              }
-              if ($comparison.too_large -eq $true -or $comparison.total_commits -gt 20) {
-                throw "Too many unverified Tsunagu commits after CI revision $($latestSuccessfulPush.head_sha); refusing to build."
-              }
-
-              $changedFiles = @($comparison.files)
-              $nonDocumentation = @($changedFiles | Where-Object {
-                -not $_.filename.EndsWith(".md", [System.StringComparison]::OrdinalIgnoreCase)
-              })
-              if ($comparison.total_commits -eq 0 -or ($changedFiles.Count -gt 0 -and $nonDocumentation.Count -eq 0)) {
-                "run_id=$($latestSuccessfulPush.id)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-                "event=push-docs-only-ancestor" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-                "tested_sha=$($latestSuccessfulPush.head_sha)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-                Write-Host "Tsunagu code is covered by successful push CI run $($latestSuccessfulPush.id); only Markdown files changed afterward."
-                exit 0
-              }
-            }
-
-            Write-Host "No successful CI covers the pinned Tsunagu code yet; waiting for a matching run."
-            Start-Sleep -Seconds 45
+            Write-Host "Waiting for successful Tsunagu CI on $env:TSUNAGU_SHA."
+            Start-Sleep -Seconds 60
           }
 
-          throw "Timed out waiting for successful Tsunagu CI coverage of pinned revision $env:TSUNAGU_SHA."
+          if (-not $verified) {
+            throw "Timed out waiting for successful Tsunagu CI on pinned revision $env:TSUNAGU_SHA."
+          }
 
       - name: Checkout the exact Tsunagu fork revision
         uses: actions/checkout@v4
@@ -363,9 +324,9 @@ jobs:
           @(
             "Moku commit: ${{ github.sha }}"
             "Tsunagu commit: ${{ steps.tsunagu.outputs.sha }}"
-            "Tsunagu CI run: ${{ steps.tsunagu-ci.outputs.run_id }}"
-            "Tsunagu CI event: ${{ steps.tsunagu-ci.outputs.event }}"
-            "Tsunagu CI tested commit: ${{ steps.tsunagu-ci.outputs.tested_sha }}"
+            "Tsunagu CI run: ${{ steps.tsunagu_ci.outputs.run_id }}"
+            "Tsunagu CI event: ${{ steps.tsunagu_ci.outputs.event }}"
+            "Tsunagu CI tested commit: ${{ steps.tsunagu_ci.outputs.tested_sha }}"
             "Moku branch: ${{ github.ref_name }}"
             "Installer: $name"
             "SHA256: $hash"
