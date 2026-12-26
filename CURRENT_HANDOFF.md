@@ -725,3 +725,30 @@ Windows Test Installer run `51904469491` terminou `success`, mas seu log prova q
 - Não mexer no perfil Moku principal, no Suwayomi original ou em dados de biblioteca; nada de reinstalação destrutiva/import/export.
 - Sem alterações em main/upstream e sem merge de PR #1.
 - PROJECT_CONTEXT.md e CURRENT_HANDOFF.md devem continuar byte a byte idênticos nos dois forks.
+
+
+
+## Checkpoint final — Setup integrado pronto para aceitação manual (26/12/2026)
+
+### Fonte da verdade
+- Moku code SHA: `6d6c7701757bc570ca8f5cf49bf03c44872a86ca`.
+- Tsunagu SHA: `e7b7774d1cdb6f6f7faf3a3f4a89f9f32cd4e7ed`.
+- Moku Desktop Validation run `51916134413`: success.
+- Tsunagu CI push `51915419149` e PR `51915424039`: success no SHA exato; o manifesto fixa run PR `51915424039`.
+- Moku Installer run `51916134419`: success, todas as etapas completas.
+
+### Setup e integridade
+- Artifact ID `17899828137`, nome `Moku-Test-Windows-x64-6d6c7701757bc570ca8f5cf49bf03c44872a86ca`; expiração `2027-01-09T07:45:27Z`.
+- ZIP SHA-256 `c8679eca27fcf3345e42c049a20e3cb21f4ad5f73a36e7dc5570a44d449a5ff2`; três arquivos somente (manifest, Setup, checksum), teste ZIP sem erro.
+- Setup `Moku-Test_0.16.0_x64-setup.exe`, 125,016,365 bytes, SHA-256 `731e98dd6f4068d5a6167ec7b48889d05510e142a9804c18af41ab8a51b0439f`; manifesto, sidecar e binário extraído conferem.
+- Manifesto fixa Moku `6d6c770`, Tsunagu `e7b7774`, Tsunagu CI `51915424039`, tested commit exato e `MOKU_TEST_BUILD=1`. Build x64 NSIS com hooks Test sem ações globais de processo/firewall.
+
+### Código incluído e cautelas
+- Inclui correções de variantes PT-BR/EN/ALL, Preview, source recovery, unavailable sources/migration, ActivityHeatmap e Shuffle já implementadas após o review anterior.
+- Inclui Popular global interleave com pool concorrente 4, scroll RAF instrumentation, Performance JSON v3 agregado por source e migration 0044 de métricas de capítulos por media/source/number.
+- Benchmark é sintético e não isola a contribuição do índice 0044. Scroll instrumentation não garante scroll corrigido; Popular global pode elevar time-to-first-card. Ambos são pontos de aceitação.
+
+### Próxima ação
+- Uma única rodada no perfil Moku Test isolado, cobrindo Berserk/MangaBall + PT-BR/EN/ALL; Preview/chapters, Popular order/Shuffle/time-to-first-card; migração; Heatmap/zoom; scroll fim/retorno; lazy extension errors; Discord artwork/capas.
+- Se persistir, exportar Performance JSON schema v3 e Backend Log. Não repetir o review na build antiga e não tratar o pacote como funcionalmente aprovado antes do teste Windows.
+- Proteções: não tocar Moku normal, Suwayomi original ou dados da biblioteca; não resetar/importar/exportar/apagar; sem main/upstream/merge de PR #1. Manter estes handoffs byte a byte idênticos.
