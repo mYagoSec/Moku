@@ -6,6 +6,7 @@
   import type { Chapter } from '#lib/types/index.ts'
   import { mapChapterGapMarkers, type ChapterGapRange, type ChapterGapSortDirection } from '#lib/core/chapterGaps.ts'
   import { t, currentLocale } from '#lib/i18n/index.svelte.ts'
+  import { langBadge } from '#lib/core/lang.ts'
 
   interface Props {
     sortedChapters:  Chapter[]
@@ -183,6 +184,7 @@
               <span class="grid-gap-marker" title={t('series.chapterList.gapRange', { count: gapBefore.missingCount, first: gapBefore.firstMissing, last: gapBefore.lastMissing, after: gapBefore.after, before: gapBefore.before })} aria-label={t('series.chapterList.gapRange', { count: gapBefore.missingCount, first: gapBefore.firstMissing, last: gapBefore.lastMissing, after: gapBefore.after, before: gapBefore.before })}>!</span>
             {/if}
             <span class="grid-cell-num">{ch.chapterNumber < 0 ? '–' : ch.chapterNumber % 1 === 0 ? ch.chapterNumber.toFixed(0) : ch.chapterNumber.toFixed(1)}</span>
+            {#if ch.sourceLanguage}<span class="grid-cell-lang">{langBadge(ch.sourceLanguage)}</span>{/if}
             {#if ch.scanlator && scanHues.has(ch.scanlator)}<span class="grid-cell-scan scan-color" style:--scan-hue={scanHues.get(ch.scanlator)}></span>{/if}
             {#if ch.downloaded}<span class="grid-cell-dl" title={t('series.chapterList.downloaded')}></span>{/if}
             {#if ch.read}<span class="grid-cell-dot"></span>{/if}
@@ -219,6 +221,7 @@
           <div class="ch-left">
             <span class="ch-name">{ch.name}</span>
             <div class="ch-meta">
+              {#if ch.sourceLanguage}<span class="ch-meta-item ch-meta-lang">{langBadge(ch.sourceLanguage)}</span>{/if}
               {#if ch.uploadDate}<span class="ch-meta-item">{formatDate(ch.uploadDate)}</span>{/if}
               {#if ch.scanlator}<span class="ch-meta-item ch-scan">{ch.scanlator}</span>{/if}
               {#if ch.lastPageRead && ch.lastPageRead > 0 && !ch.read}<span class="ch-meta-item">{t('series.chapterList.pageShort', { page: ch.lastPageRead })}</span>{/if}
@@ -266,6 +269,7 @@
 
   .ch-grid-inner { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 4px; padding: 0 var(--sp-3); align-content: start; }
 
+  .ch-meta-lang { color: var(--accent-fg); font-size: 9px; font-weight: 700; letter-spacing: .02em; }
   .ch-row { position: relative; display: flex; align-items: center; padding: 8px var(--sp-4); border-bottom: 1px solid var(--border-dim); cursor: pointer; transition: background var(--t-fast); gap: var(--sp-3); }
   .ch-row:hover { background: var(--bg-raised); }
   .ch-row.ch-gap-before { box-shadow: inset 0 1px 0 var(--color-warning, #d6a45c); }
@@ -318,6 +322,7 @@
   .grid-cell:hover { background: var(--bg-overlay); border-color: var(--border-strong); }
   .grid-cell.read { background: var(--color-read); color: var(--text-faint); border-color: transparent; }
   .grid-cell-num { font-size: 10px; }
+  .grid-cell-lang { position: absolute; bottom: 2px; left: 2px; padding: 1px 2px; border-radius: 3px; background: var(--bg-overlay); color: var(--text-faint); font: 600 6px/1.2 var(--font-ui); letter-spacing: .02em; pointer-events: none; }
   .grid-gap-marker { position: absolute; top: 1px; left: 1px; z-index: 2; display: flex; align-items: center; justify-content: center; width: 11px; height: 11px; border-radius: 3px 0 3px 0; background: var(--color-warning, #d6a45c); color: var(--bg-base); font-size: 8px; font-weight: 700; line-height: 1; pointer-events: none; }
   .grid-cell-scan { position: absolute; bottom: 4px; left: 30%; right: 30%; height: 2px; border-radius: 99px; }
   .grid-cell.read .grid-cell-scan { opacity: 0.5; }

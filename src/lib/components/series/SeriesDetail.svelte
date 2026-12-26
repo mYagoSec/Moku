@@ -17,6 +17,8 @@
   import { downloadStore }             from '#lib/state/downloads.svelte.ts'
   import { saveScroll, getScroll }     from '#lib/state/app.svelte.ts'
   import { seriesState, seriesHref, loadSeriesMetadata, resolveMediaId } from '#lib/state/series.svelte.ts'
+  import { installedExtensionsState, loadInstalledExtensions } from '#lib/state/installedExtensions.svelte.ts'
+  import { buildChapterSourceRequests, type ChapterSourceRequest } from '#lib/core/chapterSourceSelection.ts'
   import { readerState } from '#lib/state/mangaReader.svelte.ts'
   import { settingsState, updateSettings } from '#lib/state/settings.svelte.ts'
   import { libraryState, loadLibrary, isInLibrary, foldersOf, setInLibrary, setInFolder, createFolder, adoptLegacyKeys } from '#lib/state/library.svelte.ts'
@@ -32,7 +34,6 @@
   import { pickResume, readProgress }  from '#lib/core/chapterList.ts'
   import { analyzeChapterInventory } from '#lib/core/chapterInventory.ts'
   import { trackerSyncNeedsChapterRefresh } from '#lib/core/chapterProgress.ts'
-import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourceChapterStats.ts'
 
   import type { Manga, Chapter } from '#lib/types/index.ts'
   import type { Folder, TrackLink } from '#lib/server-adapters/types.ts'
@@ -248,10 +249,43 @@ import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourc
       manga = m
       seriesState.activeManga = m
       trackLinks = m.trackLinks ?? []
+
+      let selectedSourceRequests: ChapterSourceRequest[] | undefined
+      if (hasSource) {
+        let installed = installedExtensionsState.items
+        if (!installedExtensionsState.loaded) {
+          try { installed = await loadInstalledExtensions() } catch { /* Source metadata is a fallback when the extension catalog is unavailable. */ }
+          if (ctrl.signal.aborted) return null
+        }
+        const [baseExtensionId, variantId] = extensionId.split("@", 2)
+        const selectedSource = m.sources?.find((source) =>
+          source.kind === "extension"
+          && source.extensionId === baseExtensionId
+          && source.externalId === sourceEntryId
+          && (!variantId || source.sourceId === variantId)
+        )
+        const selectedLanguage = installed.find((extension) => extension.id === extensionId)?.lang
+          ?? selectedSource?.extensionLang
+          ?? "unknown"
+        selectedSourceRequests = buildChapterSourceRequests(
+          m.sources,
+          extensionId,
+          sourceEntryId,
+          selectedLanguage,
+          settingsState.settings.enabledExtensionLangs ?? ["all", "en", "pt-br"],
+          settingsState.settings.extensionLanguageOrder ?? ["pt-br", "en", "all"],
+        )
+      }
+
       const hasActiveSource = !!m.extensionId && !m.extensionRemovedAt
-      const chaptersSyncedAt = findSourceChapterSyncTimestamp(m.sources, m.extensionId, m.sourceEntryId)
-      const chapterLoad = seriesState.loadChapters(id, false, hasActiveSource ? 'if-empty' : 'never', chaptersSyncedAt)
-      void pullTracker(id, chapterLoad)
+      const chapterLoad = seriesState.loadChapters(
+        id,
+        false,
+        hasSource ? "if-empty" : (hasActiveSource ? "if-empty" : "never"),
+        undefined,
+        selectedSourceRequests,
+      )
+      void pullTracker(id, chapterLoad, selectedSourceRequests)
       return m
     } catch (e: any) {
       if (e?.name === 'AbortError') return null
@@ -264,7 +298,7 @@ import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourc
   }
 
   let pulledMediaId: string | null = null
-  async function pullTracker(id: string, initialChapterLoad: Promise<boolean>) {
+  async function pullTracker(id: string, initialChapterLoad: Promise<boolean>, sourceRequests?: readonly ChapterSourceRequest[]) {
     if (pulledMediaId === id || trackLinks.length === 0) return
     pulledMediaId = id
     try {
@@ -273,7 +307,7 @@ import { findSourceChapterSyncTimestamp } from '#lib/components/browse/lib/sourc
       // unless the first request actually refreshed the backend inventory.
       const firstLoadRefreshedBackend = await initialChapterLoad
       if (!firstLoadRefreshedBackend || trackerSyncNeedsChapterRefresh(seriesState.chaptersFor(id), trackLinks)) {
-        await seriesState.loadChapters(id, true)
+        await seriesState.loadChapters(id, true, "never", undefined, sourceRequests)
       }
     } catch (e) {
       console.error('pullTracker', e)

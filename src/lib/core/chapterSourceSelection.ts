@@ -51,7 +51,13 @@ export function buildChapterSourceRequests(
   for (const row of rows) {
     const rowLanguage = canonicalLang(row.extensionLang);
     if (!enabled.has(rowLanguage) || !["all", "en", "pt-br"].includes(rowLanguage)) continue;
-    const request = requestForSource(row);
+    const isSelectedDefault = !selectedExtensionId.includes("@")
+      && row.extensionId === routeParts(selectedExtensionId).base
+      && row.externalId === selectedExternalId
+      && rowLanguage === language
+    const request = isSelectedDefault
+      ? selectedRequest(rows, selectedExtensionId, selectedExternalId, language)
+      : requestForSource(row);
     if (request) requests.set(`${request.extensionId}\0${request.externalId}`, request);
   }
   const selected = selectedRequest(rows, selectedExtensionId, selectedExternalId, language);
