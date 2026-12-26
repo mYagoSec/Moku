@@ -117,7 +117,9 @@ export const library = {
 	 * library cards do not display them; detail queries still fetch them on demand.
 	 */
 	extensionLibrary(contentType?: ContentType): Promise<ExtensionLibraryEntry[]> {
-		return allLibraryPages<ExtensionLibraryEntry>(
+		const server = baseUrl();
+		const includeSources = sourcesSupport.get(server) !== false;
+		const query = (withSources: boolean) => allLibraryPages<ExtensionLibraryEntry>(
 			`query ExtensionLibrary($filter: LibraryFilter, $limit: Int, $offset: Int) {
 				library(filter: $filter, limit: $limit, offset: $offset) {
 					hasMore
@@ -125,11 +127,21 @@ export const library = {
 						id title contentType thumbnailUrl unreadCount
 						downloadCount: downloadedCount
 						source { id displayName }
+						${withSources ? "sources { id kind extensionId sourceId extensionName extensionLang packageName externalId available extensionRemovedAt }" : ""}
 					}
 				}
 			}` ,
 			{ filter: contentType ? { contentType } : undefined },
-		)
+		);
+		try {
+			const entries = await query(includeSources);
+			if (includeSources) sourcesSupport.set(server, true);
+			return entries;
+		} catch (error) {
+			if (!includeSources || !isValidationError(error)) throw error;
+			sourcesSupport.set(server, false);
+			return query(false);
+		}
 	},
 	orphanedDownloads(contentType?: ContentType): Promise<LibraryEntry[]> {
 		return fetchLibraryEntries("OrphanedDownloads", { ...(contentType ? { contentType } : {}), inLibrary: false, downloadedOnly: true })

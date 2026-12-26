@@ -1,3 +1,5 @@
+import type { MediaSource } from "#lib/server-adapters/types.ts";
+
 export interface LibraryManga {
   id: string;
   title: string;
@@ -6,6 +8,7 @@ export interface LibraryManga {
   downloadCount: number;
   contentType?: string | null;
   source: { id: string; displayName: string } | null;
+  sources?: MediaSource[] | null;
 }
 
 export interface SourceNode {
@@ -48,4 +51,29 @@ export function libraryCountByPkg(
     if (pkg) counts[pkg] = (counts[pkg] ?? 0) + 1;
   }
   return counts;
+}
+
+
+/** Group works whose recorded extension source is no longer available for reading. */
+export function libraryByUnavailableSource(libraryManga: LibraryManga[]): SourceLibrary[] {
+  const groups = new Map<string, SourceLibrary>();
+  for (const manga of libraryManga) {
+    const seenForMedia = new Set<string>();
+    for (const source of manga.sources ?? []) {
+      if (source.kind !== "extension" || source.available) continue;
+      const sourceId = source.sourceId && source.sourceId !== "0" ? source.sourceId : null;
+      const routeId = source.extensionId
+        ? `${source.extensionId}${sourceId ? `@${sourceId}` : ""}`
+        : `__removed__:${encodeURIComponent(source.packageName || source.extensionName || "unknown")}:${sourceId ?? source.id}`;
+      if (seenForMedia.has(routeId)) continue;
+      seenForMedia.add(routeId);
+      let group = groups.get(routeId);
+      if (!group) {
+        group = { sourceId: routeId, displayName: source.extensionName || source.packageName || "Unavailable source", manga: [] };
+        groups.set(routeId, group);
+      }
+      group.manga.push({ ...manga, source: { id: routeId, displayName: group.displayName } });
+    }
+  }
+  return [...groups.values()].sort((a, b) => a.displayName.localeCompare(b.displayName));
 }

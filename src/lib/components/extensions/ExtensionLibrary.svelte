@@ -12,7 +12,7 @@
   import { settingsState }   from "#lib/state/settings.svelte.ts";
   import { t, type MessageKey } from "#lib/i18n/index.svelte.ts";
 
-  import { libraryByExtension, type LibraryManga, type SourceNode, type SourceLibrary } from "#lib/components/extensions/lib/extensionLibrary.ts";
+  import { libraryByExtension, libraryByUnavailableSource, type LibraryManga, type SourceNode, type SourceLibrary } from "#lib/components/extensions/lib/extensionLibrary.ts";
   import { loadExtensionLibrarySnapshot, invalidateExtensionLibrarySnapshot } from "#lib/components/extensions/lib/extensionLibrarySnapshot.ts";
   import { isSourceMigrationDraftFor, isSourceMigrationJobResumeFor, sourceMigrationResumeGroupMediaIds, type SourceMigrationDraft, type SourceMigrationJobResume } from "#lib/components/extensions/lib/sourceMigrationDraft.ts";
   import { baseUrl } from "#lib/server-adapters/tsunagu/gql.ts";
@@ -36,6 +36,7 @@
   let { extensionId, extensionName, iconUrl, cropCovers, statsAlways, anims, sources, onBack, onSettings }: Props = $props();
 
   const isLocal = $derived(extensionId === '__local__');
+  const isRemoved = $derived(extensionId === '__removed__');
 
   function extensionRowID(id: string): string {
     return id.split("@", 1)[0];
@@ -217,7 +218,7 @@
       if (isLocal) {
         const entries = await loadExtensionLibrarySnapshot();
         localItems = entries
-          .filter((e) => !e.source)
+          .filter((e) => !e.source && !(e.sources ?? []).some((source) => source.kind === "extension"))
           .map((e) => ({
             id:            e.id,
             title:         e.title,
@@ -242,6 +243,7 @@
           downloadCount: e.downloadCount,
           contentType:   e.contentType,
           source:        e.source ? { id: e.source.id, displayName: e.source.displayName } : null,
+          sources:       e.sources ?? [],
         }));
         const extensionByRowID = new Map<string, (typeof exts)[number]>();
         for (const extension of exts) {
@@ -258,13 +260,15 @@
           const matches = exts.filter((extension) => extension.packageName === extensionId);
           return matches.length === 1 ? matches[0] : undefined;
         })();
-        groups = selectedExtension
-          ? libraryByExtension(
-              libraryManga,
-              (sourceID) => extensionByRowID.has(extensionRowID(sourceID)) ? extensionRowID(sourceID) : undefined,
-              extensionRowID(selectedExtension.id),
-            )
-          : [];
+        groups = isRemoved
+          ? libraryByUnavailableSource(libraryManga)
+          : selectedExtension
+            ? libraryByExtension(
+                libraryManga,
+                (sourceID) => extensionByRowID.has(extensionRowID(sourceID)) ? extensionRowID(sourceID) : undefined,
+                extensionRowID(selectedExtension.id),
+              )
+            : [];
       }
     } finally {
       loading = false;

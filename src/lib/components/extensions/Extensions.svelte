@@ -86,6 +86,7 @@
   let libraryTarget  = $state<LibraryTarget | null>(null);
   let sourcesByExtension = $state<Record<string, SourceEntry[]>>({});
   let libraryCountByExtension = $state<Record<string, number>>({});
+  let removedLibraryCount = $state(0);
   let preferenceAssessments = $state<Record<string, ExtensionSetupAssessment>>({});
 
   function onPreferencesLoaded(extensionId: string, preferences: SourcePreference[]) {
@@ -251,7 +252,11 @@
         unreadCount:   entry.unreadCount,
         downloadCount: entry.downloadCount,
         source:        entry.source ? { id: entry.source.id, displayName: entry.source.displayName } : null,
+        sources:       entry.sources ?? [],
       }));
+      removedLibraryCount = new Set(mapped
+        .filter((entry) => (entry.sources ?? []).some((source) => source.kind === "extension" && !source.available))
+        .map((entry) => entry.id)).size;
       libraryCountByExtension = libraryCountByPkg(mapped, (sourceId) => extensionIdBySourceId.get(extensionRowID(sourceId)));
     }).catch((e) => {
       console.error(e);
@@ -608,6 +613,11 @@
     (filter === "installed" || filter === "all") &&
     (searchKey === "" || "localsource".includes(searchKey))
   );
+  const showRemoved = $derived(
+    (filter === "installed" || filter === "all") &&
+    removedLibraryCount > 0 &&
+    (searchKey === "" || "unavailablesources".includes(searchKey) || "removedsources".includes(searchKey))
+  );
 
   const allGroups = $derived(groupExtensions(extensions, sourceLanguageSettings.extensionLanguageOrder));
 
@@ -805,6 +815,16 @@
       <div class="empty"><CircleNotch size={16} weight="light" class="anim-spin" style="color:var(--text-faint)" /></div>
     {:else}
       <div class="list" bind:this={listEl} onscroll={onListScroll}>
+        {#if showRemoved}
+          <button type="button" class="local-row" onclick={() => libraryTarget = { extensionId: '__removed__', extensionName: t('extensions.library.removedSources'), iconUrl: '' }} title={t('extensions.library.openRemovedSources')}>
+            <div class="local-icon"><HardDrives size={18} weight="bold" /></div>
+            <div class="info">
+              <span class="name">{t("extensions.library.removedSources")}</span>
+              <span class="meta">{t("extensions.library.removedSourcesCount", { count: removedLibraryCount })}</span>
+            </div>
+            <span class="local-badge">{t("extensions.library.migrationNeeded")}</span>
+          </button>
+        {/if}
         {#if showLocal}
           <button type="button" class="local-row" data-tour="local-source" onclick={() => libraryTarget = { extensionId: '__local__', extensionName: t('extensions.local.name'), iconUrl: '' }} title={t('extensions.local.open')}>
             <div class="local-icon">
@@ -834,7 +854,7 @@
             onSettings={(extensionId, extensionName, iconUrl) => settingsTarget = { extensionName, iconUrl, sources: sourcesByExtension[extensionRowID(extensionId)] ?? [] }}
           />
         {/each}
-        {#if !showLocal && groups.length === 0 && !browseLoading}
+        {#if !showLocal && !showRemoved && groups.length === 0 && !browseLoading}
           <div class="empty" style="flex:1">{t("extensions.list.empty")}</div>
         {/if}
         {#if serverTab && browseLoading}
