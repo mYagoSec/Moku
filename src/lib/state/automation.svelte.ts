@@ -204,7 +204,6 @@ export async function onServerConnected(): Promise<void> {
       }
     }, {
       idleMs: 20_000,
-      maxWaitMs: 180_000,
       shouldDefer: () => location.pathname !== '/' || libraryState.loading,
     })
   }
